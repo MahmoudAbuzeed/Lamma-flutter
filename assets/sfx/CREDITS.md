@@ -1,6 +1,9 @@
 # Sound effects
 
-All files in this folder were synthesized with ffmpeg (`tool/sfx/gen.sh`) from
-sine, triangle and square tones: no third-party samples, no attribution needed.
-Replace any of them with designed sounds of the same name; the app looks them up
-by file name through `SfxService`.
+Every file in this folder is synthesized by `tool/sfx/gen.py` (pure Python, plus ffmpeg to
+encode the long cues to AAC): additive mallet, glass and plucked tones built from inharmonic
+partials, filtered-noise transients and a short Schroeder reverb, all in E major pentatonic.
+No third-party samples, no attribution needed.
+
+Edit a recipe and re-run the script; the app looks files up by name through `SfxService`, so
+keep the names. Short hits are `.wav` (pooled), long cues are `.m4a`.
