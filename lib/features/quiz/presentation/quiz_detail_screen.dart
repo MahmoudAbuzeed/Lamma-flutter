@@ -21,6 +21,7 @@ import '../domain/mode.dart';
 import '../domain/quiz_card.dart';
 import '../domain/quiz_detail.dart';
 import '../domain/quiz_enums.dart';
+import 'format_label.dart';
 import 'leaderboard_view.dart';
 
 class QuizDetailScreen extends ConsumerStatefulWidget {
@@ -52,7 +53,7 @@ class _QuizDetailScreenState extends ConsumerState<QuizDetailScreen> {
     return detail.when(
       loading: () => const LammaScaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => LammaScaffold(
-        appBar: AppBar(backgroundColor: Colors.transparent),
+        appBar: const LammaAppBar(),
         body: Center(child: Text(describeError(context, e))),
       ),
       data: (d) => _Body(
@@ -99,8 +100,11 @@ class _Body extends ConsumerWidget {
         body: NestedScrollView(
           headerSliverBuilder: (context, _) => [
             SliverAppBar(
-              backgroundColor: Colors.transparent,
-              expandedHeight: 220,
+              // Opaque so the pinned bar hides content scrolled beneath it; the page's own top
+              // colour keeps it seamless with the background when expanded.
+              backgroundColor: LammaBackground.topColor(context),
+              surfaceTintColor: Colors.transparent,
+              expandedHeight: 240,
               pinned: true,
               actions: [
                 FavoriteButton(quizId: card.id),
@@ -108,7 +112,13 @@ class _Body extends ConsumerWidget {
               ],
               flexibleSpace: FlexibleSpaceBar(
                 background: Padding(
-                  padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 90, LammaSpace.gutter, 8),
+                  // Below the status bar and the toolbar, so the actions never sit on the cover.
+                  padding: EdgeInsets.fromLTRB(
+                    LammaSpace.gutter,
+                    MediaQuery.paddingOf(context).top + kToolbarHeight,
+                    LammaSpace.gutter,
+                    LammaSpace.sm,
+                  ),
                   child: Hero(
                     tag: 'cover-${card.id}',
                     child: QuizCover(card: card, radius: LammaRadius.lg, emojiSize: 56),
@@ -124,9 +134,13 @@ class _Body extends ConsumerWidget {
                   children: [
                     StaggerIn(
                       index: 0,
-                      child: Text(
-                        card.title,
-                        style: LammaType.displayMd.copyWith(color: c.textPrimary),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Text(
+                          card.title,
+                          textDirection: AppLocale.directionFor(card.lang),
+                          style: LammaType.displayMd.copyWith(color: c.textPrimary),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -137,16 +151,14 @@ class _Body extends ConsumerWidget {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          _Pill(
-                            '${card.format.emoji} ${card.format.wire.toLowerCase().replaceAll('_', ' ')}',
-                          ),
+                          _Pill(card.format.chip(l10n)),
                           if (card.category != null)
                             _Pill(
                               '${card.category!.icon ?? '🗂️'} ${card.category!.localized(arabic)}',
                             ),
                           if (card.difficulty != null)
                             _Pill(
-                              '${card.difficulty!.emoji} ${card.difficulty!.wire.toLowerCase()}',
+                              '${card.difficulty!.emoji} ${card.difficulty!.label(l10n)}',
                               color: c.difficulty(card.difficulty!.wire),
                             ),
                           _Pill('❓ ${l10n.items(card.itemCount)}'),
@@ -196,10 +208,11 @@ class _Body extends ConsumerWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 12, LammaSpace.gutter, 8),
-                child: Row(
+                child: Column(
                   children: [
                     if (best != null)
-                      Expanded(
+                      SizedBox(
+                        width: double.infinity,
                         child: GlowCard(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           child: Row(
@@ -220,13 +233,8 @@ class _Body extends ConsumerWidget {
                         ),
                       ),
                     if (isGuest) ...[
-                      if (best != null) const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.guestNudge,
-                          style: LammaType.labelMd.copyWith(color: c.textMuted),
-                        ),
-                      ),
+                      if (best != null) const SizedBox(height: LammaSpace.sm),
+                      SignInBanner(body: l10n.guestNudge),
                     ],
                   ],
                 ),
@@ -290,7 +298,7 @@ class ModeChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: Motion.fast,
-        width: 128,
+        constraints: const BoxConstraints(minWidth: 128, maxWidth: 184),
         padding: const EdgeInsets.all(10),
         decoration: ShapeDecoration(
           color: selected ? c.saffron.withValues(alpha: 0.16) : c.surface,
@@ -305,10 +313,11 @@ class ModeChip extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(mode.emoji, style: const TextStyle(fontSize: 18)),
                 const SizedBox(width: 6),
-                Expanded(
+                Flexible(
                   child: Text(
                     mode.name,
                     style: LammaType.titleMd.copyWith(color: c.textPrimary),
@@ -320,7 +329,7 @@ class ModeChip extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              mode.ruleTags().join('  '),
+              mode.ruleTagLine,
               style: LammaType.labelSm.copyWith(color: c.textSecondary),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -345,9 +354,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: ShapeDecoration(
         color: c.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: (color ?? c.outline).withValues(alpha: color == null ? 1 : 0.6)),
-        ),
+        shape: StadiumBorder(side: BorderSide(color: color?.withValues(alpha: 0.6) ?? c.outline)),
       ),
       child: Text(text, style: LammaType.labelMd.copyWith(color: color ?? c.textSecondary)),
     );
@@ -388,7 +395,14 @@ class _AboutTab extends StatelessWidget {
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
         if (card.description != null && card.description!.isNotEmpty)
-          Text(card.description!, style: LammaType.bodyLg.copyWith(color: c.textSecondary)),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              card.description!,
+              textDirection: AppLocale.directionFor(card.lang),
+              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+            ),
+          ),
         const SizedBox(height: 16),
         if (card.tags.where((t) => !t.startsWith('fixture:')).isNotEmpty)
           Wrap(

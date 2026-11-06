@@ -12,10 +12,13 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../social/data/social_repository.dart';
+import '../../social/presentation/friends_strip.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 
-/// Live tab: Showdown hero, create / join a room, my rooms, public lobby.
+/// The Together tab (لمّة): everything played with other people — Showdown,
+/// rooms and friends.
 class LiveTab extends ConsumerStatefulWidget {
   const LiveTab({super.key});
 
@@ -48,6 +51,12 @@ class _LiveTabState extends ConsumerState<LiveTab> {
     }
   }
 
+  void _join(String code) {
+    final v = code.trim().toUpperCase();
+    if (v.isEmpty) return;
+    context.push(Routes.roomByCode(v));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -55,135 +64,129 @@ class _LiveTabState extends ConsumerState<LiveTab> {
     final showdownOn = ref.watch(flagProvider(FlagKeys.showdown));
     final roomsOn = ref.watch(flagProvider(FlagKeys.rooms));
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
-    final mine = ref.watch(myRoomsProvider);
-    final public = ref.watch(publicRoomsProvider);
+    final mine = roomsOn ? (ref.watch(myRoomsProvider).value ?? const []) : const <RoomSummary>[];
+    final public = roomsOn && publicOn
+        ? (ref.watch(publicRoomsProvider).value?.items ?? const [])
+        : const <RoomSummary>[];
     return RefreshIndicator(
       color: c.saffron,
       backgroundColor: c.surface,
       onRefresh: () async {
         ref
           ..invalidate(myRoomsProvider)
-          ..invalidate(publicRoomsProvider);
+          ..invalidate(publicRoomsProvider)
+          ..read(socialVersionProvider.notifier).bump();
         await ref.read(myRoomsProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 32),
+        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
         children: [
-          SafeArea(
-            bottom: false,
-            child: Text(l10n.tabLive, style: LammaType.displayLg.copyWith(color: c.textPrimary)),
-          ),
-          const SizedBox(height: 12),
+          PageHeader(title: l10n.tabLive),
           if (showdownOn)
-            StaggerIn(
-              index: 0,
-              child: GlowCard(
-                glow: GlowLevel.hero,
-                accent: c.coral,
-                gradient: LinearGradient(colors: [c.coral.withValues(alpha: 0.35), c.surface]),
-                onTap: () => context.push(Routes.showdown),
-                child: Row(
-                  children: [
-                    const Text('⚔️', style: TextStyle(fontSize: 40)),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Showdown',
-                            style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                          ),
-                          Text('1 v 1', style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: c.textMuted),
-                  ],
+            _Gutter(
+              child: StaggerIn(
+                index: 0,
+                child: FeatureCard(
+                  emoji: '⚔️',
+                  hero: true,
+                  accent: c.coral,
+                  title: l10n.showdownTitle,
+                  subtitle: l10n.showdownSubtitle,
+                  onTap: () => context.push(Routes.showdown),
                 ),
               ),
             ),
           if (roomsOn) ...[
-            const SizedBox(height: 16),
-            StaggerIn(
-              index: 1,
-              child: LammaButton(
-                label: '🎙️  ${l10n.tabLive}  +',
-                loading: _creating,
-                onPressed: _creating ? null : _create,
+            const SizedBox(height: LammaSpace.lg),
+            _Gutter(
+              child: StaggerIn(
+                index: 1,
+                child: LammaButton(
+                  label: l10n.createRoom,
+                  icon: const Icon(Icons.add_rounded),
+                  loading: _creating,
+                  onPressed: _creating ? null : _create,
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            StaggerIn(
-              index: 2,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _code,
-                      textCapitalization: TextCapitalization.characters,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(hintText: 'CODE', isDense: true),
-                      onSubmitted: (v) => _join(v),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  LammaButton(
-                    label: '↵',
-                    kind: LammaButtonKind.secondary,
-                    expand: false,
-                    size: LammaButtonSize.md,
-                    onPressed: () => _join(_code.text),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (mine.value?.isNotEmpty ?? false) ...[
-              Text('🏠', style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-              const SizedBox(height: 8),
-              for (final (i, r) in mine.value!.indexed)
-                StaggerIn(
-                  index: i,
-                  child: _RoomTile(room: r),
-                ),
-            ],
-            if (publicOn && (public.value?.items.isNotEmpty ?? false)) ...[
-              const SizedBox(height: 12),
-              Text('🌍', style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-              const SizedBox(height: 8),
-              for (final (i, r) in public.value!.items.indexed)
-                StaggerIn(
-                  index: i,
-                  child: _RoomTile(room: r),
-                ),
-            ],
-            if ((mine.value?.isEmpty ?? true) && (public.value?.items.isEmpty ?? true))
-              Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: Column(
+            const SizedBox(height: LammaSpace.md),
+            _Gutter(
+              child: StaggerIn(
+                index: 2,
+                child: Row(
+                  // Top-aligned so the button's face lines up with the field; its lip hangs below.
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Mascot(size: 100, mood: MascotMood.idle),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.emptyRooms,
-                      style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                      textAlign: TextAlign.center,
+                    Expanded(
+                      child: TextField(
+                        controller: _code,
+                        textCapitalization: TextCapitalization.characters,
+                        textDirection: TextDirection.ltr,
+                        textInputAction: TextInputAction.go,
+                        decoration: InputDecoration(
+                          hintText: l10n.roomCode,
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.tag_rounded),
+                        ),
+                        onSubmitted: _join,
+                      ),
+                    ),
+                    const SizedBox(width: LammaSpace.sm),
+                    LammaButton(
+                      label: l10n.join,
+                      kind: LammaButtonKind.secondary,
+                      expand: false,
+                      onPressed: () => _join(_code.text),
                     ),
                   ],
                 ),
               ),
+            ),
           ],
+          const SizedBox(height: LammaSpace.xl),
+          const FriendsStrip(),
+          if (mine.isNotEmpty) ...[
+            const SizedBox(height: LammaSpace.xl),
+            SectionHeader(title: l10n.myRooms),
+            const SizedBox(height: LammaSpace.sm),
+            for (final (i, r) in mine.indexed)
+              _Gutter(
+                child: StaggerIn(
+                  index: i,
+                  child: _RoomTile(room: r),
+                ),
+              ),
+          ],
+          if (public.isNotEmpty) ...[
+            const SizedBox(height: LammaSpace.lg),
+            SectionHeader(title: l10n.publicRooms),
+            const SizedBox(height: LammaSpace.sm),
+            for (final (i, r) in public.indexed)
+              _Gutter(
+                child: StaggerIn(
+                  index: i,
+                  child: _RoomTile(room: r),
+                ),
+              ),
+          ],
+          if (roomsOn && mine.isEmpty && public.isEmpty)
+            EmptyState(mascotSize: 80, title: l10n.emptyRooms),
         ],
       ),
     );
   }
+}
 
-  void _join(String code) {
-    final v = code.trim().toUpperCase();
-    if (v.isEmpty) return;
-    context.push(Routes.roomByCode(v));
-  }
+class _Gutter extends StatelessWidget {
+  const _Gutter({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+    child: child,
+  );
 }
 
 class _RoomTile extends StatelessWidget {
@@ -196,9 +199,9 @@ class _RoomTile extends StatelessWidget {
     final c = context.colors;
     final live = room.status == 'IN_MATCH';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
         onTap: () => context.push(Routes.room(room.id)),
         child: Row(
           children: [
@@ -207,7 +210,7 @@ class _RoomTile extends StatelessWidget {
               height: 10,
               decoration: BoxDecoration(shape: BoxShape.circle, color: live ? c.coral : c.correct),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: LammaSpace.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,10 +221,21 @@ class _RoomTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    '${room.code} · 👥 ${room.members}',
-                    style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                    textDirection: TextDirection.ltr,
+                  Row(
+                    children: [
+                      Text(
+                        room.code,
+                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                        textDirection: TextDirection.ltr,
+                      ),
+                      const SizedBox(width: LammaSpace.sm),
+                      Icon(Icons.group_rounded, size: 14, color: c.textSecondary),
+                      const SizedBox(width: LammaSpace.xs),
+                      Text(
+                        '${room.members}',
+                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                      ),
+                    ],
                   ),
                 ],
               ),

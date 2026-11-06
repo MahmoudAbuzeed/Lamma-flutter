@@ -20,7 +20,7 @@ class FavoritesScreen extends ConsumerWidget {
     final favorites = ref.watch(favoritesProvider);
     return LammaScaffold(
       accent: c.wrong,
-      appBar: AppBar(title: Text('❤️ ${l10n.favorites}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.favorites),
       body: RefreshIndicator(
         color: c.saffron,
         backgroundColor: c.surface,

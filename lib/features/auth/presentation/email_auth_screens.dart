@@ -12,6 +12,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'auth_upgrade.dart';
 
 String? _emailValidator(String? v) => (v == null || !v.contains('@') || v.length < 5) ? '' : null;
 String? _passwordValidator(String? v) => (v == null || v.length < 8) ? '' : null;
@@ -33,7 +34,7 @@ class _AuthFormScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return LammaScaffold(
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      appBar: const LammaAppBar(),
       body: SafeArea(
         top: false,
         child: ListView(
@@ -100,7 +101,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .read(authControllerProvider.notifier)
           .login(email: _email.text.trim(), password: _password.text);
       if (result is RequiresVerification && mounted) {
-        unawaited(context.push('${Routes.otp}?email=${Uri.encodeComponent(result.email)}'));
+        unawaited(
+          context.push(
+            keepAuthUpgrade(context, '${Routes.otp}?email=${Uri.encodeComponent(result.email)}'),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -141,7 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton(
-              onPressed: () => context.push(Routes.forgot),
+              onPressed: () => context.push(keepAuthUpgrade(context, Routes.forgot)),
               child: Text(
                 l10n.forgotPassword,
                 style: LammaType.labelLg.copyWith(color: c.saffronText),
@@ -154,7 +159,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               Text(l10n.noAccountYet, style: LammaType.bodyMd.copyWith(color: c.textSecondary)),
               TextButton(
-                onPressed: () => context.pushReplacement(Routes.register),
+                onPressed: () => context.pushReplacement(keepAuthUpgrade(context, Routes.register)),
                 child: Text(l10n.register),
               ),
             ],
@@ -195,7 +200,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .read(authControllerProvider.notifier)
           .register(name: _name.text.trim(), email: _email.text.trim(), password: _password.text);
       if (result is RequiresVerification && mounted) {
-        unawaited(context.push('${Routes.otp}?email=${Uri.encodeComponent(result.email)}'));
+        unawaited(
+          context.push(
+            keepAuthUpgrade(context, '${Routes.otp}?email=${Uri.encodeComponent(result.email)}'),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -247,7 +256,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             children: [
               Text(l10n.haveAccount, style: LammaType.bodyMd.copyWith(color: c.textSecondary)),
               TextButton(
-                onPressed: () => context.pushReplacement(Routes.login),
+                onPressed: () => context.pushReplacement(keepAuthUpgrade(context, Routes.login)),
                 child: Text(l10n.login),
               ),
             ],
@@ -283,7 +292,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       await ref.read(authControllerProvider.notifier).forgotPassword(email);
       if (mounted) {
         showToast(context, context.l10n.resetSent);
-        context.pushReplacement('${Routes.reset}?email=${Uri.encodeComponent(email)}');
+        context.pushReplacement(
+          keepAuthUpgrade(context, '${Routes.reset}?email=${Uri.encodeComponent(email)}'),
+        );
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -341,7 +352,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       await ref
           .read(authControllerProvider.notifier)
           .resetPassword(email: widget.email, code: _code.text.trim(), password: _password.text);
-      if (mounted) context.go(Routes.login);
+      if (!mounted) return;
+      // In the guest sign-in flow, login is still under this screen; going
+      // to it would drop the screen the guest started from.
+      if (inAuthUpgrade(context)) {
+        context.pop();
+      } else {
+        context.go(Routes.login);
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

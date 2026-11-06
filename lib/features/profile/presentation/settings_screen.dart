@@ -14,13 +14,13 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 
+/// Settings, grouped: account, preferences, play, about; session actions last.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final c = context.colors;
     final locale = ref.watch(localeControllerProvider);
     final theme = ref.watch(themeModeControllerProvider);
     final sound = ref.watch(soundEnabledProvider);
@@ -29,121 +29,170 @@ class SettingsScreen extends ConsumerWidget {
     final reduceMotion = ref.watch(reduceMotionSettingProvider);
     final pushOn = ref.watch(flagProvider(FlagKeys.push));
     final plansOn = ref.watch(flagProvider(FlagKeys.subscription));
+    final version = ref.watch(packageInfoProvider).value;
     final auth = ref.watch(authControllerProvider);
     final notifier = ref.read(authControllerProvider.notifier);
+    final member = auth.isSignedIn && !auth.isGuest;
+    const gap = SizedBox(height: LammaSpace.xl);
     return LammaScaffold(
-      appBar: AppBar(title: Text(l10n.settings), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.settings),
       body: ListView(
-        padding: const EdgeInsets.all(LammaSpace.gutter),
+        padding: const EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.sm,
+          LammaSpace.gutter,
+          LammaSpace.xxl,
+        ),
         children: [
-          _Section(
-            title: l10n.language,
-            child: SegmentedButton<AppLocale>(
-              segments: [
-                ButtonSegment(value: AppLocale.arEG, label: Text(l10n.languageArEg)),
-                ButtonSegment(value: AppLocale.ar, label: Text(l10n.languageAr)),
-                ButtonSegment(value: AppLocale.en, label: Text(l10n.languageEn)),
+          if (auth.isGuest) ...[const SignInBanner(), gap],
+          if (member) ...[
+            RowGroup(
+              title: l10n.account,
+              children: [
+                LammaListRow(
+                  icon: Icons.person_rounded,
+                  title: l10n.editProfile,
+                  onTap: () => context.push(Routes.editProfile),
+                ),
+                if (pushOn)
+                  LammaSwitchRow(
+                    icon: Icons.notifications_rounded,
+                    title: l10n.notifications,
+                    value: auth.user?.pushEnabled ?? true,
+                    onChanged: (v) async {
+                      try {
+                        await notifier.updateProfile({'pushEnabled': v});
+                      } catch (e) {
+                        if (context.mounted) showError(context, e);
+                      }
+                    },
+                  ),
+                if (plansOn)
+                  LammaListRow(
+                    icon: Icons.workspace_premium_rounded,
+                    accent: context.colors.coinText,
+                    title: l10n.plans,
+                    onTap: () => context.push(Routes.plans),
+                  ),
               ],
-              selected: {locale},
-              onSelectionChanged: (s) async {
-                try {
-                  await notifier.setLocale(s.first);
-                } catch (e) {
-                  if (context.mounted) showError(context, e);
-                }
-              },
             ),
-          ),
-          _Section(
-            title: l10n.theme,
-            child: SegmentedButton<ThemeMode>(
-              segments: [
-                ButtonSegment(value: ThemeMode.dark, label: Text(l10n.themeDark)),
-                ButtonSegment(value: ThemeMode.light, label: Text(l10n.themeLight)),
-                ButtonSegment(value: ThemeMode.system, label: Text(l10n.themeSystem)),
-              ],
-              selected: {theme},
-              onSelectionChanged: (s) =>
-                  ref.read(themeModeControllerProvider.notifier).set(s.first),
-            ),
-          ),
-          _Toggle(
-            label: l10n.sound,
-            value: sound,
-            onChanged: (v) => ref.read(soundEnabledProvider.notifier).set(v),
-          ),
-          _Toggle(
-            label: l10n.haptics,
-            value: haptics,
-            onChanged: (v) => ref.read(hapticsEnabledProvider.notifier).set(v),
-          ),
-          _Toggle(
-            label: l10n.timerHeartbeat,
-            value: heartbeat,
-            onChanged: (v) => ref.read(timerHeartbeatProvider.notifier).set(v),
-          ),
-          _Toggle(
-            label: l10n.reduceMotion,
-            value: reduceMotion,
-            onChanged: (v) => ref.read(reduceMotionSettingProvider.notifier).set(v),
-          ),
-          if (pushOn && auth.isSignedIn && !auth.isGuest)
-            _Toggle(
-              label: l10n.notifications,
-              value: auth.user?.pushEnabled ?? true,
-              onChanged: (v) async {
-                try {
-                  await notifier.updateProfile({'pushEnabled': v});
-                } catch (e) {
-                  if (context.mounted) showError(context, e);
-                }
-              },
-            ),
-          if (plansOn && auth.isSignedIn && !auth.isGuest)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: GlowCard(
-                onTap: () => context.push(Routes.plans),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Text(
-                      '💎  ${l10n.plans}',
-                      style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                    ),
-                    const Spacer(),
-                    Icon(Icons.chevron_right_rounded, color: c.textMuted),
+            gap,
+          ],
+          RowGroup(
+            title: l10n.preferences,
+            children: [
+              _ChoiceRow(
+                icon: Icons.translate_rounded,
+                title: l10n.language,
+                child: SegmentedButton<AppLocale>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: AppLocale.arEG, label: Text(l10n.languageArEg)),
+                    ButtonSegment(value: AppLocale.ar, label: Text(l10n.languageAr)),
+                    ButtonSegment(value: AppLocale.en, label: Text(l10n.languageEn)),
                   ],
+                  selected: {locale},
+                  onSelectionChanged: (s) async {
+                    try {
+                      await notifier.setLocale(s.first);
+                    } catch (e) {
+                      if (context.mounted) showError(context, e);
+                    }
+                  },
                 ),
               ),
-            ),
-          const SizedBox(height: 24),
+              _ChoiceRow(
+                icon: Icons.palette_rounded,
+                title: l10n.theme,
+                child: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: ThemeMode.light, label: Text(l10n.themeLight)),
+                    ButtonSegment(value: ThemeMode.dark, label: Text(l10n.themeDark)),
+                    ButtonSegment(value: ThemeMode.system, label: Text(l10n.themeSystem)),
+                  ],
+                  selected: {theme},
+                  onSelectionChanged: (s) =>
+                      ref.read(themeModeControllerProvider.notifier).set(s.first),
+                ),
+              ),
+            ],
+          ),
+          gap,
+          RowGroup(
+            title: l10n.playSettings,
+            children: [
+              LammaSwitchRow(
+                icon: Icons.volume_up_rounded,
+                title: l10n.sound,
+                value: sound,
+                onChanged: (v) => ref.read(soundEnabledProvider.notifier).set(v),
+              ),
+              LammaSwitchRow(
+                icon: Icons.vibration_rounded,
+                title: l10n.haptics,
+                value: haptics,
+                onChanged: (v) => ref.read(hapticsEnabledProvider.notifier).set(v),
+              ),
+              LammaSwitchRow(
+                icon: Icons.monitor_heart_rounded,
+                title: l10n.timerHeartbeat,
+                value: heartbeat,
+                onChanged: (v) => ref.read(timerHeartbeatProvider.notifier).set(v),
+              ),
+              LammaSwitchRow(
+                icon: Icons.motion_photos_off_rounded,
+                title: l10n.reduceMotion,
+                value: reduceMotion,
+                onChanged: (v) => ref.read(reduceMotionSettingProvider.notifier).set(v),
+              ),
+            ],
+          ),
+          gap,
+          RowGroup(
+            title: l10n.aboutApp,
+            children: [
+              LammaListRow(
+                icon: Icons.info_outline_rounded,
+                title: l10n.appName,
+                subtitle: version == null
+                    ? null
+                    : l10n.version('${version.version} (${version.buildNumber})'),
+              ),
+              if (Env.isDev)
+                LammaListRow(
+                  icon: Icons.bug_report_rounded,
+                  title: l10n.debugMenu,
+                  subtitle: l10n.developer,
+                  onTap: () => context.push(Routes.debug),
+                ),
+            ],
+          ),
           if (auth.isSignedIn) ...[
+            gap,
             LammaButton(
               label: l10n.logout,
+              icon: const Icon(Icons.logout_rounded),
               kind: LammaButtonKind.secondary,
+              size: LammaButtonSize.md,
               onPressed: () => notifier.signOut(),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: LammaSpace.md),
             LammaButton(
               label: l10n.logoutEverywhere,
               kind: LammaButtonKind.ghost,
+              size: LammaButtonSize.md,
               onPressed: () => notifier.signOut(everywhere: true),
             ),
-            const SizedBox(height: 10),
-            if (!auth.isGuest)
+            if (member) ...[
+              const SizedBox(height: LammaSpace.md),
               LammaButton(
                 label: l10n.deleteAccount,
                 kind: LammaButtonKind.danger,
+                size: LammaButtonSize.md,
                 onPressed: () => _confirmDelete(context, ref),
               ),
-          ],
-          if (Env.isDev) ...[
-            const SizedBox(height: 24),
-            TextButton(
-              onPressed: () => context.push(Routes.debug),
-              child: Text(l10n.debugMenu, style: LammaType.labelLg.copyWith(color: c.textMuted)),
-            ),
+            ],
           ],
         ],
       ),
@@ -185,50 +234,25 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+/// Row title with a full-width choice control under it.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({required this.icon, required this.title, required this.child});
 
+  final IconData icon;
   final String title;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: child),
-        ],
-      ),
-    );
-  }
-}
-
-class _Toggle extends StatelessWidget {
-  const _Toggle({required this.label, required this.value, required this.onChanged});
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(label, style: LammaType.titleMd.copyWith(color: c.textPrimary)),
-          value: value,
-          onChanged: onChanged,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LammaListRow(icon: icon, title: title),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(LammaSpace.lg, 0, LammaSpace.lg, LammaSpace.lg),
+          child: child,
         ),
-      ),
+      ],
     );
   }
 }

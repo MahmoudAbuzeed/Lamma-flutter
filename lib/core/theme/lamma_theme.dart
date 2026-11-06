@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'lamma_colors.dart';
 import 'lamma_shapes.dart';
@@ -70,6 +71,11 @@ ThemeData buildLammaTheme(Brightness brightness) {
       },
     ),
     appBarTheme: AppBarTheme(
+      // Set explicitly: screens pass a transparent AppBar over LammaBackground, and Flutter
+      // reads transparent as dark, which gave white status-bar icons on the light theme.
+      systemOverlayStyle: brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       backgroundColor: c.canvas,
       foregroundColor: c.textPrimary,
       elevation: 0,
@@ -82,6 +88,18 @@ ThemeData buildLammaTheme(Brightness brightness) {
       elevation: 0,
       shape: LammaShape.card(side: BorderSide(color: c.outline)),
       margin: EdgeInsets.zero,
+    ),
+    // Selection reads like a selected chip; the default secondaryContainer is surfaceRaised,
+    // which nearly matches the card behind it in the dark theme.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: c.surface,
+        foregroundColor: c.textPrimary,
+        selectedBackgroundColor: c.saffron,
+        selectedForegroundColor: c.onSaffron,
+        side: BorderSide(color: c.outlineStrong),
+        textStyle: LammaType.labelLg,
+      ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.surface,

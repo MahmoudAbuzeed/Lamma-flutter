@@ -37,7 +37,12 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
     with SingleTickerProviderStateMixin {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
-  late final AnimationController _flash = AnimationController(vsync: this, duration: Motion.base);
+  // Starts finished (value 1): at value 0 the field would sit in its correct-answer flash.
+  late final AnimationController _flash = AnimationController(
+    vsync: this,
+    duration: Motion.base,
+    value: 1,
+  );
   final _shake = ShakeController();
   String _last = '';
   bool _clearing = false;

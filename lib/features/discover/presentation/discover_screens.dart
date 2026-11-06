@@ -5,16 +5,21 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
+import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../../home/presentation/widgets/home_widgets.dart';
+import '../../quiz/domain/quiz_card.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../data/discover_repository.dart';
 
+/// Discover is for browsing: search, categories and the full feeds.
 class DiscoverTab extends ConsumerWidget {
   const DiscoverTab({super.key});
 
@@ -23,80 +28,120 @@ class DiscoverTab extends ConsumerWidget {
     final l10n = context.l10n;
     final c = context.colors;
     final categories = ref.watch(categoriesProvider);
-    return SafeArea(
+    final feed = ref.watch(discoverFeedProvider).value;
+    final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
+    return RefreshIndicator(
+      color: c.saffron,
+      backgroundColor: c.surface,
+      onRefresh: () async {
+        ref
+          ..invalidate(discoverFeedProvider)
+          ..invalidate(categoriesProvider);
+        await ref.read(categoriesProvider.future);
+      },
       child: CustomScrollView(
         slivers: [
+          SliverToBoxAdapter(child: PageHeader(title: l10n.tabDiscover)),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 0),
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
             sliver: SliverToBoxAdapter(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.tabDiscover, style: LammaType.displayLg.copyWith(color: c.textPrimary)),
-                  const SizedBox(height: 12),
-                  Squishy(
-                    onTap: () => context.push(Routes.search),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      decoration: ShapeDecoration(
-                        color: c.surface,
-                        shape: LammaShape.squircle(
-                          LammaRadius.md,
-                          side: BorderSide(color: c.outline),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.search_rounded, color: c.textMuted),
-                          const SizedBox(width: 10),
-                          Text(
-                            l10n.searchHint,
-                            style: LammaType.bodyLg.copyWith(color: c.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  SearchField(onTap: () => context.push(Routes.search)),
+                  const SizedBox(height: LammaSpace.md),
                   LammaButton(
                     label: l10n.random,
                     kind: LammaButtonKind.secondary,
+                    size: LammaButtonSize.md,
                     icon: const Icon(Icons.casino_rounded),
-                    onPressed: () async {
-                      try {
-                        final card = await ref.read(discoverRepositoryProvider).random();
-                        if (card != null && context.mounted) {
-                          unawaited(context.push(Routes.quiz(card.id)));
-                        }
-                      } catch (e) {
-                        if (context.mounted) showError(context, e);
-                      }
-                    },
+                    onPressed: () => _random(context, ref),
                   ),
-                  const SizedBox(height: 20),
-                  Text(l10n.categories, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-                  const SizedBox(height: 8),
+                  if (packsOn) ...[
+                    const SizedBox(height: LammaSpace.md),
+                    FeatureCard(
+                      emoji: '🎁',
+                      accent: c.lilac,
+                      title: l10n.packs,
+                      subtitle: l10n.packsSubtitle,
+                      onTap: () => context.push(Routes.packs),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.15,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => CategoryTile(category: categories.value![i], index: i),
-                childCount: categories.value?.length ?? 0,
-              ),
-            ),
+            padding: const EdgeInsets.only(top: LammaSpace.xl, bottom: LammaSpace.sm),
+            sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
           ),
+          CategoryGrid(categories: categories.value),
+          for (final (title, slice, cards) in [
+            (l10n.popular, 'popular', feed?.popular),
+            (l10n.newest, 'newest', feed?.newest),
+            (l10n.nearYou, 'nearYou', feed?.nearYou),
+          ])
+            if (cards == null || cards.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.only(top: LammaSpace.xl),
+                sliver: SliverToBoxAdapter(
+                  child: SectionRail(
+                    title: title,
+                    cards: cards,
+                    onSeeAll: () => context.push(Routes.discoverList(slice)),
+                  ),
+                ),
+              ),
+          const SliverToBoxAdapter(child: SizedBox(height: LammaSpace.xxl)),
         ],
       ),
+    );
+  }
+
+  Future<void> _random(BuildContext context, WidgetRef ref) async {
+    try {
+      final card = await ref
+          .read(discoverRepositoryProvider)
+          .random(lang: ref.read(localeControllerProvider).wire);
+      if (card != null && context.mounted) unawaited(context.push(Routes.quiz(card.id)));
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+}
+
+/// Vertical list of quiz cards with the shared loading, error and empty states.
+class QuizResultList extends StatelessWidget {
+  const QuizResultList({required this.value, required this.empty, super.key});
+
+  final AsyncValue<List<QuizCard>> value;
+  final Widget empty;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return value.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(LammaSpace.xl),
+          child: Text(
+            describeError(context, e),
+            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+      data: (cards) => cards.isEmpty
+          ? Center(child: SingleChildScrollView(child: empty))
+          : ListView.separated(
+              padding: const EdgeInsets.all(LammaSpace.gutter),
+              itemCount: cards.length,
+              separatorBuilder: (_, _) => const SizedBox(height: LammaSpace.md),
+              itemBuilder: (context, i) => StaggerIn(
+                index: i,
+                child: QuizCardTile(card: cards[i], horizontal: true),
+              ),
+            ),
     );
   }
 }
@@ -123,64 +168,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final results = ref.watch(searchQuizzesProvider(_query, format: _format?.wire));
+    final idle = _query.isEmpty && _format == null;
     return LammaScaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: TextField(
+      appBar: LammaAppBar(
+        titleWidget: SearchField.live(
           controller: _ctrl,
           autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: l10n.searchHint,
-            isDense: true,
-            prefixIcon: const Icon(Icons.search_rounded),
-          ),
-          onSubmitted: (v) => setState(() => _query = v),
+          onSubmitted: (v) => setState(() => _query = v.trim()),
           onChanged: (v) {
-            if (v.length >= 2 || v.isEmpty) setState(() => _query = v);
+            if (v.trim().length >= 2 || v.isEmpty) setState(() => _query = v.trim());
           },
         ),
       ),
       body: Column(
         children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-              children: [
-                for (final f in QuizFormat.values.where((f) => f != QuizFormat.unknown))
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: FilterChip(
-                      label: Text(f.emoji),
-                      selected: _format == f,
-                      onSelected: (v) => setState(() => _format = v ? f : null),
-                    ),
-                  ),
-              ],
-            ),
+          FilterChipRail<QuizFormat>(
+            items: [...QuizFormat.values.where((f) => f != QuizFormat.unknown)],
+            selected: _format,
+            label: (f) => f.chip(l10n),
+            allLabel: l10n.all,
+            onSelected: (f) => setState(() => _format = f),
           ),
           Expanded(
-            child: results.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text(describeError(context, e))),
-              data: (cards) => cards.isEmpty
-                  ? Center(
-                      child: Mascot(
-                        size: 100,
-                        mood: _query.isEmpty ? MascotMood.idle : MascotMood.thinking,
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(LammaSpace.gutter),
-                      itemCount: cards.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) => StaggerIn(
-                        index: i,
-                        child: QuizCardTile(card: cards[i], horizontal: true),
-                      ),
-                    ),
+            child: QuizResultList(
+              value: results,
+              empty: EmptyState(
+                mood: idle ? MascotMood.idle : MascotMood.thinking,
+                title: idle ? l10n.searchHint : l10n.noResults,
+                body: idle ? l10n.searchEmptyHint : null,
+              ),
             ),
           ),
         ],
@@ -203,54 +219,30 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final l10n = context.l10n;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final category = categories.where((x) => x.id == widget.categoryId).firstOrNull;
     final list = ref.watch(categoryQuizzesProvider(widget.categoryId, subcategoryId: _sub));
+    final subs = category?.subcategories ?? const [];
     return LammaScaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text('${category?.icon ?? ''} ${category?.localized(arabic) ?? ''}'),
+      appBar: LammaAppBar(
+        title: category == null ? null : '${category.icon ?? ''} ${category.localized(arabic)}',
       ),
       body: Column(
         children: [
-          if (category != null && category.subcategories.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-                children: [
-                  for (final s in category.subcategories)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: FilterChip(
-                        label: Text(s.localized(arabic)),
-                        selected: _sub == s.id,
-                        onSelected: (v) => setState(() => _sub = v ? s.id : null),
-                      ),
-                    ),
-                ],
-              ),
+          if (subs.isNotEmpty)
+            FilterChipRail(
+              items: subs,
+              selected: subs.where((s) => s.id == _sub).firstOrNull,
+              label: (s) => s.localized(arabic),
+              allLabel: l10n.all,
+              onSelected: (s) => setState(() => _sub = s?.id),
             ),
           Expanded(
-            child: list.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(
-                child: Text(describeError(context, e), style: TextStyle(color: c.textSecondary)),
-              ),
-              data: (page) => page.items.isEmpty
-                  ? const Center(child: Mascot(size: 100, mood: MascotMood.thinking))
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(LammaSpace.gutter),
-                      itemCount: page.items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) => StaggerIn(
-                        index: i,
-                        child: QuizCardTile(card: page.items[i], horizontal: true),
-                      ),
-                    ),
+            child: QuizResultList(
+              value: list.whenData((page) => page.items),
+              empty: EmptyState(mood: MascotMood.thinking, title: l10n.noQuizzesHere),
             ),
           ),
         ],

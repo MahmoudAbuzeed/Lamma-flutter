@@ -49,7 +49,10 @@ class _SweepPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
         end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-        colors: [color, color.withValues(alpha: 0.7)],
+        colors: [
+          color,
+          color.withValues(alpha: color.a * 0.7),
+        ],
       ).createShader(rect);
     canvas.drawRect(rect, paint);
   }

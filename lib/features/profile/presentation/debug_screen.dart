@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/socket_state.dart';
 import '../../../core/theme/theme.dart';
@@ -29,7 +30,7 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
     final socket = ref.watch(socketStateProvider).value;
     final auth = ref.read(authControllerProvider.notifier);
     return LammaScaffold(
-      appBar: AppBar(title: const Text('Developer tools'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: context.l10n.debugMenu),
       body: ListView(
         padding: const EdgeInsets.all(LammaSpace.gutter),
         children: [

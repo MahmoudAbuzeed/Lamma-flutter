@@ -12,7 +12,10 @@ import '../../../shared/widgets/widgets.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/presentation/badge_tile.dart';
 import '../../progress/presentation/league_card.dart';
+import '../../social/data/social_repository.dart';
 
+/// Me: who I am, how I'm doing, my library and my people. Settings sit behind
+/// the gear.
 class MeTab extends ConsumerWidget {
   const MeTab({super.key});
 
@@ -21,10 +24,14 @@ class MeTab extends ConsumerWidget {
     final l10n = context.l10n;
     final c = context.colors;
     final user = ref.watch(authControllerProvider.select((s) => s.user));
+    final isGuest = user?.isGuest ?? true;
     final progress = ref.watch(progressProvider);
     final badgesOn = ref.watch(flagProvider(FlagKeys.badges));
     final leaguesOn = ref.watch(flagProvider(FlagKeys.leagues));
+    final playlistsOn = ref.watch(flagProvider(FlagKeys.playlists));
+    final incoming = isGuest ? 0 : (ref.watch(friendRequestsProvider).value?.incoming.length ?? 0);
     final p = progress.value;
+    final streak = p?.streak?.currentStreak ?? 0;
     return RefreshIndicator(
       color: c.saffron,
       backgroundColor: c.surface,
@@ -32,268 +39,201 @@ class MeTab extends ConsumerWidget {
         ref.read(progressVersionProvider.notifier).bump();
         await ref.read(progressProvider.future);
       },
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverPadding(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 24),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.tabMe,
-                          style: LammaType.displayLg.copyWith(color: c.textPrimary),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => context.push(Routes.settings),
-                        icon: Icon(Icons.settings_outlined, color: c.textSecondary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  StaggerIn(
-                    index: 0,
-                    child: GlowCard(
-                      glow: GlowLevel.card,
-                      child: Row(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
+        children: [
+          PageHeader(
+            title: l10n.tabMe,
+            actions: [
+              IconButton(
+                tooltip: l10n.settings,
+                onPressed: () => context.push(Routes.settings),
+                icon: Icon(Icons.settings_rounded, color: c.textSecondary),
+              ),
+            ],
+          ),
+          _Gutter(
+            child: StaggerIn(
+              index: 0,
+              child: GlowCard(
+                glow: GlowLevel.card,
+                onTap: isGuest ? null : () => context.push(Routes.editProfile),
+                child: Row(
+                  children: [
+                    UserAvatar(name: isGuest ? '' : user!.displayName, size: 60),
+                    const SizedBox(width: LammaSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor: c.surfaceRaised,
-                            child: Text(
-                              (user?.displayName.isNotEmpty ?? false)
-                                  ? user!.displayName.characters.first
-                                  : '🙂',
-                              style: LammaType.displayMd.copyWith(color: c.saffronText),
-                            ),
+                          Text(
+                            isGuest ? l10n.guest : user!.displayName,
+                            style: LammaType.displaySm.copyWith(color: c.textPrimary),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user?.isGuest ?? true ? l10n.guest : user!.displayName,
-                                  style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                                ),
-                                if (user?.username != null)
-                                  Text(
-                                    '@${user!.username}',
-                                    style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                                  ),
-                                if (user?.isGuest ?? false)
-                                  Text(
-                                    l10n.guestNudge,
-                                    style: LammaType.labelMd.copyWith(color: c.saffronText),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  StaggerIn(
-                    index: 1,
-                    child: Row(
-                      children: [
-                        _StatTile(
-                          emoji: '✨',
-                          label: l10n.xp,
-                          value: p?.xp ?? user?.xp ?? 0,
-                          color: c.xp,
-                        ),
-                        const SizedBox(width: 10),
-                        _StatTile(
-                          emoji: '🪙',
-                          label: l10n.coins,
-                          value: p?.coins ?? user?.coins ?? 0,
-                          color: c.coinText,
-                        ),
-                        const SizedBox(width: 10),
-                        _StatTile(
-                          emoji: (p?.streak?.currentStreak ?? 0) > 0 ? '🔥' : '🕯️',
-                          label: l10n.streak,
-                          value: p?.streak?.currentStreak ?? 0,
-                          color: c.flameText,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (p?.streak?.atRisk ?? false) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n.streakAtRisk,
-                      style: LammaType.labelLg.copyWith(color: c.saffronText),
-                    ),
-                  ],
-                  if (leaguesOn) ...[
-                    const SizedBox(height: 16),
-                    StaggerIn(
-                      index: 2,
-                      child: LeagueCard(
-                        status: p?.league,
-                        onTap: () => context.push(Routes.league),
-                      ),
-                    ),
-                  ],
-                  if (badgesOn) ...[
-                    const SizedBox(height: 20),
-                    StaggerIn(
-                      index: 3,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '🎖️ ${l10n.badges}',
-                              style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                            ),
-                          ),
-                          if (p != null)
+                          if (user?.username != null)
                             Text(
-                              l10n.badgesProgress(p.badgeCount, p.badgeTotal),
-                              style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                              '@${user!.username}',
+                              style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                              textDirection: TextDirection.ltr,
                             ),
-                          IconButton(
-                            onPressed: () => context.push(Routes.badges),
-                            icon: Icon(Icons.arrow_forward_rounded, color: c.textSecondary),
-                          ),
+                          if (!isGuest)
+                            Text(
+                              l10n.editProfile,
+                              style: LammaType.labelMd.copyWith(color: c.saffronText),
+                            ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    StaggerIn(
-                      index: 4,
-                      child: SizedBox(
-                        height: 110,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: (p?.badges.length ?? 0).clamp(0, 12),
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, i) =>
-                              SizedBox(width: 96, child: BadgeTile(badge: p!.badges[i])),
-                        ),
-                      ),
-                    ),
+                    if (!isGuest) Icon(Icons.chevron_right_rounded, color: c.textMuted),
                   ],
-                  const SizedBox(height: 20),
-                  StaggerIn(
-                    index: 5,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: LammaButton(
-                            label: '🕘',
-                            kind: LammaButtonKind.secondary,
-                            size: LammaButtonSize.md,
-                            onPressed: () => context.push(Routes.history),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: LammaButton(
-                            label: '🤝',
-                            kind: LammaButtonKind.secondary,
-                            size: LammaButtonSize.md,
-                            onPressed: () => context.push(Routes.friends),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: LammaButton(
-                            label: '📚',
-                            kind: LammaButtonKind.secondary,
-                            size: LammaButtonSize.md,
-                            onPressed: () => context.push(Routes.playlists),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: LammaButton(
-                            label: '✏️',
-                            kind: LammaButtonKind.secondary,
-                            size: LammaButtonSize.md,
-                            onPressed: () => context.push(Routes.editProfile),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  StaggerIn(
-                    index: 6,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: LammaButton(
-                            label: '❤️  ${l10n.favorites}',
-                            kind: LammaButtonKind.secondary,
-                            size: LammaButtonSize.md,
-                            onPressed: () => context.push(Routes.favorites),
-                          ),
-                        ),
-                        if (!(user?.isGuest ?? true)) ...[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: LammaButton(
-                              label: '🌱  ${l10n.curation}',
-                              kind: LammaButtonKind.secondary,
-                              size: LammaButtonSize.md,
-                              onPressed: () => context.push(Routes.curation),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ]),
+                ),
               ),
             ),
           ),
+          if (isGuest) ...[
+            const SizedBox(height: LammaSpace.md),
+            const _Gutter(child: SignInBanner()),
+          ],
+          const SizedBox(height: LammaSpace.md),
+          _Gutter(
+            child: StaggerIn(
+              index: 1,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: StatTile(
+                      emoji: '✨',
+                      label: l10n.xp,
+                      value: p?.xp ?? user?.xp ?? 0,
+                      color: c.xp,
+                      onTap: leaguesOn
+                          ? () => context.push(Routes.league)
+                          : badgesOn
+                          ? () => context.push(Routes.badges)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: LammaSpace.sm),
+                  Expanded(
+                    child: StatTile(
+                      emoji: streak > 0 ? '🔥' : '🕯️',
+                      label: l10n.streak,
+                      value: streak,
+                      color: c.flameText,
+                      onTap: () => context.push(Routes.history),
+                    ),
+                  ),
+                  const SizedBox(width: LammaSpace.sm),
+                  Expanded(
+                    child: StatTile(
+                      emoji: '🪙',
+                      label: l10n.coins,
+                      value: p?.coins ?? user?.coins ?? 0,
+                      color: c.coinText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (leaguesOn) ...[
+            const SizedBox(height: LammaSpace.md),
+            _Gutter(
+              child: StaggerIn(
+                index: 2,
+                child: LeagueCard(status: p?.league, onTap: () => context.push(Routes.league)),
+              ),
+            ),
+          ],
+          if (badgesOn) ...[
+            const SizedBox(height: LammaSpace.xl),
+            SectionHeader(
+              title: l10n.badges,
+              subtitle: p == null ? null : l10n.badgesProgress(p.badgeCount, p.badgeTotal),
+              onSeeAll: () => context.push(Routes.badges),
+            ),
+            SizedBox(
+              // 110 for the tiles plus room for their 12 pt glow, which the list would clip
+              // into a visible band.
+              height: 110 + 2 * LammaSpace.md,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LammaSpace.gutter,
+                  vertical: LammaSpace.md,
+                ),
+                itemCount: (p?.badges.length ?? 0).clamp(0, 12),
+                separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
+                itemBuilder: (context, i) => SizedBox(
+                  width: 96,
+                  child: BadgeTile(badge: p!.badges[i], onTap: () => context.push(Routes.badges)),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: LammaSpace.xl),
+          _Gutter(
+            child: RowGroup(
+              title: l10n.library,
+              children: [
+                LammaListRow(
+                  icon: Icons.history_rounded,
+                  title: l10n.history,
+                  onTap: () => context.push(Routes.history),
+                ),
+                LammaListRow(
+                  icon: Icons.favorite_rounded,
+                  accent: c.coral,
+                  title: l10n.favorites,
+                  onTap: () => context.push(Routes.favorites),
+                ),
+                if (playlistsOn)
+                  LammaListRow(
+                    icon: Icons.playlist_play_rounded,
+                    accent: c.lilac,
+                    title: l10n.playlists,
+                    onTap: () => context.push(Routes.playlists),
+                  ),
+              ],
+            ),
+          ),
+          if (!isGuest) ...[
+            const SizedBox(height: LammaSpace.lg),
+            _Gutter(
+              child: RowGroup(
+                title: l10n.community,
+                children: [
+                  LammaListRow(
+                    icon: Icons.group_rounded,
+                    accent: c.lagoon,
+                    title: l10n.friends,
+                    badge: incoming,
+                    onTap: () => context.push(Routes.friends),
+                  ),
+                  LammaListRow(
+                    icon: Icons.eco_rounded,
+                    accent: c.correct,
+                    title: l10n.curation,
+                    onTap: () => context.push(Routes.curation),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.emoji,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+class _Gutter extends StatelessWidget {
+  const _Gutter({required this.child});
 
-  final String emoji;
-  final String label;
-  final int value;
-  final Color color;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Expanded(
-      child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 18)),
-            const SizedBox(height: 4),
-            CountUp(
-              value: value,
-              style: LammaType.displaySm.copyWith(color: color),
-              duration: Motion.slow,
-            ),
-            Text(label, style: LammaType.labelSm.copyWith(color: c.textSecondary)),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+    child: child,
+  );
 }

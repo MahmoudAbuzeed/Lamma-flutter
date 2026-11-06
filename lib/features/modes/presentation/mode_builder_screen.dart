@@ -12,6 +12,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../../quiz/presentation/quiz_detail_screen.dart';
 
 /// My modes: list, create, edit, publish.
@@ -32,7 +33,7 @@ class _ModesScreenState extends ConsumerState<ModesScreen> {
     final c = context.colors;
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(title: Text('🎛️ ${context.l10n.modes}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: context.l10n.modes),
       body: FutureBuilder<List<Mode>>(
         future: _mine,
         builder: (context, snap) {
@@ -74,22 +75,24 @@ class _ModesScreenState extends ConsumerState<ModesScreen> {
                                   style: LammaType.titleMd.copyWith(color: c.textPrimary),
                                 ),
                                 Text(
-                                  m.ruleTags().join('  '),
+                                  m.ruleTagLine,
                                   style: LammaType.labelSm.copyWith(color: c.textSecondary),
                                 ),
                               ],
                             ),
                           ),
-                          Text(
-                            m.status?.toLowerCase() ?? '',
-                            style: LammaType.labelSm.copyWith(color: c.textMuted),
-                          ),
+                          Text(switch (m.status) {
+                            'DRAFT' => context.l10n.versionDraft,
+                            'PUBLISHED' => context.l10n.statusPublished,
+                            'REMOVED' => context.l10n.statusRemoved,
+                            _ => '',
+                          }, style: LammaType.labelSm.copyWith(color: c.textMuted)),
                         ],
                       ),
                     ),
                   ),
                 ),
-              if (list.isEmpty) const Center(child: Mascot(size: 100, mood: MascotMood.thinking)),
+              if (list.isEmpty) EmptyState(mood: MascotMood.thinking, title: context.l10n.noData),
             ],
           );
         },
@@ -196,9 +199,12 @@ class _ModeBuilderScreenState extends ConsumerState<ModeBuilderScreen> {
     final preview = Mode(id: 'preview', name: _name.text.isEmpty ? '…' : _name.text, rules: _rules);
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text(_status == null ? '🎛️' : '🎛️ ${_status!.toLowerCase()}'),
+      appBar: LammaAppBar(
+        title: switch (_status) {
+          null => l10n.modes,
+          'DRAFT' => '${l10n.modes} · ${l10n.versionDraft}',
+          _ => '${l10n.modes} · ${l10n.published}',
+        },
       ),
       body: ListView(
         padding: const EdgeInsets.all(LammaSpace.gutter),

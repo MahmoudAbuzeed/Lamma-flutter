@@ -13,8 +13,12 @@ import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../progress/data/progress_repository.dart';
+import '../../quiz/data/quiz_repository.dart';
+import '../../quiz/domain/quiz_card.dart';
 import 'widgets/home_widgets.dart';
 
+/// Home answers "what do I play now": today's dose, missions, what you were
+/// playing, and a short pick of quizzes. Browsing lives in Discover.
 class HomeTab extends ConsumerWidget {
   const HomeTab({super.key});
 
@@ -26,15 +30,34 @@ class HomeTab extends ConsumerWidget {
     final feed = ref.watch(discoverFeedProvider);
     final daily = ref.watch(dailyProvider);
     final progress = ref.watch(progressProvider);
-    final categories = ref.watch(categoriesProvider);
+    final history = ref.watch(playHistoryProvider);
     final dailyOn = ref.watch(flagProvider(FlagKeys.dailyDose));
     final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
+    final togetherOn =
+        ref.watch(flagProvider(FlagKeys.rooms)) || ref.watch(flagProvider(FlagKeys.showdown));
     final name = user == null
         ? ''
         : (user.isGuest ? l10n.guest : user.displayName.split(' ').first);
-    ref.listen(discoverFeedProvider, (_, next) {
-      if (next.hasError && !next.isLoading) showError(context, next.error!);
-    });
+    ref
+      ..listen(discoverFeedProvider, (_, next) {
+        if (next.hasError && !next.isLoading) showError(context, next.error!);
+      })
+      // A finished play bumps progress; the Continue rail should follow.
+      ..listen(progressVersionProvider, (_, _) => ref.invalidate(playHistoryProvider));
+
+    void playToday() {
+      final d = daily.value;
+      final quiz = d?.quiz;
+      if (dailyOn && quiz != null && !d!.isPlayed) {
+        context.push(Routes.quiz(quiz.id, context: 'DAILY', modeId: d.modeId));
+      } else {
+        context.go(Routes.discover);
+      }
+    }
+
+    final missions = daily.value?.missions ?? const [];
+    final forYou = feed.value?.forYou ?? const <QuizCard>[];
+    final recent = _recentQuizzes(history.value?.page.items.map((e) => e.quiz));
     return RefreshIndicator(
       color: c.saffron,
       backgroundColor: c.surface,
@@ -42,165 +65,153 @@ class HomeTab extends ConsumerWidget {
         ref
           ..invalidate(discoverFeedProvider)
           ..invalidate(dailyProvider)
-          ..invalidate(progressProvider);
+          ..invalidate(progressProvider)
+          ..invalidate(playHistoryProvider);
         await ref.read(discoverFeedProvider.future);
       },
       child: CustomScrollView(
         slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverPadding(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 0),
-              sliver: SliverToBoxAdapter(
+          SliverToBoxAdapter(
+            child: PageHeader(
+              large: false,
+              title: l10n.hello(name),
+              leading: UserAvatar(
+                name: user?.isGuest ?? true ? '' : user!.displayName,
+                semanticLabel: l10n.tabMe,
+                onTap: () => context.go(Routes.me),
+              ),
+              actions: [
+                StreakChip(streak: progress.value?.streak, onTap: () => context.go(Routes.me)),
+              ],
+            ),
+          ),
+          if (dailyOn)
+            _Padded(
+              top: 0,
+              child: StaggerIn(
+                index: 0,
+                child: DailyDoseHero(daily: daily.value, loading: daily.isLoading),
+              ),
+            ),
+          if (progress.value?.streak?.atRisk ?? false)
+            _Padded(
+              top: LammaSpace.md,
+              child: GlowCard(
+                glow: GlowLevel.soft,
+                accent: c.timerWarn,
+                onTap: playToday,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LammaSpace.md,
+                  vertical: LammaSpace.sm,
+                ),
                 child: Row(
                   children: [
+                    const Mascot(size: 40, mood: MascotMood.sleepy, animate: false),
+                    const SizedBox(width: LammaSpace.md),
                     Expanded(
                       child: Text(
-                        l10n.hello(name),
-                        style: LammaType.displayMd.copyWith(color: c.textPrimary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        l10n.streakAtRisk,
+                        style: LammaType.labelLg.copyWith(color: c.textPrimary),
                       ),
                     ),
-                    StreakChip(
-                      streak: progress.value?.streak,
-                      onTap: () => context.push(Routes.me),
+                    Text(
+                      l10n.streakAtRiskCta,
+                      style: LammaType.labelLg.copyWith(color: c.saffronText),
                     ),
-                    const SizedBox(width: 8),
-                    CoinWalletChip(coins: progress.value?.coins ?? user?.coins ?? 0),
-                    IconButton(
-                      onPressed: () => context.push(Routes.settings),
-                      icon: Icon(Icons.settings_outlined, color: c.textSecondary),
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: c.saffronText),
                   ],
                 ),
               ),
             ),
-          ),
-          if (dailyOn)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 12, LammaSpace.gutter, 0),
-              sliver: SliverToBoxAdapter(
-                child: StaggerIn(
-                  index: 0,
-                  child: DailyDoseHero(daily: daily.value, loading: daily.isLoading),
-                ),
+          if (user?.isGuest ?? false)
+            const _Padded(top: LammaSpace.md, child: SignInBanner(compact: true)),
+          if (dailyOn && missions.isNotEmpty)
+            _Section(
+              child: MissionsStrip(missions: missions, onPlay: playToday),
+            ),
+          if (recent.isNotEmpty)
+            _Section(
+              child: SectionRail(
+                title: l10n.continuePlaying,
+                cards: recent,
+                onSeeAll: () => context.push(Routes.history),
               ),
             ),
+          if (togetherOn)
+            _Padded(
+              child: FeatureCard(
+                icon: Icons.groups_rounded,
+                accent: c.coral,
+                title: l10n.playTogether,
+                subtitle: l10n.playTogetherBody,
+                onTap: () => context.go(Routes.live),
+              ),
+            ),
+          if (forYou.isNotEmpty)
+            _Section(
+              child: SectionRail(
+                title: l10n.forYou,
+                cards: forYou,
+                onSeeAll: () => context.push(Routes.discoverList('forYou')),
+              ),
+            ),
+          _Section(
+            child: SectionRail(
+              title: l10n.featured,
+              cards: feed.value?.featured,
+              onSeeAll: () => context.push(Routes.discoverList('featured')),
+            ),
+          ),
           if (packsOn)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 12, LammaSpace.gutter, 0),
-              sliver: SliverToBoxAdapter(
-                child: StaggerIn(
-                  index: 1,
-                  child: GlowCard(
-                    glow: GlowLevel.soft,
-                    accent: c.lilac,
-                    onTap: () => context.push(Routes.packs),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Row(
-                      children: [
-                        const Text('🎁', style: TextStyle(fontSize: 28)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.packs,
-                                style: LammaType.titleLg.copyWith(color: c.textPrimary),
-                              ),
-                              Text(
-                                l10n.packsSubtitle,
-                                style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: c.textMuted),
-                      ],
-                    ),
-                  ),
-                ),
+            _Padded(
+              child: FeatureCard(
+                emoji: '🎁',
+                accent: c.lilac,
+                title: l10n.packs,
+                subtitle: l10n.packsSubtitle,
+                onTap: () => context.push(Routes.packs),
               ),
             ),
-          if (dailyOn && (daily.value?.missions.isNotEmpty ?? false))
-            SliverPadding(
-              padding: const EdgeInsets.only(top: 20),
-              sliver: SliverToBoxAdapter(child: MissionsStrip(missions: daily.value!.missions)),
-            ),
-          if (progress.value?.streak?.atRisk ?? false)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 16, LammaSpace.gutter, 0),
-              sliver: SliverToBoxAdapter(
-                child: GlowCard(
-                  glow: GlowLevel.soft,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      const Mascot(size: 40, mood: MascotMood.sleepy, animate: false),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l10n.streakAtRisk,
-                          style: LammaType.labelLg.copyWith(color: c.saffronText),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          SliverToBoxAdapter(
-            child: SectionRail(title: l10n.featured, emoji: '⭐', cards: feed.value?.featured),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          SliverToBoxAdapter(
-            child: SectionRail(title: l10n.popular, emoji: '🔥', cards: feed.value?.popular),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          SliverToBoxAdapter(
-            child: SectionRail(title: l10n.newest, emoji: '✨', cards: feed.value?.newest),
-          ),
-          if (feed.value?.forYou.isNotEmpty ?? false) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            SliverToBoxAdapter(
-              child: SectionRail(title: l10n.forYou, emoji: '💜', cards: feed.value?.forYou),
-            ),
-          ],
-          if (feed.value?.nearYou.isNotEmpty ?? false) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            SliverToBoxAdapter(
-              child: SectionRail(title: l10n.nearYou, emoji: '📍', cards: feed.value?.nearYou),
-            ),
-          ],
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 24, LammaSpace.gutter, 8),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                '🗂️ ${l10n.categories}',
-                style: LammaType.displaySm.copyWith(color: c.textPrimary),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.95,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, i) => CategoryTile(category: categories.value![i], index: i),
-                childCount: categories.value?.length ?? 0,
-              ),
-            ),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: LammaSpace.xxl)),
         ],
       ),
     );
   }
+
+  /// Distinct quizzes from the newest plays; an empty list hides the rail.
+  static List<QuizCard> _recentQuizzes(Iterable<QuizCard?>? quizzes) {
+    if (quizzes == null) return const [];
+    final seen = <String>{};
+    return [
+      for (final q in quizzes)
+        if (q != null && seen.add(q.id)) q,
+    ].take(8).toList();
+  }
+}
+
+/// A gutter-padded box section.
+class _Padded extends StatelessWidget {
+  const _Padded({required this.child, this.top = LammaSpace.xl});
+
+  final Widget child;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: EdgeInsets.fromLTRB(LammaSpace.gutter, top, LammaSpace.gutter, 0),
+    sliver: SliverToBoxAdapter(child: child),
+  );
+}
+
+/// A full-bleed section (rails pad themselves).
+class _Section extends StatelessWidget {
+  const _Section({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.only(top: LammaSpace.xl),
+    sliver: SliverToBoxAdapter(child: child),
+  );
 }

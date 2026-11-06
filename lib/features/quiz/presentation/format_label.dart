@@ -1,0 +1,39 @@
+import 'package:lamma_contracts/lamma_contracts.dart';
+
+import '../../../core/l10n/l10n.dart';
+import '../domain/mode.dart';
+import '../domain/quiz_enums.dart';
+
+extension QuizFormatLabel on QuizFormat {
+  String label(L10n l10n) => switch (this) {
+    QuizFormat.classic => l10n.formatClassic,
+    QuizFormat.multipleChoice => l10n.formatMultipleChoice,
+    QuizFormat.clickable => l10n.formatClickable,
+    QuizFormat.pictureClick => l10n.formatPictureClick,
+    QuizFormat.map => l10n.formatMap,
+    QuizFormat.grid => l10n.formatGrid,
+    QuizFormat.orderUp => l10n.formatOrderUp,
+    QuizFormat.sortable => l10n.formatSortable,
+    QuizFormat.slideshow => l10n.formatSlideshow,
+    QuizFormat.pictureBox => l10n.formatPictureBox,
+    QuizFormat.unknown => '',
+  };
+
+  /// Emoji plus name, for chips and pickers.
+  String chip(L10n l10n) => '$emoji ${label(l10n)}';
+}
+
+extension DifficultyName on Difficulty {
+  String label(L10n l10n) => switch (this) {
+    Difficulty.easy => l10n.difficultyEasy,
+    Difficulty.medium => l10n.difficultyMedium,
+    Difficulty.hard => l10n.difficultyHard,
+    Difficulty.expert => l10n.difficultyExpert,
+  };
+}
+
+extension ModeRuleTagLine on Mode {
+  /// [ruleTags] on one line. Each tag is isolated left-to-right (LRI … PDI) so "10s/❓" keeps
+  /// its order inside Arabic text, while the tags themselves still flow with the locale.
+  String get ruleTagLine => ruleTags().map((t) => '\u2066$t\u2069').join('  ');
+}

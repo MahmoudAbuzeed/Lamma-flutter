@@ -32,9 +32,16 @@ class LammaButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final enabled = onPressed != null && !loading;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final (face, lip, fg, border) = switch (kind) {
       LammaButtonKind.primary => (c.saffron, c.saffronDeep, c.onSaffron, null),
-      LammaButtonKind.secondary => (c.surfaceRaised, c.surface, c.textPrimary, c.outlineStrong),
+      LammaButtonKind.secondary => (
+        c.surfaceRaised,
+        // The lip must read darker than the face: surface does in dark but is white in light.
+        dark ? c.surface : Color.alphaBlend(c.outlineStrong, c.surfaceRaised),
+        c.textPrimary,
+        c.outlineStrong,
+      ),
       LammaButtonKind.ghost => (Colors.transparent, Colors.transparent, c.saffronText, c.outline),
       LammaButtonKind.danger => (
         c.wrongSoft,
@@ -89,23 +96,23 @@ class LammaButton extends StatelessWidget {
         pressedScale: 0.98,
         pressedBuilder: (context, pressed, child) {
           final drop = lipHeight * pressed;
-          return SizedBox(
-            height: height + lipHeight,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: lipHeight,
-                  height: height,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(color: lip, shape: LammaShape.button()),
-                  ),
+          // The face is the Stack's only unpositioned child, so it decides the
+          // width: the parent's in a stretched slot, the label's in a Row.
+          return Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: lipHeight,
+                height: height,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(color: lip, shape: LammaShape.button()),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: drop,
+              ),
+              Padding(
+                padding: EdgeInsets.only(top: drop, bottom: lipHeight - drop),
+                child: SizedBox(
                   height: height,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
@@ -124,11 +131,11 @@ class LammaButton extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
-        child: Center(child: content),
+        child: Center(widthFactor: expand ? null : 1, child: content),
       ),
     );
   }

@@ -73,7 +73,7 @@ class BadgeTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              badge.name,
+              badge.nameFor(arabic: Localizations.localeOf(context).languageCode == 'ar'),
               style: LammaType.labelSm.copyWith(color: unlocked ? c.textPrimary : c.textMuted),
               textAlign: TextAlign.center,
               maxLines: 1,

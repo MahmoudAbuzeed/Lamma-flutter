@@ -62,7 +62,7 @@ class _RoomJoinScreenState extends ConsumerState<RoomJoinScreen> {
   @override
   Widget build(BuildContext context) {
     return LammaScaffold(
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      appBar: const LammaAppBar(),
       body: Center(
         child: _error == null
             ? const Mascot(size: 120, mood: MascotMood.thinking)
@@ -135,9 +135,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       },
       child: LammaScaffold(
         accent: c.coral,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: Text(room?.title ?? l10n.tabLive),
+        appBar: LammaAppBar(
+          title: room?.title ?? l10n.tabLive,
           actions: [
             if (session.iAmHost)
               IconButton(

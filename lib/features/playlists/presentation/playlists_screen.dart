@@ -20,7 +20,7 @@ class PlaylistsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final lists = ref.watch(myPlaylistsProvider);
     return LammaScaffold(
-      appBar: AppBar(title: const Text('📚'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: context.l10n.playlists),
       body: lists.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),
@@ -98,7 +98,7 @@ class PlaylistsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            if (items.isEmpty) const Center(child: Mascot(size: 100, mood: MascotMood.idle)),
+            if (items.isEmpty) EmptyState(title: context.l10n.noData),
           ],
         ),
       ),

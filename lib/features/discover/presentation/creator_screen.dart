@@ -24,8 +24,7 @@ class CreatorScreen extends ConsumerWidget {
     final page = ref.watch(creatorPageProvider(username));
     return LammaScaffold(
       accent: context.colors.lilac,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
+      appBar: LammaAppBar(
         actions: [
           if (page.value != null)
             IconButton(
@@ -112,10 +111,7 @@ class _Body extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (page.quizzes.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(child: Mascot(size: 90, mood: MascotMood.sleepy)),
-          ),
+          EmptyState(mood: MascotMood.sleepy, mascotSize: 90, title: context.l10n.noQuizzesHere),
         for (final (i, q) in page.quizzes.indexed)
           StaggerIn(
             index: i,

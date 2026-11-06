@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/network/paged.dart';
+import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/features/discover/data/discover_repository.dart';
+import 'package:lamma/features/discover/presentation/discover_screens.dart';
+import 'package:lamma/features/home/presentation/home_tab.dart';
+import 'package:lamma/features/profile/presentation/me_tab.dart';
+import 'package:lamma/features/profile/presentation/settings_screen.dart';
+import 'package:lamma/features/progress/data/progress_repository.dart';
+import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/rooms/data/rooms_repository.dart';
+import 'package:lamma/features/rooms/presentation/live_tab.dart';
+import 'package:lamma/features/social/data/social_repository.dart';
+import 'package:lamma/features/studio/data/studio_repository.dart';
+import 'package:lamma/features/studio/presentation/studio_tab.dart';
+import 'package:lamma/shared/widgets/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../helpers/pump_screen.dart';
+import '../helpers/ui_fixtures.dart';
+
+final _homeData = [
+  discoverFeedProvider.overrideWith((ref) async => feedFixture),
+  dailyProvider.overrideWith((ref) async => dailyFixture),
+  progressProvider.overrideWith((ref) async => progressFixture),
+  playHistoryProvider.overrideWith((ref) async => historyFixture()),
+];
+
+final _discoverData = [
+  discoverFeedProvider.overrideWith((ref) async => feedFixture),
+  categoriesProvider.overrideWith((ref) async => categoriesFixture),
+];
+
+final _togetherData = [
+  myRoomsProvider.overrideWith((ref) async => roomsFixture),
+  publicRoomsProvider.overrideWith((ref) async => const Paged(items: [])),
+  friendsProvider.overrideWith((ref) async => friendsFixture),
+  friendRequestsProvider.overrideWith((ref) async => requestsFixture),
+];
+
+final _studioData = [
+  myDraftsProvider.overrideWith(
+    (ref) async => [
+      quiz('s1', title: 'My draft', status: 'DRAFT'),
+      quiz('s2', title: 'My hit', status: 'FEATURED'),
+    ],
+  ),
+];
+
+final _meData = [
+  progressProvider.overrideWith((ref) async => progressFixture),
+  friendRequestsProvider.overrideWith((ref) async => requestsFixture),
+];
+
+final _settingsData = [
+  packageInfoProvider.overrideWith(
+    (ref) async =>
+        PackageInfo(appName: 'Lamma', packageName: 'app.lamma', version: '1.2.3', buildNumber: '7'),
+  ),
+];
+
+Finder _seeAllIn(String section) => find.descendant(
+  of: find.widgetWithText(SectionHeader, section),
+  matching: find.text('See all'),
+);
+
+void main() {
+  group('Home', () {
+    testWidgets('shows today, what you were playing and a short pick', (tester) async {
+      final nav = await pumpScreen(tester, const HomeTab(), overrides: _homeData);
+      expect(find.text('Hi Mona'), findsOneWidget);
+      expect(find.text('Today in history'), findsOneWidget);
+      expect(find.text('Play 3 quizzes'), findsOneWidget);
+      // Two plays of one quiz show once.
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Recently played'), findsOneWidget);
+      expect(find.text('Play together'), findsOneWidget);
+      // Browsing lives in Discover.
+      expect(find.text('Categories'), findsNothing);
+      expect(find.text('Most played'), findsNothing);
+      expect(find.byType(SignInBanner), findsNothing);
+      expect(find.text('Save your progress'), findsNothing);
+
+      await scrollTo(tester, _seeAllIn('Featured'));
+      await tester.tap(_seeAllIn('Featured'));
+      await settle(tester);
+      expect(nav, contains('/discover/list?feed=featured'));
+    });
+
+    testWidgets('a guest gets a real sign-in button', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const HomeTab(),
+        auth: guestAuth(),
+        overrides: _homeData,
+      );
+      expect(find.text('Hi Guest'), findsOneWidget);
+      expect(find.text('Save your progress'), findsOneWidget);
+      await tester.tap(find.text('Sign in'));
+      await settle(tester);
+      expect(nav, contains('/auth?upgrade=1'));
+    });
+
+    testWidgets('a mission explains itself', (tester) async {
+      await pumpScreen(tester, const HomeTab(), overrides: _homeData);
+      await tester.tap(find.text('Play 3 quizzes'));
+      await settle(tester);
+      expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text("Let's play!"), findsOneWidget);
+    });
+
+    testWidgets('renders in Egyptian Arabic', (tester) async {
+      await pumpScreen(tester, const HomeTab(), locale: arEG, overrides: _homeData);
+      expect(tester.takeException(), isNull);
+      expect(find.text('كمّل'), findsOneWidget);
+      expect(Directionality.of(tester.element(find.byType(HomeTab))), TextDirection.rtl);
+    });
+  });
+
+  group('Discover', () {
+    testWidgets('search, categories and the full feeds', (tester) async {
+      final nav = await pumpScreen(tester, const DiscoverTab(), overrides: _discoverData);
+      expect(find.text('Search for a quiz…'), findsOneWidget);
+      expect(find.text('Categories'), findsOneWidget);
+      expect(find.text('Geography'), findsOneWidget);
+
+      await tester.tap(find.text('Search for a quiz…'));
+      await settle(tester);
+      expect(nav, contains('/discover/search'));
+    });
+
+    testWidgets('each feed rail opens its full list', (tester) async {
+      final nav = await pumpScreen(tester, const DiscoverTab(), overrides: _discoverData);
+      await scrollTo(tester, _seeAllIn('Most played'));
+      await tester.tap(_seeAllIn('Most played'));
+      await settle(tester);
+      expect(nav, contains('/discover/list?feed=popular'));
+    });
+  });
+
+  group('Together', () {
+    testWidgets('Showdown, rooms and friends in one place', (tester) async {
+      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
+      expect(find.text('Together'), findsOneWidget);
+      expect(find.text('Showdown'), findsOneWidget);
+      expect(find.text('Create a room'), findsOneWidget);
+      expect(find.text('Join'), findsOneWidget);
+      expect(find.text('Friends'), findsOneWidget);
+      expect(find.text('Omar'), findsOneWidget);
+      // One pending request on the Friends header.
+      expect(
+        find.descendant(
+          of: find.widgetWithText(SectionHeader, 'Friends'),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      await scrollTo(tester, find.text('Friday night'));
+      expect(find.text('My rooms'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'abcd');
+      await tester.tap(find.text('Join'));
+      await settle(tester);
+      expect(nav, contains('/r/ABCD'));
+    });
+
+    testWidgets('a guest is asked to sign in instead of seeing friends', (tester) async {
+      await pumpScreen(tester, const LiveTab(), auth: guestAuth(), overrides: _togetherData);
+      expect(find.text('Omar'), findsNothing);
+      expect(find.text('Save your progress'), findsOneWidget);
+    });
+
+    testWidgets('renders in Egyptian Arabic', (tester) async {
+      await pumpScreen(tester, const LiveTab(), locale: arEG, overrides: _togetherData);
+      expect(tester.takeException(), isNull);
+      expect(find.text('لمّة'), findsOneWidget);
+    });
+  });
+
+  group('Studio', () {
+    testWidgets('new quiz, modes and a status filter', (tester) async {
+      await pumpScreen(tester, const StudioTab(), overrides: _studioData);
+      expect(find.text('New quiz'), findsOneWidget);
+      expect(find.text('Modes'), findsOneWidget);
+      expect(find.text('My draft'), findsOneWidget);
+      expect(find.text('My hit'), findsOneWidget);
+      // Status chips are words, not wire values.
+      expect(find.text('Draft'), findsOneWidget);
+      expect(find.text('featured'), findsNothing);
+
+      await tester.tap(find.text('Published'));
+      await settle(tester);
+      expect(find.text('My draft'), findsNothing);
+      expect(find.text('My hit'), findsOneWidget);
+    });
+
+    testWidgets('the new-quiz button enables as soon as there is a title', (tester) async {
+      await pumpScreen(tester, const StudioTab(), overrides: _studioData);
+      await tester.tap(find.text('New quiz'));
+      await settle(tester);
+      LammaButton go() => tester.widget(find.widgetWithText(LammaButton, "Let's go"));
+      expect(go().onPressed, isNull);
+      await tester.enterText(find.byType(TextFormField), 'Nile cities');
+      await tester.pump();
+      expect(go().onPressed, isNotNull);
+      // Formats are named, not shown as wire values.
+      expect(find.text('🔘 Multiple choice'), findsOneWidget);
+    });
+  });
+
+  group('Me', () {
+    testWidgets('progress, library and community as labelled rows', (tester) async {
+      final nav = await pumpScreen(tester, const MeTab(), overrides: _meData);
+      expect(find.text('Mona Adel'), findsOneWidget);
+      expect(find.text('@mona'), findsOneWidget);
+      await scrollTo(tester, find.text('Curation'));
+      for (final label in ['Library', 'History', 'Favorites', 'Playlists', 'Community']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await tester.tap(find.text('History'));
+      await settle(tester);
+      expect(nav, contains('/me/history'));
+    });
+
+    testWidgets('a guest sees the sign-in pitch and no community rows', (tester) async {
+      await pumpScreen(tester, const MeTab(), auth: guestAuth(), overrides: _meData);
+      expect(find.text('Guest'), findsOneWidget);
+      expect(find.text('Save your progress'), findsOneWidget);
+      await scrollTo(tester, find.text('Playlists'));
+      expect(find.text('Community'), findsNothing);
+      expect(find.text('Curation'), findsNothing);
+    });
+  });
+
+  group('Settings', () {
+    testWidgets('grouped, with the version', (tester) async {
+      await pumpScreen(tester, const SettingsScreen(), overrides: _settingsData);
+      for (final label in ['Account', 'Preferences', 'Edit profile', 'Language']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await scrollTo(tester, find.text('Delete account'));
+      expect(find.text('Version 1.2.3 (7)'), findsOneWidget);
+    });
+
+    testWidgets('a guest can sign in and cannot delete an account', (tester) async {
+      await pumpScreen(tester, const SettingsScreen(), auth: guestAuth(), overrides: _settingsData);
+      expect(find.text('Save your progress'), findsOneWidget);
+      expect(find.text('Account'), findsNothing);
+      await scrollTo(tester, find.text('Log out'));
+      expect(find.text('Delete account'), findsNothing);
+    });
+  });
+}

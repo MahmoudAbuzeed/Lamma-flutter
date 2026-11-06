@@ -88,7 +88,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     );
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(title: Text('💎 ${l10n.plans}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.plans),
       body: plans.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),

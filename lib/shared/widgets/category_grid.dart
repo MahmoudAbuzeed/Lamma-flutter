@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skeletonizer/skeletonizer.dart';
+
+import '../../core/router/routes.dart';
+import '../../core/theme/theme.dart';
+import '../../features/discover/domain/discover.dart';
+import '../motion/motion.dart';
+import 'glow_card.dart';
+
+/// The category grid, as a sliver. Shows a skeleton while [categories] is null.
+class CategoryGrid extends StatelessWidget {
+  const CategoryGrid({required this.categories, super.key, this.crossAxisCount = 3});
+
+  final List<Category>? categories;
+  final int crossAxisCount;
+
+  static final _placeholder = List.generate(
+    6,
+    (i) => Category(id: 'skeleton-$i', slug: 'skeleton', name: 'Category', icon: '🎲'),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final loading = categories == null;
+    final list = categories ?? _placeholder;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+      sliver: Skeletonizer.sliver(
+        enabled: loading,
+        effect: ShimmerEffect(baseColor: c.surface, highlightColor: c.surfaceRaised),
+        child: SliverGrid(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            mainAxisSpacing: LammaSpace.sm,
+            crossAxisSpacing: LammaSpace.sm,
+            mainAxisExtent: CategoryTile.extent(MediaQuery.textScalerOf(context)),
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, i) => CategoryTile(category: list[i], index: i),
+            childCount: list.length,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CategoryTile extends StatelessWidget {
+  const CategoryTile({required this.category, super.key, this.index = 0});
+
+  static const double emojiSize = 28;
+
+  // Fixed row heights: the emoji font's line box is taller than its size and Arabic labels
+  // carry tall marks, so the tile's height is set from these rows rather than an aspect
+  // ratio, which overflowed by a few pixels.
+  static double _emojiRow(TextScaler s) => s.scale(emojiSize) * 1.3;
+  static double _labelRow(TextScaler s) => s.scale(LammaType.labelMd.fontSize!) * 1.7;
+
+  /// Tile height at the given text scale (padding, border, emoji row, gap, label row).
+  static double extent(TextScaler s) =>
+      2 * LammaSpace.md + 2 + _emojiRow(s) + LammaSpace.sm + _labelRow(s);
+
+  final Category category;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final scaler = MediaQuery.textScalerOf(context);
+    return StaggerIn(
+      index: index,
+      child: GlowCard(
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.md),
+        onTap: () => context.push(Routes.category(category.id)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              height: _emojiRow(scaler),
+              child: Center(
+                child: Text(category.icon ?? '🎲', style: const TextStyle(fontSize: emojiSize)),
+              ),
+            ),
+            const SizedBox(height: LammaSpace.sm),
+            SizedBox(
+              height: _labelRow(scaler),
+              child: Center(
+                child: Text(
+                  category.localized(arabic),
+                  style: LammaType.labelMd.copyWith(color: c.textPrimary),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -3,7 +3,7 @@
   "appName": "لمّة",
   "tabHome": "الرئيسية",
   "tabDiscover": "اكتشف",
-  "tabLive": "لايف",
+  "tabLive": "لمّة",
   "tabStudio": "استوديو",
   "tabMe": "أنا",
   "onboardTitle1": "العب في ١٠ أشكال",
@@ -112,7 +112,7 @@
   "xp": "خبرة",
   "coins": "كوينز",
   "streak": "السلسلة",
-  "streakDays": "{n} يوم",
+  "streakDays": "{n, plural, =1{يوم} =2{يومين} few{{n} أيام} other{{n} يوم}}",
   "@streakDays": {
     "placeholders": {
       "n": {
@@ -121,6 +121,34 @@
     }
   },
   "league": "الدوري",
+  "tierBronze": "برونزي",
+  "tierSilver": "فضي",
+  "tierGold": "ذهبي",
+  "tierPlatinum": "بلاتيني",
+  "tierDiamond": "ماسي",
+  "difficultyEasy": "سهل",
+  "difficultyMedium": "متوسط",
+  "difficultyHard": "صعب",
+  "difficultyExpert": "خبير",
+  "badgeCatPlay": "لعب",
+  "badgeCatStreak": "سلسلة",
+  "badgeCatLive": "لايف",
+  "badgeCatShowdown": "تحدّي",
+  "badgeCatSocial": "اجتماعي",
+  "badgeCatCreate": "صناعة",
+  "badgeCatDate": "مناسبات",
+  "badgeCatSpecial": "مميّزة",
+  "statusPublished": "منشور",
+  "disputeAnswer": "إجابتي كانت صح",
+  "scopeWorld": "العالم",
+  "aboutApp": "عن التطبيق",
+  "countdownDays": "{days}ي {hours}س",
+  "@countdownDays": {
+    "placeholders": {
+      "days": {"type": "int"},
+      "hours": {"type": "int"}
+    }
+  },
   "badges": "الأوسمة",
   "badgesProgress": "{unlocked} من {total}",
   "@badgesProgress": {
@@ -144,7 +172,7 @@
   "searchHint": "دوّر على كويز…",
   "random": "كويز على البركة",
   "play": "العب",
-  "plays": "{n} لعبة",
+  "plays": "{n, plural, =1{لعبة واحدة} =2{لعبتين} few{{n} لعبات} other{{n} لعبة}}",
   "@plays": {
     "placeholders": {
       "n": {
@@ -152,7 +180,7 @@
       }
     }
   },
-  "items": "{n} سؤال",
+  "items": "{n, plural, =1{سؤال واحد} =2{سؤالين} few{{n} أسئلة} other{{n} سؤال}}",
   "@items": {
     "placeholders": {
       "n": {
@@ -246,7 +274,7 @@
   "roleCoAuthor": "شريك في الكتابة",
   "roleEditor": "محرّر",
   "analytics": "إحصائيات",
-  "analyticsDays": "آخر {n} يوم",
+  "analyticsDays": "{n, plural, =1{آخر يوم} =2{آخر يومين} few{آخر {n} أيام} other{آخر {n} يوم}}",
   "@analyticsDays": {
     "placeholders": {
       "n": {
@@ -373,5 +401,96 @@
       }
     }
   },
-  "invitedSomeone": "واحد صاحبك"
+  "invitedSomeone": "واحد صاحبك",
+  "seeAll": "شوف الكل",
+  "signIn": "سجّل دخول",
+  "signInTitle": "احفظ تقدّمك",
+  "signInBody": "خلّي نقاطك وستريكك وصحابك معاك على أي جهاز",
+  "signInEmailNote": "الدخول بالإيميل بيبدأ حساب جديد؛ جوجل وأبل بيحتفظوا بتقدّمك كضيف.",
+  "done": "تمام",
+  "continuePlaying": "كمّل",
+  "playTogether": "العب مع صحابك",
+  "playTogetherBody": "أوض وصوت وتحدّي واحد ضد واحد",
+  "missionsHint": "خلّص المهام وخد XP وعملات",
+  "streakAtRiskCta": "العب دلوقتي",
+  "noResults": "ملقيناش حاجة",
+  "searchEmptyHint": "اكتب حرفين على الأقل",
+  "noQuizzesHere": "مفيش كويزات هنا لسه",
+  "showdownTitle": "تحدّي",
+  "showdownSubtitle": "واحد ضد واحد لايف",
+  "createRoom": "اعمل أوضة",
+  "roomCode": "كود الأوضة",
+  "join": "ادخل",
+  "myRooms": "أوضي",
+  "publicRooms": "أوض عامة",
+  "friends": "الأصحاب",
+  "inviteFriends": "اعزم صحابك",
+  "requests": "الطلبات",
+  "noFriendsYet": "مفيش أصحاب لسه، اعزم حد",
+  "inviteAccepted": "بقيتوا أصحاب إنت و{name}",
+  "@inviteAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newQuiz": "كويز جديد",
+  "modesSubtitle": "اعمل طريقة لعب بتاعتك",
+  "drafts": "المسودات",
+  "published": "المنشور",
+  "all": "الكل",
+  "noQuizzesYet": "أول كويز ليك يبدأ من هنا",
+  "progress": "تقدّمك",
+  "library": "مكتبتك",
+  "community": "الناس",
+  "contribute": "شارك",
+  "history": "لعبك السابق",
+  "playlists": "القوائم",
+  "noHistory": "لعبك هيظهر هنا",
+  "playAgain": "العب تاني",
+  "account": "الحساب",
+  "preferences": "التفضيلات",
+  "playSettings": "اللعب",
+  "version": "الإصدار {v}",
+  "@version": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "developer": "المطوّر",
+  "formatClassic": "اكتب الإجابات",
+  "formatMultipleChoice": "اختيارات",
+  "formatClickable": "دوس على الإجابات",
+  "formatPictureClick": "حدّد في الصورة",
+  "formatMap": "خريطة",
+  "formatGrid": "كلمات متقاطعة",
+  "formatOrderUp": "رتّبها",
+  "formatSortable": "قسّمها",
+  "formatSlideshow": "عرض صور",
+  "formatPictureBox": "سمّي الصورة",
+  "unfriend": "شيله من أصحابك",
+  "block": "بلوك",
+  "pending": "مستني الرد",
+  "accept": "اقبل",
+  "decline": "ارفض",
+  "addFriend": "ضيفه",
+  "presenceOnline": "أونلاين",
+  "presenceInRoom": "في أوضة",
+  "presenceInMatch": "بيلعب دلوقتي",
+  "presenceOffline": "مش موجود",
+  "noRequests": "مفيش طلبات دلوقتي",
+  "inviteAcceptedNoName": "بقيتوا أصحاب",
+  "findByUsername": "دوّر بالـ @يوزرنيم",
+  "statusReview": "بيتراجع",
+  "statusLab": "في المعمل",
+  "statusUnlisted": "مخفي",
+  "statusRemoved": "اتشال",
+  "quizTitleHint": "سمّيه",
+  "chooseFormat": "اختار الشكل",
+  "rename": "غيّر الاسم",
+  "aiDraft": "اكتبه بالذكاء الاصطناعي",
+  "deleteQuiz": "امسح الكويز"
 }

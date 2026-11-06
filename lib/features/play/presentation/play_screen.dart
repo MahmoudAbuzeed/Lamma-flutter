@@ -228,7 +228,8 @@ class _Hud extends ConsumerWidget {
     );
     final (done, total, streak, lives, maxLives, deadline, score, totalMs, wager, pending) = s;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+      // The close button carries its own 8 pt of padding; the score side gets the full gutter.
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, LammaSpace.gutter, 4),
       child: Row(
         children: [
           IconButton(

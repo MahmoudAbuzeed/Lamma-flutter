@@ -64,7 +64,7 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
       onPopInvokedWithResult: (_, _) => ref.read(showdownControllerProvider.notifier).cancel(),
       child: LammaScaffold(
         accent: c.coral,
-        appBar: AppBar(backgroundColor: Colors.transparent, title: const Text('⚔️')),
+        appBar: LammaAppBar(title: context.l10n.showdownTitle),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

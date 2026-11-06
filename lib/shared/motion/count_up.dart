@@ -51,8 +51,11 @@ class FixedDigits extends StatelessWidget {
     final painter = TextPainter(
       text: TextSpan(text: '8', style: style),
       textDirection: dir,
+      // Same scale the digits render at, or each slot is narrower than its digit.
+      textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     final slot = painter.width;
+    painter.dispose();
     return Row(
       mainAxisSize: MainAxisSize.min,
       textDirection: TextDirection.ltr,

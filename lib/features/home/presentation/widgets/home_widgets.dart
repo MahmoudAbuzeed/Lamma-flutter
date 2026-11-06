@@ -9,7 +9,6 @@ import '../../../../core/router/routes.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
-import '../../../discover/domain/discover.dart';
 import '../../../progress/domain/progress.dart';
 import '../../../quiz/domain/quiz_card.dart';
 
@@ -52,38 +51,6 @@ class StreakChip extends StatelessWidget {
   }
 }
 
-class CoinWalletChip extends StatelessWidget {
-  const CoinWalletChip({required this.coins, super.key, this.chipKey});
-
-  final int coins;
-  final GlobalKey? chipKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      key: chipKey,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: ShapeDecoration(
-        color: c.surface,
-        shape: StadiumBorder(side: BorderSide(color: c.outline)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('🪙', style: TextStyle(fontSize: 15)),
-          const SizedBox(width: 4),
-          CountUp(
-            value: coins,
-            style: LammaType.titleMd.copyWith(color: c.coinText),
-            duration: Motion.slow,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Countdown text to a UTC instant, rebuilding only itself once a second.
 class Countdown extends StatefulWidget {
   const Countdown({required this.until, super.key, this.style});
@@ -115,6 +82,12 @@ class _CountdownState extends State<Countdown> {
     final d = widget.until.difference(DateTime.now().toUtc());
     final total = d.isNegative ? Duration.zero : d;
     String two(int n) => n.toString().padLeft(2, '0');
+    if (total.inDays >= 1) {
+      return Text(
+        context.l10n.countdownDays(total.inDays, total.inHours % 24),
+        style: widget.style,
+      );
+    }
     return Text(
       '${two(total.inHours)}:${two(total.inMinutes % 60)}:${two(total.inSeconds % 60)}',
       style: widget.style,
@@ -157,11 +130,15 @@ class DailyDoseHero extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      '🏮 ${l10n.dailyTitle}',
-                      style: LammaType.labelLg.copyWith(color: c.saffronText),
+                    Expanded(
+                      child: Text(
+                        '🏮 ${l10n.dailyTitle}',
+                        style: LammaType.labelLg.copyWith(color: c.saffronText),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: LammaSpace.sm),
                     if (daily != null)
                       Countdown(
                         until: daily!.resetsAt,
@@ -170,11 +147,15 @@ class DailyDoseHero extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  quiz?.title ?? (loading ? '…' : l10n.comingSoon),
-                  style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    quiz?.title ?? (loading ? '…' : l10n.comingSoon),
+                    textDirection: quiz == null ? null : AppLocale.directionFor(quiz.lang),
+                    style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 if (quiz != null)
@@ -205,38 +186,36 @@ class DailyDoseHero extends StatelessWidget {
   }
 }
 
+/// Today's missions; tapping one explains it and offers a way to play.
 class MissionsStrip extends StatelessWidget {
-  const MissionsStrip({required this.missions, super.key});
+  const MissionsStrip({required this.missions, required this.onPlay, super.key});
 
   final List<Mission> missions;
+  final VoidCallback onPlay;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l10n = context.l10n;
     if (missions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-          child: Text(
-            '🎯 ${l10n.missions}',
-            style: LammaType.displaySm.copyWith(color: c.textPrimary),
-          ),
-        ),
-        const SizedBox(height: 8),
+        SectionHeader(title: l10n.missions, subtitle: l10n.missionsHint),
+        const SizedBox(height: LammaSpace.sm),
         SizedBox(
           height: 118,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
             itemCount: missions.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.md),
             itemBuilder: (context, i) => StaggerIn(
               index: i,
               horizontal: true,
-              child: MissionCard(mission: missions[i]),
+              child: MissionCard(
+                mission: missions[i],
+                onTap: () => showMissionSheet(context, missions[i], onPlay: onPlay),
+              ),
             ),
           ),
         ),
@@ -245,10 +224,90 @@ class MissionsStrip extends StatelessWidget {
   }
 }
 
+Future<void> showMissionSheet(
+  BuildContext context,
+  Mission mission, {
+  required VoidCallback onPlay,
+}) {
+  final c = context.colors;
+  final l10n = context.l10n;
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          LammaSpace.xl,
+          LammaSpace.sm,
+          LammaSpace.xl,
+          LammaSpace.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(mission.emoji, style: const TextStyle(fontSize: 32)),
+                const SizedBox(width: LammaSpace.md),
+                Expanded(
+                  child: Text(
+                    mission.title,
+                    style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                  ),
+                ),
+                if (mission.done) Icon(Icons.check_circle_rounded, color: c.correct),
+              ],
+            ),
+            const SizedBox(height: LammaSpace.lg),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(LammaRadius.xs),
+              child: LinearProgressIndicator(
+                value: mission.fraction,
+                minHeight: 8,
+                color: mission.done ? c.correct : c.saffron,
+                backgroundColor: c.outline,
+              ),
+            ),
+            const SizedBox(height: LammaSpace.sm),
+            Row(
+              children: [
+                Text(
+                  '${mission.done ? mission.target : mission.progress.toInt()} / ${mission.target}',
+                  style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                  textDirection: TextDirection.ltr,
+                ),
+                const Spacer(),
+                Text('✨ ${mission.rewardXp}', style: LammaType.labelLg.copyWith(color: c.xp)),
+                const SizedBox(width: LammaSpace.md),
+                Text(
+                  '🪙 ${mission.rewardCoins}',
+                  style: LammaType.labelLg.copyWith(color: c.coinText),
+                ),
+              ],
+            ),
+            if (!mission.done) ...[
+              const SizedBox(height: LammaSpace.xl),
+              LammaButton(
+                label: l10n.playCta,
+                icon: const Icon(Icons.play_arrow_rounded),
+                onPressed: () {
+                  Navigator.of(sheet).pop();
+                  onPlay();
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class MissionCard extends StatelessWidget {
-  const MissionCard({required this.mission, super.key});
+  const MissionCard({required this.mission, super.key, this.onTap});
 
   final Mission mission;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +318,8 @@ class MissionCard extends StatelessWidget {
       child: GlowCard(
         glow: done ? GlowLevel.soft : GlowLevel.none,
         accent: c.correct,
-        padding: const EdgeInsets.all(12),
+        onTap: onTap,
+        padding: const EdgeInsets.all(LammaSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -299,40 +359,6 @@ class MissionCard extends StatelessWidget {
                 const Spacer(),
                 if (done) Icon(Icons.check_circle_rounded, size: 16, color: c.correct),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class CategoryTile extends StatelessWidget {
-  const CategoryTile({required this.category, super.key, this.index = 0});
-
-  final Category category;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    return StaggerIn(
-      index: index,
-      child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        onTap: () => context.push(Routes.category(category.id)),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(category.icon ?? '🎲', style: const TextStyle(fontSize: 28)),
-            const SizedBox(height: 6),
-            Text(
-              category.localized(arabic),
-              style: LammaType.labelMd.copyWith(color: c.textPrimary),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

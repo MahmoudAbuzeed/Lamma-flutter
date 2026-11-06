@@ -24,7 +24,7 @@ class CurationScreen extends ConsumerWidget {
     final roles = ref.watch(curationRolesProvider);
     return LammaScaffold(
       accent: c.correct,
-      appBar: AppBar(title: Text('🌱 ${l10n.curation}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.curation),
       body: roles.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),

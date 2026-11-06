@@ -14,18 +14,27 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../data/studio_repository.dart';
 
-/// Studio: my drafts and published quizzes, new quiz, mode builder entry.
-class StudioTab extends ConsumerWidget {
+enum _Filter { drafts, published }
+
+/// Studio: make quizzes and modes; my drafts and published quizzes.
+class StudioTab extends ConsumerStatefulWidget {
   const StudioTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudioTab> createState() => _StudioTabState();
+}
+
+class _StudioTabState extends ConsumerState<StudioTab> {
+  _Filter? _filter;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
     final drafts = ref.watch(myDraftsProvider);
-    final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
     final modeBuilderOn = ref.watch(flagProvider(FlagKeys.modeBuilder));
     return RefreshIndicator(
       color: c.saffron,
@@ -35,73 +44,121 @@ class StudioTab extends ConsumerWidget {
         await ref.read(myDraftsProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 32),
+        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
         children: [
-          SafeArea(
-            bottom: false,
-            child: Text(l10n.tabStudio, style: LammaType.displayLg.copyWith(color: c.textPrimary)),
-          ),
-          const SizedBox(height: 12),
-          StaggerIn(
-            index: 0,
-            child: LammaButton(
-              label: '✨  +',
-              icon: const Icon(Icons.add_rounded),
-              onPressed: () => _newQuiz(context, ref),
+          PageHeader(title: l10n.tabStudio),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SignInBanner(),
+                if (ref.watch(authControllerProvider.select((s) => s.isGuest)))
+                  const SizedBox(height: LammaSpace.md),
+                StaggerIn(
+                  index: 0,
+                  child: LammaButton(
+                    label: l10n.newQuiz,
+                    icon: const Icon(Icons.add_rounded),
+                    onPressed: () => _newQuiz(context),
+                  ),
+                ),
+                if (modeBuilderOn) ...[
+                  const SizedBox(height: LammaSpace.md),
+                  StaggerIn(
+                    index: 1,
+                    child: RowGroup(
+                      children: [
+                        LammaListRow(
+                          icon: Icons.tune_rounded,
+                          title: l10n.modes,
+                          subtitle: l10n.modesSubtitle,
+                          onTap: () => context.push(Routes.modes),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (modeBuilderOn) ...[
-            const SizedBox(height: 10),
-            StaggerIn(
-              index: 1,
-              child: LammaButton(
-                label: '🎛️  ${l10n.modes}',
-                kind: LammaButtonKind.secondary,
-                onPressed: () => context.push(Routes.modes),
-              ),
-            ),
-          ],
-          if (isGuest)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(l10n.guestNudge, style: LammaType.labelLg.copyWith(color: c.textMuted)),
-            ),
-          const SizedBox(height: 20),
+          const SizedBox(height: LammaSpace.lg),
+          FilterChipRail<_Filter>(
+            items: _Filter.values,
+            selected: _filter,
+            allLabel: l10n.all,
+            label: (f) => switch (f) {
+              _Filter.drafts => l10n.drafts,
+              _Filter.published => l10n.published,
+            },
+            onSelected: (f) => setState(() => _filter = f),
+          ),
+          const SizedBox(height: LammaSpace.sm),
           ...drafts.when(
             loading: () => [const Center(child: CircularProgressIndicator())],
-            error: (e, _) => [Text(describeError(context, e))],
-            data: (list) => list.isEmpty
-                ? [const Center(child: Mascot(size: 110, mood: MascotMood.thinking))]
-                : [
-                    for (final (i, q) in list.indexed)
-                      StaggerIn(
-                        index: i + 2,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Stack(
-                            children: [
-                              QuizCardTile(
-                                card: q,
-                                horizontal: true,
-                                onTap: () => context.push(Routes.studioQuiz(q.id)),
-                              ),
-                              PositionedDirectional(
-                                top: 6,
-                                end: 10,
-                                child: _StatusChip(status: q.status ?? 'DRAFT'),
-                              ),
-                            ],
-                          ),
-                        ),
+            error: (e, _) => [
+              Padding(
+                padding: const EdgeInsets.all(LammaSpace.gutter),
+                child: Text(describeError(context, e)),
+              ),
+            ],
+            data: (all) {
+              final list = [
+                for (final q in all)
+                  if (switch (_filter) {
+                    null => true,
+                    _Filter.drafts => (q.status ?? 'DRAFT') == 'DRAFT',
+                    _Filter.published => (q.status ?? 'DRAFT') != 'DRAFT',
+                  })
+                    q,
+              ];
+              if (list.isEmpty) {
+                return [
+                  EmptyState(
+                    mood: MascotMood.thinking,
+                    title: all.isEmpty ? l10n.noQuizzesYet : l10n.noQuizzesHere,
+                    actionLabel: all.isEmpty ? l10n.newQuiz : null,
+                    actionIcon: Icons.add_rounded,
+                    onAction: () => _newQuiz(context),
+                  ),
+                ];
+              }
+              return [
+                for (final (i, q) in list.indexed)
+                  StaggerIn(
+                    index: i + 2,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        LammaSpace.gutter,
+                        0,
+                        LammaSpace.gutter,
+                        LammaSpace.sm,
                       ),
-                  ],
+                      child: Stack(
+                        children: [
+                          QuizCardTile(
+                            card: q,
+                            horizontal: true,
+                            onTap: () => context.push(Routes.studioQuiz(q.id)),
+                          ),
+                          PositionedDirectional(
+                            top: LammaSpace.sm,
+                            end: LammaSpace.sm,
+                            child: _StatusChip(status: q.status ?? 'DRAFT'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ];
+            },
           ),
         ],
       ),
     );
   }
 
-  Future<void> _newQuiz(BuildContext context, WidgetRef ref) async {
+  Future<void> _newQuiz(BuildContext context) async {
     final result = await showModalBottomSheet<(String, QuizFormat)>(
       context: context,
       isScrollControlled: true,
@@ -132,24 +189,25 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = switch (status) {
-      'DRAFT' => c.textMuted,
-      'REVIEW' => c.coinText,
-      'LAB' => c.lagoon,
-      'CURATOR_PICK' || 'EDITOR_PICK' || 'FEATURED' => c.correct,
-      'REMOVED' => c.wrong,
-      _ => c.lilac,
+    final l10n = context.l10n;
+    final (color, label) = switch (status) {
+      'DRAFT' => (c.textMuted, l10n.versionDraft),
+      'REVIEW' => (c.coinText, l10n.statusReview),
+      'LAB' => (c.lagoon, l10n.statusLab),
+      'CURATOR_PICK' => (c.correct, l10n.pickCurator),
+      'EDITOR_PICK' => (c.correct, l10n.pickEditor),
+      'FEATURED' => (c.correct, l10n.pickFeatured),
+      'UNLISTED' => (c.lilac, l10n.statusUnlisted),
+      'REMOVED' => (c.wrong, l10n.statusRemoved),
+      _ => (c.lilac, status),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
       decoration: ShapeDecoration(
         color: color.withValues(alpha: 0.18),
         shape: StadiumBorder(side: BorderSide(color: color)),
       ),
-      child: Text(
-        status.toLowerCase().replaceAll('_', ' '),
-        style: LammaType.labelSm.copyWith(color: color),
-      ),
+      child: Text(label, style: LammaType.labelSm.copyWith(color: color)),
     );
   }
 }
@@ -176,34 +234,50 @@ class _NewQuizSheetState extends State<_NewQuizSheet> {
     final c = context.colors;
     final l10n = context.l10n;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        LammaSpace.gutter,
+        LammaSpace.sm,
+        LammaSpace.gutter,
+        LammaSpace.gutter + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LammaTextField(label: l10n.name, controller: _title, autofocus: true),
-          const SizedBox(height: 12),
+          Text(l10n.newQuiz, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
+          const SizedBox(height: LammaSpace.lg),
+          LammaTextField(
+            label: l10n.name,
+            hint: l10n.quizTitleHint,
+            controller: _title,
+            autofocus: true,
+          ),
+          const SizedBox(height: LammaSpace.lg),
+          Text(l10n.chooseFormat, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+          const SizedBox(height: LammaSpace.sm),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
             children: [
               for (final f in QuizFormat.values.where((f) => f != QuizFormat.unknown))
                 ChoiceChip(
-                  label: Text('${f.emoji} ${f.wire.toLowerCase().replaceAll('_', ' ')}'),
+                  label: Text(f.chip(l10n)),
                   selected: _format == f,
+                  showCheckmark: false,
                   onSelected: (_) => setState(() => _format = f),
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          LammaButton(
-            label: l10n.ok,
-            onPressed: _title.text.trim().isEmpty
-                ? null
-                : () => Navigator.pop(context, (_title.text.trim(), _format)),
+          const SizedBox(height: LammaSpace.xl),
+          ListenableBuilder(
+            listenable: _title,
+            builder: (context, _) => LammaButton(
+              label: l10n.getStarted,
+              onPressed: _title.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, (_title.text.trim(), _format)),
+            ),
           ),
-          if (_title.text.trim().isEmpty) const SizedBox(height: 4),
-          ListenableBuilder(listenable: _title, builder: (_, _) => const SizedBox.shrink()),
-          Text(_format.wire, style: LammaType.labelSm.copyWith(color: c.textMuted)),
         ],
       ),
     );

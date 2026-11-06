@@ -25,7 +25,6 @@ class _LeaderboardViewState extends ConsumerState<LeaderboardView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final board = ref.watch(
       leaderboardProvider(quizId: widget.quizId, modeId: widget.modeId, scope: _scope),
     );
@@ -34,9 +33,9 @@ class _LeaderboardViewState extends ConsumerState<LeaderboardView> {
         Padding(
           padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 10, LammaSpace.gutter, 4),
           child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'global', label: Text('🌍')),
-              ButtonSegment(value: 'country', label: Text('🏳️')),
+            segments: [
+              ButtonSegment(value: 'global', label: Text('🌍 ${context.l10n.scopeWorld}')),
+              ButtonSegment(value: 'country', label: Text('📍 ${context.l10n.country}')),
             ],
             selected: {_scope},
             onSelectionChanged: (s) => setState(() => _scope = s.first),
@@ -47,15 +46,16 @@ class _LeaderboardViewState extends ConsumerState<LeaderboardView> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text(describeError(context, e))),
             data: (b) => b.entries.isEmpty
-                ? Center(
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(LammaSpace.gutter),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Mascot(size: 90, mood: MascotMood.thinking),
-                        Text(
-                          context.l10n.guestNudge,
-                          style: LammaType.bodyMd.copyWith(color: c.textMuted),
+                        EmptyState(
+                          mood: MascotMood.thinking,
+                          mascotSize: 90,
+                          title: context.l10n.noData,
                         ),
+                        SignInBanner(body: context.l10n.guestNudge),
                       ],
                     ),
                   )

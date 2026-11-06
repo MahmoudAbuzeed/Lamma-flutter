@@ -66,7 +66,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return LammaScaffold(
-      appBar: AppBar(title: Text(l10n.editProfile), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.editProfile),
       body: ListView(
         padding: const EdgeInsets.all(LammaSpace.gutter),
         children: [

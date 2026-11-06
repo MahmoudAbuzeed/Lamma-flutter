@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../analytics/analytics_service.dart';
@@ -387,3 +388,7 @@ Stream<SocketState> socketState(Ref ref) {
   });
   return controller.stream;
 }
+
+/// App name and version for Settings › About.
+@Riverpod(keepAlive: true)
+Future<PackageInfo> packageInfo(Ref ref) => PackageInfo.fromPlatform();

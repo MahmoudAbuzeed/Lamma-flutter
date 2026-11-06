@@ -94,6 +94,13 @@ abstract class Badge with _$Badge {
 
   bool get unlocked => level > 0;
 
+  /// The server localizes [name] by request locale, so data cached before a language switch
+  /// would stay in the old language; the per-language fields don't.
+  String nameFor({required bool arabic}) => (arabic ? nameAr : nameEn)?.nullIfEmpty ?? name;
+
+  String descriptionFor({required bool arabic}) =>
+      (arabic ? descriptionAr : descriptionEn)?.nullIfEmpty ?? description;
+
   /// Progress toward the next level, 0..1.
   double get progress {
     final next = nextThreshold;
@@ -177,4 +184,8 @@ abstract class Daily with _$Daily {
     final now = DateTime.now().toUtc();
     return DateTime.utc(now.year, now.month, now.day + 1);
   }
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }

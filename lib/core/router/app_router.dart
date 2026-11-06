@@ -11,6 +11,7 @@ import '../../features/community/presentation/favorites_screen.dart';
 import '../../features/curation/presentation/curation_screen.dart';
 import '../../features/discover/presentation/creator_screen.dart';
 import '../../features/discover/presentation/discover_screens.dart';
+import '../../features/discover/presentation/feed_list_screen.dart';
 import '../../features/home/presentation/home_tab.dart';
 import '../../features/home/presentation/main_shell.dart';
 import '../../features/match/presentation/live_match_screen.dart';
@@ -35,8 +36,10 @@ import '../../features/social/presentation/friends_screen.dart';
 import '../../features/studio/presentation/quiz_analytics_screen.dart';
 import '../../features/studio/presentation/quiz_editor_screen.dart';
 import '../../features/studio/presentation/studio_tab.dart';
+import '../analytics/screen_view_observer.dart';
 import '../auth/auth_state.dart';
 import '../providers/core_providers.dart';
+import 'auth_redirect.dart';
 import 'deep_links.dart';
 import 'routes.dart';
 import 'splash_gate.dart';
@@ -54,28 +57,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: Routes.splash,
     debugLogDiagnostics: false,
     refreshListenable: refresh,
+    observers: [ScreenViewObserver((screen) => ref.read(analyticsProvider).screenView(screen))],
     redirect: (context, state) {
-      final auth = ref.read(authControllerProvider);
-      final loc = state.matchedLocation;
-      final isAuthArea = loc.startsWith(Routes.auth) || loc == Routes.onboarding;
-      if (auth is AuthUnknown) return loc == Routes.splash ? null : Routes.splash;
-      if (loc == Routes.splash && !ref.read(splashGateProvider)) return null;
-      if (auth is SignedOut) {
-        if (isAuthArea) return null;
-        if (loc != Routes.splash) ref.read(pendingDeepLinkProvider.notifier).set(loc);
-        final onboarded = ref.read(prefsProvider).onboardingDone;
-        return onboarded ? Routes.auth : Routes.onboarding;
-      }
-      // Signed in (guests included).
-      if (loc == Routes.splash || isAuthArea) {
-        final pending = ref.read(pendingDeepLinkProvider);
-        if (pending != null) {
-          ref.read(pendingDeepLinkProvider.notifier).set(null);
-          return pending;
-        }
-        return Routes.home;
-      }
-      return null;
+      final decision = authRedirect(
+        auth: ref.read(authControllerProvider),
+        uri: state.uri,
+        matchedLocation: state.matchedLocation,
+        splashOpen: ref.read(splashGateProvider),
+        onboarded: ref.read(prefsProvider).onboardingDone,
+        pending: ref.read(pendingDeepLinkProvider),
+      );
+      final pending = ref.read(pendingDeepLinkProvider.notifier);
+      if (decision.rememberPending != null) pending.set(decision.rememberPending);
+      if (decision.consumePending) pending.set(null);
+      return decision.location;
     },
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
@@ -154,11 +149,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
+        path: '/discover/list',
+        builder: (_, s) => FeedListScreen(feed: s.uri.queryParameters['feed'] ?? 'popular'),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
         path: '/r/:code',
         builder: (_, s) =>
             RoomJoinScreen(code: s.pathParameters['code']!, inviteCode: s.uri.queryParameters['i']),
       ),
-      GoRoute(path: '/f/:code', redirect: (_, s) => Routes.home),
+      GoRoute(
+        path: '/f/:code',
+        redirect: (_, s) => Uri(
+          path: Routes.friends,
+          queryParameters: {'invite': s.pathParameters['code']},
+        ).toString(),
+      ),
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: '/room/:id',
@@ -205,7 +211,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: Routes.friends,
-        builder: (_, _) => const FriendsScreen(),
+        builder: (_, s) => FriendsScreen(inviteCode: s.uri.queryParameters['invite']),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

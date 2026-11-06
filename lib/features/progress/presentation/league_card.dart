@@ -14,6 +14,14 @@ String tierEmoji(String tier) => switch (tier) {
   _ => '🥉',
 };
 
+String tierName(L10n l10n, String tier) => switch (tier) {
+  'SILVER' => l10n.tierSilver,
+  'GOLD' => l10n.tierGold,
+  'PLATINUM' => l10n.tierPlatinum,
+  'DIAMOND' => l10n.tierDiamond,
+  _ => l10n.tierBronze,
+};
+
 /// Tier emblem on a gradient.
 class TierEmblem extends StatelessWidget {
   const TierEmblem({required this.tier, super.key, this.size = 56});
@@ -78,7 +86,7 @@ class LeagueCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '🏆 ${l10n.league} · ${tier.toLowerCase()}',
+                  '🏆 ${l10n.league} · ${tierName(l10n, tier)}',
                   style: LammaType.labelLg.copyWith(color: c.textSecondary),
                 ),
                 const SizedBox(height: 4),

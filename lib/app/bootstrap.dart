@@ -16,7 +16,7 @@ Future<void> bootstrap() async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-      SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+      SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
       final prefs = await Prefs.load();
       final tokens = TokenStore();
       await tokens.load();

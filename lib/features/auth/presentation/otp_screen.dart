@@ -70,7 +70,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final l10n = context.l10n;
     final c = context.colors;
     return LammaScaffold(
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      appBar: const LammaAppBar(),
       body: SafeArea(
         top: false,
         child: Padding(

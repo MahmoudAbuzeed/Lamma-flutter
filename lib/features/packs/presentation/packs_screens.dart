@@ -52,7 +52,7 @@ class _PacksScreenState extends ConsumerState<PacksScreen> {
     final packs = ref.watch(myPacksProvider);
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(title: Text('🎁 ${l10n.packs}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.packs),
       body: RefreshIndicator(
         color: c.saffron,
         backgroundColor: c.surface,
@@ -190,7 +190,7 @@ class PackScreen extends ConsumerWidget {
     final pack = ref.watch(packProvider(packId));
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      appBar: const LammaAppBar(),
       body: switch (pack) {
         AsyncData(:final value) => _PackBody(pack: value),
         AsyncError(:final error) when !pack.isLoading => Center(

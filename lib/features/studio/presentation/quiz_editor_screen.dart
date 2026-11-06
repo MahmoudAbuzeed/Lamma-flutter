@@ -384,7 +384,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
     final l10n = context.l10n;
     if (_error != null) {
       return LammaScaffold(
-        appBar: AppBar(backgroundColor: Colors.transparent),
+        appBar: const LammaAppBar(),
         body: Center(child: Text(describeError(context, _error!))),
       );
     }
@@ -433,18 +433,18 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                 _ => null,
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'title', child: Text('✏️')),
-                const PopupMenuItem(value: 'ai', child: Text('🤖 AI')),
-                PopupMenuItem(value: 'import', child: Text('📋  ${l10n.importText}')),
-                PopupMenuItem(value: 'photo', child: Text('📷  ${l10n.importPhoto}')),
-                PopupMenuItem(value: 'voice', child: Text('🎙️  ${l10n.importVoice}')),
+                _menuItem('title', Icons.edit_rounded, l10n.rename),
+                _menuItem('ai', Icons.auto_awesome_rounded, l10n.aiDraft),
+                _menuItem('import', Icons.content_paste_rounded, l10n.importText),
+                _menuItem('photo', Icons.photo_camera_rounded, l10n.importPhoto),
+                _menuItem('voice', Icons.mic_rounded, l10n.importVoice),
                 const PopupMenuDivider(),
-                PopupMenuItem(value: 'versions', child: Text('🕰️  ${l10n.versions}')),
-                PopupMenuItem(value: 'collaborators', child: Text('🤝  ${l10n.collaborators}')),
+                _menuItem('versions', Icons.history_rounded, l10n.versions),
+                _menuItem('collaborators', Icons.group_add_rounded, l10n.collaborators),
                 if (draft.card.publishedVersion != null)
-                  PopupMenuItem(value: 'analytics', child: Text('📊  ${l10n.analytics}')),
+                  _menuItem('analytics', Icons.insights_rounded, l10n.analytics),
                 const PopupMenuDivider(),
-                const PopupMenuItem(value: 'delete', child: Text('🗑️')),
+                _menuItem('delete', Icons.delete_outline_rounded, l10n.deleteQuiz, color: c.wrong),
               ],
             ),
           ],
@@ -1096,3 +1096,14 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     );
   }
 }
+
+PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {Color? color}) =>
+    PopupMenuItem(
+      value: value,
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: color),
+        title: Text(label, style: color == null ? null : TextStyle(color: color)),
+      ),
+    );

@@ -123,8 +123,8 @@ class LammaColors extends ThemeExtension<LammaColors> {
     surface: Color(0xFF142120),
     surfaceRaised: Color(0xFF1C2E2C),
     surfaceGlass: Color(0x0FFFFFFF),
-    outline: Color(0x1AFFFFFF),
-    outlineStrong: Color(0x33FFFFFF),
+    outline: Color(0x29FFFFFF),
+    outlineStrong: Color(0x66FFFFFF),
     textPrimary: Color(0xFFE6EFED),
     textSecondary: Color(0xFF9DB0AC),
     textMuted: Color(0xFF839A96),
@@ -160,12 +160,12 @@ class LammaColors extends ThemeExtension<LammaColors> {
   );
 
   static const LammaColors light = LammaColors(
-    canvas: Color(0xFFF5F9F8),
+    canvas: Color(0xFFEFF4F3),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFE5F3EF),
+    surfaceRaised: Color(0xFFDDEFEA),
     surfaceGlass: Color(0x0A13201E),
-    outline: Color(0x1A13201E),
-    outlineStrong: Color(0x3313201E),
+    outline: Color(0x2913201E),
+    outlineStrong: Color(0x8013201E),
     textPrimary: Color(0xFF13201E),
     textSecondary: Color(0xFF4E5E5B),
     textMuted: Color(0xFF5C6D69),

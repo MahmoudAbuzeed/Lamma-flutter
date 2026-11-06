@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   );
   late final AnimationController _mood = AnimationController(vsync: this, duration: Motion.bouncy);
   final _rnd = math.Random();
+  Timer? _blinkTimer;
 
   @override
   void initState() {
@@ -59,7 +61,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   }
 
   void _scheduleBlink() {
-    Future<void>.delayed(Duration(milliseconds: 2500 + _rnd.nextInt(3000)), () {
+    _blinkTimer = Timer(Duration(milliseconds: 2500 + _rnd.nextInt(3000)), () {
       if (!mounted) return;
       if (context.motion.decor) _blink.forward().then((_) => _blink.reverse());
       _scheduleBlink();
@@ -68,6 +70,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _blinkTimer?.cancel();
     _bob.dispose();
     _blink.dispose();
     _mood.dispose();
@@ -77,26 +80,32 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return RepaintBoundary(
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size * 1.25,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_bob, _blink, _mood]),
-          builder: (context, _) => CustomPaint(
-            painter: _MascotPainter(
-              mood: widget.mood,
-              bob: _bob.value,
-              blink: _blink.value,
-              moodT: Curves.easeOutBack.transform(_mood.value),
-              brass: c.coin,
-              brassDark: c.coinShade,
-              glass: c.surfaceRaised,
-              flame: c.flameStart,
-              flameHot: c.flameMid,
-              ember: c.lilac,
-              face: c.textPrimary,
-              glow: c.coin,
+    // Centered so a stretching parent (dialog content, a stretched Column) can't distort the
+    // drawing; with loose constraints this sizes to the mascot itself.
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size * 1.25,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_bob, _blink, _mood]),
+            builder: (context, _) => CustomPaint(
+              painter: _MascotPainter(
+                mood: widget.mood,
+                bob: _bob.value,
+                blink: _blink.value,
+                moodT: Curves.easeOutBack.transform(_mood.value),
+                brass: c.coin,
+                brassDark: c.coinShade,
+                glass: c.surfaceRaised,
+                flame: c.flameStart,
+                flameHot: c.flameMid,
+                ember: c.lilac,
+                face: c.textPrimary,
+                glow: c.coin,
+              ),
             ),
           ),
         ),

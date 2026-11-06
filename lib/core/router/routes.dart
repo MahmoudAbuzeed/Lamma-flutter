@@ -3,6 +3,10 @@ abstract final class Routes {
   static const splash = '/splash';
   static const onboarding = '/onboarding';
   static const auth = '/auth';
+
+  /// Sign-in for a signed-in guest; the redirect lets this one through and the
+  /// auth screens pop back to wherever the guest came from.
+  static const authUpgrade = '/auth?upgrade=1';
   static const login = '/auth/login';
   static const register = '/auth/register';
   static const otp = '/auth/otp';
@@ -21,8 +25,11 @@ abstract final class Routes {
   static const badges = '/me/badges';
   static const league = '/me/league';
   static const history = '/me/history';
-  static const daily = '/daily';
   static const search = '/discover/search';
+
+  /// Full list behind a Discover feed rail ([feed] is a `DiscoverFeed` slice name).
+  static String discoverList(String feed) =>
+      Uri(path: '/discover/list', queryParameters: {'feed': feed}).toString();
 
   static const favorites = '/me/favorites';
   static const curation = '/curation';
@@ -46,8 +53,6 @@ abstract final class Routes {
   ).toString();
 
   static String pack(String id) => '/packs/$id';
-  static String leaderboard(String id, {String? modeId}) =>
-      '/quiz/$id/leaderboard${modeId == null ? '' : '?mode=${Uri.encodeComponent(modeId)}'}';
   static String category(String id) => '/discover/category/$id';
   static String creator(String username) => '/creator/$username';
   static String room(String id) => '/room/$id';

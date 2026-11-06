@@ -9,23 +9,66 @@ class LammaBackground extends StatelessWidget {
   final Widget child;
   final Color? accent;
 
+  /// The opaque colour at the top of the page. A gradient replaces BoxDecoration.color, so the
+  /// glow is pre-blended onto the canvas: a translucent stop would sit on the black window.
+  static Color topColor(BuildContext context, {Color? accent}) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Color.alphaBlend(
+      (accent ?? c.saffron).withValues(alpha: isDark ? 0.16 : 0.10),
+      c.canvas,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glow = topColor(context, accent: accent);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.canvas,
         gradient: RadialGradient(
           center: const Alignment(0, -1.1),
           radius: 1.2,
-          colors: [
-            (accent ?? c.saffron).withValues(alpha: isDark ? 0.16 : 0.22),
-            c.canvas,
-          ],
+          colors: [glow, c.canvas],
         ),
       ),
       child: child,
+    );
+  }
+}
+
+/// Keeps scrolled content from showing through the status bar on screens without an app bar.
+class StatusBarScrim extends StatelessWidget {
+  const StatusBarScrim({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final color = LammaBackground.topColor(context);
+    return Stack(
+      children: [
+        child,
+        PositionedDirectional(
+          top: 0,
+          start: 0,
+          end: 0,
+          height: top + LammaSpace.sm,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, top / (top + LammaSpace.sm), 1],
+                  colors: [color, color, color.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

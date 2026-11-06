@@ -5,6 +5,7 @@ import '../../core/theme/theme.dart';
 import '../../features/quiz/domain/quiz_card.dart';
 import '../motion/motion.dart';
 import 'quiz_card_tile.dart';
+import 'section_header.dart';
 
 /// Title + horizontal rail of quiz cards. Shows a skeleton while [cards] is
 /// null and nothing when it is empty.
@@ -13,14 +14,14 @@ class SectionRail extends StatelessWidget {
     required this.title,
     required this.cards,
     super.key,
+    this.subtitle,
     this.onSeeAll,
-    this.emoji,
   });
 
   final String title;
+  final String? subtitle;
   final List<QuizCard>? cards;
   final VoidCallback? onSeeAll;
-  final String? emoji;
 
   static final _placeholder = List.generate(
     3,
@@ -44,33 +45,15 @@ class SectionRail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-            child: Row(
-              children: [
-                if (emoji != null) ...[
-                  Text(emoji!, style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(title, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-                ),
-                if (onSeeAll != null)
-                  IconButton(
-                    onPressed: onSeeAll,
-                    icon: Icon(Icons.arrow_forward_rounded, color: c.textSecondary),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
+          SectionHeader(title: title, subtitle: subtitle, onSeeAll: loading ? null : onSeeAll),
+          const SizedBox(height: LammaSpace.sm),
           SizedBox(
-            height: 232,
+            height: QuizCardTile.railHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
               itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.md),
               itemBuilder: (context, i) => StaggerIn(
                 index: i,
                 horizontal: true,

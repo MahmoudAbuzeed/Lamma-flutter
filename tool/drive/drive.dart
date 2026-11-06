@@ -2,6 +2,7 @@
 // through the Dart VM service. Usage:
 //   dart run tool/drive/drive.dart <vm-service-url> <command> [args]
 // Commands: tap <text|key:k|tooltip:t> · type <text> · screenshot <file> · wait <text> · scroll <key> <dy>
+// · swipe <WidgetType> <dy> (first scrollable of that type)
 // Several commands can be chained with `--`.
 import 'dart:io';
 
@@ -74,6 +75,18 @@ Future<void> main(List<String> argv) async {
               timeout: const Duration(seconds: 10),
             );
             stdout.writeln('tapped first ${cmd[2]} in $arg');
+          case 'swipe':
+            await driver.scroll(
+              find.descendant(
+                of: find.byType('MaterialApp'),
+                matching: find.byType(arg),
+                firstMatchOnly: true,
+              ),
+              0,
+              double.parse(cmd[2]),
+              const Duration(milliseconds: 400),
+            );
+            stdout.writeln('swiped $arg ${cmd[2]}');
           case 'into':
             await driver.scrollIntoView(finder(), timeout: const Duration(seconds: 10));
             stdout.writeln('scrolled into view $arg');

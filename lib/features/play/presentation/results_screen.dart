@@ -167,12 +167,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       ),
                   ],
                   if (isGuest) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.guestNudge,
-                      style: LammaType.labelLg.copyWith(color: c.textMuted),
-                      textAlign: TextAlign.center,
-                    ),
+                    const SizedBox(height: LammaSpace.md),
+                    SignInBanner(body: l10n.guestNudge),
                   ],
                   if (s.queued) ...[
                     const SizedBox(height: 12),
@@ -246,8 +242,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                 children: [
                   Expanded(
                     child: LammaButton(
-                      label: '🔁',
+                      label: l10n.playAgain,
+                      icon: const Icon(Icons.replay_rounded),
                       kind: LammaButtonKind.secondary,
+                      size: LammaButtonSize.md,
                       onPressed: () {
                         ref.invalidate(playSessionProvider(args));
                         context.pushReplacement(
@@ -261,10 +259,15 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: LammaSpace.sm),
                   Expanded(
-                    flex: 2,
-                    child: LammaButton(label: l10n.ok, onPressed: () => context.go(Routes.home)),
+                    // Back to the quiz the play started from (pack, playlist,
+                    // Daily…); Home only when the results were opened cold.
+                    child: LammaButton(
+                      label: l10n.done,
+                      size: LammaButtonSize.md,
+                      onPressed: () => LammaAppBar.back(context),
+                    ),
                   ),
                 ],
               ),
@@ -360,47 +363,54 @@ class _ReviewRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: GlowCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Text(
-              correct == true ? '✅' : (correct == false ? '❌' : '⏭️'),
-              style: const TextStyle(fontSize: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    prompt,
-                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (correct != true && revealText.isNotEmpty)
-                    Text('🎯 $revealText', style: LammaType.labelLg.copyWith(color: c.correct)),
-                  if (correct == false && yours != null && yours.isNotEmpty)
-                    Text('✍️ $yours', style: LammaType.labelMd.copyWith(color: c.wrong)),
-                  if (server?.explanation != null && server!.explanation!.isNotEmpty)
-                    Text(
-                      server!.explanation!,
-                      style: LammaType.bodySm.copyWith(color: c.textSecondary),
-                    ),
-                ],
-              ),
-            ),
-            if (server != null)
+        // The dispute button's 48 pt target sets the height of wrong rows; every row matches it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Row(
+            children: [
               Text(
-                '+${server!.points}',
-                style: LammaType.labelLg.copyWith(color: c.saffronText),
-                textDirection: TextDirection.ltr,
+                correct == true ? '✅' : (correct == false ? '❌' : '⏭️'),
+                style: const TextStyle(fontSize: 18),
               ),
-            if (onDispute != null)
-              IconButton(
-                onPressed: onDispute,
-                icon: Icon(Icons.gavel_rounded, size: 18, color: c.textMuted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      prompt,
+                      style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (correct != true && revealText.isNotEmpty)
+                      Text('🎯 $revealText', style: LammaType.labelLg.copyWith(color: c.correct)),
+                    if (correct == false && yours != null && yours.isNotEmpty)
+                      Text('✍️ $yours', style: LammaType.labelMd.copyWith(color: c.wrong)),
+                    if (server?.explanation != null && server!.explanation!.isNotEmpty)
+                      Text(
+                        server!.explanation!,
+                        style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                      ),
+                  ],
+                ),
               ),
-          ],
+              if (server != null)
+                Text(
+                  '+${server!.points}',
+                  style: LammaType.labelLg.copyWith(
+                    color: server!.points > 0 ? c.saffronText : c.textMuted,
+                  ),
+                  textDirection: TextDirection.ltr,
+                ),
+              if (onDispute != null)
+                IconButton(
+                  onPressed: onDispute,
+                  tooltip: context.l10n.disputeAnswer,
+                  icon: Icon(Icons.gavel_rounded, size: 18, color: c.textMuted),
+                ),
+            ],
+          ),
         ),
       ),
     );

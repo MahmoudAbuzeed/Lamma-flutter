@@ -13,18 +13,21 @@ import 'glow_card.dart';
 /// Gradient per format, used when a quiz has no cover.
 List<Color> formatGradient(BuildContext context, QuizFormat f) {
   final c = context.colors;
+  // The pale end stays a tint of the format colour so the cover's edge reads against a white
+  // card; fading to surfaceRaised made the corner disappear into it.
+  List<Color> fade(Color base) => [base, Color.alphaBlend(base.withValues(alpha: 0.35), c.surface)];
   return switch (f) {
-    QuizFormat.classic => [c.lilac, c.surfaceRaised],
-    QuizFormat.multipleChoice => [c.lagoon, c.surfaceRaised],
-    QuizFormat.clickable => [c.coin, c.surfaceRaised],
-    QuizFormat.pictureClick => [c.coral, c.surfaceRaised],
-    QuizFormat.map => [c.correct, c.surfaceRaised],
+    QuizFormat.classic => fade(c.lilac),
+    QuizFormat.multipleChoice => fade(c.lagoon),
+    QuizFormat.clickable => fade(c.coin),
+    QuizFormat.pictureClick => fade(c.coral),
+    QuizFormat.map => fade(c.correct),
     QuizFormat.grid => [c.lilac, c.lagoon],
     QuizFormat.orderUp => [c.saffron, c.coral],
     QuizFormat.sortable => [c.lagoon, c.lilac],
     QuizFormat.slideshow => [c.coral, c.lilac],
     QuizFormat.pictureBox => [c.saffron, c.lagoon],
-    QuizFormat.unknown => [c.surfaceRaised, c.surface],
+    QuizFormat.unknown => [c.surfaceRaised, c.outlineStrong],
   };
 }
 
@@ -81,6 +84,32 @@ class QuizCardTile extends StatelessWidget {
   final bool horizontal;
   final VoidCallback? onTap;
 
+  static const double railWidth = 180;
+  static const double _pad = 10;
+  static const double _coverAspect = 16 / 10;
+
+  static double _titleBox(TextScaler scaler) =>
+      2 * scaler.scale(LammaType.titleMd.fontSize!) * LammaType.titleMd.height!;
+
+  static double _line(TextScaler scaler, TextStyle style) =>
+      scaler.scale(style.fontSize!) * style.height!;
+
+  /// Height of the vertical card at [railWidth], room for a category line and a two-line title
+  /// at the current text scale. The stats row sits at the bottom, so every card in a rail
+  /// keeps it on one baseline.
+  static double railHeight(BuildContext context, {double width = railWidth}) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return 2 * _pad +
+        2 + // border
+        (width - 2 * _pad) / _coverAspect +
+        8 +
+        _line(scaler, LammaType.labelSm) + // category, reserved even when absent
+        _titleBox(scaler) +
+        4 +
+        _line(scaler, LammaType.labelSm).clamp(14, double.infinity) +
+        4;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -90,7 +119,14 @@ class QuizCardTile extends StatelessWidget {
       children: [
         Icon(Icons.play_circle_outline_rounded, size: 14, color: c.textMuted),
         const SizedBox(width: 3),
-        Text(l10n.plays(card.plays), style: LammaType.labelSm.copyWith(color: c.textMuted)),
+        Flexible(
+          child: Text(
+            l10n.plays(card.plays),
+            style: LammaType.labelSm.copyWith(color: c.textMuted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         const SizedBox(width: 10),
         Icon(Icons.timer_outlined, size: 14, color: c.textMuted),
         const SizedBox(width: 3),
@@ -108,11 +144,17 @@ class QuizCardTile extends StatelessWidget {
         ],
       ],
     );
-    final title = Text(
-      card.title,
-      style: LammaType.titleMd.copyWith(color: c.textPrimary),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+    // Quiz content follows the quiz's language, not the UI's; full width so an Arabic title
+    // still starts at the right in the English UI.
+    final title = SizedBox(
+      width: double.infinity,
+      child: Text(
+        card.title,
+        textDirection: AppLocale.directionFor(card.lang),
+        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
     final category = card.category == null
         ? const SizedBox.shrink()
@@ -142,22 +184,23 @@ class QuizCardTile extends StatelessWidget {
       );
     }
     return SizedBox(
-      width: width ?? 180,
+      width: width ?? railWidth,
+      height: railHeight(context, width: width ?? railWidth),
       child: GlowCard(
         onTap: tap,
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(_pad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             AspectRatio(
-              aspectRatio: 16 / 10,
+              aspectRatio: _coverAspect,
               child: QuizCover(card: card),
             ),
             const SizedBox(height: 8),
             category,
-            SizedBox(height: 44, child: title),
-            const SizedBox(height: 4),
+            title,
+            const Spacer(),
             stats,
           ],
         ),

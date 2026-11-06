@@ -32,10 +32,7 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
     final data = ref.watch(quizAnalyticsProvider(widget.quizId, days: _days));
     return LammaScaffold(
       accent: c.lilac,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text('📊 ${widget.title ?? l10n.analytics}'),
-      ),
+      appBar: LammaAppBar(title: widget.title ?? l10n.analytics),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),

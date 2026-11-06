@@ -35,6 +35,17 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
     'DATE',
     'SPECIAL',
   ];
+  static String _categoryName(L10n l10n, String cat) => switch (cat) {
+    'PLAY' => l10n.badgeCatPlay,
+    'STREAK' => l10n.badgeCatStreak,
+    'LIVE' => l10n.badgeCatLive,
+    'SHOWDOWN' => l10n.badgeCatShowdown,
+    'SOCIAL' => l10n.badgeCatSocial,
+    'CREATE' => l10n.badgeCatCreate,
+    'DATE' => l10n.badgeCatDate,
+    _ => l10n.badgeCatSpecial,
+  };
+
   static const _emoji = {
     'PLAY': '🎮',
     'STREAK': '🔥',
@@ -50,10 +61,7 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
   Widget build(BuildContext context) {
     final badges = ref.watch(badgesProvider);
     return LammaScaffold(
-      appBar: AppBar(
-        title: Text('🎖️ ${context.l10n.badges}'),
-        backgroundColor: Colors.transparent,
-      ),
+      appBar: LammaAppBar(title: context.l10n.badges),
       body: Column(
         children: [
           SizedBox(
@@ -66,7 +74,7 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: FilterChip(
-                      label: Text('${_emoji[cat]} ${cat.toLowerCase()}'),
+                      label: Text('${_emoji[cat]} ${_categoryName(context.l10n, cat)}'),
                       selected: _category == cat,
                       onSelected: (v) => setState(() => _category = v ? cat : null),
                     ),
@@ -109,6 +117,7 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
 
   void _showBadge(BuildContext context, Badge b) {
     final c = context.colors;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => Padding(
@@ -118,10 +127,13 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
           children: [
             Text(b.icon, style: const TextStyle(fontSize: 56)),
             const SizedBox(height: 8),
-            Text(b.name, style: LammaType.displayMd.copyWith(color: c.textPrimary)),
+            Text(
+              b.nameFor(arabic: arabic),
+              style: LammaType.displayMd.copyWith(color: c.textPrimary),
+            ),
             const SizedBox(height: 6),
             Text(
-              b.description,
+              b.descriptionFor(arabic: arabic),
               style: LammaType.bodyLg.copyWith(color: c.textSecondary),
               textAlign: TextAlign.center,
             ),
@@ -154,7 +166,7 @@ class LeagueScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final status = ref.watch(leagueProvider);
     return LammaScaffold(
-      appBar: AppBar(title: Text('🏆 ${l10n.league}'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: l10n.league),
       body: status.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),
@@ -191,7 +203,7 @@ class LeagueScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  league.tier.toLowerCase(),
+                  tierName(context.l10n, league.tier),
                   style: LammaType.displayMd.copyWith(color: c.textPrimary),
                 ),
               ),
@@ -263,12 +275,12 @@ class HistoryScreen extends ConsumerWidget {
     final c = context.colors;
     final history = ref.watch(playHistoryProvider);
     return LammaScaffold(
-      appBar: AppBar(title: const Text('🕘'), backgroundColor: Colors.transparent),
+      appBar: LammaAppBar(title: context.l10n.history),
       body: history.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(describeError(context, e))),
         data: (history) => history.page.items.isEmpty
-            ? const Center(child: Mascot(size: 100, mood: MascotMood.idle))
+            ? Center(child: EmptyState(title: context.l10n.noHistory))
             : ListView.separated(
                 padding: const EdgeInsets.all(LammaSpace.gutter),
                 itemCount: history.page.items.length + (history.fromCache ? 1 : 0),

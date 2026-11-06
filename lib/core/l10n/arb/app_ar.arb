@@ -3,7 +3,7 @@
   "appName": "لمّة",
   "tabHome": "الرئيسية",
   "tabDiscover": "اكتشف",
-  "tabLive": "مباشر",
+  "tabLive": "لمّة",
   "tabStudio": "الاستوديو",
   "tabMe": "أنا",
   "onboardTitle1": "العب بعشرة أشكال",
@@ -112,7 +112,7 @@
   "xp": "خبرة",
   "coins": "عملات",
   "streak": "السلسلة",
-  "streakDays": "{n} يوم",
+  "streakDays": "{n, plural, =1{يوم} =2{يومان} few{{n} أيام} other{{n} يوم}}",
   "@streakDays": {
     "placeholders": {
       "n": {
@@ -121,6 +121,28 @@
     }
   },
   "league": "الدوري",
+  "tierBronze": "برونزي",
+  "tierSilver": "فضي",
+  "tierGold": "ذهبي",
+  "tierPlatinum": "بلاتيني",
+  "tierDiamond": "ماسي",
+  "difficultyEasy": "سهل",
+  "difficultyMedium": "متوسط",
+  "difficultyHard": "صعب",
+  "difficultyExpert": "خبير",
+  "badgeCatPlay": "لعب",
+  "badgeCatStreak": "سلسلة",
+  "badgeCatLive": "لايف",
+  "badgeCatShowdown": "تحدّي",
+  "badgeCatSocial": "اجتماعي",
+  "badgeCatCreate": "صناعة",
+  "badgeCatDate": "مناسبات",
+  "badgeCatSpecial": "مميّزة",
+  "statusPublished": "منشور",
+  "disputeAnswer": "إجابتي كانت صحيحة",
+  "scopeWorld": "العالم",
+  "aboutApp": "عن التطبيق",
+  "countdownDays": "{days}ي {hours}س",
   "badges": "الأوسمة",
   "badgesProgress": "{unlocked} من {total}",
   "@badgesProgress": {
@@ -144,7 +166,7 @@
   "searchHint": "ابحث عن اختبار…",
   "random": "اختبار عشوائي",
   "play": "العب",
-  "plays": "{n} لعبة",
+  "plays": "{n, plural, =1{لعبة واحدة} =2{لعبتان} few{{n} لعبات} other{{n} لعبة}}",
   "@plays": {
     "placeholders": {
       "n": {
@@ -152,7 +174,7 @@
       }
     }
   },
-  "items": "{n} سؤال",
+  "items": "{n, plural, =1{سؤال واحد} =2{سؤالان} few{{n} أسئلة} other{{n} سؤال}}",
   "@items": {
     "placeholders": {
       "n": {
@@ -246,7 +268,7 @@
   "roleCoAuthor": "مؤلف مشارك",
   "roleEditor": "محرر",
   "analytics": "الإحصائيات",
-  "analyticsDays": "آخر {n} يومًا",
+  "analyticsDays": "{n, plural, =1{آخر يوم} =2{آخر يومين} few{آخر {n} أيام} other{آخر {n} يوم}}",
   "@analyticsDays": {
     "placeholders": {
       "n": {
@@ -373,5 +395,96 @@
       }
     }
   },
-  "invitedSomeone": "صديق"
+  "invitedSomeone": "صديق",
+  "seeAll": "عرض الكل",
+  "signIn": "تسجيل الدخول",
+  "signInTitle": "احفظ تقدّمك",
+  "signInBody": "احتفظ بنقاطك وسلسلتك وأصدقائك على كل جهاز",
+  "signInEmailNote": "تسجيل الدخول بالبريد يبدأ حسابًا جديدًا؛ جوجل وأبل يحتفظان بتقدّمك كضيف.",
+  "done": "تم",
+  "continuePlaying": "تابع",
+  "playTogether": "العب مع أصدقائك",
+  "playTogetherBody": "غرف وصوت وتحدٍّ واحد ضد واحد",
+  "missionsHint": "أكمل المهام لتكسب XP وعملات",
+  "streakAtRiskCta": "العب الآن",
+  "noResults": "لم نجد شيئًا",
+  "searchEmptyHint": "اكتب حرفين على الأقل",
+  "noQuizzesHere": "لا توجد اختبارات هنا بعد",
+  "showdownTitle": "تحدٍّ",
+  "showdownSubtitle": "واحد ضد واحد مباشرة",
+  "createRoom": "أنشئ غرفة",
+  "roomCode": "رمز الغرفة",
+  "join": "انضم",
+  "myRooms": "غرفي",
+  "publicRooms": "غرف عامة",
+  "friends": "الأصدقاء",
+  "inviteFriends": "ادعُ أصدقاءك",
+  "requests": "الطلبات",
+  "noFriendsYet": "لا أصدقاء بعد، ادعُ أحدًا",
+  "inviteAccepted": "أصبحت صديقًا لـ {name}",
+  "@inviteAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newQuiz": "اختبار جديد",
+  "modesSubtitle": "أنشئ قواعد لعبك",
+  "drafts": "المسودات",
+  "published": "المنشور",
+  "all": "الكل",
+  "noQuizzesYet": "اختبارك الأول يبدأ من هنا",
+  "progress": "التقدّم",
+  "library": "المكتبة",
+  "community": "المجتمع",
+  "contribute": "ساهم",
+  "history": "السجل",
+  "playlists": "القوائم",
+  "noHistory": "ستظهر لعباتك هنا",
+  "playAgain": "العب مجددًا",
+  "account": "الحساب",
+  "preferences": "التفضيلات",
+  "playSettings": "اللعب",
+  "version": "الإصدار {v}",
+  "@version": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "developer": "المطوّر",
+  "formatClassic": "اكتب الإجابات",
+  "formatMultipleChoice": "اختيار من متعدد",
+  "formatClickable": "انقر الإجابات",
+  "formatPictureClick": "حدّد في الصورة",
+  "formatMap": "خريطة",
+  "formatGrid": "كلمات متقاطعة",
+  "formatOrderUp": "رتّبها",
+  "formatSortable": "صنّفها",
+  "formatSlideshow": "عرض شرائح",
+  "formatPictureBox": "سمِّ الصورة",
+  "unfriend": "إزالة الصديق",
+  "block": "حظر",
+  "pending": "بانتظار الرد",
+  "accept": "قبول",
+  "decline": "رفض",
+  "addFriend": "إضافة صديق",
+  "presenceOnline": "متصل",
+  "presenceInRoom": "في غرفة",
+  "presenceInMatch": "يلعب الآن",
+  "presenceOffline": "غير متصل",
+  "noRequests": "لا توجد طلبات الآن",
+  "inviteAcceptedNoName": "أصبحتما صديقين",
+  "findByUsername": "ابحث باسم المستخدم @",
+  "statusReview": "قيد المراجعة",
+  "statusLab": "في المختبر",
+  "statusUnlisted": "غير مدرج",
+  "statusRemoved": "محذوف",
+  "quizTitleHint": "أعطه اسمًا",
+  "chooseFormat": "اختر الشكل",
+  "rename": "إعادة التسمية",
+  "aiDraft": "صياغة بالذكاء الاصطناعي",
+  "deleteQuiz": "حذف الاختبار"
 }

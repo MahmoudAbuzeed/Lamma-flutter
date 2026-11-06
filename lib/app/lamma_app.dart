@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -37,17 +38,23 @@ class LammaApp extends ConsumerWidget {
         themeMode: themeMode,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
-          return MotionScope(
-            scale: motion,
-            child: MediaQuery(
-              data: mq.copyWith(
-                textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.4),
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(child: child ?? const SizedBox.shrink()),
-                  const NotifyBannerHost(),
-                ],
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          // Screens without an AppBar (tab roots, play) take the status bar style from here;
+          // an AppBar or the splash's own AnnotatedRegion overrides it.
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            child: MotionScope(
+              scale: motion,
+              child: MediaQuery(
+                data: mq.copyWith(
+                  textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.4),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: child ?? const SizedBox.shrink()),
+                    const NotifyBannerHost(),
+                  ],
+                ),
               ),
             ),
           );
