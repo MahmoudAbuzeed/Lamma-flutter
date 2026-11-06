@@ -5,6 +5,7 @@ import 'package:lamma/core/router/deep_links.dart';
 import 'package:lamma/core/socket/ack.dart';
 import 'package:lamma/core/socket/game_event.dart';
 import 'package:lamma/core/socket/seq_filter.dart';
+import 'package:lamma/features/match/domain/match_models.dart';
 
 void main() {
   group('FeatureFlags', () {
@@ -60,6 +61,33 @@ void main() {
   });
 
   group('GameEvent parser', () {
+    test('party events are match events with their own types', () {
+      final corrected = parseGameEvent('match:answer_corrected', {
+        'matchId': 'm1',
+        'seq': 7,
+        'itemIdx': 2,
+        'userId': 'u2',
+        'isCorrect': true,
+        'points': 4,
+        'score': 9,
+      });
+      expect(corrected, isA<AnswerCorrectedEvent>());
+      expect(corrected, isA<MatchEvent>());
+      expect((corrected as AnswerCorrectedEvent).seq, 7);
+      expect(corrected.score, 9);
+      final vote = parseGameEvent('match:finale_vote', {
+        'matchId': 'm1',
+        'tally': {'EASY': 1, 'HARD': 2},
+        'voted': 3,
+        'total': 4,
+      });
+      expect((vote as FinaleVoteEvent).tally['HARD'], 2);
+      final finale = parseGameEvent('match:finale', {'matchId': 'm1', 'difficulty': 'HARD'});
+      expect((finale as FinaleEvent).difficulty, 'HARD');
+      expect(MatchPhase.fromWire('FINALE_VOTE'), MatchPhase.finaleVote);
+      expect(MatchPhase.fromWire('FINALE_WAGER'), MatchPhase.finaleWager);
+    });
+
     test('maps names to typed events', () {
       expect(parseGameEvent('hello', {'userId': 'u'}), isA<HelloEvent>());
       expect(parseGameEvent('room:player_joined', {'roomId': 'r'}), isA<RoomEvent>());

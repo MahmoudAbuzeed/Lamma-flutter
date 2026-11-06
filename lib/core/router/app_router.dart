@@ -29,7 +29,9 @@ import '../../features/profile/presentation/me_tab.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/progress/presentation/progress_screens.dart';
 import '../../features/quiz/presentation/quiz_detail_screen.dart';
+import '../../features/rooms/presentation/create_room_screen.dart';
 import '../../features/rooms/presentation/live_tab.dart';
+import '../../features/rooms/presentation/quiz_picker_screen.dart';
 import '../../features/rooms/presentation/room_lobby_screen.dart';
 import '../../features/showdown/presentation/showdown_screen.dart';
 import '../../features/social/presentation/friends_screen.dart';
@@ -164,6 +166,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: Routes.friends,
           queryParameters: {'invite': s.pathParameters['code']},
         ).toString(),
+      ),
+      // Above `/room/:id`, which would otherwise read these as room ids.
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/room/new',
+        builder: (_, s) => CreateRoomScreen(
+          quizId: s.uri.queryParameters['quiz'],
+          modeRef: s.uri.queryParameters['mode'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.quizPicker,
+        builder: (_, _) => const QuizPickerScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -47,16 +45,10 @@ class _Box extends ConsumerStatefulWidget {
   ConsumerState<_Box> createState() => _BoxState();
 }
 
-class _BoxState extends ConsumerState<_Box> with SingleTickerProviderStateMixin {
-  late final AnimationController _flip = AnimationController(vsync: this, duration: Motion.slow);
+class _BoxState extends ConsumerState<_Box> {
   String? _url;
   bool _requested = false;
-
-  @override
-  void dispose() {
-    _flip.dispose();
-    super.dispose();
-  }
+  bool _revealed = false;
 
   Future<void> _reveal() async {
     if (_requested) return;
@@ -65,8 +57,10 @@ class _BoxState extends ConsumerState<_Box> with SingleTickerProviderStateMixin 
         .read(playSessionProvider(widget.args).notifier)
         .revealMedia(widget.item.id);
     if (!mounted) return;
-    setState(() => _url = ref.mediaUrl(widget.args, mediaId));
-    _flip.forward();
+    setState(() {
+      _url = ref.mediaUrl(widget.args, mediaId);
+      _revealed = true;
+    });
   }
 
   @override
@@ -77,62 +71,42 @@ class _BoxState extends ConsumerState<_Box> with SingleTickerProviderStateMixin 
     return RepaintBoundary(
       child: StaggerIn(
         index: widget.index,
-        child: AnimatedBuilder(
-          animation: _flip,
-          builder: (context, _) {
-            final t = Motion.emphasized.transform(_flip.value);
-            final angle = t * math.pi;
-            final showBack = angle > math.pi / 2;
-            return Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.001)
-                ..rotateY(angle),
-              child: showBack
-                  ? Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()..rotateY(math.pi),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(LammaRadius.md),
-                        child: _url == null
-                            ? ColoredBox(
-                                color: c.correctSoft,
-                                child: const Center(
-                                  child: Text('✅', style: TextStyle(fontSize: 36)),
-                                ),
-                              )
-                            : CachedNetworkImage(imageUrl: _url!, fit: BoxFit.cover),
-                      ),
-                    )
-                  : Container(
-                      decoration: ShapeDecoration(
-                        color: c.surfaceRaised,
-                        shape: LammaShape.squircle(
-                          LammaRadius.md,
-                          side: BorderSide(color: answer?.correct == true ? c.correct : c.outline),
-                        ),
-                      ),
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            answer?.correct == true ? '🎉' : '❓',
-                            style: const TextStyle(fontSize: 40),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.item.prompt.text ?? '',
-                            style: LammaType.labelLg.copyWith(color: c.textPrimary),
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-            );
-          },
+        child: FlipCard(
+          flipped: _revealed,
+          duration: Motion.slow,
+          front: Container(
+            decoration: ShapeDecoration(
+              color: c.surfaceRaised,
+              shape: LammaShape.squircle(
+                LammaRadius.md,
+                side: BorderSide(color: answer?.correct == true ? c.correct : c.outline),
+              ),
+            ),
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(answer?.correct == true ? '🎉' : '❓', style: const TextStyle(fontSize: 40)),
+                const SizedBox(height: 8),
+                Text(
+                  widget.item.prompt.text ?? '',
+                  style: LammaType.labelLg.copyWith(color: c.textPrimary),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          back: ClipRRect(
+            borderRadius: BorderRadius.circular(LammaRadius.md),
+            child: _url == null
+                ? ColoredBox(
+                    color: c.correctSoft,
+                    child: const Center(child: Text('✅', style: TextStyle(fontSize: 36))),
+                  )
+                : CachedNetworkImage(imageUrl: _url!, fit: BoxFit.cover),
+          ),
         ),
       ),
     );

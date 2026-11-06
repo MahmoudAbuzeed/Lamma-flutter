@@ -8,7 +8,11 @@ import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/quiz/domain/quiz_card.dart';
 import '../../features/quiz/domain/quiz_enums.dart';
+import '../../features/quiz/presentation/format_label.dart';
+import '../motion/motion.dart';
+import 'flip_button.dart';
 import 'glow_card.dart';
+import 'lamma_button.dart';
 
 /// Gradient per format, used when a quiz has no cover.
 List<Color> formatGradient(BuildContext context, QuizFormat f) {
@@ -69,20 +73,26 @@ class QuizCover extends StatelessWidget {
   }
 }
 
-/// Card for rails (fixed width) and lists (full width, horizontal layout).
-class QuizCardTile extends StatelessWidget {
+/// Card for rails (fixed width) and lists (full width, horizontal layout). Rail cards turn
+/// over from a corner button to show the description and a quick Play; the card itself
+/// still opens the quiz.
+class QuizCardTile extends StatefulWidget {
   const QuizCardTile({
     required this.card,
     super.key,
     this.width,
     this.horizontal = false,
     this.onTap,
+    this.flippable = true,
   });
 
   final QuizCard card;
   final double? width;
   final bool horizontal;
   final VoidCallback? onTap;
+
+  /// Rail cards only; the horizontal list row never turns.
+  final bool flippable;
 
   static const double railWidth = 180;
   static const double _pad = 10;
@@ -109,6 +119,15 @@ class QuizCardTile extends StatelessWidget {
         _line(scaler, LammaType.labelSm).clamp(14, double.infinity) +
         4;
   }
+
+  @override
+  State<QuizCardTile> createState() => _QuizCardTileState();
+}
+
+class _QuizCardTileState extends State<QuizCardTile> {
+  bool _flipped = false;
+
+  QuizCard get card => widget.card;
 
   @override
   Widget build(BuildContext context) {
@@ -163,8 +182,8 @@ class QuizCardTile extends StatelessWidget {
             style: LammaType.labelSm.copyWith(color: c.saffronText),
             maxLines: 1,
           );
-    final tap = onTap ?? () => context.push(Routes.quiz(card.id));
-    if (horizontal) {
+    final tap = widget.onTap ?? () => context.push(Routes.quiz(card.id));
+    if (widget.horizontal) {
       return GlowCard(
         onTap: tap,
         padding: const EdgeInsets.all(10),
@@ -183,27 +202,139 @@ class QuizCardTile extends StatelessWidget {
         ),
       );
     }
-    return SizedBox(
-      width: width ?? railWidth,
-      height: railHeight(context, width: width ?? railWidth),
-      child: GlowCard(
-        onTap: tap,
-        padding: const EdgeInsets.all(_pad),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AspectRatio(
-              aspectRatio: _coverAspect,
-              child: QuizCover(card: card),
+    final width = widget.width ?? QuizCardTile.railWidth;
+    final front = GlowCard(
+      onTap: tap,
+      padding: const EdgeInsets.all(QuizCardTile._pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            children: [
+              AspectRatio(
+                aspectRatio: QuizCardTile._coverAspect,
+                child: QuizCover(card: card),
+              ),
+              if (widget.flippable)
+                PositionedDirectional(
+                  top: 4,
+                  end: 4,
+                  child: FlipButton(
+                    tooltip: l10n.flipForDetails,
+                    onTap: () => setState(() => _flipped = true),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          category,
+          title,
+          const Spacer(),
+          stats,
+        ],
+      ),
+    );
+    final box = SizedBox(
+      width: width,
+      height: QuizCardTile.railHeight(context, width: width),
+      child: widget.flippable
+          ? FlipCard(
+              flipped: _flipped,
+              front: front,
+              back: _Back(
+                card: card,
+                arabic: arabic,
+                stats: stats,
+                onFlipBack: () => setState(() => _flipped = false),
+              ),
+            )
+          : front,
+    );
+    return box;
+  }
+}
+
+/// Description, stats and a quick Play that lands on the quiz with its default mode picked.
+class _Back extends StatelessWidget {
+  const _Back({
+    required this.card,
+    required this.arabic,
+    required this.stats,
+    required this.onFlipBack,
+  });
+
+  final QuizCard card;
+  final bool arabic;
+  final Widget stats;
+  final VoidCallback onFlipBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final description = card.description;
+    final avg = card.avgScorePct;
+    return GlowCard(
+      padding: const EdgeInsets.all(QuizCardTile._pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  card.category?.localized(arabic) ?? card.format.chip(l10n),
+                  style: LammaType.labelSm.copyWith(color: c.saffronText),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              FlipButton(tooltip: l10n.flipBack, onTap: onFlipBack),
+            ],
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+              card.title,
+              textDirection: AppLocale.directionFor(card.lang),
+              style: LammaType.titleMd.copyWith(color: c.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 8),
-            category,
-            title,
-            const Spacer(),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: ClipRect(
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  description == null || description.isEmpty ? l10n.noDescription : description,
+                  textDirection: AppLocale.directionFor(card.lang),
+                  style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+          if (avg != null)
+            Text(
+              l10n.avgScorePct(avg.round()),
+              style: LammaType.labelSm.copyWith(color: c.textMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          else
             stats,
-          ],
-        ),
+          const SizedBox(height: 6),
+          LammaButton(
+            label: l10n.playCta,
+            icon: const Icon(Icons.play_arrow_rounded),
+            size: LammaButtonSize.md,
+            onPressed: () => context.push(Routes.quiz(card.id, modeId: card.defaultModeId)),
+          ),
+        ],
       ),
     );
   }

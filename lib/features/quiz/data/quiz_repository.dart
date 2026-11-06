@@ -152,6 +152,13 @@ Future<QuizDetail> quizDetail(Ref ref, String id) {
   return ref.watch(quizRepositoryProvider).detail(id);
 }
 
+/// One mode by slug or id (the lobby's preview of the host's pick).
+@riverpod
+Future<Mode> modeByRef(Ref ref, String modeRef) {
+  ref.cacheFor(const Duration(minutes: 30));
+  return ref.watch(modesRepositoryProvider).get(modeRef);
+}
+
 @riverpod
 Future<List<Mode>> modes(Ref ref, {String? format}) {
   ref.cacheFor(const Duration(minutes: 30));

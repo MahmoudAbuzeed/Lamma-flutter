@@ -1,5 +1,7 @@
 export 'confetti_burst.dart';
 export 'count_up.dart';
+export 'flip_card.dart';
+export 'flip_switcher.dart';
 export 'fly_to.dart';
 export 'motion_scale.dart';
 export 'motion_tokens.dart';

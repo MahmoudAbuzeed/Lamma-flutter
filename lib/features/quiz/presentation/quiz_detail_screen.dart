@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/errors/error_presenter.dart';
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
@@ -23,6 +24,7 @@ import '../domain/quiz_detail.dart';
 import '../domain/quiz_enums.dart';
 import 'format_label.dart';
 import 'leaderboard_view.dart';
+import 'mode_card.dart';
 
 class QuizDetailScreen extends ConsumerStatefulWidget {
   const QuizDetailScreen({
@@ -94,6 +96,8 @@ class _Body extends ConsumerWidget {
     final mode = modeRef == null ? null : detail.modeByRef(modeRef!);
     final best = mode == null ? null : detail.bestFor(mode.id);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
+    final partyOn =
+        ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.party));
     return DefaultTabController(
       length: 3,
       child: LammaScaffold(
@@ -180,29 +184,19 @@ class _Body extends ConsumerWidget {
               ),
             ),
             SliverToBoxAdapter(
-              child: SizedBox(
-                height: 92,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-                  itemCount: detail.modes.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final m = detail.modes[i];
-                    return StaggerIn(
-                      index: i,
-                      horizontal: true,
-                      child: ModeChip(
-                        mode: m,
-                        selected: m.ref == modeRef,
-                        onTap: () {
-                          ref.read(hapticsProvider).tap();
-                          onMode(m);
-                        },
-                      ),
-                    );
-                  },
-                ),
+              child: _ModeRail(
+                modes: detail.modes,
+                selectedRef: modeRef,
+                bestFor: detail.bestFor,
+                onSelect: (m) {
+                  ref.read(hapticsProvider).tap();
+                  onMode(m);
+                },
+                onFlipped: () => ref.read(hapticsProvider).light(),
+                onPlay: (m) {
+                  onMode(m);
+                  context.push(Routes.play(card.id, m.ref, context: playContext, packId: packId));
+                },
               ),
             ),
             SliverToBoxAdapter(
@@ -268,14 +262,41 @@ class _Body extends ConsumerWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 12),
-            child: LammaButton(
-              label: l10n.playCta,
-              icon: const Icon(Icons.play_arrow_rounded),
-              onPressed: mode == null
-                  ? null
-                  : () => context.push(
-                      Routes.play(card.id, mode.ref, context: playContext, packId: packId),
+            child: Row(
+              children: [
+                if (!(mode?.isParty ?? false))
+                  Expanded(
+                    child: LammaButton(
+                      label: l10n.playCta,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      onPressed: mode == null
+                          ? null
+                          : () => context.push(
+                              Routes.play(card.id, mode.ref, context: playContext, packId: packId),
+                            ),
                     ),
+                  ),
+                if (partyOn) ...[
+                  if (!(mode?.isParty ?? false)) const SizedBox(width: LammaSpace.sm),
+                  Flexible(
+                    flex: (mode?.isParty ?? false) ? 1 : 0,
+                    child: LammaButton(
+                      label: l10n.playWithFriends,
+                      icon: const Icon(Icons.groups_rounded),
+                      kind: (mode?.isParty ?? false)
+                          ? LammaButtonKind.primary
+                          : LammaButtonKind.secondary,
+                      expand: mode?.isParty ?? false,
+                      onPressed: () => context.push(
+                        Routes.createRoom(
+                          quizId: card.id,
+                          modeRef: (mode?.isParty ?? false) ? mode!.ref : 'party',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -284,12 +305,85 @@ class _Body extends ConsumerWidget {
   }
 }
 
+/// The quiz's modes as cards; opens scrolled to the selected one (a mode picked on Home
+/// may sit third or fourth in the list).
+class _ModeRail extends StatefulWidget {
+  const _ModeRail({
+    required this.modes,
+    required this.selectedRef,
+    required this.bestFor,
+    required this.onSelect,
+    required this.onFlipped,
+    required this.onPlay,
+  });
+
+  final List<Mode> modes;
+  final String? selectedRef;
+  final MyBest? Function(String modeId) bestFor;
+  final ValueChanged<Mode> onSelect;
+  final VoidCallback onFlipped;
+  final ValueChanged<Mode> onPlay;
+
+  @override
+  State<_ModeRail> createState() => _ModeRailState();
+}
+
+class _ModeRailState extends State<_ModeRail> {
+  ScrollController? _ctrl;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ctrl != null) return;
+    final index = widget.modes.indexWhere((m) => m.ref == widget.selectedRef);
+    const step = ModeCard.railWidth + LammaSpace.md;
+    final viewport = MediaQuery.sizeOf(context).width;
+    final centred = index * step + LammaSpace.gutter - (viewport - ModeCard.railWidth) / 2;
+    _ctrl = ScrollController(initialScrollOffset: index <= 0 ? 0 : centred.clamp(0, 1e6));
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: ModeCard.railHeight(context),
+      child: ListView.separated(
+        controller: _ctrl,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+        itemCount: widget.modes.length,
+        separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.md),
+        itemBuilder: (context, i) {
+          final m = widget.modes[i];
+          return StaggerIn(
+            index: i,
+            horizontal: true,
+            child: ModeCard(
+              mode: m,
+              selected: m.ref == widget.selectedRef,
+              best: widget.bestFor(m.id),
+              onSelect: () => widget.onSelect(m),
+              onFlipped: (_) => widget.onFlipped(),
+              onPlay: m.isParty ? null : () => widget.onPlay(m),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class ModeChip extends StatelessWidget {
-  const ModeChip({required this.mode, required this.selected, required this.onTap, super.key});
+  const ModeChip({required this.mode, required this.selected, super.key, this.onTap});
 
   final Mode mode;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

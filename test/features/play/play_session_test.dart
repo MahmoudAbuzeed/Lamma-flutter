@@ -6,6 +6,7 @@ import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
 import 'package:lamma/features/play/engine/play_session_state.dart';
+import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
@@ -33,6 +34,8 @@ ProviderContainer containerFor(QuizDetail detail) {
       quizDetailProvider(detail.id).overrideWith((ref) async => detail),
       quizRepositoryProvider.overrideWithValue(repo),
       progressVersionProvider.overrideWith(_FakeProgressVersion.new),
+      // No hold: the engine takes today's synchronous path.
+      revealHoldPolicyProvider.overrideWithValue(RevealHoldPolicy.none),
     ],
   );
   addTearDown(c.dispose);

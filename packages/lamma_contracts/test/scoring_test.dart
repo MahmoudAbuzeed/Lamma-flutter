@@ -254,4 +254,95 @@ void main() {
       containsAll(['wager requires a per-item timer', 'wager.min must be at least 1']),
     );
   });
+
+  group('party', () {
+    final party = ModeRules.fromJson({
+      'timer': {'kind': 'perItem', 'seconds': 30},
+      'hints': 'never',
+      'party': {'enabled': true},
+    });
+
+    test('rules merge over the defaults and round-trip', () {
+      expect(ModeRules.defaults.party.enabled, isFalse);
+      expect(party.party.enabled, isTrue);
+      expect(party.party.hostPlays, isFalse);
+      expect(party.party.uniquePicks, isTrue);
+      expect(party.party.reviewSeconds, 120);
+      expect(party.party.finale.enabled, isTrue);
+      expect(party.party.finale.voteSeconds, 15);
+      expect(party.party.finale.wagerSeconds, 20);
+      final partial = ModeRules.fromJson({
+        'party': {
+          'enabled': true,
+          'finale': {'voteSeconds': 8},
+        },
+      });
+      expect(partial.party.finale.voteSeconds, 8);
+      expect(partial.party.finale.wagerSeconds, 20);
+      final again = ModeRules.fromJson(party.toJson());
+      expect(again.toJson(), party.toJson());
+    });
+
+    test('combination checks mirror the server', () {
+      expect(party.validateCombination(['CLASSIC']), isEmpty);
+      final broken = ModeRules.fromJson({
+        'timer': {'kind': 'quiz', 'seconds': 300},
+        'wager': {'enabled': true, 'min': 1, 'max': 10},
+        'buzzer': {'enabled': true},
+        'team': {'enabled': true, 'size': 2},
+        'suddenDeath': true,
+        'party': {'enabled': true},
+      });
+      expect(
+        broken.validateCombination(['CLASSIC']),
+        containsAll([
+          'party requires a per-item timer',
+          'party is incompatible with wager',
+          'party is incompatible with buzzer',
+          'party is incompatible with team',
+          'party is incompatible with suddenDeath',
+        ]),
+      );
+    });
+
+    test('scores the stake up or down with no speed or streak bonus', () {
+      ItemScoreResult score(bool ok, int? wager) => scoreItem(
+        ItemScoreInput(
+          isCorrect: ok,
+          latencyMs: 9000,
+          timeLimitMs: 30000,
+          difficulty: Difficulty.hard,
+          streak: 4,
+          wager: wager,
+        ),
+        party,
+      );
+      expect(score(true, 7).points, 7);
+      expect(score(false, 7).points, -7);
+      expect(score(true, null).points, 0);
+      expect(score(false, null).points, 0);
+      expect(score(true, 7).streakAfter, 0);
+      expect(maxItemPoints(Difficulty.hard, party), 0);
+    });
+
+    test('a play total may go negative', () {
+      final play = scorePlay(const [
+        PlayScoreItem(
+          itemId: 'a',
+          isCorrect: false,
+          latencyMs: 0,
+          difficulty: Difficulty.medium,
+          wager: 3,
+        ),
+        PlayScoreItem(
+          itemId: 'b',
+          isCorrect: true,
+          latencyMs: 0,
+          difficulty: Difficulty.medium,
+          wager: 1,
+        ),
+      ], party);
+      expect(play.score, -2);
+    });
+  });
 }

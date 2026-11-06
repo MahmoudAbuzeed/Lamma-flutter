@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/analytics/analytics_service.dart';
 import 'package:lamma/core/auth/auth_state.dart';
 import 'package:lamma/core/auth/user.dart';
 import 'package:lamma/core/l10n/l10n.dart';
@@ -10,7 +11,11 @@ import 'package:lamma/core/storage/prefs.dart';
 import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Swallows analytics events; the real service needs storage from bootstrap.
+class SilentAnalytics extends Mock implements AnalyticsService;
 
 /// Pins the auth state for a widget test.
 class FixedAuth extends AuthController {
@@ -86,6 +91,7 @@ Future<NavLog> pumpScreen(
         prefsProvider.overrideWithValue(store),
         authControllerProvider.overrideWith(() => FixedAuth(auth ?? memberAuth())),
         gameSocketProvider.overrideWithValue(null),
+        analyticsProvider.overrideWithValue(SilentAnalytics()),
         ...overrides.cast(),
       ],
       child: MaterialApp.router(

@@ -10,10 +10,13 @@ import 'glow_card.dart';
 
 /// The category grid, as a sliver. Shows a skeleton while [categories] is null.
 class CategoryGrid extends StatelessWidget {
-  const CategoryGrid({required this.categories, super.key, this.crossAxisCount = 3});
+  const CategoryGrid({required this.categories, super.key, this.crossAxisCount = 3, this.onPick});
 
   final List<Category>? categories;
   final int crossAxisCount;
+
+  /// Replaces the default navigation to the category page.
+  final ValueChanged<Category>? onPick;
 
   static final _placeholder = List.generate(
     6,
@@ -38,7 +41,7 @@ class CategoryGrid extends StatelessWidget {
             mainAxisExtent: CategoryTile.extent(MediaQuery.textScalerOf(context)),
           ),
           delegate: SliverChildBuilderDelegate(
-            (context, i) => CategoryTile(category: list[i], index: i),
+            (context, i) => CategoryTile(category: list[i], index: i, onPick: onPick),
             childCount: list.length,
           ),
         ),
@@ -48,7 +51,7 @@ class CategoryGrid extends StatelessWidget {
 }
 
 class CategoryTile extends StatelessWidget {
-  const CategoryTile({required this.category, super.key, this.index = 0});
+  const CategoryTile({required this.category, super.key, this.index = 0, this.onPick});
 
   static const double emojiSize = 28;
 
@@ -64,6 +67,7 @@ class CategoryTile extends StatelessWidget {
 
   final Category category;
   final int index;
+  final ValueChanged<Category>? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +78,9 @@ class CategoryTile extends StatelessWidget {
       index: index,
       child: GlowCard(
         padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.md),
-        onTap: () => context.push(Routes.category(category.id)),
+        onTap: onPick == null
+            ? () => context.push(Routes.category(category.id))
+            : () => onPick!(category),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

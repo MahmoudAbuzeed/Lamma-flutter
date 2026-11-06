@@ -15,12 +15,17 @@ class PromptView extends StatelessWidget {
     super.key,
     this.mediaUrl,
     this.compact = false,
+    this.dense = false,
     this.direction,
   });
 
   final ItemPrompt prompt;
   final String? mediaUrl;
   final bool compact;
+
+  /// One fixed-height list row (CLASSIC): media shrinks to a thumbnail or a
+  /// small play button and text stops at two lines.
+  final bool dense;
   final TextDirection? direction;
 
   @override
@@ -30,6 +35,7 @@ class PromptView extends StatelessWidget {
       color: c.textPrimary,
     );
     final text = prompt.text;
+    if (dense) return _dense(context, text);
     switch (prompt.kind) {
       case PromptKind.image:
         return Column(
@@ -72,13 +78,43 @@ class PromptView extends StatelessWidget {
         );
     }
   }
+
+  Widget _dense(BuildContext context, String? text) {
+    final style = LammaType.labelLg.copyWith(color: context.colors.textPrimary);
+    Widget label(int lines) => Text(
+      text ?? '',
+      style: style,
+      maxLines: lines,
+      overflow: TextOverflow.ellipsis,
+      textDirection: direction,
+    );
+    final hasText = text != null && text.isNotEmpty;
+    Widget beside(Widget media) => Row(
+      children: [
+        Flexible(child: media),
+        if (hasText) ...[const SizedBox(width: 8), Expanded(child: label(2))],
+      ],
+    );
+    return switch (prompt.kind) {
+      PromptKind.image => beside(
+        SizedBox(width: 64, child: ZoomableImage(url: mediaUrl, height: 44, iconSize: 20)),
+      ),
+      PromptKind.audio => beside(
+        AudioPrompt(url: mediaUrl, durationMs: prompt.durationMs, dense: true),
+      ),
+      PromptKind.tts => beside(AudioPrompt(url: mediaUrl, dense: true)),
+      PromptKind.emoji => Text(text ?? '', style: const TextStyle(fontSize: 28), maxLines: 1),
+      _ => label(2),
+    };
+  }
 }
 
 class ZoomableImage extends StatelessWidget {
-  const ZoomableImage({required this.url, super.key, this.height = 220});
+  const ZoomableImage({required this.url, super.key, this.height = 220, this.iconSize = 40});
 
   final String? url;
   final double height;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +127,7 @@ class ZoomableImage extends StatelessWidget {
           shape: LammaShape.squircle(LammaRadius.md),
         ),
         alignment: Alignment.center,
-        child: const Text('🖼️', style: TextStyle(fontSize: 40)),
+        child: Text('🖼️', style: TextStyle(fontSize: iconSize)),
       );
     }
     return ClipRRect(
@@ -125,12 +161,16 @@ class AudioPrompt extends StatefulWidget {
     this.durationMs,
     this.autoplay = true,
     this.onFirstPlayed,
+    this.dense = false,
   });
 
   final String? url;
   final int? durationMs;
   final bool autoplay;
   final VoidCallback? onFirstPlayed;
+
+  /// A 40 pt button and a bar that shrinks to the space left.
+  final bool dense;
 
   @override
   State<AudioPrompt> createState() => _AudioPromptState();
@@ -186,8 +226,8 @@ class _AudioPromptState extends State<AudioPrompt> {
             Squishy(
               onTap: _ready ? () => _player.seek(Duration.zero).then((_) => _player.play()) : null,
               child: Container(
-                width: 56,
-                height: 56,
+                width: widget.dense ? 40 : 56,
+                height: widget.dense ? 40 : 56,
                 decoration: ShapeDecoration(
                   color: _ready ? c.saffron : c.surfaceRaised,
                   shape: const CircleBorder(),
@@ -195,28 +235,30 @@ class _AudioPromptState extends State<AudioPrompt> {
                 child: Icon(
                   playing ? Icons.graphic_eq_rounded : Icons.replay_rounded,
                   color: c.onSaffron,
-                  size: 28,
+                  size: widget.dense ? 22 : 28,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 140,
-              child: StreamBuilder<Duration>(
-                stream: _player.positionStream,
-                builder: (context, pos) {
-                  final total = _player.duration?.inMilliseconds ?? widget.durationMs ?? 1;
-                  final v = ((pos.data?.inMilliseconds ?? 0) / total).clamp(0.0, 1.0);
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: v,
-                      minHeight: 6,
-                      color: c.saffron,
-                      backgroundColor: c.outline,
-                    ),
-                  );
-                },
+            SizedBox(width: widget.dense ? 8 : 12),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: widget.dense ? 72 : 140),
+                child: StreamBuilder<Duration>(
+                  stream: _player.positionStream,
+                  builder: (context, pos) {
+                    final total = _player.duration?.inMilliseconds ?? widget.durationMs ?? 1;
+                    final v = ((pos.data?.inMilliseconds ?? 0) / total).clamp(0.0, 1.0);
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: v,
+                        minHeight: 6,
+                        color: c.saffron,
+                        backgroundColor: c.outline,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -270,7 +312,12 @@ class _TtsPromptState extends State<TtsPrompt> {
             const Text('🎙️', style: TextStyle(fontSize: 28)),
             const SizedBox(width: 8),
             if (widget.url != null)
-              AudioPrompt(url: widget.url, onFirstPlayed: () => setState(() => _revealed = true)),
+              Flexible(
+                child: AudioPrompt(
+                  url: widget.url,
+                  onFirstPlayed: () => setState(() => _revealed = true),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 10),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -46,14 +48,28 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   );
   bool _celebrated = false;
 
+  /// Nour lands in the result's mood a frame after it arrives, so the change pops.
+  MascotMood _mood = MascotMood.thinking;
+
+  static MascotMood _moodFor(double pct) =>
+      pct >= 0.9 ? MascotMood.celebrate : (pct >= 0.5 ? MascotMood.happy : MascotMood.thinking);
+
   void _celebrate(PlayResult r) {
     if (_celebrated) return;
     _celebrated = true;
     ref.read(sfxServiceProvider).play(r.isPerfect ? Sfx.podium : Sfx.reveal);
     ref.read(hapticsProvider).heavy();
+    final mood = _moodFor(r.pct);
+    if (context.motion.structure) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _mood = mood);
+      });
+    } else {
+      _mood = mood;
+    }
     if (r.isPerfect || r.pct >= 0.9) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ConfettiBurst.show(context);
+        if (mounted) ConfettiBurst.show(context, tier: ref.read(deviceTierProvider));
       });
     }
     Future<void>.delayed(const Duration(milliseconds: 1500), _showBadges);
@@ -76,10 +92,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final result = s.result;
     final isGuest = ref.watch(authControllerProvider.select((a) => a.isGuest));
     if (result != null) _celebrate(result);
-    final pct = result?.pct ?? (s.scoredTotal == 0 ? 0.0 : s.correctCount / s.scoredTotal);
-    final mood = pct >= 0.9
-        ? MascotMood.celebrate
-        : (pct >= 0.5 ? MascotMood.happy : MascotMood.thinking);
+    final prevBest = s.mode == null ? null : s.detail?.bestFor(s.mode!.id)?.bestScore;
+    final newBest = result != null && result.score > 0 && result.score > (prevBest ?? 0);
+    final mood = result == null ? MascotMood.thinking : _mood;
     return LammaScaffold(
       body: SafeArea(
         child: Column(
@@ -109,6 +124,34 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       textDirection: TextDirection.ltr,
                     ),
                   ),
+                  if (result != null) ...[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: StarRating(
+                        stars: starsFor(result.correct, result.total),
+                        onStar: (_) =>
+                            ref.read(sfxServiceProvider).play(Sfx.correctShort, volume: 0.7),
+                      ),
+                    ),
+                  ],
+                  if (newBest)
+                    Center(
+                      child: PopIn(
+                        delay: Motion.celebrate,
+                        child: Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: ShapeDecoration(
+                            color: c.coin.withValues(alpha: 0.18),
+                            shape: StadiumBorder(side: BorderSide(color: c.coin)),
+                          ),
+                          child: Text(
+                            '🏆 ${l10n.newBest}',
+                            style: LammaType.labelLg.copyWith(color: c.coinText),
+                          ),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   if (result != null)
                     StaggerIn(
@@ -118,22 +161,38 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                           _Stat(
                             emoji: '🔥',
                             label: l10n.streak,
-                            value: '${result.bestStreak}',
-                            color: c.flameText,
+                            value: CountUp(
+                              value: result.bestStreak,
+                              style: LammaType.displaySm.copyWith(color: c.flameText),
+                              duration: Motion.slow,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           _Stat(
                             emoji: '✨',
                             label: l10n.xp,
-                            value: '+${result.xpAwarded}',
-                            color: c.xp,
+                            value: CountUp(
+                              value: result.xpAwarded,
+                              format: (n) => '+$n',
+                              style: LammaType.displaySm.copyWith(color: c.xp),
+                              duration: Motion.slow,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           _Stat(
                             emoji: '🏆',
                             label: l10n.leaderboard,
-                            value: result.rank == null ? '—' : '#${result.rank}',
-                            color: c.saffronText,
+                            value: result.rank == null
+                                ? Text(
+                                    '—',
+                                    style: LammaType.displaySm.copyWith(color: c.saffronText),
+                                  )
+                                : CountUp(
+                                    value: result.rank!,
+                                    format: (n) => '#$n',
+                                    style: LammaType.displaySm.copyWith(color: c.saffronText),
+                                    duration: Motion.slow,
+                                  ),
                           ),
                         ],
                       ),
@@ -302,12 +361,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.emoji, required this.label, required this.value, required this.color});
+  const _Stat({required this.emoji, required this.label, required this.value});
 
   final String emoji;
   final String label;
-  final String value;
-  final Color color;
+  final Widget value;
 
   @override
   Widget build(BuildContext context) {
@@ -318,11 +376,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             Text(emoji, style: const TextStyle(fontSize: 20)),
-            Text(
-              value,
-              style: LammaType.displaySm.copyWith(color: color),
-              textDirection: TextDirection.ltr,
-            ),
+            Directionality(textDirection: TextDirection.ltr, child: value),
             Text(label, style: LammaType.labelSm.copyWith(color: c.textSecondary)),
           ],
         ),
@@ -368,9 +422,12 @@ class _ReviewRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
           child: Row(
             children: [
-              Text(
-                correct == true ? '✅' : (correct == false ? '❌' : '⏭️'),
-                style: const TextStyle(fontSize: 18),
+              PopIn(
+                delay: Motion.stagger(index),
+                child: Text(
+                  correct == true ? '✅' : (correct == false ? '❌' : '⏭️'),
+                  style: const TextStyle(fontSize: 18),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -417,70 +474,120 @@ class _ReviewRow extends StatelessWidget {
   }
 }
 
-/// Full-screen badge card: flips in, glows, confetti.
+/// Full-screen badge card: a "?" card turns over to the badge, then confetti.
 Future<void> showBadgeUnlock(BuildContext context, Map<String, dynamic> badge) {
   return showDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.7),
-    builder: (ctx) {
-      final c = ctx.colors;
-      WidgetsBinding.instance.addPostFrameCallback((_) => ConfettiBurst.show(ctx, count: 80));
-      return Dialog(
-        backgroundColor: Colors.transparent,
-        child: PopIn(
-          child: GlowCard(
-            glow: GlowLevel.hero,
-            radius: LammaRadius.xl,
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(badge['icon']?.toString() ?? '🏅', style: const TextStyle(fontSize: 64)),
-                const SizedBox(height: 8),
-                Text(
-                  badge['name']?.toString() ?? '',
-                  style: LammaType.displayMd.copyWith(color: c.textPrimary),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  badge['description']?.toString() ?? '',
-                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 1; i <= ((badge['maxLevel'] as num?)?.toInt() ?? 1); i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Icon(
-                          Icons.circle,
-                          size: 10,
-                          color: i <= ((badge['level'] as num?)?.toInt() ?? 1)
-                              ? c.saffron
-                              : c.outlineStrong,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '✨ +${badge['xpReward'] ?? 0}',
-                  style: LammaType.titleLg.copyWith(color: c.xp),
-                ),
-                const SizedBox(height: 16),
-                LammaButton(
-                  label: ctx.l10n.ok,
-                  size: LammaButtonSize.md,
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-              ],
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      child: _BadgeReveal(badge: badge),
+    ),
+  );
+}
+
+class _BadgeReveal extends StatefulWidget {
+  const _BadgeReveal({required this.badge});
+
+  final Map<String, dynamic> badge;
+
+  @override
+  State<_BadgeReveal> createState() => _BadgeRevealState();
+}
+
+class _BadgeRevealState extends State<_BadgeReveal> {
+  bool _flipped = false;
+  Timer? _turn;
+  Timer? _confetti;
+
+  @override
+  void initState() {
+    super.initState();
+    _turn = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) setState(() => _flipped = true);
+    });
+    _confetti = Timer(const Duration(milliseconds: 140) + Motion.slow, () {
+      if (mounted) ConfettiBurst.show(context, count: 80);
+    });
+  }
+
+  @override
+  void dispose() {
+    _turn?.cancel();
+    _confetti?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final badge = widget.badge;
+    return FlipCard(
+      flipped: _flipped,
+      duration: Motion.slow,
+      front: GlowCard(
+        glow: GlowLevel.hero,
+        radius: LammaRadius.xl,
+        padding: const EdgeInsets.all(24),
+        child: SizedBox(
+          height: 220,
+          child: Center(
+            child: Text(
+              '?',
+              style: LammaType.displayXl.copyWith(color: c.saffronText),
+              textDirection: TextDirection.ltr,
             ),
           ),
         ),
-      );
-    },
-  );
+      ),
+      back: GlowCard(
+        glow: GlowLevel.hero,
+        radius: LammaRadius.xl,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(badge['icon']?.toString() ?? '🏅', style: const TextStyle(fontSize: 64)),
+            const SizedBox(height: 8),
+            Text(
+              badge['name']?.toString() ?? '',
+              style: LammaType.displayMd.copyWith(color: c.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              badge['description']?.toString() ?? '',
+              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 1; i <= ((badge['maxLevel'] as num?)?.toInt() ?? 1); i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Icon(
+                      Icons.circle,
+                      size: 10,
+                      color: i <= ((badge['level'] as num?)?.toInt() ?? 1)
+                          ? c.saffron
+                          : c.outlineStrong,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('✨ +${badge['xpReward'] ?? 0}', style: LammaType.titleLg.copyWith(color: c.xp)),
+            const SizedBox(height: 16),
+            LammaButton(
+              label: context.l10n.ok,
+              size: LammaButtonSize.md,
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

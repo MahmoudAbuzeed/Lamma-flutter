@@ -16,6 +16,7 @@ import '../domain/answer_payload.dart';
 import '../domain/play_models.dart';
 import 'answer_checker.dart';
 import 'play_session_state.dart';
+import 'reveal_hold.dart';
 
 part 'play_session.g.dart';
 
@@ -26,10 +27,14 @@ part 'play_session.g.dart';
 class PlaySession extends _$PlaySession {
   AnswerChecker? _checker;
   final Map<String, Future<CheckResult?>> _checks = {};
+  Timer? _revealTimer;
+  void Function()? _afterReveal;
 
   @override
   PlaySessionState build(PlayArgs args) {
-    ref.cacheFor(const Duration(minutes: 10));
+    ref
+      ..cacheFor(const Duration(minutes: 10))
+      ..onDispose(() => _revealTimer?.cancel());
     unawaited(_load());
     return const PlaySessionState();
   }
@@ -90,7 +95,7 @@ class PlaySession extends _$PlaySession {
 
   /// Marks the current item as shown (paged formats call this on page change).
   void itemShown(int index) {
-    if (!state.isRunning) return;
+    if (!state.canAnswer) return;
     final now = DateTime.now();
     final perItem = state.perItemTimeMs;
     state = state.copyWith(
@@ -117,7 +122,7 @@ class PlaySession extends _$PlaySession {
 
   /// Typed path: returns the hit item id, or null on a miss.
   String? answerTyped(String text, {Iterable<String>? candidates}) {
-    if (!state.isRunning) return null;
+    if (!state.canAnswer) return null;
     final checker = _checker;
     if (checker == null) return null;
     final result = checker.checkTyped(text, candidates ?? state.openItemIds);
@@ -131,7 +136,7 @@ class PlaySession extends _$PlaySession {
   /// Explicit submit of a typed guess (minefield / sudden death only): a miss
   /// costs a life and is charged to the first open item.
   void submitTypedMiss(String text) {
-    if (!state.isRunning) return;
+    if (!state.canAnswer) return;
     final open = state.openItemIds;
     if (open.isEmpty) return;
     _record(open.first, TextAnswer(text), correct: false);
@@ -140,7 +145,7 @@ class PlaySession extends _$PlaySession {
   /// Discrete answer (option, true/false, region, emoji). Returns correctness
   /// when known locally.
   bool? answer(String itemId, AnswerPayload payload) {
-    if (!state.isRunning || state.isAnswered(itemId)) return null;
+    if (!state.canAnswer || state.isAnswered(itemId)) return null;
     final item = state.doc?.itemById(itemId);
     if (item == null) return null;
     final check = _checker?.check(itemId, item.input.kind, payload) ?? const Unknown();
@@ -157,7 +162,7 @@ class PlaySession extends _$PlaySession {
   /// CLICKABLE: a pool chip answers whichever open item owns it. A wrong chip
   /// only costs an item in minefield / sudden death modes.
   String? answerChip(String chipId) {
-    if (!state.isRunning) return null;
+    if (!state.canAnswer) return null;
     final checker = _checker;
     final open = state.openItemIds;
     if (checker == null || open.isEmpty) return null;
@@ -185,7 +190,7 @@ class PlaySession extends _$PlaySession {
 
   /// Whole-document submit (ORDER_UP, SORTABLE): one payload for every item.
   void answerAll(AnswerPayload payload) {
-    if (!state.isRunning) return;
+    if (!state.canAnswer) return;
     final doc = state.doc;
     if (doc == null) return;
     final kind = doc.items.first.input.kind;
@@ -200,7 +205,7 @@ class PlaySession extends _$PlaySession {
         correct: results[item.id],
       );
     }
-    state = state.copyWith(answers: answers);
+    state = state.copyWith(answers: answers, lastAnsweredId: doc.items.last.id);
     _rescore();
     _finishIfDone(StopReason.completed);
   }
@@ -213,6 +218,7 @@ class PlaySession extends _$PlaySession {
         latencyMs: _latency(),
         correct: correct,
         wager: state.pendingWager,
+        reveal: _localReveal(itemId, payload, correct),
       );
     var lives = state.livesLeft;
     var stop = StopReason.none;
@@ -236,14 +242,86 @@ class PlaySession extends _$PlaySession {
       wrongAttempts: wrong,
       bingoMarked: marked,
       pendingWager: null,
+      lastAnsweredId: itemId,
     );
     _rescore();
+    final policy = ref.read(revealHoldPolicyProvider);
     if (stop != StopReason.none) {
-      _finish(stop);
+      if (policy.fatal == Duration.zero) {
+        _finish(stop);
+      } else {
+        _enterReveal(policy.fatal, () => _finish(stop));
+      }
       return;
     }
-    _advance();
-    _finishIfDone(StopReason.completed);
+    final paged = state.detail?.card.format.isPaged ?? false;
+    final hold = policy.holdFor(rules, paged: paged);
+    if (hold == Duration.zero) {
+      _advance();
+      _finishIfDone(StopReason.completed);
+      return;
+    }
+    _enterReveal(hold, () {
+      _advance();
+      _finishIfDone(StopReason.completed);
+    });
+  }
+
+  /// The right answer, worked out from the salted keys so MCQ, true/false and emoji items can
+  /// show it at once; the server's reveal still wins for everything else.
+  Reveal? _localReveal(String itemId, AnswerPayload payload, bool? correct) {
+    final checker = _checker;
+    final item = state.doc?.itemById(itemId);
+    if (correct == null || checker == null || !checker.available || item == null) return null;
+    switch (item.input.kind) {
+      case InputKind.mcq:
+        for (final o in item.input.options ?? const <Option>[]) {
+          if (checker.check(itemId, InputKind.mcq, OptionAnswer(o.id)) is Hit) {
+            return Reveal(optionId: o.id);
+          }
+        }
+        return null;
+      case InputKind.trueFalse:
+        if (payload is! TrueFalseAnswer) return null;
+        return Reveal(value: correct ? payload.value : !payload.value);
+      case InputKind.emoji:
+        for (final e in item.input.emojiOptions ?? const <String>[]) {
+          if (checker.check(itemId, InputKind.emoji, EmojiAnswer(e)) is Hit) {
+            return Reveal(emoji: e);
+          }
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  void _enterReveal(Duration hold, void Function() then) {
+    _revealTimer?.cancel();
+    _afterReveal = then;
+    state = state.copyWith(phase: PlayPhase.reveal, revealStartedAt: DateTime.now());
+    _revealTimer = Timer(hold, _endReveal);
+  }
+
+  /// Ends the hold now (a tap during the reveal); no-op outside it.
+  void skipReveal() {
+    if (state.isRevealing) _endReveal();
+  }
+
+  void _endReveal() {
+    _revealTimer?.cancel();
+    _revealTimer = null;
+    final then = _afterReveal;
+    _afterReveal = null;
+    if (!state.isRunning) return;
+    state = state.copyWith(phase: PlayPhase.question, revealStartedAt: null);
+    then?.call();
+  }
+
+  void _cancelReveal() {
+    _revealTimer?.cancel();
+    _revealTimer = null;
+    _afterReveal = null;
   }
 
   void _advance() {
@@ -381,6 +459,13 @@ class PlaySession extends _$PlaySession {
 
   void onTimeUp() {
     if (!state.isRunning) return;
+    if (state.isRevealing) {
+      // The per-item ring is frozen during the hold; a quiz clock really ran out.
+      if (state.perItemTimeMs != null) return;
+      _cancelReveal();
+      _finish(StopReason.timeUp);
+      return;
+    }
     if (state.perItemTimeMs != null) {
       // Per-item timer: the current item is lost; move on.
       final cur = state.currentItem;
@@ -393,7 +478,9 @@ class PlaySession extends _$PlaySession {
         }
         _record(cur.id, const TextAnswer(''), correct: false);
       }
-      if (state.isRunning && state.allAnswered) _finish(StopReason.completed);
+      if (state.isRunning && !state.isRevealing && state.allAnswered) {
+        _finish(StopReason.completed);
+      }
       return;
     }
     _finish(StopReason.timeUp);
@@ -401,6 +488,7 @@ class PlaySession extends _$PlaySession {
 
   void giveUp() {
     if (!state.isRunning) return;
+    _cancelReveal();
     _finish(StopReason.gaveUp);
   }
 
@@ -409,7 +497,14 @@ class PlaySession extends _$PlaySession {
   }
 
   void _finish(StopReason reason) {
-    state = state.copyWith(status: PlayStatus.finished, stopReason: reason, deadline: null);
+    _cancelReveal();
+    state = state.copyWith(
+      status: PlayStatus.finished,
+      stopReason: reason,
+      deadline: null,
+      phase: PlayPhase.question,
+      revealStartedAt: null,
+    );
     _rescore(finished: true);
     unawaited(submit());
   }

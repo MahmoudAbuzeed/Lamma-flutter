@@ -67,6 +67,9 @@ abstract final class FlagKeys {
   static const videoRooms = 'video_rooms';
   static const publicRooms = 'public_rooms';
   static const showdown = 'showdown';
+
+  /// Entry points of the hosted party mode.
+  static const party = 'party';
   static const studio = 'studio';
   static const modeBuilder = 'mode_builder';
   static const playlists = 'playlists';
@@ -95,6 +98,7 @@ abstract final class FlagKeys {
     videoRooms,
     publicRooms,
     showdown,
+    party,
     studio,
     modeBuilder,
     playlists,

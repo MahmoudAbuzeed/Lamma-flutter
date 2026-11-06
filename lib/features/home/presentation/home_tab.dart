@@ -16,6 +16,8 @@ import '../../progress/data/progress_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_card.dart';
 import 'widgets/home_widgets.dart';
+import 'widgets/mode_rail.dart';
+import 'widgets/mystery_card.dart';
 
 /// Home answers "what do I play now": today's dose, missions, what you were
 /// playing, and a short pick of quizzes. Browsing lives in Discover.
@@ -33,6 +35,8 @@ class HomeTab extends ConsumerWidget {
     final history = ref.watch(playHistoryProvider);
     final dailyOn = ref.watch(flagProvider(FlagKeys.dailyDose));
     final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
+    final partyOn =
+        ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.party));
     final togetherOn =
         ref.watch(flagProvider(FlagKeys.rooms)) || ref.watch(flagProvider(FlagKeys.showdown));
     final name = user == null
@@ -81,6 +85,13 @@ class HomeTab extends ConsumerWidget {
                 onTap: () => context.go(Routes.me),
               ),
               actions: [
+                const MascotReaction(
+                  base: MascotMood.idle,
+                  initial: MascotMood.wave,
+                  size: 36,
+                  animate: false,
+                ),
+                const SizedBox(width: LammaSpace.sm),
                 StreakChip(streak: progress.value?.streak, onTap: () => context.go(Routes.me)),
               ],
             ),
@@ -90,7 +101,7 @@ class HomeTab extends ConsumerWidget {
               top: 0,
               child: StaggerIn(
                 index: 0,
-                child: DailyDoseHero(daily: daily.value, loading: daily.isLoading),
+                child: DailyDoseReveal(daily: daily.value, loading: daily.isLoading),
               ),
             ),
           if (progress.value?.streak?.atRisk ?? false)
@@ -137,7 +148,20 @@ class HomeTab extends ConsumerWidget {
                 onSeeAll: () => context.push(Routes.history),
               ),
             ),
-          if (togetherOn)
+          const _Section(child: ModeRail()),
+          const _Padded(child: MysteryCard()),
+          if (partyOn)
+            _Padded(
+              child: FeatureCard(
+                emoji: '🎉',
+                hero: true,
+                accent: c.coral,
+                title: l10n.hostParty,
+                subtitle: l10n.hostPartyBody,
+                onTap: () => context.push(Routes.createRoom()),
+              ),
+            )
+          else if (togetherOn)
             _Padded(
               child: FeatureCard(
                 icon: Icons.groups_rounded,

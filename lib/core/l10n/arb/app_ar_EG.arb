@@ -410,7 +410,7 @@
   "done": "تمام",
   "continuePlaying": "كمّل",
   "playTogether": "العب مع صحابك",
-  "playTogetherBody": "أوض وصوت وتحدّي واحد ضد واحد",
+  "playTogetherBody": "رومات وصوت وتحدّي واحد ضد واحد",
   "missionsHint": "خلّص المهام وخد XP وعملات",
   "streakAtRiskCta": "العب دلوقتي",
   "noResults": "ملقيناش حاجة",
@@ -418,11 +418,11 @@
   "noQuizzesHere": "مفيش كويزات هنا لسه",
   "showdownTitle": "تحدّي",
   "showdownSubtitle": "واحد ضد واحد لايف",
-  "createRoom": "اعمل أوضة",
-  "roomCode": "كود الأوضة",
+  "createRoom": "اعمل روم",
+  "roomCode": "كود الروم",
   "join": "ادخل",
-  "myRooms": "أوضي",
-  "publicRooms": "أوض عامة",
+  "myRooms": "روماتي",
+  "publicRooms": "رومات عامة",
   "friends": "الأصحاب",
   "inviteFriends": "اعزم صحابك",
   "requests": "الطلبات",
@@ -478,7 +478,7 @@
   "decline": "ارفض",
   "addFriend": "ضيفه",
   "presenceOnline": "أونلاين",
-  "presenceInRoom": "في أوضة",
+  "presenceInRoom": "في روم",
   "presenceInMatch": "بيلعب دلوقتي",
   "presenceOffline": "مش موجود",
   "noRequests": "مفيش طلبات دلوقتي",
@@ -492,5 +492,189 @@
   "chooseFormat": "اختار الشكل",
   "rename": "غيّر الاسم",
   "aiDraft": "اكتبه بالذكاء الاصطناعي",
-  "deleteQuiz": "امسح الكويز"
+  "deleteQuiz": "امسح الكويز",
+  "hostParty": "اعمل حفلة",
+  "hostPartyBody": "اختار كويز، اعزم صحابك، وانت الحكم",
+  "createParty": "اعمل الحفلة",
+  "roomTitle": "اسم الروم",
+  "roomTitleHint": "سهرة الجمعة",
+  "roomPrivate": "خاصة",
+  "roomPublic": "عامة",
+  "roomPrivateHint": "بس اللي معاه الكود أو عزومة يقدر يدخل",
+  "roomPublicHint": "أي حد يقدر يلاقي الروم ويدخل",
+  "maxPlayers": "عدد اللاعبين",
+  "lateJoin": "اسمح بالدخول في نص اللعب",
+  "videoCalls": "الفيديو في المكالمات",
+  "videoPublicHint": "الرومات العامة صوت بس",
+  "autoRematch": "إعادة الماتش أوتوماتيك",
+  "roomSettings": "إعدادات الروم",
+  "copyCode": "انسخ الكود",
+  "codeCopied": "الكود اتنسخ",
+  "shareLink": "شير اللينك",
+  "whatsapp": "واتساب",
+  "invite": "اعزم",
+  "invitedName": "عزمت {name}",
+  "@invitedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickQuiz": "اختار كويز",
+  "pickCategory": "اختار قسم",
+  "changeQuiz": "غيّر",
+  "hostChoosing": "المضيف بيختار كويز…",
+  "waitingForHost": "مستنيين المضيف يبدأ",
+  "startParty": "ابدأ الحفلة",
+  "needOnePlayer": "محتاج لاعب واحد على الأقل غيرك",
+  "makeSpectator": "خليه متفرج",
+  "makePlayer": "خليه لاعب",
+  "kick": "طلّعه من الروم",
+  "closeRoom": "اقفل الروم",
+  "closeRoomConfirm": "تقفل الروم على الكل؟",
+  "partyMode": "حفلة",
+  "partyRulesHint": "المضيف هو الحكم. في كل سؤال بتصرف قيمة ثقة واحدة: الإجابة الصح بتزوّدها والغلط بيخصمها. وفي الآخر سؤال حسم بالتصويت والرهان.",
+  "refereeBadge": "الحكم",
+  "answeredCount": "{answered} من {total} جاوبوا",
+  "@answeredCount": {
+    "placeholders": {
+      "answered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeAnswers": "اقفل الإجابات",
+  "confidencePoints": "نقاط الثقة",
+  "pickValueHint": "اختار رقم لسه ماستخدمتوش وبعدين جاوب",
+  "yourPick": "بتلعب على {n}",
+  "@yourPick": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hostReviewing": "المضيف بيراجع الإجابات…",
+  "flipVerdict": "اعكس الحكم",
+  "verdictChanged": "المضيف غيّر حكم {name}",
+  "@verdictChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnswer": "مجاوبش",
+  "nextQuestion": "اللي بعده",
+  "finaleTitle": "سؤال الحسم",
+  "finaleQuestionBadge": "الحسم",
+  "finaleVotePrompt": "السؤال الأخير يبقى صعب قد إيه؟",
+  "votesCount": "{voted} من {total} صوّتوا",
+  "@votesCount": {
+    "placeholders": {
+      "voted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeVote": "اقفل التصويت",
+  "finaleWagerPrompt": "راهن بنقاطك على السؤال الأخير",
+  "lockBet": "اقفل الرهان",
+  "betLocked": "الرهان اتقفل: {n}",
+  "@betLocked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playersBetting": "اللاعبين بيراهنوا…",
+  "playWithFriends": "العب مع صحابك",
+  "spectatingLabel": "انت بتتفرّج",
+  "joinVoice": "ادخل الصوت",
+  "leaveCall": "اطلع من المكالمة",
+  "mic": "المايك",
+  "camera": "الكاميرا",
+  "callFailed": "مقدرناش ندخل المكالمة",
+  "inCallCount": "{n} في المكالمة",
+  "@inCallCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteMic": "اكتم المايك",
+  "removeFromCall": "طلّعه من المكالمة",
+  "muteAll": "اكتم الكل",
+  "mutedByHost": "المضيف كتم المايك بتاعك",
+  "everyoneMuted": "المضيف كتم الكل",
+  "invitations": "العزومات",
+  "inviteDelivered": "وصلت",
+  "inviteSentPush": "اتبعتت إشعار",
+  "inviteSent": "اتبعتت",
+  "dismiss": "شيلها",
+  "roomCodeOrLink": "كود الروم أو اللينك",
+  "luckyCard": "ورقة الحظ",
+  "luckyCardHint": "دوس واكتشف كويز على البركة",
+  "luckyCardEmpty": "مفيش كويز دلوقتي، جرّب تاني",
+  "luckyPick": "اختيار الحظ",
+  "shuffle": "غيّرها",
+  "dailySealed": "جرعة النهارده جاهزة",
+  "dailyOpen": "دوس تفتحها",
+  "playYourWay": "العب على مزاجك",
+  "modesRailHint": "اقلب الكارت تشوف القواعد",
+  "flipForDetails": "اقلب تشوف التفاصيل",
+  "flipBack": "ارجع للوش",
+  "playThisMode": "العب بالطريقة دي",
+  "noQuizForMode": "مفيش كويز مناسب للطريقة دي دلوقتي",
+  "noDescription": "مفيش وصف",
+  "avgScorePct": "متوسط النتيجة {pct}٪",
+  "@avgScorePct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "getReady": "استعد",
+  "go": "يلا!",
+  "newBest": "رقم قياسي جديد!",
+  "reactGreat": "ممتاز!",
+  "reactNice": "حلو!",
+  "reactClose": "قريّب!",
+  "reactOops": "أوبس!",
+  "reactNextTime": "المرة الجاية",
+  "modeHookClassic": "على مهلك. كل الأسئلة قدامك.",
+  "modeHookMinefield": "{lives, plural, =1{روح واحدة. ماتدوسش على لغم.} =2{روحين. ماتدوسش على لغم.} few{{lives} أرواح. ماتدوسش على لغم.} other{{lives} روح. ماتدوسش على لغم.}}",
+  "@modeHookMinefield": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookForcedOrder": "بالترتيب. مفيش تخطّي.",
+  "modeHookRandomOrder": "كل مرة ترتيب مختلف.",
+  "modeHookSuddenDeath": "غلطة واحدة وخلاص.",
+  "modeHookSpeedRun": "{seconds} ثواني لكل سؤال. يلا؟",
+  "@modeHookSpeedRun": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookWagerParty": "راهن بعملاتك قبل ما تجاوب.",
+  "modeHookBuzzer": "أول واحد يدوس يجاوب.",
+  "modeHookLive5": "٥ أسئلة سريعة مع ناس أونلاين.",
+  "modeHookShowdown": "واحد ضد واحد. مين الأقوى؟",
+  "modeHookTriviaBingo": "جاوب صح وكمّل الخط."
 }

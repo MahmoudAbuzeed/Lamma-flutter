@@ -486,5 +486,189 @@
   "chooseFormat": "Pick a format",
   "rename": "Rename",
   "aiDraft": "Draft with AI",
-  "deleteQuiz": "Delete quiz"
+  "deleteQuiz": "Delete quiz",
+  "hostParty": "Host a party",
+  "hostPartyBody": "Pick a quiz, invite friends and referee the game",
+  "createParty": "Create the party",
+  "roomTitle": "Room name",
+  "roomTitleHint": "Friday night trivia",
+  "roomPrivate": "Private",
+  "roomPublic": "Public",
+  "roomPrivateHint": "Only people with the code or an invitation can join",
+  "roomPublicHint": "Anyone can find the room and join",
+  "maxPlayers": "Players",
+  "lateJoin": "Allow joining mid-game",
+  "videoCalls": "Video in calls",
+  "videoPublicHint": "Public rooms are audio-only",
+  "autoRematch": "Rematch automatically",
+  "roomSettings": "Room settings",
+  "copyCode": "Copy code",
+  "codeCopied": "Code copied",
+  "shareLink": "Share link",
+  "whatsapp": "WhatsApp",
+  "invite": "Invite",
+  "invitedName": "Invited {name}",
+  "@invitedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickQuiz": "Pick a quiz",
+  "pickCategory": "Pick a category",
+  "changeQuiz": "Change",
+  "hostChoosing": "The host is picking a quiz…",
+  "waitingForHost": "Waiting for the host to start",
+  "startParty": "Start the party",
+  "needOnePlayer": "You need at least one player besides you",
+  "makeSpectator": "Make spectator",
+  "makePlayer": "Make player",
+  "kick": "Remove from room",
+  "closeRoom": "Close room",
+  "closeRoomConfirm": "Close the room for everyone?",
+  "partyMode": "Party",
+  "partyRulesHint": "The host is the referee. On each question you spend one confidence value: a right answer adds it, a wrong one takes it away. A voted finale with a bet ends the game.",
+  "refereeBadge": "Referee",
+  "answeredCount": "{answered} of {total} answered",
+  "@answeredCount": {
+    "placeholders": {
+      "answered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeAnswers": "Close answers",
+  "confidencePoints": "Confidence points",
+  "pickValueHint": "Pick a value you haven't used, then answer",
+  "yourPick": "Playing for {n}",
+  "@yourPick": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hostReviewing": "The host is reviewing the answers…",
+  "flipVerdict": "Flip verdict",
+  "verdictChanged": "The host changed {name}'s verdict",
+  "@verdictChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnswer": "No answer",
+  "nextQuestion": "Next",
+  "finaleTitle": "The finale",
+  "finaleQuestionBadge": "Finale",
+  "finaleVotePrompt": "How hard should the final question be?",
+  "votesCount": "{voted} of {total} voted",
+  "@votesCount": {
+    "placeholders": {
+      "voted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeVote": "Close the vote",
+  "finaleWagerPrompt": "Bet your points on the final question",
+  "lockBet": "Lock it in",
+  "betLocked": "Bet locked: {n}",
+  "@betLocked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playersBetting": "Players are placing their bets…",
+  "playWithFriends": "Play with friends",
+  "spectatingLabel": "You're watching",
+  "joinVoice": "Join voice",
+  "leaveCall": "Leave call",
+  "mic": "Mic",
+  "camera": "Camera",
+  "callFailed": "Couldn't join the call",
+  "inCallCount": "{n} in the call",
+  "@inCallCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteMic": "Mute mic",
+  "removeFromCall": "Remove from call",
+  "muteAll": "Mute everyone",
+  "mutedByHost": "The host muted your mic",
+  "everyoneMuted": "The host muted everyone",
+  "invitations": "Invitations",
+  "inviteDelivered": "Delivered",
+  "inviteSentPush": "Sent as a notification",
+  "inviteSent": "Sent",
+  "dismiss": "Dismiss",
+  "roomCodeOrLink": "Room code or link",
+  "luckyCard": "Lucky card",
+  "luckyCardHint": "Tap to reveal a random quiz",
+  "luckyCardEmpty": "No quiz right now, try again",
+  "luckyPick": "Lucky pick",
+  "shuffle": "Shuffle",
+  "dailySealed": "Today's dose is ready",
+  "dailyOpen": "Tap to open",
+  "playYourWay": "Play your way",
+  "modesRailHint": "Flip a card for the rules",
+  "flipForDetails": "Flip for details",
+  "flipBack": "Flip back",
+  "playThisMode": "Play this mode",
+  "noQuizForMode": "No quiz fits this mode right now",
+  "noDescription": "No description",
+  "avgScorePct": "Avg. score {pct}%",
+  "@avgScorePct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "getReady": "Get ready",
+  "go": "Go!",
+  "newBest": "New best!",
+  "reactGreat": "Great!",
+  "reactNice": "Nice!",
+  "reactClose": "Close!",
+  "reactOops": "Oops!",
+  "reactNextTime": "Next time",
+  "modeHookClassic": "Take your time. Every question, your pace.",
+  "modeHookMinefield": "{lives, plural, =1{1 life. Don't step on a mine.} other{{lives} lives. Don't step on a mine.}}",
+  "@modeHookMinefield": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookForcedOrder": "In order. No skipping.",
+  "modeHookRandomOrder": "A new order every time.",
+  "modeHookSuddenDeath": "One mistake and it's over.",
+  "modeHookSpeedRun": "{seconds} seconds a question. Ready?",
+  "@modeHookSpeedRun": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookWagerParty": "Bet your coins before you answer.",
+  "modeHookBuzzer": "First to buzz answers.",
+  "modeHookLive5": "Five quick questions, live with others.",
+  "modeHookShowdown": "One on one. Who's stronger?",
+  "modeHookTriviaBingo": "Answer right, complete the line."
 }

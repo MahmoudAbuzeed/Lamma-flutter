@@ -486,5 +486,189 @@
   "chooseFormat": "اختر الشكل",
   "rename": "إعادة التسمية",
   "aiDraft": "صياغة بالذكاء الاصطناعي",
-  "deleteQuiz": "حذف الاختبار"
+  "deleteQuiz": "حذف الاختبار",
+  "hostParty": "استضف حفلة",
+  "hostPartyBody": "اختر اختبارًا وادعُ أصدقاءك وكن حكم اللعبة",
+  "createParty": "أنشئ الحفلة",
+  "roomTitle": "اسم الغرفة",
+  "roomTitleHint": "مسابقة ليلة الجمعة",
+  "roomPrivate": "خاصة",
+  "roomPublic": "عامة",
+  "roomPrivateHint": "ينضم فقط من لديه الرمز أو دعوة",
+  "roomPublicHint": "يمكن لأي شخص العثور على الغرفة والانضمام",
+  "maxPlayers": "عدد اللاعبين",
+  "lateJoin": "السماح بالانضمام أثناء اللعب",
+  "videoCalls": "الفيديو في المكالمات",
+  "videoPublicHint": "الغرف العامة صوت فقط",
+  "autoRematch": "إعادة المباراة تلقائيًا",
+  "roomSettings": "إعدادات الغرفة",
+  "copyCode": "انسخ الرمز",
+  "codeCopied": "تم نسخ الرمز",
+  "shareLink": "شارك الرابط",
+  "whatsapp": "واتساب",
+  "invite": "ادعُ",
+  "invitedName": "تمت دعوة {name}",
+  "@invitedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickQuiz": "اختر اختبارًا",
+  "pickCategory": "اختر فئة",
+  "changeQuiz": "تغيير",
+  "hostChoosing": "المضيف يختار اختبارًا…",
+  "waitingForHost": "في انتظار أن يبدأ المضيف",
+  "startParty": "ابدأ الحفلة",
+  "needOnePlayer": "تحتاج إلى لاعب واحد على الأقل غيرك",
+  "makeSpectator": "اجعله مشاهدًا",
+  "makePlayer": "اجعله لاعبًا",
+  "kick": "أخرجه من الغرفة",
+  "closeRoom": "أغلق الغرفة",
+  "closeRoomConfirm": "هل تريد إغلاق الغرفة للجميع؟",
+  "partyMode": "حفلة",
+  "partyRulesHint": "المضيف هو الحكم. في كل سؤال تنفق قيمة ثقة واحدة: الإجابة الصحيحة تضيفها والخاطئة تخصمها. وتنتهي اللعبة بسؤال حسم بالتصويت والرهان.",
+  "refereeBadge": "الحكم",
+  "answeredCount": "أجاب {answered} من {total}",
+  "@answeredCount": {
+    "placeholders": {
+      "answered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeAnswers": "أغلق الإجابات",
+  "confidencePoints": "نقاط الثقة",
+  "pickValueHint": "اختر قيمة لم تستخدمها بعد ثم أجب",
+  "yourPick": "تلعب على {n}",
+  "@yourPick": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hostReviewing": "المضيف يراجع الإجابات…",
+  "flipVerdict": "اعكس الحكم",
+  "verdictChanged": "غيّر المضيف حكم {name}",
+  "@verdictChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnswer": "بدون إجابة",
+  "nextQuestion": "التالي",
+  "finaleTitle": "سؤال الحسم",
+  "finaleQuestionBadge": "الحسم",
+  "finaleVotePrompt": "ما مدى صعوبة السؤال الأخير؟",
+  "votesCount": "صوّت {voted} من {total}",
+  "@votesCount": {
+    "placeholders": {
+      "voted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "closeVote": "أغلق التصويت",
+  "finaleWagerPrompt": "راهن بنقاطك على السؤال الأخير",
+  "lockBet": "ثبّت الرهان",
+  "betLocked": "تم تثبيت الرهان: {n}",
+  "@betLocked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playersBetting": "اللاعبون يضعون رهاناتهم…",
+  "playWithFriends": "العب مع أصدقائك",
+  "spectatingLabel": "أنت تشاهد",
+  "joinVoice": "انضم للصوت",
+  "leaveCall": "غادر المكالمة",
+  "mic": "الميكروفون",
+  "camera": "الكاميرا",
+  "callFailed": "تعذّر الانضمام إلى المكالمة",
+  "inCallCount": "{n} في المكالمة",
+  "@inCallCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteMic": "اكتم الميكروفون",
+  "removeFromCall": "أخرجه من المكالمة",
+  "muteAll": "اكتم الجميع",
+  "mutedByHost": "كتم المضيف الميكروفون الخاص بك",
+  "everyoneMuted": "كتم المضيف الجميع",
+  "invitations": "الدعوات",
+  "inviteDelivered": "وصلت",
+  "inviteSentPush": "أُرسلت كإشعار",
+  "inviteSent": "أُرسلت",
+  "dismiss": "تجاهل",
+  "roomCodeOrLink": "رمز الغرفة أو الرابط",
+  "luckyCard": "بطاقة الحظ",
+  "luckyCardHint": "اضغط لتكشف اختبارًا عشوائيًا",
+  "luckyCardEmpty": "لا يوجد اختبار الآن، حاول مجددًا",
+  "luckyPick": "اختيار الحظ",
+  "shuffle": "بدّل",
+  "dailySealed": "جرعة اليوم جاهزة",
+  "dailyOpen": "اضغط لفتحها",
+  "playYourWay": "العب بطريقتك",
+  "modesRailHint": "اقلب البطاقة لترى القواعد",
+  "flipForDetails": "اقلب لرؤية التفاصيل",
+  "flipBack": "عودة",
+  "playThisMode": "العب بهذا النمط",
+  "noQuizForMode": "لا يوجد اختبار مناسب لهذا النمط الآن",
+  "noDescription": "لا يوجد وصف",
+  "avgScorePct": "متوسط النتيجة {pct}٪",
+  "@avgScorePct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "getReady": "استعد",
+  "go": "هيا!",
+  "newBest": "أفضل نتيجة جديدة!",
+  "reactGreat": "ممتاز!",
+  "reactNice": "أحسنت!",
+  "reactClose": "قريب!",
+  "reactOops": "عفوًا!",
+  "reactNextTime": "في المرة القادمة",
+  "modeHookClassic": "على مهلك. كل الأسئلة أمامك.",
+  "modeHookMinefield": "{lives, plural, =1{حياة واحدة. لا تدس على لغم.} =2{حياتان. لا تدس على لغم.} few{{lives} أرواح. لا تدس على لغم.} other{{lives} حياة. لا تدس على لغم.}}",
+  "@modeHookMinefield": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookForcedOrder": "بالترتيب. لا تخطٍّ.",
+  "modeHookRandomOrder": "ترتيب مختلف في كل مرة.",
+  "modeHookSuddenDeath": "خطأ واحد وينتهي الأمر.",
+  "modeHookSpeedRun": "{seconds} ثوانٍ لكل سؤال. هيا؟",
+  "@modeHookSpeedRun": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeHookWagerParty": "راهن بعملاتك قبل أن تجيب.",
+  "modeHookBuzzer": "أول من يضغط يجيب.",
+  "modeHookLive5": "٥ أسئلة سريعة مع لاعبين أونلاين.",
+  "modeHookShowdown": "واحد ضد واحد. من الأقوى؟",
+  "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط."
 }

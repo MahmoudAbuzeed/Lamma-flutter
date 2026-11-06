@@ -39,10 +39,15 @@ class McqOptions extends StatelessWidget {
     this.correctId,
     this.mediaUrl,
     this.shuffleSeed,
+    this.onPickAt,
   });
 
   final List<Option> options;
   final ValueChanged<Option> onPick;
+
+  /// Takes the pick instead of [onPick], with the tile's global centre so feedback can fly
+  /// from where the finger was.
+  final void Function(Option option, Offset origin)? onPickAt;
   final String? picked;
   final PickState pickState;
 
@@ -68,7 +73,9 @@ class McqOptions extends StatelessWidget {
                 : (correctId == o.id && pickState == PickState.wrong
                       ? PickState.correct
                       : PickState.none),
-            onTap: picked == null ? () => onPick(o) : null,
+            onPick: picked == null
+                ? (origin) => onPickAt == null ? onPick(o) : onPickAt!(o, origin)
+                : null,
             imageUrl: o.mediaId == null ? null : mediaUrl?.call(o.mediaId!),
             tall: hasMedia,
           ),
@@ -97,69 +104,88 @@ class _OptionTile extends StatelessWidget {
   const _OptionTile({
     required this.option,
     required this.state,
-    required this.onTap,
+    required this.onPick,
     this.imageUrl,
     this.tall = false,
   });
 
   final Option option;
   final PickState state;
-  final VoidCallback? onTap;
+  final void Function(Offset origin)? onPick;
   final String? imageUrl;
   final bool tall;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The correct fill arrives as a sweep over the plain surface; the border changes at once.
     final (bg, border, fg) = switch (state) {
-      PickState.correct => (c.correctSoft, c.correct, c.correct),
+      PickState.correct => (c.surface, c.correct, c.correct),
       PickState.wrong => (c.wrongSoft, c.wrong, c.wrong),
       PickState.pending => (c.surfaceRaised, c.textSecondary, c.textPrimary),
       PickState.none => (c.surface, c.outline, c.textPrimary),
     };
-    return Squishy(
-      onTap: onTap,
-      enabled: onTap != null,
-      child: AnimatedContainer(
-        duration: Motion.base,
-        curve: Motion.emphasized,
-        decoration: ShapeDecoration(
-          color: bg,
-          shape: LammaShape.squircle(
-            LammaRadius.md,
-            side: BorderSide(color: border, width: state == PickState.none ? 1 : 2),
+    final onPick = this.onPick;
+    return ShakeOnce(
+      trigger: state == PickState.wrong,
+      child: Squishy(
+        onTap: onPick == null ? null : () => onPick(FlyTo.centerOf(context) ?? Offset.zero),
+        enabled: onPick != null,
+        child: AnimatedContainer(
+          duration: Motion.base,
+          curve: Motion.emphasized,
+          decoration: ShapeDecoration(
+            color: bg,
+            shape: LammaShape.squircle(
+              LammaRadius.md,
+              side: BorderSide(color: border, width: state == PickState.none ? 1 : 2),
+            ),
           ),
-        ),
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (imageUrl != null)
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(LammaRadius.sm),
-                  child: CachedNetworkImage(
-                    imageUrl: imageUrl!,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                  ),
-                ),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: state == PickState.correct ? 1 : 0),
+            duration: Motion.base,
+            curve: Motion.emphasized,
+            builder: (context, v, child) => SweepFill(
+              progress: v,
+              color: c.correctSoft,
+              borderRadius: BorderRadius.circular(LammaRadius.md),
+              child: child,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (imageUrl != null)
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(LammaRadius.sm),
+                        child: CachedNetworkImage(
+                          imageUrl: imageUrl!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                        ),
+                      ),
+                    ),
+                  if (option.text != null)
+                    Padding(
+                      padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
+                      child: Text(
+                        option.text!,
+                        style: LammaType.titleMd.copyWith(color: fg),
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  if (state == PickState.correct)
+                    Icon(Icons.check_circle_rounded, color: c.correct, size: 20),
+                  if (state == PickState.wrong)
+                    Icon(Icons.cancel_rounded, color: c.wrong, size: 20),
+                ],
               ),
-            if (option.text != null)
-              Padding(
-                padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
-                child: Text(
-                  option.text!,
-                  style: LammaType.titleMd.copyWith(color: fg),
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            if (state == PickState.correct)
-              Icon(Icons.check_circle_rounded, color: c.correct, size: 20),
-            if (state == PickState.wrong) Icon(Icons.cancel_rounded, color: c.wrong, size: 20),
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -173,11 +199,15 @@ class TrueFalseInput extends StatefulWidget {
     required this.picked,
     required this.pickState,
     super.key,
+    this.onPickAt,
   });
 
   final ValueChanged<bool> onPick;
   final bool? picked;
   final PickState pickState;
+
+  /// Takes the pick instead of [onPick], with the card's global centre.
+  final void Function(bool value, Offset origin)? onPickAt;
 
   @override
   State<TrueFalseInput> createState() => _TrueFalseInputState();
@@ -185,6 +215,15 @@ class TrueFalseInput extends StatefulWidget {
 
 class _TrueFalseInputState extends State<TrueFalseInput> {
   double _dx = 0;
+
+  void _pick(bool value) {
+    final at = widget.onPickAt;
+    if (at == null) {
+      widget.onPick(value);
+    } else {
+      at(value, FlyTo.centerOf(context) ?? Offset.zero);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +244,7 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
           onHorizontalDragEnd: done
               ? null
               : (_) {
-                  if (_dx.abs() > 80) widget.onPick(_dx > 0);
+                  if (_dx.abs() > 80) _pick(_dx > 0);
                   setState(() => _dx = 0);
                 },
           child: AnimatedContainer(
@@ -236,7 +275,7 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
               child: LammaButton(
                 label: '❌  ${l10n.wrong.split('…').first}',
                 kind: LammaButtonKind.secondary,
-                onPressed: done ? null : () => widget.onPick(false),
+                onPressed: done ? null : () => _pick(false),
               ),
             ),
             const SizedBox(width: 10),
@@ -244,7 +283,7 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
               child: LammaButton(
                 label: '✅  ${l10n.correct}',
                 kind: LammaButtonKind.secondary,
-                onPressed: done ? null : () => widget.onPick(true),
+                onPressed: done ? null : () => _pick(true),
               ),
             ),
           ],
@@ -262,10 +301,14 @@ class SliderInput extends StatefulWidget {
     super.key,
     this.revealValue,
     this.closeness,
+    this.onSubmitAt,
   });
 
   final SliderRange range;
   final ValueChanged<double> onSubmit;
+
+  /// Takes the submit instead of [onSubmit], with the input's global centre.
+  final void Function(double value, Offset origin)? onSubmitAt;
   final bool answered;
   final double? revealValue;
   final double? closeness;
@@ -332,7 +375,14 @@ class _SliderInputState extends State<SliderInput> {
             label: '✔',
             expand: false,
             size: LammaButtonSize.md,
-            onPressed: () => widget.onSubmit(_value),
+            onPressed: () {
+              final at = widget.onSubmitAt;
+              if (at == null) {
+                widget.onSubmit(_value);
+              } else {
+                at(_value, FlyTo.centerOf(context) ?? Offset.zero);
+              }
+            },
           ),
         ],
       ],
@@ -347,12 +397,16 @@ class EmojiInput extends StatelessWidget {
     required this.picked,
     required this.pickState,
     super.key,
+    this.onPickAt,
   });
 
   final List<String> options;
   final ValueChanged<String> onPick;
   final String? picked;
   final PickState pickState;
+
+  /// Takes the pick instead of [onPick], with the tile's global centre.
+  final void Function(String emoji, Offset origin)? onPickAt;
 
   @override
   Widget build(BuildContext context) {
@@ -365,29 +419,35 @@ class EmojiInput extends StatelessWidget {
         for (final (i, e) in options.indexed)
           StaggerIn(
             index: i,
-            child: Squishy(
-              onTap: picked == null ? () => onPick(e) : null,
-              child: AnimatedContainer(
-                duration: Motion.base,
-                width: 64,
-                height: 64,
-                decoration: ShapeDecoration(
-                  color: picked == e
-                      ? (pickState == PickState.correct
-                            ? c.correctSoft
-                            : (pickState == PickState.wrong ? c.wrongSoft : c.surfaceRaised))
-                      : c.surface,
-                  shape: LammaShape.squircle(
-                    LammaRadius.md,
-                    side: BorderSide(
-                      color: picked == e
-                          ? (pickState == PickState.correct ? c.correct : c.wrong)
-                          : c.outline,
+            child: Builder(
+              builder: (tile) => Squishy(
+                onTap: picked == null
+                    ? () => onPickAt == null
+                          ? onPick(e)
+                          : onPickAt!(e, FlyTo.centerOf(tile) ?? Offset.zero)
+                    : null,
+                child: AnimatedContainer(
+                  duration: Motion.base,
+                  width: 64,
+                  height: 64,
+                  decoration: ShapeDecoration(
+                    color: picked == e
+                        ? (pickState == PickState.correct
+                              ? c.correctSoft
+                              : (pickState == PickState.wrong ? c.wrongSoft : c.surfaceRaised))
+                        : c.surface,
+                    shape: LammaShape.squircle(
+                      LammaRadius.md,
+                      side: BorderSide(
+                        color: picked == e
+                            ? (pickState == PickState.correct ? c.correct : c.wrong)
+                            : c.outline,
+                      ),
                     ),
                   ),
+                  alignment: Alignment.center,
+                  child: Text(e, style: const TextStyle(fontSize: 30)),
                 ),
-                alignment: Alignment.center,
-                child: Text(e, style: const TextStyle(fontSize: 30)),
               ),
             ),
           ),

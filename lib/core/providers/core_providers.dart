@@ -358,11 +358,30 @@ GameSocket? gameSocket(Ref ref) {
   final signedIn = ref.watch(authControllerProvider.select((s) => s.isSignedIn));
   if (!signedIn) return null;
   final socket = GameSocket(tokenProvider: () => ref.read(sessionManagerProvider).accessToken);
+  DateTime? lastRetry;
   void onState() {
     final s = socket.state.value;
-    if (s is SocketFailed && s.reason == 'session signed out') {
+    if (s is! SocketFailed) return;
+    if (s.reason == 'session signed out') {
       ref.read(authControllerProvider.notifier)._expire(SignOutReason.signedOutEverywhere);
+      return;
     }
+    // The server drops a socket whose access token expired or was rotated
+    // and socket.io never reconnects after a server-side disconnect: rotate
+    // the pair and connect again, at most once a minute. A failed refresh
+    // signs the user out through the session manager.
+    if (s.code != 'UNAUTHORIZED' ||
+        const {'email not verified', 'user unavailable'}.contains(s.reason)) {
+      return;
+    }
+    final now = DateTime.now();
+    if (lastRetry != null && now.difference(lastRetry!) < const Duration(minutes: 1)) return;
+    lastRetry = now;
+    unawaited(
+      ref.read(sessionManagerProvider).refreshAccessToken().then((token) {
+        if (token != null && ref.mounted) socket.connect();
+      }),
+    );
   }
 
   socket.state.addListener(onState);

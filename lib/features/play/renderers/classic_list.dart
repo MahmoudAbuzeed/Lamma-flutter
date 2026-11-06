@@ -125,7 +125,7 @@ class _ClassicRow extends ConsumerWidget {
                     flex: 3,
                     child: PromptView(
                       prompt: item.prompt,
-                      compact: true,
+                      dense: true,
                       mediaUrl: ref.mediaUrl(
                         args,
                         item.prompt.mediaId,

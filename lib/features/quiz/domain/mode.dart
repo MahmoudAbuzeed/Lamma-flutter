@@ -33,11 +33,15 @@ abstract class Mode with _$Mode {
   /// The id or official slug the API accepts as `modeId`.
   String get ref => slug ?? id;
 
+  /// Played only live in a room; solo play is refused (`MODE_LIVE_ONLY`).
+  bool get isParty => slug == 'party' || parsed.party.enabled;
+
   /// Emoji for the rule that defines this mode.
   String get emoji {
     final r = parsed;
     if (slug == 'live-5') return '5️⃣';
     if (slug == 'showdown') return '⚔️';
+    if (slug == 'party' || r.party.enabled) return '🎉';
     if (r.bingo.enabled) return '🎱';
     if (r.buzzer.enabled) return '🔔';
     if (r.wager.enabled) return '🎰';
@@ -64,6 +68,7 @@ abstract class Mode with _$Mode {
       if (r.minefield.enabled) '💣 ${r.minefield.lives}',
       if (r.suddenDeath) '💀',
       if (r.wager.enabled) '🎰',
+      if (r.party.enabled) '🎉',
       if (r.buzzer.enabled) '🔔',
       if (r.team.enabled) '🧑‍🤝‍🧑 ${r.team.size}',
       if (r.bingo.enabled) '🎱 ${r.bingo.size}×${r.bingo.size}',

@@ -25,6 +25,7 @@ import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/leaderboard_view.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
+import 'party_widgets.dart';
 
 /// The synchronized match: phases from the server, local countdown from
 /// `endsAt`, one answer per item, host bubble, reveal, leaderboard, podium.
@@ -59,6 +60,10 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
         sfx.play(Sfx.go, volume: 0.5);
       case MatchPhase.reveal:
         sfx.play(Sfx.reveal);
+      case MatchPhase.finaleVote:
+        sfx.play(Sfx.hint);
+      case MatchPhase.finaleWager:
+        sfx.play(Sfx.coin);
       case MatchPhase.podium:
         sfx.play(Sfx.podium);
         ref.read(hapticsProvider).heavy();
@@ -79,6 +84,12 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
     final notifier = ref.read(matchControllerProvider(widget.matchId).notifier);
     final socket = ref.read(gameSocketProvider);
     _onPhase(m.phaseKind);
+    ref.listen(matchControllerProvider(widget.matchId).select((s) => s.correctionSeq), (_, _) {
+      final s = ref.read(matchControllerProvider(widget.matchId));
+      if (s.isHost || s.lastCorrectedUserId == null) return;
+      final name = s.standingOf(s.lastCorrectedUserId!)?.name ?? '';
+      showToastShort(context, l10n.verdictChanged(name));
+    });
     if (m.hostLine?.audioUrl != null && m.hostLineSeq != _spokenSeq) {
       _spokenSeq = m.hostLineSeq;
       _voice
@@ -155,6 +166,17 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                       },
                       onWager: (points) => notifier.placeWager(points),
                       onLeave: () => context.pop(),
+                      onPick: notifier.pick,
+                      onNext: () async {
+                        final err = await notifier.next();
+                        if (err != null && context.mounted) showToastShort(context, err.message);
+                      },
+                      onOverride: (userId, isCorrect) async {
+                        final err = await notifier.overrideVerdict(userId, isCorrect);
+                        if (err != null && context.mounted) showToastShort(context, err.message);
+                      },
+                      onVote: notifier.vote,
+                      onFinaleWager: notifier.finaleWager,
                     ),
                   ),
                 ),
@@ -168,7 +190,7 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Text(
-                    '👀 ${l10n.loading}',
+                    l10n.spectatingLabel,
                     style: LammaType.labelLg.copyWith(color: c.textMuted),
                   ),
                 ),
@@ -209,14 +231,23 @@ class _PhaseBar extends StatelessWidget {
     final c = context.colors;
     final idx = m.phase.itemIdx;
     final total = m.itemCount;
+    final l10n = context.l10n;
+    final party = m.party;
     final totalMs = switch (m.phaseKind) {
       MatchPhase.question => m.itemTimeMs,
       MatchPhase.starting => 8000,
       MatchPhase.roundIntro => 3000,
-      MatchPhase.reveal => 4000,
-      MatchPhase.leaderboard => 5000,
+      MatchPhase.reveal => party == null ? 4000 : party.reviewSeconds * 1000,
+      MatchPhase.leaderboard => party == null ? 5000 : party.reviewSeconds * 1000,
+      MatchPhase.finaleVote => (party?.finale.voteSeconds ?? 15) * 1000,
+      MatchPhase.finaleWager => (party?.finale.wagerSeconds ?? 20) * 1000,
       MatchPhase.podium => 15000,
       _ => 1000,
+    };
+    final ticking = switch (m.phaseKind) {
+      MatchPhase.question || MatchPhase.finaleVote || MatchPhase.finaleWager => true,
+      MatchPhase.reveal || MatchPhase.leaderboard => party != null,
+      _ => false,
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
@@ -230,17 +261,31 @@ class _PhaseBar extends StatelessWidget {
             ),
           ),
           TimerRing(
-            deadline: m.phaseKind == MatchPhase.question ? deadline : null,
+            deadline: ticking ? deadline : null,
             totalMs: totalMs,
             onExpired: () {},
             size: 50,
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: ProgressPill(done: idx < 0 ? 0 : idx + 1, total: total),
+            child: m.isFinaleItem
+                ? Text(
+                    l10n.finaleQuestionBadge,
+                    style: LammaType.titleMd.copyWith(color: c.saffronText),
+                  )
+                : ProgressPill(done: idx < 0 ? 0 : (idx + 1).clamp(0, total), total: total),
           ),
           const SizedBox(width: 12),
-          if (m.phaseKind == MatchPhase.question)
+          if (m.isReferee)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: Chip(
+                avatar: Icon(Icons.gavel_rounded, size: 16, color: c.saffronText),
+                label: Text(l10n.refereeBadge),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          if (m.phaseKind == MatchPhase.question && !m.isReferee)
             Text(
               '✋ ${m.answered}/${m.total}',
               style: LammaType.labelLg.copyWith(color: c.textSecondary),
@@ -372,9 +417,19 @@ class _PhaseBody extends ConsumerWidget {
     required this.onBuzz,
     required this.onWager,
     required this.onLeave,
+    required this.onPick,
+    required this.onNext,
+    required this.onOverride,
+    required this.onVote,
+    required this.onFinaleWager,
     super.key,
   });
 
+  final Future<bool> Function(int) onPick;
+  final VoidCallback onNext;
+  final void Function(String userId, bool isCorrect) onOverride;
+  final Future<bool> Function(String) onVote;
+  final Future<bool> Function(int) onFinaleWager;
   final LiveMatchState m;
   final String myId;
   final bool showdown;
@@ -388,6 +443,10 @@ class _PhaseBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
+    if (m.isParty) {
+      final party = _partyBody(context);
+      if (party != null) return party;
+    }
     switch (m.phaseKind) {
       case MatchPhase.starting:
         if (showdown && m.standings.length == 2) {
@@ -439,14 +498,32 @@ class _PhaseBody extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (m.isParty && m.isFinaleItem) ...[
+              FinaleBadge(difficulty: item.difficulty ?? m.finale?.difficulty, bet: m.finaleBet),
+              const SizedBox(height: 16),
+            ] else if (m.isParty && !m.spectating) ...[
+              ConfidencePicker(
+                count: m.itemCount,
+                used: m.picksUsed,
+                picked: m.pick,
+                enabled: canAct,
+                onPick: onPick,
+              ),
+              const SizedBox(height: 16),
+            ],
             if (buzzer && m.buzzWinnerId == null && !m.spectating)
               LammaButton(label: '🔔', onPressed: onBuzz)
             else
               Opacity(
-                opacity: canAct ? 1 : 0.6,
+                opacity: canAct && (!_needsPick) ? 1 : 0.6,
                 child: IgnorePointer(
-                  ignoring: !canAct,
-                  child: _LiveInput(m: m, item: item, onAnswer: onAnswer),
+                  ignoring: !canAct || _needsPick,
+                  child: _LiveInput(
+                    key: ValueKey('input-${item.itemIdx}'),
+                    m: m,
+                    item: item,
+                    onAnswer: onAnswer,
+                  ),
                 ),
               ),
             if (m.myAnswer != null) ...[
@@ -535,6 +612,9 @@ class _PhaseBody extends ConsumerWidget {
         );
       case MatchPhase.leaderboard:
         return _StandingsList(standings: m.standings, myId: myId);
+      case MatchPhase.finaleVote:
+      case MatchPhase.finaleWager:
+        return const Center(child: Mascot(size: 100, mood: MascotMood.thinking));
       case MatchPhase.podium:
       case MatchPhase.ended:
         final sorted = List<Standing>.of(m.podium?.standings ?? m.standings)
@@ -592,6 +672,150 @@ class _PhaseBody extends ConsumerWidget {
     }
   }
 
+  bool get _needsPick => m.isParty && !m.isFinaleItem && m.pick == null && m.myAnswer == null;
+
+  String _revealText() {
+    final r = m.reveal;
+    return r?.correct?.text ??
+        _optionText(m.item, r?.correct?.optionId) ??
+        r?.correct?.value?.toString() ??
+        r?.correct?.regionId ??
+        r?.correct?.emoji ??
+        '';
+  }
+
+  /// Party phases with their own layout; null falls through to the shared one.
+  Widget? _partyBody(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final item = m.item;
+    switch (m.phaseKind) {
+      case MatchPhase.question:
+      case MatchPhase.locked:
+        if (!m.isReferee || item == null) return null;
+        return PartyHostQuestion(
+          prompt: PopIn(
+            child: PromptView(
+              prompt: item.item.prompt,
+              mediaUrl: _url(m, item.item.prompt.mediaId),
+            ),
+          ),
+          finaleBadge: m.isFinaleItem
+              ? FinaleBadge(difficulty: item.difficulty ?? m.finale?.difficulty)
+              : null,
+          answered: m.answered,
+          total: m.total,
+          locked: m.phaseKind == MatchPhase.locked,
+          onClose: onNext,
+        );
+      case MatchPhase.reveal:
+        final r = m.reveal;
+        final order = List<Standing>.of(m.standings)..sort((a, b) => b.score.compareTo(a.score));
+        final mine = r?.forUser(myId);
+        return PartyReviewBody(
+          isHost: m.isHost,
+          onNext: onNext,
+          prompt: item == null
+              ? null
+              : PromptView(
+                  prompt: item.item.prompt,
+                  compact: true,
+                  mediaUrl: _url(m, item.item.prompt.mediaId),
+                ),
+          explanation: r?.explanation,
+          correctCard: PopIn(
+            child: GlowCard(
+              glow: GlowLevel.card,
+              accent: c.correct,
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_rounded, color: c.correct, size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _revealText(),
+                      style: LammaType.displaySm.copyWith(color: c.correct),
+                    ),
+                  ),
+                  if (mine != null)
+                    Text(
+                      mine.points > 0 ? '+${mine.points}' : '${mine.points}',
+                      style: LammaType.displaySm.copyWith(
+                        color: mine.isCorrect ? c.saffronText : c.wrong,
+                      ),
+                      textDirection: TextDirection.ltr,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          rows: [
+            for (final s in order)
+              if (r?.forUser(s.userId) case final p?)
+                _maybePop(
+                  highlight: m.lastCorrectedUserId == s.userId,
+                  child: ReviewRow(
+                    key: ValueKey('review-${s.userId}'),
+                    name: s.name,
+                    answer: describeAnswer(item, p.payload, l10n),
+                    isCorrect: p.isCorrect,
+                    points: p.points,
+                    highlight: s.userId == myId,
+                    onFlip: m.isHost && s.userId != myId && p.payload != null
+                        ? () => onOverride(s.userId, !p.isCorrect)
+                        : null,
+                  ),
+                ),
+          ],
+        );
+      case MatchPhase.leaderboard:
+        return Column(
+          children: [
+            Expanded(
+              child: _StandingsList(standings: m.standings, myId: myId),
+            ),
+            if (m.isHost)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  0,
+                  LammaSpace.gutter,
+                  LammaSpace.sm,
+                ),
+                child: LammaButton(
+                  label: l10n.continuePlaying,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  onPressed: onNext,
+                ),
+              ),
+          ],
+        );
+      case MatchPhase.finaleVote:
+        return FinaleVoteBody(
+          finale: m.finale,
+          myVote: m.myVote,
+          isHost: m.isReferee,
+          onVote: onVote,
+          onNext: onNext,
+        );
+      case MatchPhase.finaleWager:
+        return FinaleWagerBody(
+          difficulty: m.finale?.difficulty,
+          max: m.finaleMax,
+          score: m.myScore,
+          bet: m.finaleBet,
+          isHost: m.isReferee,
+          onWager: onFinaleWager,
+          onNext: onNext,
+        );
+      default:
+        return null;
+    }
+  }
+
+  Widget _maybePop({required bool highlight, required Widget child}) =>
+      highlight ? PopIn(key: ValueKey('pop-${m.correctionSeq}'), child: child) : child;
+
   Future<void> _wager(BuildContext context, WidgetRef ref) async {
     final w = m.rules?['wager'] as Map<String, dynamic>? ?? const {};
     final min = (w['min'] as num?)?.toInt() ?? 0;
@@ -620,7 +844,7 @@ class _PhaseBody extends ConsumerWidget {
 }
 
 class _LiveInput extends StatefulWidget {
-  const _LiveInput({required this.m, required this.item, required this.onAnswer});
+  const _LiveInput({required this.m, required this.item, required this.onAnswer, super.key});
 
   final LiveMatchState m;
   final MatchItem item;

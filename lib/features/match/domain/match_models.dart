@@ -14,6 +14,8 @@ enum MatchPhase {
   locked('LOCKED'),
   reveal('REVEAL'),
   leaderboard('LEADERBOARD'),
+  finaleVote('FINALE_VOTE'),
+  finaleWager('FINALE_WAGER'),
   podium('PODIUM'),
   ended('ENDED'),
   paused('PAUSED'),
@@ -61,6 +63,10 @@ abstract class MatchStarted with _$MatchStarted {
     @Default(<String, dynamic>{}) Map<String, dynamic> rules,
     @Default(<Standing>[]) List<Standing> players,
     @Default(15000) int itemTimeMs,
+    String? hostUserId,
+
+    /// Party mode: whether a finale question will follow the last item.
+    @Default(false) bool finale,
   }) = _MatchStarted;
 
   const MatchStarted._();
@@ -107,6 +113,10 @@ abstract class MatchItem with _$MatchItem {
     List<Region>? regions,
     ImageBase? image,
     String? mapAssetId,
+
+    /// Party mode: the voted finale question (`itemIdx == itemCount`).
+    @Default(false) bool finale,
+    String? difficulty,
   }) = _MatchItem;
 
   factory MatchItem.fromJson(Map<String, dynamic> json) => _$MatchItemFromJson(json);
@@ -121,6 +131,9 @@ abstract class PlayerReveal with _$PlayerReveal {
     @Default(0) int ms,
     @Default(0) int points,
     @Default(0) int streak,
+
+    /// Party mode: the confidence pick or finale bet this item was played for.
+    int? wager,
   }) = _PlayerReveal;
 
   factory PlayerReveal.fromJson(Map<String, dynamic> json) => _$PlayerRevealFromJson(json);
@@ -195,6 +208,24 @@ abstract class HostLine with _$HostLine {
   factory HostLine.fromJson(Map<String, dynamic> json) => _$HostLineFromJson(json);
 }
 
+/// Party finale: the live difficulty vote and, once FINALE_WAGER begins, the
+/// chosen difficulty (`match:finale_vote`, `match:finale`, snapshot `finale`).
+@freezed
+abstract class FinaleState with _$FinaleState {
+  const factory FinaleState({
+    @Default(<String, int>{}) Map<String, int> tally,
+    @Default(0) int voted,
+    @Default(0) int total,
+    String? difficulty,
+  }) = _FinaleState;
+
+  const FinaleState._();
+
+  factory FinaleState.fromJson(Map<String, dynamic> json) => _$FinaleStateFromJson(json);
+
+  int count(String difficulty) => tally[difficulty] ?? 0;
+}
+
 /// `match:bingo_card`.
 @freezed
 abstract class LiveBingoCard with _$LiveBingoCard {
@@ -237,6 +268,12 @@ abstract class MatchSnapshot with _$MatchSnapshot {
     LiveBingoCard? bingo,
     Map<String, dynamic>? quiz,
     Map<String, dynamic>? mode,
+    @Default(<int>[]) List<int> picksUsed,
+    FinaleState? finale,
+    String? myVote,
+
+    /// Party: this item's pick, or the finale bet once FINALE_WAGER began.
+    int? myWager,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();
@@ -258,6 +295,12 @@ abstract class MatchSnapshot with _$MatchSnapshot {
         'preload': json['preload'] ?? const <dynamic>[],
         for (final k in ['pool', 'buckets', 'regions', 'image', 'mapAssetId'])
           if (json[k] != null) k: json[k],
+        if (json['itemIdx'] != null &&
+            json['itemIdx'] == json['itemCount'] &&
+            json['finale'] is Map<String, dynamic>) ...{
+          'finale': true,
+          'difficulty': (json['finale'] as Map<String, dynamic>)['difficulty'],
+        },
       };
     }
     final reveal = json['reveal'];

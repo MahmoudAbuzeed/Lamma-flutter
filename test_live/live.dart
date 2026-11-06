@@ -16,6 +16,7 @@ import 'package:lamma/core/network/api_client.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/socket/game_socket.dart';
 import 'package:lamma/core/storage/prefs.dart';
+import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -129,6 +130,8 @@ Future<ProviderContainer> liveContainer(LiveUser user, {bool socket = false}) as
       else
         gameSocketProvider.overrideWithValue(null),
       progressVersionProvider.overrideWith(_QuietProgress.new),
+      // These tests answer back-to-back; the reveal hold is a screen beat, not a scoring rule.
+      revealHoldPolicyProvider.overrideWithValue(RevealHoldPolicy.none),
     ],
   );
   addTearDown(c.dispose);

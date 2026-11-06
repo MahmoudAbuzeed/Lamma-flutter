@@ -9,6 +9,7 @@ import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/profile/presentation/settings_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/rooms/data/pending_invites.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/presentation/live_tab.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
@@ -25,6 +26,7 @@ final _homeData = [
   dailyProvider.overrideWith((ref) async => dailyFixture),
   progressProvider.overrideWith((ref) async => progressFixture),
   playHistoryProvider.overrideWith((ref) async => historyFixture()),
+  modesProvider().overrideWith((ref) async => officialModesFixture),
 ];
 
 final _discoverData = [
@@ -38,6 +40,15 @@ final _togetherData = [
   friendsProvider.overrideWith((ref) async => friendsFixture),
   friendRequestsProvider.overrideWith((ref) async => requestsFixture),
 ];
+
+class _SeededInvites extends PendingInvites {
+  _SeededInvites(this.seed);
+
+  final List<PendingInvite> seed;
+
+  @override
+  List<PendingInvite> build() => seed;
+}
 
 final _studioData = [
   myDraftsProvider.overrideWith(
@@ -75,7 +86,7 @@ void main() {
       // Two plays of one quiz show once.
       expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Recently played'), findsOneWidget);
-      expect(find.text('Play together'), findsOneWidget);
+      expect(find.text('Host a party'), findsOneWidget);
       // Browsing lives in Discover.
       expect(find.text('Categories'), findsNothing);
       expect(find.text('Most played'), findsNothing);
@@ -144,7 +155,7 @@ void main() {
       final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
       expect(find.text('Together'), findsOneWidget);
       expect(find.text('Showdown'), findsOneWidget);
-      expect(find.text('Create a room'), findsOneWidget);
+      expect(find.text('Host a party'), findsOneWidget);
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Friends'), findsOneWidget);
       expect(find.text('Omar'), findsOneWidget);
@@ -163,6 +174,56 @@ void main() {
       await tester.tap(find.text('Join'));
       await settle(tester);
       expect(nav, contains('/r/ABCD'));
+    });
+
+    testWidgets('hosting a party opens the create screen', (tester) async {
+      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
+      await tester.tap(find.text('Host a party'));
+      await settle(tester);
+      expect(nav, contains('/room/new'));
+    });
+
+    testWidgets('a pasted invite link keeps its invite code', (tester) async {
+      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
+      await tester.enterText(find.byType(TextField), 'https://app.example.com/r/ABCD?i=INV');
+      await tester.tap(find.text('Join'));
+      await settle(tester);
+      expect(nav, contains('/r/ABCD?i=INV'));
+    });
+
+    final seeded = pendingInvitesProvider.overrideWith(
+      () => _SeededInvites([
+        PendingInvite(
+          roomCode: 'ROOM1',
+          inviteCode: 'INV',
+          kind: 'invite',
+          fromName: 'Omar',
+          body: 'Friday night',
+          receivedAt: DateTime.now(),
+        ),
+      ]),
+    );
+
+    testWidgets('an invitation joins its room with the invite code', (tester) async {
+      final nav = await pumpScreen(tester, const LiveTab(), overrides: [..._togetherData, seeded]);
+      await scrollTo(tester, find.text('Omar invited you to play'));
+      expect(find.text('Invitations'), findsOneWidget);
+      final tile = find.ancestor(
+        of: find.text('Omar invited you to play'),
+        matching: find.byType(GlowCard),
+      );
+      await tester.tap(find.descendant(of: tile, matching: find.text('Join')));
+      await settle(tester);
+      expect(nav, contains('/r/ROOM1?i=INV'));
+    });
+
+    testWidgets('a dismissed invitation leaves the list', (tester) async {
+      await pumpScreen(tester, const LiveTab(), overrides: [..._togetherData, seeded]);
+      await scrollTo(tester, find.byTooltip('Dismiss'));
+      await tester.tap(find.byTooltip('Dismiss'));
+      await settle(tester);
+      expect(find.text('Invitations'), findsNothing);
+      expect(find.text('Omar invited you to play'), findsNothing);
     });
 
     testWidgets('a guest is asked to sign in instead of seeing friends', (tester) async {

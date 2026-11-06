@@ -12,17 +12,23 @@ import '../../../core/media/media_url.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
+import '../hud/mascot_peek.dart';
 import '../hud/play_hud.dart';
+import '../hud/play_keys.dart';
+import '../hud/streak_banner.dart';
 import '../inputs/handwriting_input.dart';
 import '../inputs/typed_answer_field.dart';
 import '../inputs/voice_input.dart';
 import '../renderers/renderers.dart';
+import 'mode_intro_card.dart';
 
 PlayContext parsePlayContext(String s) => switch (s.toUpperCase()) {
   'DAILY' => PlayContext.daily,
@@ -55,16 +61,26 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     context: parsePlayContext(widget.playContext),
     packId: widget.packId,
   );
+  final _scorePill = GlobalKey(debugLabel: 'scorePill');
   bool _started = false;
   bool _navigated = false;
+
+  /// Countdown shown on the intro: null while preloading, 3, 2, 1, then 0 for the go line.
+  int? _count;
 
   @override
   void initState() {
     super.initState();
-    ref.listenManual(
-      playSessionProvider(args).select((s) => s.status),
-      (prev, status) => _onStatus(status),
-    );
+    ref
+      ..listenManual(
+        playSessionProvider(args).select((s) => s.status),
+        (prev, status) => _onStatus(status),
+      )
+      ..listenManual(playSessionProvider(args).select((s) => s.streak), _onStreak)
+      ..listenManual(
+        playSessionProvider(args).select((s) => s.stopReason),
+        (_, reason) => _onStop(reason),
+      );
     // The session may already be ready (a replay rebuilt it before this screen mounted).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onStatus(ref.read(playSessionProvider(args)).status);
@@ -74,7 +90,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   void _onStatus(PlayStatus status) {
     if (status == PlayStatus.ready && !_started) {
       _started = true;
-      unawaited(_preloadThenStart());
+      unawaited(_preloadThenCountdown());
     }
     if ((status == PlayStatus.finished ||
             status == PlayStatus.submitting ||
@@ -92,7 +108,34 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     }
   }
 
-  Future<void> _preloadThenStart() async {
+  void _onStreak(int? prev, int next) {
+    final milestone = streakMilestone(prev ?? 0, next);
+    if (milestone == null || !mounted || !ref.read(playSessionProvider(args)).isRunning) return;
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.streak));
+    unawaited(ref.read(hapticsProvider).streak());
+    StreakBanner.show(context, streak: milestone);
+    if (milestone >= 5) {
+      ConfettiBurst.show(
+        context,
+        count: 30,
+        duration: Motion.celebrate,
+        tier: ref.read(deviceTierProvider),
+      );
+    }
+  }
+
+  void _onStop(StopReason reason) {
+    if (reason == StopReason.eliminated || reason == StopReason.suddenDeath) {
+      unawaited(ref.read(sfxServiceProvider).play(Sfx.eliminated));
+      ref.read(hapticsProvider).heavy();
+    }
+  }
+
+  bool get _stillReady => ref.read(playSessionProvider(args)).status == PlayStatus.ready;
+
+  /// Preloads the quiz's images (capped), runs the 3-2-1, then starts the clock on "go".
+  Future<void> _preloadThenCountdown() async {
+    final decor = context.motion.decor;
     final s = ref.read(playSessionProvider(args));
     final urls =
         s.detail?.preload
@@ -104,8 +147,24 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         .take(12)
         .map((u) => precacheImage(CachedNetworkImageProvider(u), context).catchError((_) {}));
     await Future.wait(futures).timeout(const Duration(seconds: 3), onTimeout: () => const []);
-    if (!mounted) return;
-    unawaited(ref.read(sfxServiceProvider).play(Sfx.go, volume: 0.7));
+    if (!mounted || !_stillReady) return;
+    final sfx = ref.read(sfxServiceProvider);
+    if (decor) {
+      for (final n in const [3, 2, 1]) {
+        setState(() => _count = n);
+        unawaited(sfx.play(Sfx.countdown, volume: 0.7));
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!mounted || !_stillReady) return;
+      }
+      setState(() => _count = 0);
+      unawaited(sfx.play(Sfx.go, volume: 0.7));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    } else {
+      setState(() => _count = 0);
+      unawaited(sfx.play(Sfx.go, volume: 0.7));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    if (!mounted || !_stillReady) return;
     ref.read(playSessionProvider(args).notifier).start();
     unawaited(_maybeAskWager());
   }
@@ -138,20 +197,6 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   Widget build(BuildContext context) {
     final status = ref.watch(playSessionProvider(args).select((s) => s.status));
     final c = context.colors;
-    if (status == PlayStatus.loading || status == PlayStatus.ready) {
-      return LammaScaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Mascot(size: 120, mood: MascotMood.thinking),
-              const SizedBox(height: 16),
-              Text(context.l10n.loading, style: LammaType.titleMd.copyWith(color: c.textSecondary)),
-            ],
-          ),
-        ),
-      );
-    }
     if (status == PlayStatus.error) {
       final error = ref.read(playSessionProvider(args)).error;
       return LammaScaffold(
@@ -161,19 +206,45 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         ),
       );
     }
-    final format = ref.watch(
-      playSessionProvider(args).select((s) => s.detail?.card.format ?? QuizFormat.unknown),
-    );
-    final lang = ref.watch(playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'));
-    final needsTyped = ref.watch(playSessionProvider(args).select(_needsTypedDock));
-    final giveUpAllowed = ref.watch(playSessionProvider(args).select((s) => s.rules.giveUpAllowed));
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmGiveUp();
-      },
-      child: LammaScaffold(
-        body: SafeArea(
+    final running = status != PlayStatus.loading && status != PlayStatus.ready;
+    final Widget body;
+    if (!running) {
+      final card = ref.watch(playSessionProvider(args).select((s) => s.detail?.card));
+      final mode = ref.watch(playSessionProvider(args).select((s) => s.mode));
+      body = KeyedSubtree(
+        key: const ValueKey('intro'),
+        child: SafeArea(
+          child: card == null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Mascot(size: 120, mood: MascotMood.thinking),
+                      const SizedBox(height: 16),
+                      Text(
+                        context.l10n.loading,
+                        style: LammaType.titleMd.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                )
+              : ModeIntroCard(card: card, mode: mode, countdown: _count),
+        ),
+      );
+    } else {
+      final format = ref.watch(
+        playSessionProvider(args).select((s) => s.detail?.card.format ?? QuizFormat.unknown),
+      );
+      final lang = ref.watch(
+        playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'),
+      );
+      final needsTyped = ref.watch(playSessionProvider(args).select(_needsTypedDock));
+      final giveUpAllowed = ref.watch(
+        playSessionProvider(args).select((s) => s.rules.giveUpAllowed),
+      );
+      body = KeyedSubtree(
+        key: const ValueKey('play'),
+        child: SafeArea(
           child: Column(
             children: [
               _Hud(args: args, onClose: giveUpAllowed ? _confirmGiveUp : null),
@@ -186,6 +257,18 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               if (needsTyped) _TypedDock(args: args),
             ],
           ),
+        ),
+      );
+    }
+    return PopScope(
+      canPop: !running,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmGiveUp();
+      },
+      child: LammaScaffold(
+        body: PlayKeys(
+          scorePill: _scorePill,
+          child: FlipSwitcher(duration: Motion.bouncy, child: body),
         ),
       ),
     );
@@ -223,10 +306,14 @@ class _Hud extends ConsumerWidget {
           s.perItemTimeMs ?? ((s.doc?.settings.timeLimitSec ?? s.rules.timer.seconds) * 1000),
           s.isWagerMode,
           s.pendingWager,
+          // The per-item ring stands still through the reveal hold; a quiz clock keeps going.
+          s.isRevealing && s.perItemTimeMs != null ? s.revealStartedAt : null,
         ),
       ),
     );
-    final (done, total, streak, lives, maxLives, deadline, score, totalMs, wager, pending) = s;
+    final (done, total, streak, lives, maxLives, deadline, score, totalMs, wager, pending, frozen) =
+        s;
+    final roomy = MediaQuery.sizeOf(context).width >= 360;
     return Padding(
       // The close button carries its own 8 pt of padding; the score side gets the full gutter.
       padding: const EdgeInsetsDirectional.fromSTEB(8, 4, LammaSpace.gutter, 4),
@@ -239,6 +326,7 @@ class _Hud extends ConsumerWidget {
           TimerRing(
             deadline: deadline,
             totalMs: totalMs,
+            frozenAt: frozen,
             onExpired: () => ref.read(playSessionProvider(args).notifier).onTimeUp(),
           ),
           const SizedBox(width: 12),
@@ -246,6 +334,7 @@ class _Hud extends ConsumerWidget {
             child: ProgressPill(done: done, total: total),
           ),
           const SizedBox(width: 12),
+          if (roomy) ...[MascotPeek(args: args), const SizedBox(width: 8)],
           if (lives != null) ...[
             LivesHearts(lives: lives, max: maxLives),
             const SizedBox(width: 10),
@@ -256,7 +345,7 @@ class _Hud extends ConsumerWidget {
           ],
           StreakFlame(streak: streak),
           const SizedBox(width: 10),
-          ScorePill(score: score),
+          ScorePill(key: PlayKeys.maybeOf(context)?.scorePill, score: score),
         ],
       ),
     );

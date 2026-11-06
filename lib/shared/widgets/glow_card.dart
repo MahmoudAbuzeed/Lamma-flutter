@@ -18,6 +18,7 @@ class GlowCard extends StatelessWidget {
     this.onTap,
     this.border = true,
     this.gradient,
+    this.borderSide,
   });
 
   final Widget child;
@@ -29,6 +30,9 @@ class GlowCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool border;
   final Gradient? gradient;
+
+  /// Overrides the computed outline (a selected card's 2 pt accent ring).
+  final BorderSide? borderSide;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +55,7 @@ class GlowCard extends StatelessWidget {
         gradient: gradient,
         shape: LammaShape.squircle(
           radius,
-          side: border ? BorderSide(color: borderColor) : BorderSide.none,
+          side: borderSide ?? (border ? BorderSide(color: borderColor) : BorderSide.none),
         ),
         shadows: shadows,
       ),

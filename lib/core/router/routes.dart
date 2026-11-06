@@ -56,6 +56,14 @@ abstract final class Routes {
   static String category(String id) => '/discover/category/$id';
   static String creator(String username) => '/creator/$username';
   static String room(String id) => '/room/$id';
+
+  /// New room, optionally with the host's quiz and mode already picked.
+  static String createRoom({String? quizId, String? modeRef}) {
+    final q = <String, String>{'quiz': ?quizId, 'mode': ?modeRef};
+    return Uri(path: '/room/new', queryParameters: q.isEmpty ? null : q).toString();
+  }
+
+  static const quizPicker = '/room/pick-quiz';
   static String roomByCode(String code, {String? invite}) =>
       '/r/$code${invite == null ? '' : '?i=$invite'}';
   static String match(String id) => '/match/$id';

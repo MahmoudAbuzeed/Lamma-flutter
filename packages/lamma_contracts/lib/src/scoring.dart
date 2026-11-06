@@ -78,6 +78,15 @@ int clampWager(num points, WagerRule cfg, int score) {
 
 ItemScoreResult scoreItem(ItemScoreInput input, ModeRules rules) {
   final cfg = rules.scoring;
+  if (rules.party.enabled) {
+    final stake = math.max(0, jsRound(input.wager ?? 0));
+    return ItemScoreResult(
+      points: input.isCorrect ? stake : -stake,
+      speedMult: 1,
+      streakMult: 0,
+      streakAfter: 0,
+    );
+  }
   if (rules.wager.enabled) {
     final wager = math.min(math.max(input.wager ?? 0, rules.wager.min), rules.wager.max);
     return input.isCorrect
@@ -103,6 +112,7 @@ ItemScoreResult scoreItem(ItemScoreInput input, ModeRules rules) {
 /// Maximum points reachable on an item (instant, full streak bonus, exact).
 int maxItemPoints(Difficulty difficulty, ModeRules rules) {
   final cfg = rules.scoring;
+  if (rules.party.enabled) return 0;
   if (rules.wager.enabled) return rules.wager.max;
   return jsRound(cfg.basePoints * cfg.multiplierFor(difficulty) * (1 + cfg.streak.cap));
 }
@@ -194,7 +204,7 @@ PlayScore scorePlay(List<PlayScoreItem> items, ModeRules rules, {int? perItemTim
     );
   }
   return PlayScore(
-    score: rules.wager.enabled ? score : math.max(score, 0),
+    score: rules.wager.enabled || rules.party.enabled ? score : math.max(score, 0),
     maxScore: maxScore,
     correct: correct,
     total: total,

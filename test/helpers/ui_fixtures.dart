@@ -3,10 +3,13 @@ import 'package:lamma/features/discover/domain/discover.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/mode.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/social/domain/social_models.dart';
+
+import 'fixtures.dart';
 
 QuizCard quiz(String id, {String? title, String? status}) => QuizCard(
   id: id,
@@ -80,3 +83,18 @@ const requestsFixture = FriendRequests(
     FriendRequest(id: 'q1', from: {'id': 'u9', 'name': 'Hana'}),
   ],
 );
+
+/// The official solo modes as `GET /modes` returns them, for Home's mode rail.
+final List<Mode> officialModesFixture = [
+  officialMode('classic'),
+  officialMode('speed-run'),
+  officialMode(
+    'minefield',
+    rules: {
+      'minefield': {'enabled': true, 'lives': 3},
+    },
+  ),
+  officialMode('sudden-death'),
+  officialMode('wager-party'),
+  officialMode('forced-order'),
+];

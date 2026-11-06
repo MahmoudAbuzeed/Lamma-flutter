@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
-import '../../rooms/data/room_controller.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../data/call_controller.dart';
 
-/// Mic / camera toggles and the speaking ring; hidden when LiveKit is off.
+/// Join button, then mic / camera toggles and who is in the call. Renders
+/// nothing when LiveKit is off for this server or flag.
 class CallBar extends ConsumerWidget {
   const CallBar({required this.roomId, super.key});
 
@@ -16,100 +18,172 @@ class CallBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final call = ref.watch(callControllerProvider(roomId));
-    final n = ref.read(callControllerProvider(roomId).notifier);
-    if (call.status == CallStatus.unavailable) return const SizedBox.shrink();
-    if (call.status == CallStatus.off || call.status == CallStatus.failed) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: n.connect,
-          icon: const Icon(Icons.headset_mic_rounded),
-          label: const Text('🎙️'),
-        ),
+    final l10n = context.l10n;
+    final provider = callControllerProvider(roomId);
+    final status = ref.watch(provider.select((s) => s.status));
+    final n = ref.read(provider.notifier);
+    if (status == CallStatus.unavailable) return const SizedBox.shrink();
+    if (status == CallStatus.off || status == CallStatus.failed) {
+      return Row(
+        children: [
+          LammaButton(
+            label: l10n.joinVoice,
+            icon: const Icon(Icons.headset_mic_rounded),
+            kind: LammaButtonKind.secondary,
+            size: LammaButtonSize.md,
+            expand: false,
+            onPressed: n.connect,
+          ),
+          if (status == CallStatus.failed) ...[
+            const SizedBox(width: LammaSpace.sm),
+            Flexible(
+              child: Text(
+                l10n.callFailed,
+                style: LammaType.labelMd.copyWith(color: c.textSecondary),
+              ),
+            ),
+          ],
+        ],
       );
     }
-    void mirror() => ref
-        .read(roomControllerProvider(roomId).notifier)
-        .sendMediaState(mic: call.micOn, cam: call.camOn);
-    Widget toggle(bool on, IconData onIcon, IconData offIcon, VoidCallback? onTap) => Squishy(
-      onTap: onTap,
-      enabled: onTap != null,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: ShapeDecoration(
-          color: on ? c.saffron : c.surfaceRaised,
-          shape: const CircleBorder(),
+    final call = ref.watch(
+      provider.select((s) => (s.micOn, s.camOn, s.canPublish, s.videoAllowed)),
+    );
+    final ids = ref.watch(
+      provider.select((s) => [for (final p in s.participants) '${p.identity}\u0000${p.name}']),
+    );
+    Widget toggle({
+      required bool on,
+      required IconData onIcon,
+      required IconData offIcon,
+      required String tooltip,
+      VoidCallback? onTap,
+    }) => Tooltip(
+      message: tooltip,
+      child: Squishy(
+        onTap: onTap,
+        enabled: onTap != null,
+        semanticLabel: tooltip,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: ShapeDecoration(
+            color: on ? c.saffron : c.surfaceRaised,
+            shape: const CircleBorder(),
+          ),
+          child: Icon(on ? onIcon : offIcon, color: on ? c.onSaffron : c.textSecondary, size: 22),
         ),
-        child: Icon(on ? onIcon : offIcon, color: on ? c.onSaffron : c.textSecondary, size: 22),
       ),
     );
-    return Row(
-      children: [
-        toggle(
-          call.micOn,
-          Icons.mic_rounded,
-          Icons.mic_off_rounded,
-          call.canPublish
-              ? () async {
-                  await n.toggleMic();
-                  mirror();
-                }
-              : null,
-        ),
-        const SizedBox(width: 8),
-        if (call.videoAllowed)
-          toggle(call.camOn, Icons.videocam_rounded, Icons.videocam_off_rounded, () async {
-            await n.toggleCam();
-            mirror();
-          }),
-        const SizedBox(width: 12),
-        Expanded(
-          child: SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final p in call.participants)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: AnimatedContainer(
-                      duration: Motion.fast,
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: c.surfaceRaised,
-                        border: Border.all(
-                          color: p.speaking ? c.correct : c.outline,
-                          width: p.speaking ? 2.5 : 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        p.name.isEmpty ? '?' : p.name.characters.first,
-                        style: LammaType.labelMd.copyWith(color: c.textPrimary),
+    return RepaintBoundary(
+      child: Row(
+        children: [
+          toggle(
+            on: call.$1,
+            onIcon: Icons.mic_rounded,
+            offIcon: Icons.mic_off_rounded,
+            tooltip: l10n.mic,
+            onTap: call.$3 ? n.toggleMic : null,
+          ),
+          const SizedBox(width: 8),
+          if (call.$4)
+            toggle(
+              on: call.$2,
+              onIcon: Icons.videocam_rounded,
+              offIcon: Icons.videocam_off_rounded,
+              tooltip: l10n.camera,
+              onTap: call.$3 ? n.toggleCam : null,
+            ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final id in ids)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: _CallAvatar(
+                        roomId: roomId,
+                        identity: id.split('\u0000').first,
+                        name: id.split('\u0000').last,
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        if (call.status == CallStatus.connecting)
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-        IconButton(
-          onPressed: n.disconnect,
-          icon: Icon(Icons.call_end_rounded, color: c.wrong),
-        ),
-      ],
+          if (status == CallStatus.connecting)
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          IconButton(
+            tooltip: l10n.leaveCall,
+            onPressed: n.disconnect,
+            icon: Icon(Icons.call_end_rounded, color: c.wrong),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Video tiles of every participant with a camera on; shrinks while a
-/// question is open so the quiz keeps the screen.
+class _CallAvatar extends ConsumerWidget {
+  const _CallAvatar({required this.roomId, required this.identity, required this.name});
+
+  final String roomId;
+  final String identity;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final speaking = ref.watch(
+      callControllerProvider(roomId).select((s) => s.isSpeaking(identity)),
+    );
+    return AnimatedContainer(
+      duration: context.motion.structure ? Motion.fast : Duration.zero,
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: c.surfaceRaised,
+        border: Border.all(color: speaking ? c.correct : c.outline, width: speaking ? 2.5 : 1),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        name.isEmpty ? '?' : name.characters.first,
+        style: LammaType.labelMd.copyWith(color: c.textPrimary),
+      ),
+    );
+  }
+}
+
+/// A speaking ring around [child] while [userId] talks in the room's call.
+class SpeakingRing extends ConsumerWidget {
+  const SpeakingRing({required this.roomId, required this.userId, required this.child, super.key});
+
+  final String roomId;
+  final String userId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final speaking = ref.watch(callControllerProvider(roomId).select((s) => s.isSpeaking(userId)));
+    return AnimatedContainer(
+      duration: context.motion.structure ? Motion.fast : Duration.zero,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: speaking ? c.correct : Colors.transparent, width: 2.5),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Video tiles of every participant with a camera on. While a question is
+/// open ([compact]) it keeps at most three small tiles, local first.
 class VideoStrip extends ConsumerWidget {
   const VideoStrip({required this.roomId, super.key, this.compact = false});
 
@@ -119,9 +193,11 @@ class VideoStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final call = ref.watch(callControllerProvider(roomId));
+    final view = ref.watch(
+      callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
+    );
     final room = ref.read(callControllerProvider(roomId).notifier).room;
-    if (room == null || call.status != CallStatus.connected) return const SizedBox.shrink();
+    if (room == null || view.$1 != CallStatus.connected) return const SizedBox.shrink();
     final tracks = <(String, lk.VideoTrack)>[];
     final local = room.localParticipant;
     if (local != null) {
@@ -135,34 +211,38 @@ class VideoStrip extends ConsumerWidget {
       }
     }
     if (tracks.isEmpty) return const SizedBox.shrink();
+    final shown = compact ? tracks.take(3).toList() : tracks;
     final size = compact ? 64.0 : 110.0;
-    return SizedBox(
-      height: size,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: tracks.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => ClipRRect(
-          borderRadius: BorderRadius.circular(LammaRadius.md),
-          child: SizedBox(
-            width: size * 1.3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                lk.VideoTrackRenderer(tracks[i].$2),
-                Positioned(
-                  left: 6,
-                  bottom: 4,
-                  child: Text(
-                    tracks[i].$1,
-                    style: LammaType.labelSm.copyWith(
-                      color: c.textPrimary,
-                      shadows: const [Shadow(blurRadius: 4)],
+    return RepaintBoundary(
+      child: SizedBox(
+        height: size,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          itemCount: shown.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) => ClipRRect(
+            key: ValueKey(shown[i].$2.sid),
+            borderRadius: BorderRadius.circular(LammaRadius.md),
+            child: SizedBox(
+              width: size * 1.3,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  lk.VideoTrackRenderer(shown[i].$2),
+                  Positioned(
+                    left: 6,
+                    bottom: 4,
+                    child: Text(
+                      shown[i].$1,
+                      style: LammaType.labelSm.copyWith(
+                        color: c.textPrimary,
+                        shadows: const [Shadow(blurRadius: 4)],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

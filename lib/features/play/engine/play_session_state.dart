@@ -23,6 +23,9 @@ enum PlayStatus { loading, ready, running, finished, submitting, submitted, erro
 
 enum StopReason { none, eliminated, suddenDeath, timeUp, bingo, gaveUp, completed }
 
+/// Within a running play: taking answers, or holding on the last verdict for a beat.
+enum PlayPhase { question, reveal }
+
 /// One recorded answer.
 @freezed
 abstract class ItemAnswer with _$ItemAnswer {
@@ -68,6 +71,11 @@ abstract class PlaySessionState with _$PlaySessionState {
 
     /// The play could not connect and waits in the outbox to be sent later.
     @Default(false) bool queued,
+    @Default(PlayPhase.question) PlayPhase phase,
+
+    /// When the current reveal hold began; the per-item ring freezes on it.
+    DateTime? revealStartedAt,
+    String? lastAnsweredId,
   }) = _PlaySessionState;
 
   const PlaySessionState._();
@@ -80,6 +88,13 @@ abstract class PlaySessionState with _$PlaySessionState {
       items.isEmpty ? null : items[currentIndex.clamp(0, items.length - 1)];
 
   bool get isRunning => status == PlayStatus.running;
+
+  bool get isRevealing => phase == PlayPhase.reveal;
+
+  /// Answers are taken only while a question is open, never during the reveal hold.
+  bool get canAnswer => isRunning && phase == PlayPhase.question;
+
+  ItemAnswer? get lastAnswer => lastAnsweredId == null ? null : answers[lastAnsweredId];
 
   int get answeredCount => answers.length;
 

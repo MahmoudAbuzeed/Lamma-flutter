@@ -215,6 +215,70 @@ class ToleranceRule {
   Map<String, dynamic> toJson() => {'sliderPct': sliderPct, 'mapKm': mapKm};
 }
 
+class PartyFinaleRule {
+  const PartyFinaleRule({
+    required this.enabled,
+    required this.voteSeconds,
+    required this.wagerSeconds,
+  });
+
+  final bool enabled;
+  final int voteSeconds;
+  final int wagerSeconds;
+
+  PartyFinaleRule merge(Map<String, dynamic>? json) => json == null
+      ? this
+      : PartyFinaleRule(
+          enabled: _boolFrom(json['enabled'], enabled),
+          voteSeconds: _intFrom(json['voteSeconds'], voteSeconds),
+          wagerSeconds: _intFrom(json['wagerSeconds'], wagerSeconds),
+        );
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'voteSeconds': voteSeconds,
+    'wagerSeconds': wagerSeconds,
+  };
+}
+
+/// Party mode: a referee host, confidence picks 1..N spent once each, and a
+/// voted, wagered finale question.
+class PartyRule {
+  const PartyRule({
+    required this.enabled,
+    required this.hostPlays,
+    required this.uniquePicks,
+    required this.reviewSeconds,
+    required this.finale,
+  });
+
+  final bool enabled;
+  final bool hostPlays;
+  final bool uniquePicks;
+
+  /// Safety timeout of the host-paced REVEAL and LEADERBOARD phases.
+  final int reviewSeconds;
+  final PartyFinaleRule finale;
+
+  PartyRule merge(Map<String, dynamic>? json) => json == null
+      ? this
+      : PartyRule(
+          enabled: _boolFrom(json['enabled'], enabled),
+          hostPlays: _boolFrom(json['hostPlays'], hostPlays),
+          uniquePicks: _boolFrom(json['uniquePicks'], uniquePicks),
+          reviewSeconds: _intFrom(json['reviewSeconds'], reviewSeconds),
+          finale: finale.merge(json['finale'] as Map<String, dynamic>?),
+        );
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'hostPlays': hostPlays,
+    'uniquePicks': uniquePicks,
+    'reviewSeconds': reviewSeconds,
+    'finale': finale.toJson(),
+  };
+}
+
 class ModeRules {
   const ModeRules({
     required this.timer,
@@ -232,6 +296,7 @@ class ModeRules {
     required this.suddenDeath,
     required this.bingo,
     required this.tolerance,
+    this.party = defaultParty,
   });
 
   /// Merges a partial rules object over the defaults (`mergeRules`).
@@ -243,6 +308,14 @@ class ModeRules {
     speed: SpeedConfig(minFraction: 0.5, exponent: 1),
     streak: StreakConfig(startAt: 3, perStep: 0.1, cap: 0.5),
     wrongPenalty: 0,
+  );
+
+  static const PartyRule defaultParty = PartyRule(
+    enabled: false,
+    hostPlays: false,
+    uniquePicks: true,
+    reviewSeconds: 120,
+    finale: PartyFinaleRule(enabled: true, voteSeconds: 15, wagerSeconds: 20),
   );
 
   static const ModeRules defaults = ModeRules(
@@ -278,6 +351,7 @@ class ModeRules {
   final bool suddenDeath;
   final BingoRule bingo;
   final ToleranceRule tolerance;
+  final PartyRule party;
 
   ModeRules merge(Map<String, dynamic>? json) {
     if (json == null) return this;
@@ -297,6 +371,7 @@ class ModeRules {
       suddenDeath: _boolFrom(json['suddenDeath'], suddenDeath),
       bingo: bingo.merge(json['bingo'] as Map<String, dynamic>?),
       tolerance: tolerance.merge(json['tolerance'] as Map<String, dynamic>?),
+      party: party.merge(json['party'] as Map<String, dynamic>?),
     );
   }
 
@@ -317,6 +392,7 @@ class ModeRules {
     'suddenDeath': suddenDeath,
     'bingo': bingo.toJson(),
     'tolerance': tolerance.toJson(),
+    'party': party.toJson(),
   };
 
   /// Mirror of the server's `validateRuleCombination`; error strings are the
@@ -346,6 +422,15 @@ class ModeRules {
     }
     if (wager.enabled && wager.min > wager.max) {
       errors.add('wager.min must be <= wager.max');
+    }
+    if (party.enabled) {
+      if (timer.kind != TimerKind.perItem) errors.add('party requires a per-item timer');
+      if (wager.enabled) errors.add('party is incompatible with wager');
+      if (buzzer.enabled) errors.add('party is incompatible with buzzer');
+      if (bingo.enabled) errors.add('party is incompatible with bingo');
+      if (team.enabled) errors.add('party is incompatible with team');
+      if (suddenDeath) errors.add('party is incompatible with suddenDeath');
+      if (minefield.enabled) errors.add('party is incompatible with minefield');
     }
     return errors;
   }

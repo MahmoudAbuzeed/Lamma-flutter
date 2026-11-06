@@ -8,6 +8,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/widgets.dart';
 
 /// Countdown ring driven by one ticker; repaints only when the fraction moves.
 /// Pulses, ticks and heartbeats in the last five seconds.
@@ -18,12 +19,16 @@ class TimerRing extends ConsumerStatefulWidget {
     required this.onExpired,
     super.key,
     this.size = 56,
+    this.frozenAt,
   });
 
   final DateTime? deadline;
   final int totalMs;
   final VoidCallback onExpired;
   final double size;
+
+  /// While set, time stands still at this instant (the reveal hold between questions).
+  final DateTime? frozenAt;
 
   @override
   ConsumerState<TimerRing> createState() => _TimerRingState();
@@ -57,7 +62,7 @@ class _TimerRingState extends ConsumerState<TimerRing> with SingleTickerProvider
       if (_fraction.value != 1) _fraction.value = 1;
       return;
     }
-    final remaining = deadline.difference(DateTime.now()).inMilliseconds;
+    final remaining = deadline.difference(widget.frozenAt ?? DateTime.now()).inMilliseconds;
     final clamped = remaining.clamp(0, widget.totalMs);
     final f = widget.totalMs == 0 ? 0.0 : clamped / widget.totalMs;
     if ((f - _fraction.value).abs() >= 1 / 360) _fraction.value = f;
@@ -353,7 +358,7 @@ Future<int?> showWagerSheet(
   );
 }
 
-class _WagerSheet extends StatefulWidget {
+class _WagerSheet extends StatelessWidget {
   const _WagerSheet({required this.min, required this.max, required this.score});
 
   final int min;
@@ -361,11 +366,44 @@ class _WagerSheet extends StatefulWidget {
   final int score;
 
   @override
-  State<_WagerSheet> createState() => _WagerSheetState();
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      child: WagerPicker(
+        min: min,
+        max: max,
+        score: score,
+        onConfirm: (v) => Navigator.pop(context, v),
+      ),
+    ),
+  );
 }
 
-class _WagerSheetState extends State<_WagerSheet> {
-  late double _value = widget.min.toDouble();
+/// The bet slider: coins grow with the stake, the confirm button locks it.
+class WagerPicker extends StatefulWidget {
+  const WagerPicker({
+    required this.min,
+    required this.max,
+    required this.score,
+    required this.onConfirm,
+    super.key,
+    this.confirmLabel,
+    this.initial,
+  });
+
+  final int min;
+  final int max;
+  final int score;
+  final ValueChanged<int> onConfirm;
+  final String? confirmLabel;
+  final int? initial;
+
+  @override
+  State<WagerPicker> createState() => _WagerPickerState();
+}
+
+class _WagerPickerState extends State<WagerPicker> {
+  late double _value = (widget.initial ?? widget.min).toDouble();
 
   @override
   Widget build(BuildContext context) {
@@ -373,43 +411,50 @@ class _WagerSheetState extends State<_WagerSheet> {
     final hi = math.max(widget.max, widget.min);
     final coins = (1 + (hi == widget.min ? 0 : (_value - widget.min) / (hi - widget.min) * 5))
         .round();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('🎰', style: TextStyle(fontSize: 36)),
+        const SizedBox(height: 6),
+        Text(
+          '${_value.round()}',
+          style: LammaType.numberScore.copyWith(fontSize: 44, color: c.coinText),
+          textDirection: TextDirection.ltr,
+        ),
+        Text(List.filled(coins, '🪙').join(), style: const TextStyle(fontSize: 18)),
+        Slider(
+          value: _value.clamp(widget.min.toDouble(), hi.toDouble()),
+          min: widget.min.toDouble(),
+          max: hi.toDouble(),
+          divisions: hi > widget.min ? math.min(hi - widget.min, 50) : null,
+          activeColor: c.coin,
+          onChanged: hi > widget.min ? (v) => setState(() => _value = v) : null,
+        ),
+        Row(
           children: [
-            const Text('🎰', style: TextStyle(fontSize: 36)),
-            const SizedBox(height: 6),
             Text(
-              '${_value.round()}',
-              style: LammaType.numberScore.copyWith(fontSize: 44, color: c.coinText),
+              '${widget.min}',
+              style: LammaType.labelMd.copyWith(color: c.textMuted),
               textDirection: TextDirection.ltr,
             ),
-            Text(List.filled(coins, '🪙').join(), style: const TextStyle(fontSize: 18)),
-            Slider(
-              value: _value.clamp(widget.min.toDouble(), hi.toDouble()),
-              min: widget.min.toDouble(),
-              max: hi.toDouble(),
-              divisions: hi > widget.min ? math.min(hi - widget.min, 50) : null,
-              activeColor: c.coin,
-              onChanged: hi > widget.min ? (v) => setState(() => _value = v) : null,
-            ),
-            Row(
-              children: [
-                Text('${widget.min}', style: LammaType.labelMd.copyWith(color: c.textMuted)),
-                const Spacer(),
-                Text('$hi', style: LammaType.labelMd.copyWith(color: c.textMuted)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _value.round()),
-              child: const Text('🔒'),
+            const Spacer(),
+            Text(
+              '$hi',
+              style: LammaType.labelMd.copyWith(color: c.textMuted),
+              textDirection: TextDirection.ltr,
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        if (widget.confirmLabel == null)
+          FilledButton(onPressed: () => widget.onConfirm(_value.round()), child: const Text('🔒'))
+        else
+          LammaButton(
+            label: widget.confirmLabel!,
+            icon: const Icon(Icons.lock_rounded),
+            onPressed: () => widget.onConfirm(_value.round()),
+          ),
+      ],
     );
   }
 }

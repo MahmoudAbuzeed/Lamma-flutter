@@ -17,15 +17,41 @@ abstract final class FlyTo {
     int count = 6,
     Duration duration = Motion.slow,
     VoidCallback? onEachLanded,
+  }) {
+    final a = _center(from);
+    if (a == null) {
+      onEachLanded?.call();
+      return Future.value();
+    }
+    return runFrom(
+      context,
+      from: a,
+      to: to,
+      sprite: sprite,
+      count: count,
+      duration: duration,
+      onEachLanded: onEachLanded,
+    );
+  }
+
+  /// Same flight from a global point (the tapped option's centre).
+  static Future<void> runFrom(
+    BuildContext context, {
+    required Offset from,
+    required GlobalKey to,
+    required Widget sprite,
+    int count = 1,
+    Duration duration = Motion.slow,
+    VoidCallback? onEachLanded,
   }) async {
     if (!context.motion.decor) {
       onEachLanded?.call();
       return;
     }
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    final a = _center(from);
+    final a = from;
     final b = _center(to);
-    if (overlay == null || a == null || b == null) {
+    if (overlay == null || b == null) {
       onEachLanded?.call();
       return;
     }
@@ -57,7 +83,13 @@ abstract final class FlyTo {
   }
 
   static Offset? _center(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    final ctx = key.currentContext;
+    return ctx == null ? null : centerOf(ctx);
+  }
+
+  /// Global centre of the render box behind [context], once it has a size.
+  static Offset? centerOf(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
     return box.localToGlobal(box.size.center(Offset.zero));
   }

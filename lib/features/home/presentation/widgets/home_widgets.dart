@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/audio/haptics_service.dart';
+import '../../../../shared/audio/sfx_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../progress/domain/progress.dart';
@@ -38,7 +41,10 @@ class StreakChip extends StatelessWidget {
           children: [
             Text(lit ? '🔥' : '🕯️', style: const TextStyle(fontSize: 16)),
             const SizedBox(width: 4),
-            Text('$count', style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+            PopIn(
+              key: ValueKey(count),
+              child: Text('$count', style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+            ),
             if ((streak?.freezesAvailable ?? 0) > 0) ...[
               const SizedBox(width: 6),
               for (var i = 0; i < streak!.freezesAvailable; i++)
@@ -177,6 +183,162 @@ class DailyDoseHero extends StatelessWidget {
                       ],
                     ),
                   ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Today's dose, sealed the first time it is seen each day: the card sits face-down for a
+/// beat (or until tapped), then turns over to [DailyDoseHero]. Later visits, played days and
+/// reduced motion show the hero at once.
+class DailyDoseReveal extends ConsumerStatefulWidget {
+  const DailyDoseReveal({
+    required this.daily,
+    super.key,
+    this.loading = false,
+    this.openAfter = const Duration(milliseconds: 600),
+  });
+
+  final Daily? daily;
+  final bool loading;
+
+  /// How long the sealed card waits before turning on its own.
+  final Duration openAfter;
+
+  @override
+  ConsumerState<DailyDoseReveal> createState() => _DailyDoseRevealState();
+}
+
+class _DailyDoseRevealState extends ConsumerState<DailyDoseReveal> {
+  String? _decidedFor;
+  bool _sealed = false;
+  bool _everSealed = false;
+  Timer? _timer;
+
+  static String _today() {
+    final n = DateTime.now().toUtc();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${n.year}-${two(n.month)}-${two(n.day)}';
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _decide();
+  }
+
+  @override
+  void didUpdateWidget(DailyDoseReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _decide();
+  }
+
+  // Runs once per day key; the first build usually has no daily yet.
+  void _decide() {
+    final d = widget.daily;
+    if (d == null) return;
+    final key = d.date ?? _today();
+    if (_decidedFor == key) return;
+    _decidedFor = key;
+    final sealed =
+        context.motion.decor &&
+        d.quiz != null &&
+        !d.isPlayed &&
+        ref.read(prefsProvider).dailySeenDate != key;
+    if (!sealed) return;
+    _sealed = true;
+    _everSealed = true;
+    _timer?.cancel();
+    _timer = Timer(widget.openAfter, _open);
+  }
+
+  void _open() {
+    if (!mounted || !_sealed) return;
+    _timer?.cancel();
+    setState(() => _sealed = false);
+    final key = _decidedFor;
+    if (key != null) unawaited(ref.read(prefsProvider).setDailySeenDate(key));
+  }
+
+  void _opened(bool open) {
+    if (!open) return;
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.reveal, volume: 0.7));
+    ref.read(hapticsProvider).light();
+    ref.read(analyticsProvider).track('daily_dose_reveal');
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hero = DailyDoseHero(daily: widget.daily, loading: widget.loading);
+    if (!_everSealed) return hero;
+    return FlipCard(
+      flipped: !_sealed,
+      duration: Motion.slow,
+      onFlipped: _opened,
+      front: _SealedDose(onTap: _open),
+      back: hero,
+    );
+  }
+}
+
+/// The face-down dose: Nour peeking, "today's dose is ready", tap to open.
+class _SealedDose extends StatelessWidget {
+  const _SealedDose({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    return GlowCard(
+      glow: GlowLevel.hero,
+      padding: const EdgeInsets.all(16),
+      gradient: LinearGradient(
+        begin: AlignmentDirectional.topStart,
+        end: AlignmentDirectional.bottomEnd,
+        colors: [c.saffron.withValues(alpha: 0.22), c.surface],
+      ),
+      onTap: onTap,
+      child: Row(
+        children: [
+          const Mascot(size: 84, mood: MascotMood.wow),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '🏮 ${l10n.dailyTitle}',
+                  style: LammaType.labelLg.copyWith(color: c.saffronText),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.dailySealed,
+                  style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(l10n.dailyOpen, style: LammaType.labelLg.copyWith(color: c.saffronText)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.touch_app_rounded, size: 18, color: c.saffronText),
+                  ],
+                ),
               ],
             ),
           ),

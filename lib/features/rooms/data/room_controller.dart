@@ -10,6 +10,7 @@ import '../../../core/socket/game_event.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../domain/room_models.dart';
+import 'pending_invites.dart';
 import 'rooms_repository.dart';
 
 part 'room_controller.freezed.dart';
@@ -29,6 +30,11 @@ abstract class RoomSession with _$RoomSession {
     String? rematchModeId,
     Object? error,
     String? lastErrorCode,
+    @Default(<String, MemberMedia>{}) Map<String, MemberMedia> media,
+
+    /// Bumped when the host mutes me or everyone; [mutedUserId] null = everyone.
+    @Default(0) int mutedSeq,
+    String? mutedUserId,
   }) = _RoomSession;
 
   const RoomSession._();
@@ -76,6 +82,9 @@ class RoomController extends _$RoomController {
         socket
           ..currentRoomId = roomId
           ..onRejoined = _applyJoin;
+        ref
+            .read(pendingInvitesProvider.notifier)
+            .joined(roomId: roomId, roomCode: state.state?.room.code ?? code);
         return true;
       case AckErr(:final code):
         state = state.copyWith(status: RoomStatus.error, lastErrorCode: code, error: ack);
@@ -102,6 +111,10 @@ class RoomController extends _$RoomController {
     final s = state.state;
     if (e is MatchEvent && e.name == 'match:pending' && e.roomId == roomId) {
       state = state.copyWith(matchId: e.matchId, rematchAt: null);
+      return;
+    }
+    if (e is MediaEvent) {
+      _onMedia(e);
       return;
     }
     if (e is! RoomEvent) return;
@@ -189,6 +202,42 @@ class RoomController extends _$RoomController {
         );
       case 'room:rematch_cancelled':
         state = state.copyWith(rematchAt: null);
+    }
+  }
+
+  void _onMedia(MediaEvent e) {
+    final s = state.state;
+    if (s == null || ref.read(gameSocketProvider)?.currentRoomId != roomId) return;
+    final d = e.data;
+    final userId = d['userId'] as String?;
+    switch (e.name) {
+      case 'media:state' when userId != null:
+        final m = state.media[userId] ?? const MemberMedia(inCall: true);
+        state = state.copyWith(
+          media: {
+            ...state.media,
+            userId: m.copyWith(mic: d['mic'] == true, cam: d['cam'] == true),
+          },
+        );
+      case 'media:participant' when userId != null:
+        final joined = d['joined'] == true;
+        state = state.copyWith(
+          media: {
+            ...state.media,
+            userId: joined
+                ? (state.media[userId] ?? const MemberMedia()).copyWith(inCall: true)
+                : const MemberMedia(mic: false),
+          },
+        );
+      case 'media:muted' when d['byHost'] == true:
+        if (userId != null && userId != _myUserId) {
+          final m = state.media[userId];
+          if (m != null) {
+            state = state.copyWith(media: {...state.media, userId: m.copyWith(mic: false)});
+          }
+          return;
+        }
+        state = state.copyWith(mutedSeq: state.mutedSeq + 1, mutedUserId: userId);
     }
   }
 

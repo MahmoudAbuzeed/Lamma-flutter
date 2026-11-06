@@ -5,13 +5,16 @@ import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/domain/discover.dart';
 import 'package:lamma/features/discover/presentation/discover_screens.dart';
 import 'package:lamma/features/home/presentation/home_tab.dart';
+import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
+import 'package:lamma/features/rooms/presentation/create_room_screen.dart';
 import 'package:lamma/features/rooms/presentation/live_tab.dart';
+import 'package:lamma/features/rooms/presentation/quiz_picker_screen.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/features/studio/data/studio_repository.dart';
 import 'package:lamma/features/studio/presentation/studio_tab.dart';
@@ -57,6 +60,8 @@ final _overrides = [
   friendsProvider.overrideWith((ref) async => friendsFixture),
   friendRequestsProvider.overrideWith((ref) async => requestsFixture),
   myDraftsProvider.overrideWith((ref) async => [_long('s1')]),
+  entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+  modesProvider().overrideWith((ref) async => officialModesFixture),
 ];
 
 /// Narrow phone width and 1.3× text, the largest scale most players use.
@@ -77,6 +82,8 @@ void main() {
     'Together': const LiveTab(),
     'Studio': const StudioTab(),
     'Me': const MeTab(),
+    'Create room': const CreateRoomScreen(),
+    'Quiz picker': const QuizPickerScreen(),
   };
   for (final locale in [arEG, en]) {
     for (final MapEntry(key: name, value: screen) in screens.entries) {

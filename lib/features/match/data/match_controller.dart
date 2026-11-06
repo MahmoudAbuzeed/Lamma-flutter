@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show ModeRules, PartyRule;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -38,12 +41,55 @@ abstract class LiveMatchState with _$LiveMatchState {
     @Default(false) bool spectating,
     Map<String, dynamic>? rules,
     @Default(0) int hostLineSeq,
+    String? me,
+    String? hostUserId,
+
+    /// Party: this item's confidence pick, the values already spent, the
+    /// finale vote and bet, and a counter bumped by every host correction.
+    int? pick,
+    @Default(<int>[]) List<int> picksUsed,
+    FinaleState? finale,
+    String? myVote,
+    int? finaleBet,
+    @Default(false) bool finaleBetAccepted,
+    @Default(0) int correctionSeq,
+    String? lastCorrectedUserId,
   }) = _LiveMatchState;
 
   const LiveMatchState._();
 
   MatchPhase get phaseKind => phase.kind;
-  bool get canAnswer => phaseKind == MatchPhase.question && myAnswer == null && !spectating;
+
+  PartyRule? get party {
+    final r = rules;
+    if (r == null || r['party'] is! Map) return null;
+    final p = ModeRules.fromJson(r).party;
+    return p.enabled ? p : null;
+  }
+
+  bool get isParty => party != null;
+
+  /// The party referee: runs the game but does not answer (unless `hostPlays`).
+  bool get isHost => me != null && me!.isNotEmpty && me == hostUserId;
+
+  /// A host who inherited the role mid-match is still a ranked player and
+  /// keeps answering; only a host outside the standings is a pure referee.
+  bool get isReferee =>
+      isParty && isHost && !(party?.hostPlays ?? false) && standingOf(me ?? '') == null;
+
+  bool get isFinaleItem => item?.finale == true || (isParty && phase.itemIdx >= itemCount);
+
+  /// Picks left to spend, in order (the current pick counts as spent).
+  List<int> get remaining => [
+    for (var v = 1; v <= itemCount; v++)
+      if (!picksUsed.contains(v) && v != pick) v,
+  ];
+
+  int get myScore => standingOf(me ?? '')?.score ?? 0;
+  int get finaleMax => math.max(myScore, itemCount);
+
+  bool get canAnswer =>
+      phaseKind == MatchPhase.question && myAnswer == null && !spectating && !isReferee;
   int get itemCount => phase.itemCount == 0 ? (started?.itemCount ?? 0) : phase.itemCount;
   int get itemTimeMs => item?.timeLimitMs ?? started?.itemTimeMs ?? 15000;
 
@@ -71,7 +117,11 @@ class MatchController extends _$MatchController {
     final socket = ref.watch(gameSocketProvider);
     _sub = socket?.events.listen(_onEvent);
     ref.onDispose(() => _sub?.cancel());
-    return const LiveMatchState();
+    // `match:started` often goes out before this controller exists (it is
+    // built when the match screen opens); a snapshot brings the rules, host
+    // and phase in.
+    if (socket != null) Future.microtask(_catchUp);
+    return LiveMatchState(me: ref.read(authControllerProvider).user?.id);
   }
 
   String get _me => ref.read(authControllerProvider).user?.id ?? '';
@@ -105,6 +155,10 @@ class MatchController extends _$MatchController {
       myAnswerMs: (snap.myAnswer?['serverMs'] as num?)?.toInt() ?? state.myAnswerMs,
       bingo: snap.bingo ?? state.bingo,
       rules: snap.rules.isEmpty ? state.rules : snap.rules,
+      hostUserId: snap.hostUserId ?? state.hostUserId,
+      picksUsed: snap.picksUsed.isNotEmpty ? snap.picksUsed : state.picksUsed,
+      finale: snap.finale ?? state.finale,
+      myVote: snap.myVote ?? state.myVote,
       started:
           state.started ??
           (snap.quiz == null
@@ -116,8 +170,17 @@ class MatchController extends _$MatchController {
                   rules: snap.rules,
                   players: snap.players,
                   itemTimeMs: snap.itemTimeMs,
+                  hostUserId: snap.hostUserId,
                 )),
     );
+    final wager = snap.myWager;
+    if (state.isParty && wager != null && wager > 0) {
+      final finaleBet = snap.phaseKind == MatchPhase.finaleWager || snap.itemIdx >= snap.itemCount;
+      state = finaleBet
+          ? state.copyWith(finaleBet: wager, finaleBetAccepted: true)
+          : state.copyWith(pick: wager);
+    }
+    if (state.isReferee && state.spectating) state = state.copyWith(spectating: false);
   }
 
   void _onEvent(GameEvent e) {
@@ -131,7 +194,15 @@ class MatchController extends _$MatchController {
           standings: started.players,
           total: started.players.length,
           rules: started.rules,
-          spectating: started.players.every((p) => p.userId != _me),
+          hostUserId: started.hostUserId ?? state.hostUserId,
+          picksUsed: const [],
+          finale: null,
+          myVote: null,
+          finaleBet: null,
+          finaleBetAccepted: false,
+        );
+        state = state.copyWith(
+          spectating: !state.isReferee && started.players.every((p) => p.userId != _me),
         );
       case 'match:phase':
         final phase = PhaseInfo.fromJson(d);
@@ -146,6 +217,10 @@ class MatchController extends _$MatchController {
           answered: newItem ? 0 : state.answered,
           wager: newItem ? null : state.wager,
           wagerAccepted: !newItem && state.wagerAccepted,
+          pick: newItem ? null : state.pick,
+          picksUsed: newItem && state.pick != null && !state.picksUsed.contains(state.pick)
+              ? [...state.picksUsed, state.pick!]
+              : state.picksUsed,
         );
         if (newItem) _answerId = null;
       case 'match:item':
@@ -191,6 +266,52 @@ class MatchController extends _$MatchController {
               }(),
           ],
           myAnswerMs: mine?.ms,
+          picksUsed:
+              state.isParty &&
+                  !state.isFinaleItem &&
+                  mine?.wager != null &&
+                  mine!.wager! > 0 &&
+                  !state.picksUsed.contains(mine.wager)
+              ? [...state.picksUsed, mine.wager!]
+              : state.picksUsed,
+          pick: state.isParty && !state.isFinaleItem && mine?.wager != null ? null : state.pick,
+        );
+      case 'match:answer_corrected':
+        final c = e as AnswerCorrectedEvent;
+        final reveal = state.reveal;
+        state = state.copyWith(
+          reveal: reveal == null || reveal.itemIdx != c.itemIdx
+              ? reveal
+              : reveal.copyWith(
+                  perPlayer: [
+                    for (final p in reveal.perPlayer)
+                      p.userId == c.userId
+                          ? p.copyWith(isCorrect: c.isCorrect, points: c.points)
+                          : p,
+                  ],
+                ),
+          standings: [
+            for (final s in state.standings) s.userId == c.userId ? s.copyWith(score: c.score) : s,
+          ],
+          correctionSeq: state.correctionSeq + 1,
+          lastCorrectedUserId: c.userId,
+        );
+      case 'match:finale_vote':
+        final v = e as FinaleVoteEvent;
+        state = state.copyWith(
+          finale: (state.finale ?? const FinaleState()).copyWith(
+            tally: v.tally,
+            voted: v.voted,
+            total: v.total,
+          ),
+        );
+      case 'match:finale':
+        final f = e as FinaleEvent;
+        state = state.copyWith(
+          finale: (state.finale ?? const FinaleState()).copyWith(
+            difficulty: f.difficulty,
+            tally: f.tally.isEmpty ? (state.finale?.tally ?? const {}) : f.tally,
+          ),
         );
       case 'match:leaderboard':
         state = state.copyWith(standings: _standings(d['standings']));
@@ -273,11 +394,114 @@ class MatchController extends _$MatchController {
     return false;
   }
 
+  /// Party: spends a confidence value on the current item.
+  Future<bool> pick(int value) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || !state.canAnswer || state.pick != null) return false;
+    final ack = await socket.emitAck('match:wager', {
+      'matchId': matchId,
+      'itemIdx': state.phase.itemIdx,
+      'points': value,
+    });
+    if (ack is AckOk<Map<String, dynamic>> && ack.data['accepted'] != false) {
+      final remaining = (ack.data['remaining'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toSet();
+      final chosen = (ack.data['wager'] as num?)?.toInt() ?? value;
+      state = state.copyWith(
+        pick: chosen,
+        picksUsed: remaining == null
+            ? state.picksUsed
+            : [
+                for (var v = 1; v <= state.itemCount; v++)
+                  if (!remaining.contains(v) && v != chosen) v,
+              ],
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /// Party finale: the bet placed during FINALE_WAGER.
+  Future<bool> finaleWager(int points) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || state.phaseKind != MatchPhase.finaleWager || state.isReferee) {
+      return false;
+    }
+    final ack = await socket.emitAck('match:wager', {
+      'matchId': matchId,
+      'itemIdx': state.phase.itemIdx,
+      'points': points,
+    });
+    if (ack is AckOk<Map<String, dynamic>> && ack.data['accepted'] != false) {
+      state = state.copyWith(
+        finaleBet: (ack.data['wager'] as num?)?.toInt() ?? points,
+        finaleBetAccepted: true,
+      );
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> vote(String difficulty) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || state.phaseKind != MatchPhase.finaleVote || state.isReferee) {
+      return false;
+    }
+    final previous = state.myVote;
+    state = state.copyWith(myVote: difficulty);
+    final ack = await socket.emitAck('match:vote', {'matchId': matchId, 'difficulty': difficulty});
+    final ok = ack is AckOk<Map<String, dynamic>> && ack.data['accepted'] != false;
+    if (!ok) state = state.copyWith(myVote: previous);
+    return ok;
+  }
+
+  /// Host: flips one player's verdict on the revealed item.
+  Future<AckErr<Map<String, dynamic>>?> overrideVerdict(String userId, bool isCorrect) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final itemIdx = state.reveal?.itemIdx ?? state.phase.itemIdx;
+    final ack = await socket.emitAck('match:override', {
+      'matchId': matchId,
+      'itemIdx': itemIdx,
+      'userId': userId,
+      'isCorrect': isCorrect,
+    });
+    if (ack case AckOk(:final data)) {
+      _onEvent(
+        AnswerCorrectedEvent('match:answer_corrected', {
+          'matchId': matchId,
+          'itemIdx': itemIdx,
+          'userId': userId,
+          'isCorrect': isCorrect,
+          'points': data['points'],
+          'score': data['score'],
+          'byUserId': _me,
+        }),
+      );
+      return null;
+    }
+    return ack.errorOrNull;
+  }
+
+  /// Host: closes answers, ends the review, or skips the vote/bet timer.
+  Future<AckErr<Map<String, dynamic>>?> next() async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('match:next', {'matchId': matchId});
+    return ack.errorOrNull;
+  }
+
   Future<void> mediaReady(int itemIdx) async {
     await ref.read(gameSocketProvider)?.emitAck('match:media_ready', {
       'matchId': matchId,
       'itemIdx': itemIdx,
     });
+  }
+
+  Future<void> _catchUp() async {
+    if (!ref.mounted || state.started != null || state.rules != null) return;
+    await resync();
   }
 
   Future<void> resync() async {

@@ -5,6 +5,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../rooms/data/room_controller.dart';
 import '../../rooms/data/rooms_repository.dart';
 import '../../rooms/domain/room_models.dart';
 
@@ -36,6 +37,23 @@ abstract class CallState with _$CallState {
     @Default(<CallParticipant>[]) List<CallParticipant> participants,
     String? errorCode,
   }) = _CallState;
+
+  const CallState._();
+
+  /// LiveKit identities are user ids.
+  bool isSpeaking(String userId) {
+    for (final p in participants) {
+      if (p.identity == userId) return p.speaking;
+    }
+    return false;
+  }
+
+  /// Changes only when a camera turns on or off or someone joins or leaves,
+  /// so video tiles rebuild for that and not for every speaking change.
+  String get videoSignature => [
+    for (final p in participants)
+      if (p.camOn) '${p.isLocal ? '*' : ''}${p.identity}',
+  ].join(',');
 }
 
 /// The LiveKit audio/video call of one social room. `LIVEKIT_OFF` is a normal
@@ -112,6 +130,7 @@ class CallController extends _$CallController {
         canPublish: grant.canPublish,
       );
       _refresh();
+      _mirror();
     } catch (e) {
       state = state.copyWith(status: CallStatus.failed, errorCode: 'LIVEKIT_CONNECT');
       await disconnect();
@@ -134,6 +153,12 @@ class CallController extends _$CallController {
           isLocal: true,
         ),
       );
+      final mic = local.isMicrophoneEnabled();
+      final cam = local.isCameraEnabled();
+      if (mic != state.micOn || cam != state.camOn) {
+        state = state.copyWith(micOn: mic, camOn: cam);
+        _mirror();
+      }
     }
     for (final p in room.remoteParticipants.values) {
       list.add(
@@ -156,6 +181,7 @@ class CallController extends _$CallController {
     await local.setMicrophoneEnabled(next);
     state = state.copyWith(micOn: next);
     _refresh();
+    _mirror();
   }
 
   Future<void> toggleCam() async {
@@ -165,9 +191,19 @@ class CallController extends _$CallController {
     await local.setCameraEnabled(next);
     state = state.copyWith(camOn: next);
     _refresh();
+    _mirror();
+  }
+
+  /// Tells the room what my mic and camera are doing (`media:state`).
+  void _mirror() {
+    if (!ref.mounted) return;
+    ref
+        .read(roomControllerProvider(roomId).notifier)
+        .sendMediaState(mic: state.micOn, cam: state.camOn);
   }
 
   Future<void> disconnect() async {
+    final wasConnected = state.status == CallStatus.connected;
     await _listener?.dispose();
     _listener = null;
     final room = _room;
@@ -176,11 +212,13 @@ class CallController extends _$CallController {
       await room.disconnect();
       await room.dispose();
     }
+    if (!ref.mounted) return;
     state = state.copyWith(
       status: CallStatus.off,
       participants: const [],
       micOn: false,
       camOn: false,
     );
+    if (wasConnected) _mirror();
   }
 }

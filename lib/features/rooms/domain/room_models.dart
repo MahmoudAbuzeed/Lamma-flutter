@@ -14,9 +14,23 @@ abstract class RoomSettings with _$RoomSettings {
     @Default('ar-EG') String lang,
     String? hostVoice,
     @Default(false) bool autoRematch,
+
+    /// The host's pick, shown to everyone in the lobby before the start.
+    String? nextQuizId,
+    String? nextModeId,
   }) = _RoomSettings;
 
   factory RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);
+}
+
+/// A member's call state mirrored from `media:state` / `media:participant`.
+@freezed
+abstract class MemberMedia with _$MemberMedia {
+  const factory MemberMedia({
+    @Default(true) bool mic,
+    @Default(false) bool cam,
+    @Default(false) bool inCall,
+  }) = _MemberMedia;
 }
 
 @freezed

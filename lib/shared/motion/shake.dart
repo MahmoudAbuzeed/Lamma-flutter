@@ -74,3 +74,50 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+/// Shakes once each time [trigger] turns on; for feedback states that are already in the
+/// widget tree (a wrong option tile) so every tile does not need its own controller.
+class ShakeOnce extends StatefulWidget {
+  const ShakeOnce({required this.trigger, required this.child, super.key, this.amplitude = 6});
+
+  final bool trigger;
+  final Widget child;
+  final double amplitude;
+
+  @override
+  State<ShakeOnce> createState() => _ShakeOnceState();
+}
+
+class _ShakeOnceState extends State<ShakeOnce> with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+
+  @override
+  void didUpdateWidget(ShakeOnce oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.trigger && widget.trigger && context.motion == MotionScale.full) {
+      _anim.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, child) {
+        final t = _anim.value;
+        final dx = math.sin(t * math.pi * 6) * widget.amplitude * (1 - t);
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+      child: widget.child,
+    );
+  }
+}

@@ -11,6 +11,7 @@ import '../domain/answer_payload.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
 import '../hud/play_hud.dart';
+import '../hud/score_fly.dart';
 import '../inputs/discrete_inputs.dart';
 import '../prompts/prompt_view.dart';
 import 'common.dart';
@@ -40,25 +41,29 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
     final isSlideshow = ref.watch(
       playSessionProvider(args).select((s) => s.detail?.card.format == QuizFormat.slideshow),
     );
+    final typed = ref.watch(
+      playSessionProvider(args).select((s) => s.currentItem?.input.kind.isText ?? false),
+    );
+    final revealing = ref.watch(playSessionProvider(args).select((s) => s.isRevealing));
     if (item == null) return const SizedBox.shrink();
-    return AnimatedSwitcher(
-      duration: Motion.enter,
-      switchInCurve: Motion.emphasized,
-      transitionBuilder: (child, anim) => FadeTransition(
-        opacity: anim,
-        child: SlideTransition(
-          position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(anim),
-          child: child,
+    // A tap anywhere on an answered page ends the reveal hold early; answered tiles have no
+    // tap of their own, so it falls through to here.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: revealing ? ref.read(playSessionProvider(args).notifier).skipReveal : null,
+      // Typed items cross-fade: the keyboard never shares a frame with a perspective layer.
+      child: FlipSwitcher(
+        duration: Motion.enter,
+        flip: !typed,
+        child: _Page(
+          key: ValueKey(item.id),
+          args: args,
+          item: item,
+          index: index,
+          total: total,
+          shuffleSeed: shuffle,
+          slideshow: isSlideshow,
         ),
-      ),
-      child: _Page(
-        key: ValueKey(item.id),
-        args: args,
-        item: item,
-        index: index,
-        total: total,
-        shuffleSeed: shuffle,
-        slideshow: isSlideshow,
       ),
     );
   }
@@ -101,6 +106,13 @@ class _Page extends ConsumerWidget {
       item.prompt.mediaId ?? (slideshow ? item.mediaId : null),
       audio: item.prompt.kind == PromptKind.audio || item.prompt.kind == PromptKind.tts,
     );
+    // Records the answer, plays the cue and sends "+N" flying from where the finger was.
+    void answerAt(AnswerPayload payload, Offset origin) {
+      final correct = notifier.answer(item.id, payload);
+      playFeedback(ref, correct);
+      if (correct == true) ScoreFly.run(context, ref, args, itemId: item.id, from: origin);
+    }
+
     Widget input;
     switch (item.input.kind) {
       case InputKind.mcq:
@@ -110,9 +122,11 @@ class _Page extends ConsumerWidget {
               ? (answer!.payload as OptionAnswer).optionId
               : null,
           pickState: state,
+          correctId: answer?.reveal?.optionId,
           shuffleSeed: shuffleSeed,
           mediaUrl: (id) => ref.mediaUrl(args, id),
-          onPick: (o) => playFeedback(ref, notifier.answer(item.id, OptionAnswer(o.id))),
+          onPick: (o) => answerAt(OptionAnswer(o.id), Offset.zero),
+          onPickAt: (o, origin) => answerAt(OptionAnswer(o.id), origin),
         );
       case InputKind.trueFalse:
         input = TrueFalseInput(
@@ -120,7 +134,8 @@ class _Page extends ConsumerWidget {
               ? (answer!.payload as TrueFalseAnswer).value
               : null,
           pickState: state,
-          onPick: (v) => playFeedback(ref, notifier.answer(item.id, TrueFalseAnswer(v))),
+          onPick: (v) => answerAt(TrueFalseAnswer(v), Offset.zero),
+          onPickAt: (v, origin) => answerAt(TrueFalseAnswer(v), origin),
         );
       case InputKind.slider:
         input = SliderInput(
@@ -128,14 +143,16 @@ class _Page extends ConsumerWidget {
           answered: answer != null,
           closeness: answer?.closeness,
           revealValue: (answer?.reveal?.value as num?)?.toDouble(),
-          onSubmit: (v) => playFeedback(ref, notifier.answer(item.id, SliderAnswer(v))),
+          onSubmit: (v) => answerAt(SliderAnswer(v), Offset.zero),
+          onSubmitAt: (v, origin) => answerAt(SliderAnswer(v), origin),
         );
       case InputKind.emoji:
         input = EmojiInput(
           options: item.input.emojiOptions ?? const [],
           picked: answer?.payload is EmojiAnswer ? (answer!.payload as EmojiAnswer).emoji : null,
           pickState: state,
-          onPick: (e) => playFeedback(ref, notifier.answer(item.id, EmojiAnswer(e))),
+          onPick: (e) => answerAt(EmojiAnswer(e), Offset.zero),
+          onPickAt: (e, origin) => answerAt(EmojiAnswer(e), origin),
         );
       case InputKind.typed:
       case InputKind.handwriting:

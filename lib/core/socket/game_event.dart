@@ -30,6 +30,39 @@ class MatchEvent extends GameEvent {
   int? get seq => (data['seq'] as num?)?.toInt();
 }
 
+/// `match:answer_corrected`: the party host flipped a verdict.
+class AnswerCorrectedEvent extends MatchEvent {
+  const AnswerCorrectedEvent(super.name, super.data);
+
+  int get itemIdx => (data['itemIdx'] as num?)?.toInt() ?? 0;
+  String get userId => data['userId'] as String? ?? '';
+  bool get isCorrect => data['isCorrect'] == true;
+  int get points => (data['points'] as num?)?.toInt() ?? 0;
+  int get score => (data['score'] as num?)?.toInt() ?? 0;
+  String? get byUserId => data['byUserId'] as String?;
+}
+
+/// `match:finale_vote`: the running difficulty tally.
+class FinaleVoteEvent extends MatchEvent {
+  const FinaleVoteEvent(super.name, super.data);
+
+  Map<String, int> get tally => _tally(data['tally']);
+  int get voted => (data['voted'] as num?)?.toInt() ?? 0;
+  int get total => (data['total'] as num?)?.toInt() ?? 0;
+}
+
+/// `match:finale`: the difficulty the vote settled on.
+class FinaleEvent extends MatchEvent {
+  const FinaleEvent(super.name, super.data);
+
+  String get difficulty => data['difficulty'] as String? ?? 'MEDIUM';
+  Map<String, int> get tally => _tally(data['tally']);
+}
+
+Map<String, int> _tally(dynamic raw) => raw is Map
+    ? {for (final e in raw.entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}
+    : const {};
+
 /// `media:*` events mirrored from LiveKit.
 class MediaEvent extends GameEvent {
   const MediaEvent(super.name, super.data);
@@ -103,7 +136,14 @@ GameEvent parseGameEvent(String name, dynamic raw) {
       : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
   if (name == 'hello') return HelloEvent(name, data);
   if (name.startsWith('room:')) return RoomEvent(name, data);
-  if (name.startsWith('match:')) return MatchEvent(name, data);
+  if (name.startsWith('match:')) {
+    return switch (name) {
+      'match:answer_corrected' => AnswerCorrectedEvent(name, data),
+      'match:finale_vote' => FinaleVoteEvent(name, data),
+      'match:finale' => FinaleEvent(name, data),
+      _ => MatchEvent(name, data),
+    };
+  }
   if (name.startsWith('media:')) return MediaEvent(name, data);
   return switch (name) {
     'social:invite' => SocialInviteEvent(name, data),

@@ -24,6 +24,7 @@ class Prefs {
   static const _pendingPlays = 'pending_plays';
   static const _unsyncedDrafts = 'unsynced_drafts';
   static const _historyCache = 'history_cache';
+  static const _dailySeenDate = 'daily_seen_date';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
@@ -49,6 +50,10 @@ class Prefs {
 
   bool get reduceMotion => _prefs.getBool(_reduceMotion) ?? false;
   Future<void> setReduceMotion(bool v) => _prefs.setBool(_reduceMotion, v);
+
+  /// UTC day (`yyyy-mm-dd`) whose Daily Dose was already opened on this device.
+  String? get dailySeenDate => _prefs.getString(_dailySeenDate);
+  Future<void> setDailySeenDate(String v) => _prefs.setString(_dailySeenDate, v);
 
   String? get numerals => _prefs.getString(_numerals);
   Future<void> setNumerals(String? v) =>
