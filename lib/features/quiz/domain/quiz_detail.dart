@@ -1,0 +1,125 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
+
+import 'mode.dart';
+import 'quiz_card.dart';
+import 'quiz_document.dart';
+
+part 'quiz_detail.freezed.dart';
+part 'quiz_detail.g.dart';
+
+/// `GET /quizzes/:id`: the card plus the sanitized document, salted answer
+/// keys, compatible modes, personal bests and resolved media.
+class QuizDetail {
+  const QuizDetail({
+    required this.card,
+    this.doc,
+    this.answerKeys,
+    this.modes = const [],
+    this.myBest = const [],
+    this.preload = const [],
+  });
+
+  factory QuizDetail.fromJson(Map<String, dynamic> json) {
+    final keys = json['answerKeys'];
+    return QuizDetail(
+      card: QuizCard.fromJson(json),
+      doc: json['doc'] == null ? null : QuizDocument.fromJson(json['doc'] as Map<String, dynamic>),
+      answerKeys: keys is Map<String, dynamic> ? AnswerKeys.fromJson(keys) : null,
+      modes: (json['modes'] as List<dynamic>? ?? const [])
+          .map((e) => Mode.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      myBest: (json['myBest'] as List<dynamic>? ?? const [])
+          .map((e) => MyBest.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      preload: (json['preload'] as List<dynamic>? ?? const [])
+          .map((e) => PreloadEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final QuizCard card;
+  final QuizDocument? doc;
+  final AnswerKeys? answerKeys;
+  final List<Mode> modes;
+  final List<MyBest> myBest;
+  final List<PreloadEntry> preload;
+
+  String get id => card.id;
+
+  MyBest? bestFor(String modeId) {
+    for (final b in myBest) {
+      if (b.modeId == modeId) return b;
+    }
+    return null;
+  }
+
+  /// Resolved URL for a document media id (by preload `id` or `assetId`).
+  PreloadEntry? preloadFor(String? mediaId) {
+    if (mediaId == null) return null;
+    final ref = doc?.mediaById(mediaId);
+    for (final p in preload) {
+      if (p.id == mediaId || (ref != null && (p.id == ref.assetId || p.assetId == ref.assetId))) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  Mode? modeByRef(String ref) {
+    for (final m in modes) {
+      if (m.id == ref || m.slug == ref) return m;
+    }
+    return null;
+  }
+
+  Mode? get defaultMode => modes.isEmpty
+      ? null
+      : (modes.cast<Mode?>().firstWhere(
+          (m) => m!.id == card.defaultModeId,
+          orElse: () => modes.first,
+        ));
+}
+
+@freezed
+abstract class MyBest with _$MyBest {
+  const factory MyBest({required String modeId, @Default(0) int bestScore, int? bestTimeMs}) =
+      _MyBest;
+
+  factory MyBest.fromJson(Map<String, dynamic> json) => _$MyBestFromJson(json);
+}
+
+/// Resolved media: `{ id, assetId, kind, status, url, variants, width, height, durationMs }`.
+@freezed
+abstract class PreloadEntry with _$PreloadEntry {
+  const factory PreloadEntry({
+    required String id,
+    String? assetId,
+    String? kind,
+    String? status,
+    String? url,
+    Map<String, String>? variants,
+    int? width,
+    int? height,
+    int? durationMs,
+  }) = _PreloadEntry;
+
+  const PreloadEntry._();
+
+  factory PreloadEntry.fromJson(Map<String, dynamic> json) => _$PreloadEntryFromJson(json);
+
+  /// Best image URL for a target width (variants are 1600, 800, thumb).
+  String? imageUrl({int targetWidth = 800}) {
+    final v = variants;
+    if (v != null) {
+      if (targetWidth > 800 && v['1600'] != null) return v['1600'];
+      if (v['800'] != null) return v['800'];
+      if (v['thumb'] != null) return v['thumb'];
+    }
+    return url;
+  }
+
+  String? get thumbUrl => variants?['thumb'] ?? url;
+
+  String? get audioUrl => variants?['aac'] ?? url;
+}

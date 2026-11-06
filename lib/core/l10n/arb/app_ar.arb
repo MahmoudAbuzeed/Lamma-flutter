@@ -1,0 +1,377 @@
+{
+  "@@locale": "ar",
+  "appName": "لمّة",
+  "tabHome": "الرئيسية",
+  "tabDiscover": "اكتشف",
+  "tabLive": "مباشر",
+  "tabStudio": "الاستوديو",
+  "tabMe": "أنا",
+  "onboardTitle1": "العب بعشرة أشكال",
+  "onboardBody1": "اكتب، اختر، اضغط، رتّب، وتحدَّ نفسك في اختبارات عربية وإنجليزية.",
+  "onboardTitle2": "لمّة مع أصدقائك",
+  "onboardBody2": "أنشئ غرفة، أرسل الرابط عبر واتساب، والعبوا معًا بالصوت والصورة.",
+  "onboardTitle3": "اكسب وتحدَّ",
+  "onboardBody3": "نقاط خبرة، سلسلة يومية، دوريات أسبوعية و١٤٠ وسامًا بانتظارك.",
+  "next": "التالي",
+  "skip": "تخطٍّ",
+  "getStarted": "هيا نبدأ",
+  "ageGateTitle": "هل عمرك ١٣ عامًا أو أكثر؟",
+  "ageGateBody": "لمّة لمن بلغوا ١٣ عامًا أو أكثر. أكّد قبل المتابعة.",
+  "ageGateConfirm": "أؤكد أن عمري ١٣ عامًا أو أكثر",
+  "authTitle": "هيا نلعب!",
+  "authSubtitle": "ادخل كضيف أو سجّل لحفظ تقدّمك.",
+  "continueAsGuest": "العب كضيف",
+  "signInWithGoogle": "المتابعة بحساب جوجل",
+  "signInWithApple": "المتابعة بحساب آبل",
+  "signInWithEmail": "المتابعة بالبريد الإلكتروني",
+  "login": "تسجيل الدخول",
+  "register": "حساب جديد",
+  "email": "البريد الإلكتروني",
+  "password": "كلمة المرور",
+  "name": "اسمك",
+  "forgotPassword": "نسيت كلمة المرور؟",
+  "noAccountYet": "ليس لديك حساب؟",
+  "haveAccount": "لديك حساب؟",
+  "otpTitle": "أدخل الرمز",
+  "otpBody": "أرسلنا رمزًا من ٦ أرقام إلى {email}.",
+  "@otpBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResend": "إعادة إرسال الرمز",
+  "otpResent": "أُرسل رمز جديد",
+  "verify": "تأكيد",
+  "resetTitle": "كلمة مرور جديدة",
+  "resetBody": "أدخل الرمز الذي وصلك وكلمة المرور الجديدة.",
+  "resetCode": "الرمز",
+  "newPassword": "كلمة المرور الجديدة",
+  "sendResetCode": "إرسال الرمز",
+  "resetSent": "إن كان البريد مسجّلًا فسيصلك رمز.",
+  "errorGeneric": "حدث خطأ، حاول مجددًا.",
+  "errorNetwork": "لا يوجد اتصال بالإنترنت. تحقق من الاتصال وحاول مجددًا.",
+  "errorTimeout": "تأخر الخادم في الرد. حاول مجددًا.",
+  "retry": "حاول مجددًا",
+  "cancel": "إلغاء",
+  "ok": "حسنًا",
+  "save": "حفظ",
+  "loading": "لحظة…",
+  "playCta": "هيا نلعب!",
+  "correct": "أحسنت!",
+  "wrong": "ليست هذه… حاول مجددًا",
+  "streakCount": "متألق! {n} متتالية",
+  "@streakCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "streakAtRisk": "سلسلتك في خطر اليوم! العب اختبارًا واحدًا",
+  "dailyTitle": "جرعة اليوم",
+  "emptyRooms": "لا توجد جلسات الآن… أنشئ واحدة وادعُ أصدقاءك",
+  "giveUpQuestion": "تستسلم؟ ستُحتسب إجاباتك",
+  "giveUp": "استسلام",
+  "perfect": "علامة كاملة! بلا أخطاء",
+  "showdownQueue": "نبحث لك عن منافس…",
+  "guestNudge": "سجّل الدخول لتدخل الترتيب",
+  "settings": "الإعدادات",
+  "language": "اللغة",
+  "languageArEg": "عربي مصري",
+  "languageAr": "عربية فصحى",
+  "languageEn": "English",
+  "numerals": "الأرقام",
+  "numeralsArabic": "١٢٣ عربية",
+  "numeralsWestern": "123 إنجليزية",
+  "theme": "المظهر",
+  "themeSystem": "حسب الجهاز",
+  "themeDark": "ليلي",
+  "themeLight": "نهاري",
+  "sound": "الصوت",
+  "haptics": "الاهتزاز",
+  "timerHeartbeat": "نبض المؤقّت",
+  "reduceMotion": "تقليل الحركة",
+  "logout": "تسجيل الخروج",
+  "logoutEverywhere": "الخروج من كل الأجهزة",
+  "deleteAccount": "حذف الحساب",
+  "deleteAccountBody": "سيُحذف كل شيء. اكتب {phrase} للتأكيد.",
+  "@deleteAccountBody": {
+    "placeholders": {
+      "phrase": {
+        "type": "String"
+      }
+    }
+  },
+  "profile": "الملف الشخصي",
+  "editProfile": "تعديل الملف",
+  "username": "اسم المستخدم",
+  "bio": "نبذة",
+  "country": "البلد",
+  "xp": "خبرة",
+  "coins": "عملات",
+  "streak": "السلسلة",
+  "streakDays": "{n} يوم",
+  "@streakDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "league": "الدوري",
+  "badges": "الأوسمة",
+  "badgesProgress": "{unlocked} من {total}",
+  "@badgesProgress": {
+    "placeholders": {
+      "unlocked": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "missions": "مهام اليوم",
+  "featured": "مختارات",
+  "popular": "الأكثر لعبًا",
+  "newest": "جديد",
+  "forYou": "لك",
+  "nearYou": "بالقرب منك",
+  "categories": "الأقسام",
+  "search": "ابحث",
+  "searchHint": "ابحث عن اختبار…",
+  "random": "اختبار عشوائي",
+  "play": "العب",
+  "plays": "{n} لعبة",
+  "@plays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "items": "{n} سؤال",
+  "@items": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modes": "الأنماط",
+  "leaderboard": "الترتيب",
+  "comments": "التعليقات",
+  "about": "عن الاختبار",
+  "yourBest": "أفضل نتيجة لك",
+  "guest": "ضيف",
+  "welcomeBack": "مرحبًا بعودتك يا {name}",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hello": "أهلًا {name}",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "comingSoon": "قريبًا",
+  "featureOff": "هذه الميزة غير متاحة حاليًا",
+  "accountLocked": "أُغلق الحساب مؤقتًا. حاول بعد {mins} دقيقة.",
+  "@accountLocked": {
+    "placeholders": {
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionExpired": "انتهت الجلسة، سجّل دخولك مجددًا.",
+  "rateLimited": "تمهّل قليلًا ثم حاول مجددًا.",
+  "sessionSignedOut": "تم تسجيل خروجك من كل الأجهزة.",
+  "debugMenu": "أدوات المطوّر",
+  "shareApp": "مشاركة",
+  "favorites": "المفضلة",
+  "addedToFavorites": "أضيفت إلى المفضلة",
+  "removedFromFavorites": "أزيلت من المفضلة",
+  "noFavorites": "اضغط على القلب في أي اختبار لحفظه هنا",
+  "rateQuiz": "قيّم الاختبار",
+  "ratingThanks": "شكرًا لتقييمك!",
+  "addToPlaylist": "أضف إلى قائمة",
+  "addedToPlaylist": "أضيف إلى {title}",
+  "@addedToPlaylist": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "newPlaylist": "قائمة جديدة",
+  "shareQuiz": "شارك الاختبار",
+  "report": "إبلاغ",
+  "reportTitle": "ما المشكلة؟",
+  "reportDetails": "تفاصيل (اختياري)",
+  "reportSent": "شكرًا، سنراجع البلاغ",
+  "reasonWrongAnswer": "إجابة خاطئة",
+  "reasonOffensive": "محتوى مسيء",
+  "reasonCopyright": "حقوق النشر",
+  "reasonSpam": "رسائل مزعجة",
+  "reasonCheating": "غش",
+  "reasonHarassment": "مضايقة",
+  "reasonOther": "سبب آخر",
+  "deleteComment": "احذف التعليق",
+  "noComments": "لا توجد تعليقات بعد. كن الأول!",
+  "creatorQuizzes": "الاختبارات",
+  "totalPlays": "مرات اللعب",
+  "versions": "الإصدارات",
+  "restore": "استعادة",
+  "restoreConfirm": "هل تنسخ الإصدار {n} إلى المسودة؟",
+  "@restoreConfirm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "versionLive": "منشور",
+  "versionDraft": "مسودة",
+  "collaborators": "المتعاونون",
+  "addCollaborator": "أضف باسم المستخدم",
+  "roleCoAuthor": "مؤلف مشارك",
+  "roleEditor": "محرر",
+  "analytics": "الإحصائيات",
+  "analyticsDays": "آخر {n} يومًا",
+  "@analyticsDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "finishes": "أكملوه",
+  "avgScore": "متوسط النتيجة",
+  "completion": "نسبة الإكمال",
+  "gaveUpRate": "نسبة الاستسلام",
+  "popularWrong": "أكثر الإجابات الخاطئة",
+  "analyticsLocked": "إحصائيات كل سؤال متاحة مع برو",
+  "noData": "لا يوجد شيء بعد",
+  "importText": "الصق نصًا",
+  "importPhoto": "من صورة",
+  "suggestionApplied": "عُبئت البيانات من الصورة. راجعها قبل الحفظ.",
+  "curation": "الترشيحات",
+  "curatorOf": "ترشّح في",
+  "editorOf": "تحرّر في",
+  "curationQueue": "بانتظار المراجعة في المختبر",
+  "pickCurator": "ترشيح المنسّق",
+  "pickEditor": "اختيار المحرر",
+  "pickFeatured": "مميز",
+  "picked": "تم الترشيح!",
+  "applyCurator": "قدّم طلبًا للترشيح في موضوع",
+  "applyNote": "لماذا أنت؟",
+  "applied": "تم إرسال الطلب",
+  "packs": "فاجئني",
+  "packsSubtitle": "باقة اختبارات مختارة لك",
+  "newPack": "باقة جديدة",
+  "packBuilding": "نور يجهّز الباقة…",
+  "packFailed": "تعذّر تجهيز الباقة",
+  "packExpired": "انتهت صلاحية الباقة",
+  "writtenByAi": "كتبها ذكاء لمّة الاصطناعي",
+  "packProgress": "لُعب {played} من {total}",
+  "@packProgress": {
+    "placeholders": {
+      "played": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackThanks": "شكرًا على ملاحظتك",
+  "plans": "الاشتراكات",
+  "monthly": "شهري",
+  "yearly": "سنوي",
+  "pricePerMonth": "{price} ج.م شهريًا",
+  "@pricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerYear": "{price} ج.م سنويًا",
+  "@pricePerYear": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribe": "اشترك",
+  "currentPlan": "خطتك الحالية",
+  "manageSubscription": "إدارة الاشتراك",
+  "notifications": "الإشعارات",
+  "open": "افتح",
+  "roomSizeCap": "تسمح خطتك بما يصل إلى {n} لاعبين",
+  "@roomSizeCap": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "grid": "الشبكة",
+  "gridSize": "الحجم",
+  "gridHint": "اضغط على خانة لإغلاقها. اكتب حروف الإجابة، ثم اكتب تلميحًا لكل كلمة.",
+  "across": "أفقي",
+  "down": "عمودي",
+  "clue": "التلميح",
+  "suggestClues": "اقترح تلميحات",
+  "reasonBoring": "ممل",
+  "hotspotHint": "اسحب على الصورة لتحديد مكان، ثم سمِّه.",
+  "uploadImage": "ارفع الصورة",
+  "playQueued": "أنت غير متصل. حُفظت لعبتك وستُرسل عند عودة الاتصال.",
+  "sendNow": "أرسلها الآن",
+  "playSent": "أُرسلت لعبتك المحفوظة",
+  "draftRestored": "استُعيدت تعديلات لم تُحفظ بعد",
+  "offlineCached": "غير متصل: هذه آخر قائمة محفوظة",
+  "voiceListening": "قل إجابتك…",
+  "voiceNothing": "لم أسمع شيئًا",
+  "voiceHeard": "سمعتُ: {text}",
+  "@voiceHeard": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByVoice": "أجب بصوتك",
+  "importVoice": "أملِ الأسئلة",
+  "importVoiceHint": "قل كل سؤال وإجابته، ثم توقف قليلًا أو قل \"ثم\".",
+  "handwritingPrompt": "اكتب إجابتك بخط يدك",
+  "handwritingNothing": "تعذّرت القراءة",
+  "handwritingRead": "قرأنا: {text}",
+  "@handwritingRead": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByHand": "أجب بخط يدك",
+  "invitedBy": "{name} يدعوك للعب",
+  "@invitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitedSomeone": "صديق"
+}

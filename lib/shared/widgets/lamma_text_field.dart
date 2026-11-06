@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/theme.dart';
+
+/// Themed text field with a label above the box.
+class LammaTextField extends StatelessWidget {
+  const LammaTextField({
+    required this.label,
+    super.key,
+    this.controller,
+    this.hint,
+    this.obscure = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.onSubmitted,
+    this.validator,
+    this.autofocus = false,
+    this.textDirection,
+    this.prefix,
+    this.suffix,
+    this.maxLength,
+    this.enabled = true,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final String? hint;
+  final bool obscure;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
+  final FormFieldValidator<String>? validator;
+  final bool autofocus;
+  final TextDirection? textDirection;
+  final Widget? prefix;
+  final Widget? suffix;
+  final int? maxLength;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          obscureText: obscure,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          autofillHints: autofillHints,
+          onFieldSubmitted: onSubmitted,
+          validator: validator,
+          autofocus: autofocus,
+          textDirection: textDirection,
+          maxLength: maxLength,
+          enabled: enabled,
+          style: LammaType.bodyLg.copyWith(color: c.textPrimary),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: prefix,
+            suffixIcon: suffix,
+            counterText: '',
+          ),
+        ),
+      ],
+    );
+  }
+}

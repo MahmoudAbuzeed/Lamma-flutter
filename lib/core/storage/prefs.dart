@@ -1,0 +1,83 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Small typed facade over SharedPreferences for per-device settings.
+class Prefs {
+  Prefs(this._prefs);
+
+  static Future<Prefs> load() async => Prefs(await SharedPreferences.getInstance());
+
+  final SharedPreferences _prefs;
+
+  static const _onboardingDone = 'onboarding_done';
+  static const _ageConfirmed = 'age_confirmed';
+  static const _locale = 'locale';
+  static const _theme = 'theme_mode';
+  static const _sound = 'sound';
+  static const _haptics = 'haptics';
+  static const _heartbeat = 'timer_heartbeat';
+  static const _reduceMotion = 'reduce_motion';
+  static const _numerals = 'numerals';
+  static const _flagsCache = 'flags_cache';
+  static const _guestUserId = 'guest_user_id';
+  static const _analyticsQueue = 'analytics_queue';
+  static const _userCache = 'user_cache';
+  static const _pendingPlays = 'pending_plays';
+  static const _unsyncedDrafts = 'unsynced_drafts';
+  static const _historyCache = 'history_cache';
+
+  bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
+  Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
+
+  bool get ageConfirmed => _prefs.getBool(_ageConfirmed) ?? false;
+  Future<void> setAgeConfirmed(bool v) => _prefs.setBool(_ageConfirmed, v);
+
+  String? get locale => _prefs.getString(_locale);
+  Future<void> setLocale(String? v) =>
+      v == null ? _prefs.remove(_locale) : _prefs.setString(_locale, v);
+
+  String? get themeMode => _prefs.getString(_theme);
+  Future<void> setThemeMode(String v) => _prefs.setString(_theme, v);
+
+  bool get sound => _prefs.getBool(_sound) ?? true;
+  Future<void> setSound(bool v) => _prefs.setBool(_sound, v);
+
+  bool get haptics => _prefs.getBool(_haptics) ?? true;
+  Future<void> setHaptics(bool v) => _prefs.setBool(_haptics, v);
+
+  bool get timerHeartbeat => _prefs.getBool(_heartbeat) ?? true;
+  Future<void> setTimerHeartbeat(bool v) => _prefs.setBool(_heartbeat, v);
+
+  bool get reduceMotion => _prefs.getBool(_reduceMotion) ?? false;
+  Future<void> setReduceMotion(bool v) => _prefs.setBool(_reduceMotion, v);
+
+  String? get numerals => _prefs.getString(_numerals);
+  Future<void> setNumerals(String? v) =>
+      v == null ? _prefs.remove(_numerals) : _prefs.setString(_numerals, v);
+
+  String? get flagsCache => _prefs.getString(_flagsCache);
+  Future<void> setFlagsCache(String v) => _prefs.setString(_flagsCache, v);
+
+  String? get guestUserId => _prefs.getString(_guestUserId);
+  Future<void> setGuestUserId(String? v) =>
+      v == null ? _prefs.remove(_guestUserId) : _prefs.setString(_guestUserId, v);
+
+  String? get userCache => _prefs.getString(_userCache);
+  Future<void> setUserCache(String? v) =>
+      v == null ? _prefs.remove(_userCache) : _prefs.setString(_userCache, v);
+
+  List<String> get analyticsQueue => _prefs.getStringList(_analyticsQueue) ?? const [];
+  Future<void> setAnalyticsQueue(List<String> v) => _prefs.setStringList(_analyticsQueue, v);
+
+  /// Finished plays that could not reach the server, as JSON strings.
+  List<String> get pendingPlays => _prefs.getStringList(_pendingPlays) ?? const [];
+  Future<void> setPendingPlays(List<String> v) => _prefs.setStringList(_pendingPlays, v);
+
+  /// Studio edits not yet saved on the server: JSON map of quiz id → draft.
+  String? get unsyncedDrafts => _prefs.getString(_unsyncedDrafts);
+  Future<void> setUnsyncedDrafts(String v) => _prefs.setString(_unsyncedDrafts, v);
+
+  /// Last `GET /me/plays` page, shown when offline.
+  String? get historyCache => _prefs.getString(_historyCache);
+  Future<void> setHistoryCache(String? v) =>
+      v == null ? _prefs.remove(_historyCache) : _prefs.setString(_historyCache, v);
+}

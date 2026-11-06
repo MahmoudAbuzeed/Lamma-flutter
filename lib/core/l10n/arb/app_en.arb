@@ -1,0 +1,377 @@
+{
+  "@@locale": "en",
+  "appName": "Lamma",
+  "tabHome": "Home",
+  "tabDiscover": "Discover",
+  "tabLive": "Live",
+  "tabStudio": "Studio",
+  "tabMe": "Me",
+  "onboardTitle1": "Play in 10 formats",
+  "onboardBody1": "Type, pick, tap, drag and challenge yourself in Arabic and English quizzes.",
+  "onboardTitle2": "A lamma with friends",
+  "onboardBody2": "Open a room, share the link on WhatsApp and play together with voice and video.",
+  "onboardTitle3": "Earn and compete",
+  "onboardBody3": "XP, a daily streak, weekly leagues and 140 badges are waiting for you.",
+  "next": "Next",
+  "skip": "Skip",
+  "getStarted": "Let's go",
+  "ageGateTitle": "Are you 13 or older?",
+  "ageGateBody": "Lamma is for people aged 13 and up. Confirm before you continue.",
+  "ageGateConfirm": "I confirm I am 13 or older",
+  "authTitle": "Let's play!",
+  "authSubtitle": "Jump in as a guest or sign in to keep your progress.",
+  "continueAsGuest": "Play as guest",
+  "signInWithGoogle": "Continue with Google",
+  "signInWithApple": "Continue with Apple",
+  "signInWithEmail": "Continue with email",
+  "login": "Log in",
+  "register": "Create account",
+  "email": "Email",
+  "password": "Password",
+  "name": "Your name",
+  "forgotPassword": "Forgot your password?",
+  "noAccountYet": "No account yet?",
+  "haveAccount": "Already have an account?",
+  "otpTitle": "Enter the code",
+  "otpBody": "We sent a 6-digit code to {email}.",
+  "@otpBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResend": "Resend code",
+  "otpResent": "A new code is on its way",
+  "verify": "Verify",
+  "resetTitle": "New password",
+  "resetBody": "Enter the code you received and your new password.",
+  "resetCode": "Code",
+  "newPassword": "New password",
+  "sendResetCode": "Send code",
+  "resetSent": "If that email exists, a code is on its way.",
+  "errorGeneric": "Something went wrong, try again.",
+  "errorNetwork": "You're offline. Check your connection and try again.",
+  "errorTimeout": "The server took too long. Try again.",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "save": "Save",
+  "loading": "One sec…",
+  "playCta": "Let's play!",
+  "correct": "Nailed it!",
+  "wrong": "Not that one… try again",
+  "streakCount": "On fire! {n} in a row",
+  "@streakCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "streakAtRisk": "Your streak is at risk today, play one quiz",
+  "dailyTitle": "Today's Dose",
+  "emptyRooms": "No lamma right now… start one and invite your friends",
+  "giveUpQuestion": "Give up? Your answers so far still count",
+  "giveUp": "Give up",
+  "perfect": "Perfect! Not a single miss",
+  "showdownQueue": "Finding you an opponent…",
+  "guestNudge": "Sign in to join the leaderboard",
+  "settings": "Settings",
+  "language": "Language",
+  "languageArEg": "Egyptian Arabic",
+  "languageAr": "Arabic (MSA)",
+  "languageEn": "English",
+  "numerals": "Numerals",
+  "numeralsArabic": "١٢٣ Arabic",
+  "numeralsWestern": "123 Western",
+  "theme": "Appearance",
+  "themeSystem": "System",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "sound": "Sound",
+  "haptics": "Haptics",
+  "timerHeartbeat": "Timer heartbeat",
+  "reduceMotion": "Reduce motion",
+  "logout": "Log out",
+  "logoutEverywhere": "Log out everywhere",
+  "deleteAccount": "Delete account",
+  "deleteAccountBody": "Everything will be erased. Type {phrase} to confirm.",
+  "@deleteAccountBody": {
+    "placeholders": {
+      "phrase": {
+        "type": "String"
+      }
+    }
+  },
+  "profile": "Profile",
+  "editProfile": "Edit profile",
+  "username": "Username",
+  "bio": "Bio",
+  "country": "Country",
+  "xp": "XP",
+  "coins": "Coins",
+  "streak": "Streak",
+  "streakDays": "{n} days",
+  "@streakDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "league": "League",
+  "badges": "Badges",
+  "badgesProgress": "{unlocked} of {total}",
+  "@badgesProgress": {
+    "placeholders": {
+      "unlocked": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "missions": "Today's missions",
+  "featured": "Featured",
+  "popular": "Most played",
+  "newest": "New",
+  "forYou": "For you",
+  "nearYou": "Near you",
+  "categories": "Categories",
+  "search": "Search",
+  "searchHint": "Search for a quiz…",
+  "random": "Random quiz",
+  "play": "Play",
+  "plays": "{n} plays",
+  "@plays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "items": "{n} questions",
+  "@items": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modes": "Modes",
+  "leaderboard": "Leaderboard",
+  "comments": "Comments",
+  "about": "About",
+  "yourBest": "Your best",
+  "guest": "Guest",
+  "welcomeBack": "Welcome back, {name}",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hello": "Hi {name}",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "comingSoon": "Coming soon",
+  "featureOff": "This feature isn't available right now",
+  "accountLocked": "Account temporarily locked. Try again in {mins} minutes.",
+  "@accountLocked": {
+    "placeholders": {
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionExpired": "Your session expired, please sign in again.",
+  "rateLimited": "Slow down a little and try again.",
+  "sessionSignedOut": "You were signed out on every device.",
+  "debugMenu": "Developer tools",
+  "shareApp": "Share",
+  "favorites": "Favorites",
+  "addedToFavorites": "Added to favorites",
+  "removedFromFavorites": "Removed from favorites",
+  "noFavorites": "Tap the heart on any quiz to keep it here",
+  "rateQuiz": "Rate this quiz",
+  "ratingThanks": "Thanks for rating!",
+  "addToPlaylist": "Add to playlist",
+  "addedToPlaylist": "Added to {title}",
+  "@addedToPlaylist": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "newPlaylist": "New playlist",
+  "shareQuiz": "Share quiz",
+  "report": "Report",
+  "reportTitle": "What's wrong?",
+  "reportDetails": "Details (optional)",
+  "reportSent": "Thanks, we'll take a look",
+  "reasonWrongAnswer": "Wrong answer",
+  "reasonOffensive": "Offensive",
+  "reasonCopyright": "Copyright",
+  "reasonSpam": "Spam",
+  "reasonCheating": "Cheating",
+  "reasonHarassment": "Harassment",
+  "reasonOther": "Something else",
+  "deleteComment": "Delete comment",
+  "noComments": "No comments yet. Be the first!",
+  "creatorQuizzes": "Quizzes",
+  "totalPlays": "Plays",
+  "versions": "Versions",
+  "restore": "Restore",
+  "restoreConfirm": "Copy version {n} into your draft?",
+  "@restoreConfirm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "versionLive": "Live",
+  "versionDraft": "Draft",
+  "collaborators": "Collaborators",
+  "addCollaborator": "Add by username",
+  "roleCoAuthor": "Co-author",
+  "roleEditor": "Editor",
+  "analytics": "Analytics",
+  "analyticsDays": "Last {n} days",
+  "@analyticsDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "finishes": "Finished",
+  "avgScore": "Avg score",
+  "completion": "Completion",
+  "gaveUpRate": "Gave up",
+  "popularWrong": "Common wrong answers",
+  "analyticsLocked": "Per-question stats come with Pro",
+  "noData": "Nothing here yet",
+  "importText": "Paste text",
+  "importPhoto": "From a photo",
+  "suggestionApplied": "Filled in from the image. Check it before saving.",
+  "curation": "Curation",
+  "curatorOf": "You curate",
+  "editorOf": "You edit",
+  "curationQueue": "Waiting in the Lab",
+  "pickCurator": "Curator pick",
+  "pickEditor": "Editor pick",
+  "pickFeatured": "Featured",
+  "picked": "Picked!",
+  "applyCurator": "Apply to curate a topic",
+  "applyNote": "Why you?",
+  "applied": "Application sent",
+  "packs": "Surprise me",
+  "packsSubtitle": "A pack of quizzes picked just for you",
+  "newPack": "New pack",
+  "packBuilding": "Nour is putting your pack together…",
+  "packFailed": "Couldn't build this pack",
+  "packExpired": "This pack expired",
+  "writtenByAi": "Written by Lamma AI",
+  "packProgress": "{played} of {total} played",
+  "@packProgress": {
+    "placeholders": {
+      "played": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackThanks": "Thanks for the feedback",
+  "plans": "Plans",
+  "monthly": "Monthly",
+  "yearly": "Yearly",
+  "pricePerMonth": "{price} EGP / month",
+  "@pricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerYear": "{price} EGP / year",
+  "@pricePerYear": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribe": "Subscribe",
+  "currentPlan": "Your plan",
+  "manageSubscription": "Manage subscription",
+  "notifications": "Notifications",
+  "open": "Open",
+  "roomSizeCap": "Your plan allows up to {n} players",
+  "@roomSizeCap": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "grid": "Grid",
+  "gridSize": "Size",
+  "gridHint": "Tap a cell to block it. Type the answer letters, then write a clue for each word.",
+  "across": "Across",
+  "down": "Down",
+  "clue": "Clue",
+  "suggestClues": "Suggest clues",
+  "reasonBoring": "Boring",
+  "hotspotHint": "Drag over the picture to mark a spot, then name it.",
+  "uploadImage": "Upload the picture",
+  "playQueued": "You're offline. Your play is saved and will be sent when you're back online.",
+  "sendNow": "Send now",
+  "playSent": "Your saved play was sent",
+  "draftRestored": "Restored changes that weren't saved yet",
+  "offlineCached": "Offline: showing the last list we saved",
+  "voiceListening": "Say your answer…",
+  "voiceNothing": "Didn't catch that",
+  "voiceHeard": "Heard: {text}",
+  "@voiceHeard": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByVoice": "Answer by voice",
+  "importVoice": "Dictate questions",
+  "importVoiceHint": "Say each question and its answer, then pause or say \"then\".",
+  "handwritingPrompt": "Write your answer",
+  "handwritingNothing": "Couldn't read that",
+  "handwritingRead": "Read: {text}",
+  "@handwritingRead": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByHand": "Answer by hand",
+  "invitedBy": "{name} invited you to play",
+  "@invitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitedSomeone": "A friend"
+}

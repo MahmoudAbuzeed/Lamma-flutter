@@ -1,0 +1,92 @@
+// Drives the running app (started with `flutter run -t test_driver/app.dart`)
+// through the Dart VM service. Usage:
+//   dart run tool/drive/drive.dart <vm-service-url> <command> [args]
+// Commands: tap <text|key:k|tooltip:t> · type <text> · screenshot <file> · wait <text> · scroll <key> <dy>
+// Several commands can be chained with `--`.
+import 'dart:io';
+
+import 'package:flutter_driver/flutter_driver.dart';
+
+Future<void> main(List<String> argv) async {
+  final url = argv.first;
+  final driver = await FlutterDriver.connect(dartVmServiceUrl: url, printCommunication: false);
+  final commands = <List<String>>[[]];
+  for (final a in argv.skip(1)) {
+    if (a == '--') {
+      commands.add([]);
+    } else {
+      commands.last.add(a);
+    }
+  }
+  try {
+    // The mascot animates forever, so frames never "settle": run unsynchronized.
+    await driver.runUnsynchronized(() async {
+      for (final cmd in commands.where((c) => c.isNotEmpty)) {
+        final name = cmd[0];
+        final arg = cmd.length > 1 ? cmd[1] : '';
+        SerializableFinder finder() => arg.startsWith('key:')
+            ? find.byValueKey(arg.substring(4))
+            : arg.startsWith('tooltip:')
+            ? find.byTooltip(arg.substring(8))
+            : find.text(arg);
+        switch (name) {
+          case 'tap':
+            await driver.tap(finder(), timeout: const Duration(seconds: 10));
+            stdout.writeln('tapped $arg');
+          case 'type':
+            await driver.enterText(arg);
+            stdout.writeln('typed $arg');
+          case 'wait':
+            await driver.waitFor(finder(), timeout: const Duration(seconds: 15));
+            stdout.writeln('found $arg');
+          case 'absent':
+            await driver.waitForAbsent(finder(), timeout: const Duration(seconds: 15));
+            stdout.writeln('gone $arg');
+          case 'scroll':
+            await driver.scroll(
+              find.byValueKey(arg),
+              0,
+              double.parse(cmd[2]),
+              const Duration(milliseconds: 400),
+            );
+            stdout.writeln('scrolled $arg');
+          case 'screenshot':
+            final bytes = await driver.screenshot();
+            File(arg).writeAsBytesSync(bytes);
+            stdout.writeln('screenshot $arg (${bytes.length} bytes)');
+          case 'tapin':
+            await driver.tap(
+              find.descendant(
+                of: find.byType(arg),
+                matching: find.text(cmd[2]),
+                firstMatchOnly: true,
+              ),
+              timeout: const Duration(seconds: 10),
+            );
+            stdout.writeln('tapped ${cmd[2]} in $arg');
+          case 'tapfirst':
+            await driver.tap(
+              find.descendant(
+                of: find.byType(arg),
+                matching: find.byType(cmd[2]),
+                firstMatchOnly: true,
+              ),
+              timeout: const Duration(seconds: 10),
+            );
+            stdout.writeln('tapped first ${cmd[2]} in $arg');
+          case 'into':
+            await driver.scrollIntoView(finder(), timeout: const Duration(seconds: 10));
+            stdout.writeln('scrolled into view $arg');
+          case 'sleep':
+            await Future<void>.delayed(Duration(milliseconds: int.parse(arg)));
+          case 'tree':
+            stdout.writeln(await driver.getRenderTree());
+          default:
+            stderr.writeln('unknown command $name');
+        }
+      }
+    });
+  } finally {
+    await driver.close();
+  }
+}

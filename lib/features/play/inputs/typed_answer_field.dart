@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/motion.dart';
+
+/// The hot path. A plain controller listener calls [onText] on every
+/// keystroke; a hit clears the field with a haptic, a mint flash and a sound.
+/// Nothing above this widget rebuilds while typing. Focus is kept after a hit.
+class TypedAnswerField extends ConsumerStatefulWidget {
+  const TypedAnswerField({
+    required this.onText,
+    super.key,
+    this.onSubmitMiss,
+    this.hint,
+    this.enabled = true,
+    this.textDirection,
+  });
+
+  /// Returns the id of the item the text answered, or null.
+  final String? Function(String text) onText;
+
+  /// Explicit submit (minefield / sudden death): called with the text when
+  /// Enter is pressed without a hit.
+  final void Function(String text)? onSubmitMiss;
+  final String? hint;
+  final bool enabled;
+  final TextDirection? textDirection;
+
+  @override
+  ConsumerState<TypedAnswerField> createState() => TypedAnswerFieldState();
+}
+
+class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
+    with SingleTickerProviderStateMixin {
+  final _ctrl = TextEditingController();
+  final _focus = FocusNode();
+  late final AnimationController _flash = AnimationController(vsync: this, duration: Motion.base);
+  final _shake = ShakeController();
+  String _last = '';
+  bool _clearing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_onChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  void _onChanged() {
+    if (_clearing) return;
+    final text = _ctrl.text;
+    if (text == _last) return;
+    _last = text;
+    if (text.trim().isEmpty) return;
+    final hit = widget.onText(text);
+    if (hit != null) _celebrate();
+  }
+
+  void _celebrate() {
+    _clearing = true;
+    _ctrl.clear();
+    _last = '';
+    _clearing = false;
+    ref.read(hapticsProvider).correct();
+    ref.read(sfxServiceProvider).play(Sfx.correctShort);
+    _flash.forward(from: 0);
+    if (!_focus.hasFocus) _focus.requestFocus();
+  }
+
+  void _submitted(String text) {
+    if (text.trim().isEmpty) return;
+    final hit = widget.onText(text);
+    if (hit != null) {
+      _celebrate();
+      return;
+    }
+    if (widget.onSubmitMiss != null) {
+      widget.onSubmitMiss!(text);
+      ref.read(hapticsProvider).wrong();
+      ref.read(sfxServiceProvider).play(Sfx.wrong);
+      _shake.shake();
+      _clearing = true;
+      _ctrl.clear();
+      _last = '';
+      _clearing = false;
+    }
+    _focus.requestFocus();
+  }
+
+  void requestFocus() => _focus.requestFocus();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return RepaintBoundary(
+      child: Shake(
+        controller: _shake,
+        child: AnimatedBuilder(
+          animation: _flash,
+          builder: (context, child) {
+            final t = 1 - _flash.value;
+            final border = Color.lerp(c.saffronText, c.correct, t)!;
+            return DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Color.lerp(c.surface, c.correctSoft, t * 0.8),
+                shape: LammaShape.squircle(
+                  LammaRadius.md,
+                  side: BorderSide(color: border, width: 2),
+                ),
+                shadows: t > 0
+                    ? [BoxShadow(color: c.correct.withValues(alpha: 0.35 * t), blurRadius: 16)]
+                    : const [],
+              ),
+              child: child,
+            );
+          },
+          child: TextField(
+            controller: _ctrl,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            textInputAction: widget.onSubmitMiss == null
+                ? TextInputAction.done
+                : TextInputAction.send,
+            keyboardType: TextInputType.text,
+            textCapitalization: TextCapitalization.none,
+            textDirection: widget.textDirection,
+            onSubmitted: _submitted,
+            style: LammaType.titleLg.copyWith(color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: widget.hint ?? '…',
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              prefixIcon: Icon(Icons.keyboard_rounded, color: c.textMuted),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

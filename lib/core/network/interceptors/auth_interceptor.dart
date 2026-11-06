@@ -1,0 +1,94 @@
+import 'package:dio/dio.dart';
+
+/// Bearer injection plus a single, serialized refresh on 401.
+///
+/// A [QueuedInterceptor] runs its callbacks one at a time, so concurrent 401s
+/// line up behind the first refresh and then retry with the new token. Retries
+/// go through [retryClient], a Dio without this interceptor, so they cannot
+/// re-enter the queue.
+class AuthInterceptor extends QueuedInterceptor {
+  AuthInterceptor({
+    required this.accessToken,
+    required this.refresh,
+    required this.onSessionExpired,
+    required this.retryClient,
+  });
+
+  /// Current access token (null when signed out).
+  final String? Function() accessToken;
+
+  /// Rotates the token pair; returns the new access token or null on failure.
+  final Future<String?> Function() refresh;
+  final void Function() onSessionExpired;
+  final Dio retryClient;
+
+  static const extraNoAuth = 'lamma.noAuth';
+  static const _extraUsedToken = 'lamma.usedToken';
+  static const _extraRetried = 'lamma.retried';
+
+  static const _authRoutes = [
+    '/auth/refresh',
+    '/auth/login',
+    '/auth/register',
+    '/auth/guest',
+    '/auth/verify-otp',
+    '/auth/resend-otp',
+    '/auth/google/mobile',
+    '/auth/apple/mobile',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+  ];
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (options.extra[extraNoAuth] != true) {
+      final token = accessToken();
+      if (token != null) {
+        options.headers['Authorization'] = 'Bearer $token';
+        options.extra[_extraUsedToken] = token;
+      }
+    }
+    handler.next(options);
+  }
+
+  @override
+  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+    final options = err.requestOptions;
+    final is401 = err.response?.statusCode == 401;
+    final isAuthRoute = _authRoutes.any(options.path.contains);
+    if (!is401 ||
+        isAuthRoute ||
+        options.extra[_extraRetried] == true ||
+        options.extra[extraNoAuth] == true) {
+      handler.next(err);
+      return;
+    }
+    final used = options.extra[_extraUsedToken] as String?;
+    final current = accessToken();
+    String? fresh;
+    if (current != null && current != used) {
+      // Another request already refreshed while this one was in flight.
+      fresh = current;
+    } else {
+      try {
+        fresh = await refresh();
+      } on Object {
+        fresh = null;
+      }
+    }
+    if (fresh == null) {
+      onSessionExpired();
+      handler.next(err);
+      return;
+    }
+    options.extra[_extraRetried] = true;
+    options.extra[_extraUsedToken] = fresh;
+    options.headers['Authorization'] = 'Bearer $fresh';
+    try {
+      final response = await retryClient.fetch<dynamic>(options);
+      handler.resolve(response);
+    } on DioException catch (e) {
+      handler.next(e);
+    }
+  }
+}

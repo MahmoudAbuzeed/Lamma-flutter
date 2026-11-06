@@ -1,0 +1,78 @@
+# CLAUDE.md — Lamma Flutter app
+
+Flutter client for **Lamma** (لمّة), an ad-free, Arabic-first social trivia game. The app is built
+only from the backend's `docs/MOBILE_HANDOFF.md` and the versioned `contracts/` package, vendored at
+`packages/lamma_contracts/contracts` (version in `contracts/VERSION`, mirrored by
+`packages/lamma_contracts/lib/src/version.dart`). The backend repo lives at `../lamma-backend`.
+
+## Toolchain
+
+- Flutter **3.47.9** / Dart 3.13.7, installed at `~/development/flutter` (put `~/development/flutter/bin`
+  on `PATH`). The exact version is pinned in `.fvmrc` for fvm users and read by CI.
+- iOS only for now (simulator "iPhone 16"); `android/` is scaffolded but no Android SDK is installed.
+- CocoaPods, not Swift Package Manager (`flutter config --no-enable-swift-package-manager` is set).
+- Config comes from `--dart-define-from-file=env/dev.json` (`API_URL`, `APP_LINK_BASE`, …). No secrets
+  live in the client.
+
+```bash
+flutter pub get
+dart run build_runner build -d          # freezed / json / riverpod / go_router codegen (outputs are gitignored)
+flutter gen-l10n                        # ARB → lib/core/l10n/gen
+flutter run -d "iPhone 16" --dart-define-from-file=env/dev.json
+flutter analyze --fatal-infos && dart format --set-exit-if-changed -l 100 . && flutter test
+(cd packages/lamma_contracts && dart test)
+```
+
+The backend must run locally for anything past the design-system screens: in `../lamma-backend`,
+`docker compose up -d postgres redis livekit`, `nvm use 20.20.2`, `npx prisma migrate dev && npm run db:seed`,
+`npx nest start` → `http://127.0.0.1:3100/api` (the simulator reaches 127.0.0.1 directly). Dev users:
+`tester1@dev.local` … `tester3@dev.local`, password `Passw0rd!`. OTP codes print in the backend log as `[MAIL-DRY]`.
+
+## Layout
+
+```
+lib/app/                 bootstrap, LammaApp (MaterialApp.router), lifecycle
+lib/core/                config, network (dio + interceptors), auth, flags, socket, storage, l10n, theme, router, analytics, errors
+lib/shared/motion/       motion tokens, MotionScale, Squishy, stagger, confetti, shake, sweep, count-up, fly-to
+lib/shared/widgets/      LammaButton, GlowCard, TimerRing, StreakFlame, XpCounter, BadgeTile, Mascot (Nour), …
+lib/shared/audio/        SfxService (audioplayers pool), HapticsService
+lib/features/<feature>/  data (repositories) → domain (freezed models) → presentation (screens, widgets); play/engine is the solo play engine
+packages/lamma_contracts pure Dart: normalizer, matcher, salted keys, mode rules, scoring; tests run contracts/vectors.json and the 50 fixtures
+assets/                  bundled fonts (Baloo Bhaijaan 2, Readex Pro, Cairo), synthesized sfx, maps, images
+.claude/skills/          Flutter skills (official flutter/agent-plugins subset, building-flutter-apps, flutter-ui) + project skills
+```
+
+Layering: `presentation` never imports dio or socket_io_client; `data` never imports widgets; `domain`
+is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imports only
+`lamma_contracts` and Flutter foundation.
+
+## Rules that bite
+
+- **Contracts are authoritative.** Payload shapes come from `MOBILE_HANDOFF.md` and `contracts/events.md`
+  (the OpenAPI file carries no shapes). Models are hand-written freezed classes; request `toJson` omits
+  nulls (`build.yaml`) because the server rejects unknown fields. When the backend bumps
+  `contracts/VERSION`, re-vendor the folder and bump `version.dart` (a test guards the pair).
+- **Typed answers run on every keystroke**: `normalize` → `hashKey(salt:key)` → index lookup, no isolate,
+  no debounce, no provider rebuild from the text controller. Never show negative feedback per keystroke.
+- **Server is authoritative** for scores; the local scorer only drives the HUD.
+- **Socket**: namespace `/game`, websocket transport only, `auth.token` = access JWT, wait for `hello`
+  before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
+  after reconnect `room:join` again and apply the snapshot.
+- **Auth**: refresh tokens are single-use; only the queued auth interceptor refreshes, once, and persists
+  the new pair before retrying. A refresh failure signs the user out.
+- **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
+  `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+- **AI, speech, LiveKit and push being unavailable (503 / flag off) are normal states**, not errors.
+- **RTL**: `MaterialApp.locale` drives direction; quiz content wraps its own `Directionality` by `lang`;
+  mirror chevrons/arrows/progress sweeps, never media controls, clocks, ✓/✗ or numbers. `letterSpacing: 0`
+  on Arabic, no uppercase transforms, body line-height ≥ 1.5.
+- **60 fps on the play screen**: `RepaintBoundary` around the timer ring, HUD and each row; per-row
+  `select` watchers; glows never animate during play; `MotionScale` gates every decorative animation
+  (reduce motion / low-end tier).
+- Design tokens live in `lib/core/theme/` ("Sahra Glow", drawn from the Lamma mark: brand teal on
+  white, amber accents, green correct, rose wrong; light is the default theme; the `saffron` token
+  holds the brand teal). The mark's fixed colours are `LammaBrand`; logo sources are in
+  `assets/brand/`, the splash Lottie in `assets/lottie/`. No hard-coded colors in widgets.
+- Skills: `building-flutter-apps` and `flutter-ui` reference older Riverpod/go_router pins; this repo is on
+  Riverpod 3 codegen (`@riverpod` only) and go_router 18 typed routes. Follow the repo, not the pin.
+- Commit only when asked. No AI attribution anywhere.

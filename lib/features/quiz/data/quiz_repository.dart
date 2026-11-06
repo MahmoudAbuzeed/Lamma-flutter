@@ -1,0 +1,195 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/paged.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/utils/cache_for.dart';
+import '../../play/domain/answer_payload.dart';
+import '../../play/domain/play_models.dart';
+import '../domain/leaderboard.dart';
+import '../domain/mode.dart';
+import '../domain/quiz_card.dart';
+import '../domain/quiz_detail.dart';
+
+part 'quiz_repository.g.dart';
+
+class QuizRepository {
+  QuizRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<Paged<QuizCard>> list({
+    String? lang,
+    String? format,
+    String? categoryId,
+    String? subcategoryId,
+    String? sort,
+    String? cursor,
+    int limit = 20,
+  }) => _api.get(
+    '/quizzes',
+    query: {
+      'lang': lang,
+      'format': format,
+      'categoryId': categoryId,
+      'subcategoryId': subcategoryId,
+      'sort': sort,
+      'cursor': cursor,
+      'limit': limit,
+    },
+    parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
+  );
+
+  Future<QuizDetail> detail(String id) =>
+      _api.get('/quizzes/$id', parse: (j) => QuizDetail.fromJson(asJson(j)));
+
+  Future<BingoCard> bingoCard(String id, String modeId) => _api.get(
+    '/quizzes/$id/bingo-card',
+    query: {'modeId': modeId},
+    parse: (j) => BingoCard.fromJson(asJson(j)),
+  );
+
+  Future<Leaderboard> leaderboard(
+    String id, {
+    required String modeId,
+    String scope = 'global',
+    int limit = 50,
+  }) => _api.get(
+    '/quizzes/$id/leaderboard',
+    query: {'modeId': modeId, 'scope': scope, 'limit': limit},
+    parse: (j) => Leaderboard.fromJson(asJson(j)),
+  );
+
+  Future<CheckResult> check(
+    String id, {
+    required int version,
+    required String itemId,
+    required AnswerPayload payload,
+    String? modeId,
+  }) => _api.post(
+    '/quizzes/$id/check',
+    data: {'version': version, 'itemId': itemId, 'payload': payload.toJson(), 'modeId': ?modeId},
+    parse: (j) => CheckResult.fromJson(asJson(j)),
+  );
+
+  Future<PlayResult> submitPlay(String id, PlayRequest request) => _api.post(
+    '/quizzes/$id/plays',
+    data: request.toJson(),
+    retryable: true,
+    parse: (j) => PlayResult.fromJson(asJson(j)),
+  );
+
+  Future<Map<String, dynamic>> dispute(
+    String id, {
+    required String itemId,
+    required String typed,
+    int? version,
+  }) => _api.post(
+    '/quizzes/$id/disputes',
+    data: {'itemId': itemId, 'typed': typed, 'version': ?version},
+    parse: asJson,
+  );
+
+  Future<Paged<PlayHistoryEntry>> history({String? cursor}) =>
+      historyRaw(cursor: cursor).then(parseHistory);
+
+  /// The raw page, so it can be cached for offline viewing.
+  Future<Map<String, dynamic>> historyRaw({String? cursor}) =>
+      _api.get('/me/plays', query: {'cursor': cursor}, parse: asJson);
+
+  static Paged<PlayHistoryEntry> parseHistory(Map<String, dynamic> json) =>
+      Paged.fromJson(json, PlayHistoryEntry.fromJson);
+
+  /// Resends a play saved while offline (the body `PlayRequest.toJson` built).
+  Future<PlayResult> submitPlayJson(String id, Map<String, dynamic> body) =>
+      _api.post('/quizzes/$id/plays', data: body, parse: (j) => PlayResult.fromJson(asJson(j)));
+}
+
+class ModesRepository {
+  ModesRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<List<Mode>> list({String? format}) => _api.get(
+    '/modes',
+    query: {'format': format},
+    parse: (j) => (j is List ? j : (asJson(j)['items'] as List<dynamic>))
+        .map((e) => Mode.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
+  Future<Mode> get(String ref) => _api.get('/modes/$ref', parse: (j) => Mode.fromJson(asJson(j)));
+
+  Future<List<Mode>> mine() =>
+      _api.get('/modes/mine', parse: (j) => asJsonList(j).map(Mode.fromJson).toList());
+
+  Future<Mode> create(Map<String, dynamic> body) =>
+      _api.post('/modes', data: body, parse: (j) => Mode.fromJson(asJson(j)));
+
+  Future<Mode> update(String id, Map<String, dynamic> patch) =>
+      _api.patch('/modes/$id', data: patch, parse: (j) => Mode.fromJson(asJson(j)));
+
+  Future<void> delete(String id) => _api.delete('/modes/$id', parse: (_) {});
+
+  Future<Mode> publish(String id) =>
+      _api.post('/modes/$id/publish', parse: (j) => Mode.fromJson(asJson(j)));
+}
+
+@Riverpod(keepAlive: true)
+QuizRepository quizRepository(Ref ref) => QuizRepository(ref.watch(apiClientProvider));
+
+@Riverpod(keepAlive: true)
+ModesRepository modesRepository(Ref ref) => ModesRepository(ref.watch(apiClientProvider));
+
+@riverpod
+Future<QuizDetail> quizDetail(Ref ref, String id) {
+  ref.cacheFor(const Duration(minutes: 5));
+  return ref.watch(quizRepositoryProvider).detail(id);
+}
+
+@riverpod
+Future<List<Mode>> modes(Ref ref, {String? format}) {
+  ref.cacheFor(const Duration(minutes: 30));
+  return ref.watch(modesRepositoryProvider).list(format: format);
+}
+
+@riverpod
+Future<Leaderboard> leaderboard(
+  Ref ref, {
+  required String quizId,
+  required String modeId,
+  String scope = 'global',
+}) {
+  ref.cacheFor(const Duration(seconds: 30));
+  return ref.watch(quizRepositoryProvider).leaderboard(quizId, modeId: modeId, scope: scope);
+}
+
+/// Play history; when offline, the last page fetched for this user.
+typedef HistoryPage = ({Paged<PlayHistoryEntry> page, bool fromCache});
+
+@riverpod
+Future<HistoryPage> playHistory(Ref ref) async {
+  ref.cacheFor(const Duration(seconds: 30));
+  final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+  final prefs = ref.read(prefsProvider);
+  try {
+    final raw = await ref.watch(quizRepositoryProvider).historyRaw();
+    if (userId != null) {
+      unawaited(prefs.setHistoryCache(jsonEncode({'userId': userId, 'page': raw})));
+    }
+    return (page: QuizRepository.parseHistory(raw), fromCache: false);
+  } on ApiNetworkError {
+    final cached = prefs.historyCache;
+    final decoded = cached == null ? null : jsonDecode(cached) as Map<String, dynamic>;
+    if (decoded == null || decoded['userId'] != userId) rethrow;
+    return (
+      page: QuizRepository.parseHistory(decoded['page'] as Map<String, dynamic>),
+      fromCache: true,
+    );
+  }
+}

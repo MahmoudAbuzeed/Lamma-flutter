@@ -1,0 +1,67 @@
+/// Route paths. Builders keep ids out of string literals in widgets.
+abstract final class Routes {
+  static const splash = '/splash';
+  static const onboarding = '/onboarding';
+  static const auth = '/auth';
+  static const login = '/auth/login';
+  static const register = '/auth/register';
+  static const otp = '/auth/otp';
+  static const forgot = '/auth/forgot';
+  static const reset = '/auth/reset';
+
+  static const home = '/home';
+  static const discover = '/discover';
+  static const live = '/live';
+  static const studio = '/studio';
+  static const me = '/me';
+
+  static const settings = '/settings';
+  static const debug = '/settings/debug';
+  static const editProfile = '/me/edit';
+  static const badges = '/me/badges';
+  static const league = '/me/league';
+  static const history = '/me/history';
+  static const daily = '/daily';
+  static const search = '/discover/search';
+
+  static const favorites = '/me/favorites';
+  static const curation = '/curation';
+  static const packs = '/packs';
+  static const plans = '/plans';
+
+  /// Quiz detail; [context] and [packId] carry a Daily Dose or AI pack play through.
+  static String quiz(String id, {String? context, String? modeId, String? packId}) {
+    final q = <String, String>{'context': ?context, 'mode': ?modeId, 'pack': ?packId};
+    return Uri(path: '/quiz/$id', queryParameters: q.isEmpty ? null : q).toString();
+  }
+
+  static String play(String id, String modeId, {String context = 'SOLO', String? packId}) => Uri(
+    path: '/quiz/$id/play',
+    queryParameters: {'mode': modeId, 'context': context, 'pack': ?packId},
+  ).toString();
+
+  static String results(String id, String modeId, {String context = 'SOLO', String? packId}) => Uri(
+    path: '/quiz/$id/results',
+    queryParameters: {'mode': modeId, 'context': context, 'pack': ?packId},
+  ).toString();
+
+  static String pack(String id) => '/packs/$id';
+  static String leaderboard(String id, {String? modeId}) =>
+      '/quiz/$id/leaderboard${modeId == null ? '' : '?mode=${Uri.encodeComponent(modeId)}'}';
+  static String category(String id) => '/discover/category/$id';
+  static String creator(String username) => '/creator/$username';
+  static String room(String id) => '/room/$id';
+  static String roomByCode(String code, {String? invite}) =>
+      '/r/$code${invite == null ? '' : '?i=$invite'}';
+  static String match(String id) => '/match/$id';
+  static const showdown = '/showdown';
+  static const friends = '/friends';
+  static const modes = '/studio/modes';
+  static const playlists = '/me/playlists';
+  static String studioQuiz(String id) => '/studio/quiz/$id';
+  static String studioAnalytics(String id, {String? title}) => Uri(
+    path: '/studio/quiz/$id/analytics',
+    queryParameters: title == null ? null : {'title': title},
+  ).toString();
+  static String modeBuilder([String? id]) => id == null ? '/studio/modes/new' : '/studio/modes/$id';
+}

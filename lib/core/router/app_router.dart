@@ -1,0 +1,320 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/email_auth_screens.dart';
+import '../../features/auth/presentation/otp_screen.dart';
+import '../../features/community/presentation/favorites_screen.dart';
+import '../../features/curation/presentation/curation_screen.dart';
+import '../../features/discover/presentation/creator_screen.dart';
+import '../../features/discover/presentation/discover_screens.dart';
+import '../../features/home/presentation/home_tab.dart';
+import '../../features/home/presentation/main_shell.dart';
+import '../../features/match/presentation/live_match_screen.dart';
+import '../../features/modes/presentation/mode_builder_screen.dart';
+import '../../features/monetization/presentation/plans_screen.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/packs/presentation/packs_screens.dart';
+import '../../features/play/presentation/play_screen.dart';
+import '../../features/play/presentation/results_screen.dart';
+import '../../features/playlists/presentation/playlists_screen.dart';
+import '../../features/profile/presentation/debug_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/profile/presentation/me_tab.dart';
+import '../../features/profile/presentation/settings_screen.dart';
+import '../../features/progress/presentation/progress_screens.dart';
+import '../../features/quiz/presentation/quiz_detail_screen.dart';
+import '../../features/rooms/presentation/live_tab.dart';
+import '../../features/rooms/presentation/room_lobby_screen.dart';
+import '../../features/showdown/presentation/showdown_screen.dart';
+import '../../features/social/presentation/friends_screen.dart';
+import '../../features/studio/presentation/quiz_analytics_screen.dart';
+import '../../features/studio/presentation/quiz_editor_screen.dart';
+import '../../features/studio/presentation/studio_tab.dart';
+import '../auth/auth_state.dart';
+import '../providers/core_providers.dart';
+import 'deep_links.dart';
+import 'routes.dart';
+import 'splash_gate.dart';
+
+final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Rebuilds redirects when auth changes; the router itself is created once.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = _AuthRefresh(ref);
+  ref.onDispose(refresh.dispose);
+  late final GoRouter router;
+  late final DeepLinks deepLinks;
+  router = GoRouter(
+    navigatorKey: _rootKey,
+    initialLocation: Routes.splash,
+    debugLogDiagnostics: false,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      final loc = state.matchedLocation;
+      final isAuthArea = loc.startsWith(Routes.auth) || loc == Routes.onboarding;
+      if (auth is AuthUnknown) return loc == Routes.splash ? null : Routes.splash;
+      if (loc == Routes.splash && !ref.read(splashGateProvider)) return null;
+      if (auth is SignedOut) {
+        if (isAuthArea) return null;
+        if (loc != Routes.splash) ref.read(pendingDeepLinkProvider.notifier).set(loc);
+        final onboarded = ref.read(prefsProvider).onboardingDone;
+        return onboarded ? Routes.auth : Routes.onboarding;
+      }
+      // Signed in (guests included).
+      if (loc == Routes.splash || isAuthArea) {
+        final pending = ref.read(pendingDeepLinkProvider);
+        if (pending != null) {
+          ref.read(pendingDeepLinkProvider.notifier).set(null);
+          return pending;
+        }
+        return Routes.home;
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingScreen()),
+      GoRoute(
+        path: Routes.auth,
+        builder: (_, _) => const AuthScreen(),
+        routes: [
+          GoRoute(path: 'login', builder: (_, _) => const LoginScreen()),
+          GoRoute(path: 'register', builder: (_, _) => const RegisterScreen()),
+          GoRoute(
+            path: 'otp',
+            builder: (_, s) => OtpScreen(email: s.uri.queryParameters['email'] ?? ''),
+          ),
+          GoRoute(path: 'forgot', builder: (_, _) => const ForgotPasswordScreen()),
+          GoRoute(
+            path: 'reset',
+            builder: (_, s) => ResetPasswordScreen(email: s.uri.queryParameters['email'] ?? ''),
+          ),
+        ],
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => MainShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomeTab())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.discover, builder: (_, _) => const DiscoverTab())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.live, builder: (_, _) => const LiveTab())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.studio, builder: (_, _) => const StudioTab())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Routes.me, builder: (_, _) => const MeTab())],
+          ),
+        ],
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/quiz/:id',
+        builder: (_, s) => QuizDetailScreen(
+          quizId: s.pathParameters['id']!,
+          playContext: s.uri.queryParameters['context'] ?? 'SOLO',
+          packId: s.uri.queryParameters['pack'],
+          initialModeRef: s.uri.queryParameters['mode'],
+        ),
+        routes: [
+          GoRoute(
+            path: 'play',
+            builder: (_, s) => PlayScreen(
+              quizId: s.pathParameters['id']!,
+              modeRef: s.uri.queryParameters['mode'] ?? 'classic',
+              playContext: s.uri.queryParameters['context'] ?? 'SOLO',
+              packId: s.uri.queryParameters['pack'],
+            ),
+          ),
+          GoRoute(
+            path: 'results',
+            builder: (_, s) => ResultsScreen(
+              quizId: s.pathParameters['id']!,
+              modeRef: s.uri.queryParameters['mode'] ?? 'classic',
+              playContext: s.uri.queryParameters['context'] ?? 'SOLO',
+              packId: s.uri.queryParameters['pack'],
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.search,
+        builder: (_, _) => const SearchScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/r/:code',
+        builder: (_, s) =>
+            RoomJoinScreen(code: s.pathParameters['code']!, inviteCode: s.uri.queryParameters['i']),
+      ),
+      GoRoute(path: '/f/:code', redirect: (_, s) => Routes.home),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/room/:id',
+        builder: (_, s) => RoomLobbyScreen(
+          roomId: s.pathParameters['id']!,
+          code: s.uri.queryParameters['code'],
+          inviteCode: s.uri.queryParameters['i'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/match/:id',
+        builder: (_, s) => LiveMatchScreen(
+          matchId: s.pathParameters['id']!,
+          roomId: s.uri.queryParameters['room'],
+          showdown: s.uri.queryParameters['showdown'] == '1',
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.showdown,
+        builder: (_, _) => const ShowdownScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.badges,
+        builder: (_, _) => const BadgesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.league,
+        builder: (_, _) => const LeagueScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.history,
+        builder: (_, _) => const HistoryScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/discover/category/:id',
+        builder: (_, s) => CategoryScreen(categoryId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.friends,
+        builder: (_, _) => const FriendsScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.favorites,
+        builder: (_, _) => const FavoritesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.curation,
+        builder: (_, _) => const CurationScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.plans,
+        builder: (_, _) => const PlansScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.packs,
+        builder: (_, _) => const PacksScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, s) => PackScreen(packId: s.pathParameters['id']!),
+          ),
+        ],
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/creator/:username',
+        builder: (_, s) => CreatorScreen(username: s.pathParameters['username']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.editProfile,
+        builder: (_, _) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.playlists,
+        builder: (_, _) => const PlaylistsScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.modes,
+        builder: (_, _) => const ModesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/studio/modes/new',
+        builder: (_, _) => const ModeBuilderScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/studio/modes/:id',
+        builder: (_, s) => ModeBuilderScreen(modeId: s.pathParameters['id']),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/studio/quiz/:id',
+        builder: (_, s) => QuizEditorScreen(quizId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/studio/quiz/:id/analytics',
+        builder: (_, s) => QuizAnalyticsScreen(
+          quizId: s.pathParameters['id']!,
+          title: s.uri.queryParameters['title'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.settings,
+        builder: (_, _) => const SettingsScreen(),
+        routes: [GoRoute(path: 'debug', builder: (_, _) => const DebugScreen())],
+      ),
+    ],
+    errorBuilder: (context, state) =>
+        Scaffold(body: Center(child: Text(state.error?.toString() ?? 'not found'))),
+  );
+  deepLinks = DeepLinks(router);
+  unawaited(deepLinks.start());
+  ref.onDispose(deepLinks.dispose);
+  return router;
+});
+
+/// Where a signed-out user was heading (deep link); replayed after sign-in.
+class PendingDeepLink extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? value) => state = value;
+}
+
+final pendingDeepLinkProvider = NotifierProvider<PendingDeepLink, String?>(PendingDeepLink.new);
+
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Ref ref) {
+    _sub = ref.listen(authControllerProvider, (_, _) => notifyListeners());
+    _gate = ref.listen(splashGateProvider, (_, _) => notifyListeners());
+  }
+
+  late final ProviderSubscription<AuthState> _sub;
+  late final ProviderSubscription<bool> _gate;
+
+  @override
+  void dispose() {
+    _sub.close();
+    _gate.close();
+    super.dispose();
+  }
+}

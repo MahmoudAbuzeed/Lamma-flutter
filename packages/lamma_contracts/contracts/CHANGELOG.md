@@ -1,0 +1,176 @@
+# Contracts changelog
+
+Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
+or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
+
+## 0.8.2 (2026-11-04)
+Hardening, second pass. No new routes. Changes the app must act on come first.
+- **The player document no longer carries `item.explanation`.** `GET /quizzes/:id` (and the live
+  `match:item`) drop it because it usually states the answer. It arrives with the answer
+  instead: `POST /quizzes/:id/check` → `explanation`, each `perItem[]` entry of the play
+  response → `explanation` (string or `null`, new), and `match:reveal.explanation` as before.
+- **PICTURE_BOX:** `reveal` (check, play `perItem[]`, `match:reveal.correct`, snapshot `reveal`)
+  now includes the item's `mediaId`, the picture to uncover. The sanitized document's `media[]`
+  is no longer in item order; look pictures up by id, never by position. In live PICTURE_BOX
+  matches every `match:item.preload` carries the quiz's whole picture set (it used to carry only
+  the current item's picture, which gave the answer away).
+- **Flag-gated routes:** with the flag off, `GET /me/badges` (`badges`), `GET /leagues/me` and
+  `POST /leagues/preference` (`leagues`), `GET /daily` (`daily_dose`) and every `/playlists`
+  route (`playlists`) answer 403 `FEATURE_UNAVAILABLE` (admins keep access for preview).
+  `PATCH /modes/:id`, `POST /modes/:id/publish` and `DELETE /modes/:id` now also answer 403
+  `MODE_BUILDER_OFF` when `mode_builder` is off (create already did).
+- **Wager:** a bet counts as `min ≤ bet ≤ min(max, max(score, min))`, where `score` is the
+  player's score before the item, in solo plays as well as live matches (solo used to ignore the
+  score). With wager on, `wager.min` must be at least 1 (`INVALID_MODE` "wager.min must be at
+  least 1"). The official
+  `wager-party` mode now has `min: 100`, so a player at zero can still bet and climb back;
+  existing user-made wager modes with `min: 0` were raised to `min(100, max)`.
+- Play response `rank` is the caller's place on the (quiz, mode) leaderboard from their best
+  entry, with the leaderboard's tie-breaks (score desc, time asc, earlier first); it used to
+  count only strictly higher scores. Still `null` for guests, unfinished plays and give-ups.
+- Rate limits now really are per user for requests with a valid access token (they were
+  falling back to the IP); a refresh, expired or invalid token counts as anonymous (per IP).
+- Validation: request bodies that were untyped now have DTOs and reject unknown fields with 400
+  `VALIDATION`: `POST /rooms/:id/invites { toUserId? }`, `POST /rooms/:id/livekit/mute
+  { userId? }`, `POST /rooms/:id/livekit/kick { userId }` (required),
+  `POST /studio/imports/document { items?, format? }` (items as returned by the parse, photo
+  and voice imports; `format` a `QuizFormat`), `PUT /admin/billing/capabilities/:planSlug/:key
+  { enabled: boolean }`. An unknown enum in `GET /modes?format=`, `GET /admin/curation/reports?status=`
+  or `GET /admin/ai-packs?status=` is 400 `VALIDATION` (it was a 500). Comment bodies
+  are trimmed, so a whitespace-only comment is 400 `VALIDATION`.
+- Studio: publishing a quiz whose items are all `extra` is 400 `QUIZ_HAS_NO_ITEMS`. An AI draft
+  whose `defaultInput` falls outside `allowedInputs` gets the first allowed kind. A failed AI
+  draft call (503) no longer uses up a unit of the daily `ai-draft` quota.
+- Ratings and favorites keep correct counts under concurrent taps (no 500 on a double tap).
+- `GET /discover` sections and `GET /creators/:username` list quizzes without a `publishedAt`
+  last.
+
+## 0.8.1 (2026-11-03)
+Hardening found by the new test suite. No new routes and no response-shape changes.
+- `POST /leagues/preference` validates its body (`{ enabled?: boolean }`); an unknown field or a
+  non-boolean `enabled` is 400 `VALIDATION` (previously `"no"` switched leagues on).
+- Auth: `POST /auth/reset-password` locks after 5 wrong codes for 15 min (403 `OTP_LOCKED`,
+  shared with the sign-up code counter). `login`, `google/mobile` and `apple/mobile` refuse a
+  banned account with 403 `ACCOUNT_SUSPENDED` / `ACCOUNT_SUSPENDED_REASON`. After `logout
+  { everywhere: true }`, access tokens issued before it are rejected with 401
+  `SESSION_SIGNED_OUT` on every route and at the socket handshake (they used to live until
+  expiry). `GET /auth/jwks` and the provider webhooks are no longer rate-limited.
+- Socket handshake: an email account that has not verified its address is refused like on
+  REST; the `error` event `reason` can now be `email not verified` or `session signed out`.
+- `POST /quizzes/:id/plays` is limited to 10 per 10 s and 300 per hour per client (429
+  `RATE_LIMITED`). Each answer's `latencyMs` counts as at least 250 ms and at most the item
+  timer; the stored `durationMs` (and leaderboard `bestTimeMs`) is clamped server-side.
+- Answer checking: an mcq / true_false / drag_bucket item answered without the expected field
+  (`optionId`, boolean `value`, bucket) is wrong, and `drag_order` requires an array. ORDER_UP
+  documents must use contiguous `orderIndex` values `0..n-1`; anything else is an
+  `INVALID_DOCUMENT` problem.
+- Invites: an invite addressed to one user (`toUserId`) only admits that user; a single-use
+  invite or invite link can be consumed once even under concurrent accepts. Accepting your own
+  link is 409 `OWN_INVITE_LINK` and a blocked user gets 403 `USER_BLOCKED` before the
+  expiry check.
+- `DELETE /push/devices/:token` only removes the caller's own device.
+- Payments: a replayed one-time purchase webhook (day pass or one-time plan) is acknowledged
+  with 200 and grants nothing more.
+- Live: a match that stays PAUSED for 60 s now aborts, as documented. A Showdown player who
+  loses a race for the same opponent stays queued and gets a bot after 10 s.
+- LiveKit tokens for audio-only participants (spectators, public rooms, video off) no longer
+  fail with 500.
+- Admin and curation 404s instead of 500: `PATCH /admin/users/:id` (`USER_NOT_FOUND`),
+  `PUT /admin/feature-flags/:key` (`NOT_FOUND`), `POST /admin/billing/users/:id/grant-days`
+  (`USER_NOT_FOUND`), `PUT /admin/billing/capabilities/:planSlug/:key` (`PLAN_NOT_FOUND`),
+  `POST /admin/curation/curators` and `/editors` (`USER_NOT_FOUND`, `SUBCATEGORY_NOT_FOUND`,
+  `CATEGORY_NOT_FOUND`). `DELETE /curation/quizzes/:id/pick/:type` with an unknown type is 400
+  `VALIDATION`. `GET /search` treats a bad `limit` as 20 (max 50).
+
+## 0.8.0 (2026-11-03)
+- AI packs ("surprise me"): `POST /packs/ai { lang?, categoryId? }` builds a themed bundle of
+  3–5 quizzes for the caller (`status` READY right away for the rules fallback, PENDING while
+  the AI builds it), `GET /packs/ai/:id`, `GET /packs/ai/mine`, `POST /packs/ai/:id/feedback
+  { reaction, quizId?, reason? }`. Admin: `GET /admin/ai-packs`, `POST /admin/ai-packs/:id/retract`.
+  Errors `AI_PACKS_OFF` (403, flag `ai_packs` is off unless explicitly true), `AI_PACK_PENDING`
+  (409). `POST /quizzes/:id/plays` accepts `context: "PACK"` and `packId`; creator analytics
+  `byContext` can now contain `PACK`. The `notify` event / push `data.kind` gains `pack_ready` and
+  `pack_failed` with `data.packId` and `data.status`. Quizzes generated for a pack are authored by `lamma_ai`,
+  carry `isAiGenerated: true`, and open through `GET /quizzes/:id` only for players who received
+  them in a pack.
+- Locales: `ar` (Modern Standard Arabic) replaces `ar-SA` everywhere (`user.locale`, `quiz.lang`,
+  room `lang` / `settings.lang`, `showdown:queue.lang`, every `?lang=`). Legacy `ar-SA` input is
+  accepted and stored as `ar`; existing rows were migrated. `room-settings.lang` enum is now
+  `ar-EG | ar | en`. Nine fixtures moved from `ar-SA` to `ar` (content unchanged).
+- Localization: every server-written text follows the request locale (explicit `?lang=` >
+  `user.locale` > `Accept-Language` > `ar-EG`; `Accept-Language` is documented as a global
+  header). Error bodies always carry `code` and a localized, displayable `message`, plus
+  `locale`, `params?` (the values used in the message), `details?` (validation lines, code
+  `VALIDATION`) and `errors?` (structured problems, previously dropped); socket acks and the
+  `error` event use the same shape. Every string-only exception now has a specific code
+  (`QUIZ_NOT_FOUND`-style); `HTTP_<status>` only appears for bodies without one.
+- Catalogue responses add resolved display fields next to the `*Ar`/`*En` pairs: `name` on
+  categories, subcategories and maps, `name` + `description` on badges (`GET /me/badges`,
+  `badge:unlocked`) and on official modes (`GET /modes`, `match:started.mode`), `title` on daily
+  missions, `name`/`description`/`features` on plans. `GET /daily` defaults `lang` to the
+  user's locale and mission progress lands on the user's locale.
+- Push: `notify` and FCM titles/bodies are rendered in the recipient's `user.locale`. The AI host
+  (`match:host_line`, recap) speaks the room `lang`; `settings.hostVoice` is validated against
+  `GET /studio/voices` for that `lang` and is used for host audio. The referee `reason` is written
+  in the caller's locale. `lang` query parameters are optional enums in the OpenAPI export.
+
+## 0.7.1 (2026-11-03)
+- Product named **Lamma** (لمّة). `openapi.json` `info.title` is now `Lamma API`; the schema
+  `$id`s moved from `https://contracts.trivia/…` to `https://contracts.lamma/…`. No route,
+  payload or event changes.
+
+## 0.7.0 (2026-11-03)
+- Subscription plumbing (flag-off): `GET /subscription/plans`, `GET /subscription/me`
+  (plan, capabilities, limits), `POST /subscription/checkout`, `POST /subscription/cancel`,
+  webhooks `POST /subscription/webhook/{revenuecat|paymob}`; admin grant-days and capability
+  matrix. `room-settings.maxPlayers` max is now 12 (plan-limited: 8 free, 12 pro).
+- Public rooms are audio-only. LiveKit token `policy.maxVideoHeight` follows the plan.
+- Auth: `POST /auth/register` requires `ageConfirmed: true`; `google/mobile` and `apple/mobile`
+  accept `ageConfirmed`. Refresh tokens are single-use (rotation with a server denylist).
+  New `POST /auth/logout {refreshToken?, everywhere?}`.
+- Rooms: `room:promote` during a match updates the running match (`match:role_changed`);
+  `settings.autoRematch` schedules the next match after the podium (`room:rematch_scheduled`,
+  `room:rematch_cancelled`); `POST /rooms/:id/invites {toUserId}` falls back to a push
+  notification when the invitee is offline and returns `delivery`.
+- Trivia Bingo: solo `GET /quizzes/:id/bingo-card?modeId=` deals a card (`cardSeed`, `size`,
+  `cells`); `POST /quizzes/:id/plays` takes `cardSeed` and returns `bingo` (marks, lines,
+  `bingoAtItem`, `bonus`); the first full line ends the play. Live: Bingo modes start in rooms,
+  `match:bingo_card` / `match:bingo` events, first line ends the match at the next reveal.
+  Card size shrinks to what the pool can fill (`BINGO_POOL_TOO_SMALL` below 2x2).
+- Studio helpers: `POST /studio/aliases` (rule + AI spelling variants), `POST /studio/grid/slots`
+  (crossword numbering), `POST /studio/grid/clues` (AI), `POST /studio/images/:mediaId/suggest`
+  (AI vision → answer, aliases, tags, decoys). Quiz drafts: `GET/POST/DELETE
+  /studio/quizzes/:id/collaborators[/:userId]`, `GET /studio/quizzes/:id/versions[/:n]`,
+  `POST /studio/quizzes/:id/versions/:n/restore`, `GET /studio/quizzes/:id/analytics?days=`.
+  Players: `POST /quizzes/:id/disputes { itemId, typed }` (AI referee; an accepted alias is
+  added to the live version). Play results now store each answer's `payload`. Uploaded images
+  get an AI moderation verdict (`moderation.status` ok | rejected | skipped; rejected assets
+  are `REJECTED`).
+
+## 0.6.0 (2026-11-03)
+- Media: presign/complete/get/delete, preload manifest on quiz reads, host-voiced prompts.
+- Recognition: handwriting and voice fallbacks. Studio: imports (paste, CSV, document,
+  photo, voice), AI draft, voices, TTS; AI pre-review (REVIEW status).
+- Curation: roles, queue, picks, applications; reports; admin moderation, users, flags,
+  review queue, AI usage, audit. Community: comments, ratings, favorites.
+- Discovery: search, discover feed, random (`/discover/random`), creator pages, categories,
+  maps.
+- Live: rooms, invites, matches (REST + socket), LiveKit tokens/controls/webhook, Showdown,
+  social (friends, presence, invite links), push devices. `events.md` rewritten as
+  implemented.
+- Gamification: progress, streak, badges, leagues, daily dose + missions; playlists;
+  analytics events + admin summary. Health now reports `sockets`.
+
+## 0.2.0 (2026-11-03)
+- Quizzes: browse, public read (sanitized document + hashed answer keys + compatible
+  modes + my best), `POST /quizzes/:id/plays`, `POST /quizzes/:id/check`, leaderboards,
+  `GET /me/plays`.
+- Studio: create draft, read draft with validation problems, save draft, publish
+  (trust-level quota), remove.
+- Modes: list (official first), get by id or slug, author / update / publish / remove.
+- `answer-match.md` + `vectors.json` (50 cases); `fixtures/` with 50 golden quizzes.
+
+## 0.1.0 (2026-11-03)
+- Initial: auth endpoints, feature flags, health; `quiz-document`, `mode-rules`
+  and `room-settings` schemas; event catalog v0.1 (specification only, not yet
+  served).

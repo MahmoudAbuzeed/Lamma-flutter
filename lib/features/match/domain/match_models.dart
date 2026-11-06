@@ -1,0 +1,273 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../play/domain/play_models.dart';
+import '../../quiz/domain/quiz_detail.dart';
+import '../../quiz/domain/quiz_document.dart';
+
+part 'match_models.freezed.dart';
+part 'match_models.g.dart';
+
+enum MatchPhase {
+  starting('STARTING'),
+  roundIntro('ROUND_INTRO'),
+  question('QUESTION'),
+  locked('LOCKED'),
+  reveal('REVEAL'),
+  leaderboard('LEADERBOARD'),
+  podium('PODIUM'),
+  ended('ENDED'),
+  paused('PAUSED'),
+  aborted('ABORTED'),
+  unknown('UNKNOWN');
+
+  const MatchPhase(this.wire);
+
+  final String wire;
+
+  static MatchPhase fromWire(String? w) =>
+      values.firstWhere((p) => p.wire == w, orElse: () => unknown);
+
+  bool get isOver => this == ended || this == aborted;
+}
+
+/// A player's place in the match (`match:started.players`, standings).
+@freezed
+abstract class Standing with _$Standing {
+  const factory Standing({
+    required String userId,
+    @Default('') String name,
+    String? avatarUrl,
+    @Default(0) int score,
+    @Default(0) int streak,
+    int? rank,
+    int? team,
+    String? role,
+    bool? connected,
+    @Default(false) bool eliminated,
+    int? correct,
+    int? lives,
+  }) = _Standing;
+
+  factory Standing.fromJson(Map<String, dynamic> json) => _$StandingFromJson(json);
+}
+
+/// `match:started`.
+@freezed
+abstract class MatchStarted with _$MatchStarted {
+  const factory MatchStarted({
+    required String matchId,
+    required Map<String, dynamic> quiz,
+    required Map<String, dynamic> mode,
+    @Default(<String, dynamic>{}) Map<String, dynamic> rules,
+    @Default(<Standing>[]) List<Standing> players,
+    @Default(15000) int itemTimeMs,
+  }) = _MatchStarted;
+
+  const MatchStarted._();
+
+  factory MatchStarted.fromJson(Map<String, dynamic> json) => _$MatchStartedFromJson(json);
+
+  String get quizTitle => quiz['title'] as String? ?? '';
+  String get quizFormat => quiz['format'] as String? ?? '';
+  int get itemCount => (quiz['itemCount'] as num?)?.toInt() ?? 0;
+  String get modeName => mode['name'] as String? ?? '';
+  String? get modeSlug => mode['slug'] as String?;
+}
+
+/// `match:phase`.
+@freezed
+abstract class PhaseInfo with _$PhaseInfo {
+  const factory PhaseInfo({
+    @Default('STARTING') String phase,
+    @Default(0) int phaseSeq,
+    int? startedAt,
+    int? endsAt,
+    @Default(-1) int itemIdx,
+    @Default(0) int roundIdx,
+    @Default(0) int itemCount,
+  }) = _PhaseInfo;
+
+  const PhaseInfo._();
+
+  factory PhaseInfo.fromJson(Map<String, dynamic> json) => _$PhaseInfoFromJson(json);
+
+  MatchPhase get kind => MatchPhase.fromWire(phase);
+}
+
+/// `match:item` (also the `item` block of a snapshot).
+@freezed
+abstract class MatchItem with _$MatchItem {
+  const factory MatchItem({
+    required QuizItem item,
+    @Default(0) int itemIdx,
+    @Default(15000) int timeLimitMs,
+    @Default(<PreloadEntry>[]) List<PreloadEntry> preload,
+    List<Option>? pool,
+    List<Option>? buckets,
+    List<Region>? regions,
+    ImageBase? image,
+    String? mapAssetId,
+  }) = _MatchItem;
+
+  factory MatchItem.fromJson(Map<String, dynamic> json) => _$MatchItemFromJson(json);
+}
+
+@freezed
+abstract class PlayerReveal with _$PlayerReveal {
+  const factory PlayerReveal({
+    required String userId,
+    Map<String, dynamic>? payload,
+    @Default(false) bool isCorrect,
+    @Default(0) int ms,
+    @Default(0) int points,
+    @Default(0) int streak,
+  }) = _PlayerReveal;
+
+  factory PlayerReveal.fromJson(Map<String, dynamic> json) => _$PlayerRevealFromJson(json);
+}
+
+/// `match:reveal`.
+@freezed
+abstract class MatchReveal with _$MatchReveal {
+  const factory MatchReveal({
+    @Default(0) int itemIdx,
+    Reveal? correct,
+    String? explanation,
+    @Default(<PlayerReveal>[]) List<PlayerReveal> perPlayer,
+  }) = _MatchReveal;
+
+  const MatchReveal._();
+
+  factory MatchReveal.fromJson(Map<String, dynamic> json) => _$MatchRevealFromJson(json);
+
+  PlayerReveal? forUser(String userId) {
+    for (final p in perPlayer) {
+      if (p.userId == userId) return p;
+    }
+    return null;
+  }
+}
+
+@freezed
+abstract class MatchAward with _$MatchAward {
+  const factory MatchAward({
+    required String key,
+    String? userId,
+    @Default('') String name,
+    dynamic value,
+  }) = _MatchAward;
+
+  const MatchAward._();
+
+  factory MatchAward.fromJson(Map<String, dynamic> json) => _$MatchAwardFromJson(json);
+
+  String get emoji => switch (key) {
+    'fastest_thumb' => '⚡',
+    'sharpshooter' => '🎯',
+    'on_fire' => '🔥',
+    _ => '🏅',
+  };
+}
+
+/// `match:podium`.
+@freezed
+abstract class MatchPodium with _$MatchPodium {
+  const factory MatchPodium({
+    @Default(<Standing>[]) List<Standing> standings,
+    dynamic teams,
+    @Default(<MatchAward>[]) List<MatchAward> awards,
+    @Default(<String, int>{}) Map<String, int> xp,
+    @Default(false) bool recapPending,
+  }) = _MatchPodium;
+
+  factory MatchPodium.fromJson(Map<String, dynamic> json) => _$MatchPodiumFromJson(json);
+}
+
+/// `match:host_line`.
+@freezed
+abstract class HostLine with _$HostLine {
+  const factory HostLine({
+    @Default('') String text,
+    @Default('start') String mood,
+    String? audioUrl,
+  }) = _HostLine;
+
+  factory HostLine.fromJson(Map<String, dynamic> json) => _$HostLineFromJson(json);
+}
+
+/// `match:bingo_card`.
+@freezed
+abstract class LiveBingoCard with _$LiveBingoCard {
+  const factory LiveBingoCard({
+    @Default(5) int size,
+    @Default(<String>[]) List<String> cells,
+    @Default(<dynamic>[]) List<dynamic> marked,
+
+    /// Completed lines (a count).
+    @Default(0) int lines,
+  }) = _LiveBingoCard;
+
+  factory LiveBingoCard.fromJson(Map<String, dynamic> json) => _$LiveBingoCardFromJson(json);
+}
+
+/// `room:join` ack `match`, `match:resync`, `GET /matches/:id`.
+@freezed
+abstract class MatchSnapshot with _$MatchSnapshot {
+  const factory MatchSnapshot({
+    String? matchId,
+    @Default('STARTING') String phase,
+    @Default(0) int phaseSeq,
+    int? questionSeq,
+    int? startedAt,
+    int? endsAt,
+    @Default(-1) int itemIdx,
+    @Default(0) int roundIdx,
+    @Default(0) int itemCount,
+    String? hostUserId,
+    String? kind,
+    String? quizId,
+    String? modeId,
+    @Default(<String, dynamic>{}) Map<String, dynamic> rules,
+    MatchItem? item,
+    MatchReveal? reveal,
+    Map<String, dynamic>? myAnswer,
+    @Default(<Standing>[]) List<Standing> standings,
+    @Default(<Standing>[]) List<Standing> players,
+    @Default(15000) int itemTimeMs,
+    LiveBingoCard? bingo,
+    Map<String, dynamic>? quiz,
+    Map<String, dynamic>? mode,
+  }) = _MatchSnapshot;
+
+  const MatchSnapshot._();
+
+  factory MatchSnapshot.fromJson(Map<String, dynamic> json) => _$MatchSnapshotFromJson(json);
+
+  /// Reads a snapshot as the server sends it (`room:join` ack, `match:resync`,
+  /// `GET /matches/:id`). The bare item and reveal come with the format extras
+  /// and timer at the top level; they are wrapped the way `match:item` and
+  /// `match:reveal` arrive so the same models apply.
+  factory MatchSnapshot.fromWire(Map<String, dynamic> json) {
+    final out = {...json};
+    final item = json['item'];
+    if (item is Map<String, dynamic> && item['item'] == null) {
+      out['item'] = {
+        'itemIdx': json['itemIdx'] ?? 0,
+        'item': item,
+        'timeLimitMs': json['itemTimeMs'] ?? 15000,
+        'preload': json['preload'] ?? const <dynamic>[],
+        for (final k in ['pool', 'buckets', 'regions', 'image', 'mapAssetId'])
+          if (json[k] != null) k: json[k],
+      };
+    }
+    final reveal = json['reveal'];
+    if (reveal is Map<String, dynamic> &&
+        reveal['correct'] == null &&
+        reveal['perPlayer'] == null) {
+      out['reveal'] = {'itemIdx': json['itemIdx'] ?? 0, 'correct': reveal};
+    }
+    return MatchSnapshot.fromJson(out);
+  }
+
+  MatchPhase get phaseKind => MatchPhase.fromWire(phase);
+}

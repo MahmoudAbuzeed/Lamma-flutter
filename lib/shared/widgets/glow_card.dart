@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/theme.dart';
+import '../motion/motion.dart';
+
+enum GlowLevel { none, soft, card, hero }
+
+/// Surface card with the lantern glow. [hero] is for one card per screen.
+class GlowCard extends StatelessWidget {
+  const GlowCard({
+    required this.child,
+    super.key,
+    this.glow = GlowLevel.none,
+    this.accent,
+    this.padding = const EdgeInsets.all(LammaSpace.lg),
+    this.color,
+    this.radius = LammaRadius.lg,
+    this.onTap,
+    this.border = true,
+    this.gradient,
+  });
+
+  final Widget child;
+  final GlowLevel glow;
+  final Color? accent;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  final double radius;
+  final VoidCallback? onTap;
+  final bool border;
+  final Gradient? gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final lowEnd = context.motion != MotionScale.full;
+    final shadows = lowEnd
+        ? LammaGlow.none()
+        : switch (glow) {
+            GlowLevel.none => LammaGlow.none(),
+            GlowLevel.soft => LammaGlow.soft(context, accent: accent),
+            GlowLevel.card => LammaGlow.card(context, accent: accent),
+            GlowLevel.hero => LammaGlow.hero(context, accent: accent),
+          };
+    final borderColor = glow == GlowLevel.hero
+        ? (accent ?? c.saffron).withValues(alpha: 0.4)
+        : c.outline;
+    final box = Container(
+      decoration: ShapeDecoration(
+        color: gradient == null ? (color ?? c.surface) : null,
+        gradient: gradient,
+        shape: LammaShape.squircle(
+          radius,
+          side: border ? BorderSide(color: borderColor) : BorderSide.none,
+        ),
+        shadows: shadows,
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+    if (onTap == null) return box;
+    return Squishy(onTap: onTap, pressedScale: 0.97, child: box);
+  }
+}

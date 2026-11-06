@@ -1,0 +1,349 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/errors/error_presenter.dart';
+import '../../../core/flags/feature_flags.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/media/media_url.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../../quiz/domain/quiz_enums.dart';
+import '../domain/play_models.dart';
+import '../engine/play_session.dart';
+import '../engine/play_session_state.dart';
+import '../hud/play_hud.dart';
+import '../inputs/handwriting_input.dart';
+import '../inputs/typed_answer_field.dart';
+import '../inputs/voice_input.dart';
+import '../renderers/renderers.dart';
+
+PlayContext parsePlayContext(String s) => switch (s.toUpperCase()) {
+  'DAILY' => PlayContext.daily,
+  'PACK' => PlayContext.pack,
+  _ => PlayContext.solo,
+};
+
+class PlayScreen extends ConsumerStatefulWidget {
+  const PlayScreen({
+    required this.quizId,
+    required this.modeRef,
+    super.key,
+    this.playContext = 'SOLO',
+    this.packId,
+  });
+
+  final String quizId;
+  final String modeRef;
+  final String playContext;
+  final String? packId;
+
+  @override
+  ConsumerState<PlayScreen> createState() => _PlayScreenState();
+}
+
+class _PlayScreenState extends ConsumerState<PlayScreen> {
+  late final PlayArgs args = PlayArgs(
+    quizId: widget.quizId,
+    modeRef: widget.modeRef,
+    context: parsePlayContext(widget.playContext),
+    packId: widget.packId,
+  );
+  bool _started = false;
+  bool _navigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      playSessionProvider(args).select((s) => s.status),
+      (prev, status) => _onStatus(status),
+    );
+    // The session may already be ready (a replay rebuilt it before this screen mounted).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onStatus(ref.read(playSessionProvider(args)).status);
+    });
+  }
+
+  void _onStatus(PlayStatus status) {
+    if (status == PlayStatus.ready && !_started) {
+      _started = true;
+      unawaited(_preloadThenStart());
+    }
+    if ((status == PlayStatus.finished ||
+            status == PlayStatus.submitting ||
+            status == PlayStatus.submitted) &&
+        !_navigated) {
+      _navigated = true;
+      context.pushReplacement(
+        Routes.results(
+          widget.quizId,
+          widget.modeRef,
+          context: widget.playContext,
+          packId: widget.packId,
+        ),
+      );
+    }
+  }
+
+  Future<void> _preloadThenStart() async {
+    final s = ref.read(playSessionProvider(args));
+    final urls =
+        s.detail?.preload
+            .where((p) => p.kind == 'image')
+            .map((p) => resolveMediaUrl(p.imageUrl()))
+            .whereType<String>() ??
+        const Iterable<String>.empty();
+    final futures = urls
+        .take(12)
+        .map((u) => precacheImage(CachedNetworkImageProvider(u), context).catchError((_) {}));
+    await Future.wait(futures).timeout(const Duration(seconds: 3), onTimeout: () => const []);
+    if (!mounted) return;
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.go, volume: 0.7));
+    ref.read(playSessionProvider(args).notifier).start();
+    unawaited(_maybeAskWager());
+  }
+
+  Future<void> _maybeAskWager() async {
+    final s = ref.read(playSessionProvider(args));
+    if (!s.isWagerMode || !mounted) return;
+    final (lo, hi) = s.wagerRange;
+    final bet = await showWagerSheet(context, min: lo, max: hi, score: s.localScore);
+    if (bet != null) ref.read(playSessionProvider(args).notifier).placeWager(bet);
+  }
+
+  Future<void> _confirmGiveUp() async {
+    final l10n = context.l10n;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.giveUpQuestion),
+        content: const Mascot(size: 90, mood: MascotMood.sad),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.giveUp)),
+        ],
+      ),
+    );
+    if (ok == true) ref.read(playSessionProvider(args).notifier).giveUp();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(playSessionProvider(args).select((s) => s.status));
+    final c = context.colors;
+    if (status == PlayStatus.loading || status == PlayStatus.ready) {
+      return LammaScaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Mascot(size: 120, mood: MascotMood.thinking),
+              const SizedBox(height: 16),
+              Text(context.l10n.loading, style: LammaType.titleMd.copyWith(color: c.textSecondary)),
+            ],
+          ),
+        ),
+      );
+    }
+    if (status == PlayStatus.error) {
+      final error = ref.read(playSessionProvider(args)).error;
+      return LammaScaffold(
+        appBar: AppBar(backgroundColor: Colors.transparent),
+        body: Center(
+          child: Text(error == null ? context.l10n.errorGeneric : describeError(context, error)),
+        ),
+      );
+    }
+    final format = ref.watch(
+      playSessionProvider(args).select((s) => s.detail?.card.format ?? QuizFormat.unknown),
+    );
+    final lang = ref.watch(playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'));
+    final needsTyped = ref.watch(playSessionProvider(args).select(_needsTypedDock));
+    final giveUpAllowed = ref.watch(playSessionProvider(args).select((s) => s.rules.giveUpAllowed));
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmGiveUp();
+      },
+      child: LammaScaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              _Hud(args: args, onClose: giveUpAllowed ? _confirmGiveUp : null),
+              Expanded(
+                child: Directionality(
+                  textDirection: AppLocale.directionFor(lang),
+                  child: FormatRenderer(format: format, args: args),
+                ),
+              ),
+              if (needsTyped) _TypedDock(args: args),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static bool _needsTypedDock(PlaySessionState s) {
+    final f = s.detail?.card.format;
+    if (f == QuizFormat.classic || f == QuizFormat.pictureBox) return true;
+    if (f == QuizFormat.multipleChoice || f == QuizFormat.slideshow) {
+      return s.currentItem?.input.kind.isText ?? false;
+    }
+    return false;
+  }
+}
+
+class _Hud extends ConsumerWidget {
+  const _Hud({required this.args, this.onClose});
+
+  final PlayArgs args;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final s = ref.watch(
+      playSessionProvider(args).select(
+        (s) => (
+          s.answeredCount,
+          s.items.length,
+          s.streak,
+          s.livesLeft,
+          s.rules.minefield.lives,
+          s.deadline,
+          s.localScore,
+          s.perItemTimeMs ?? ((s.doc?.settings.timeLimitSec ?? s.rules.timer.seconds) * 1000),
+          s.isWagerMode,
+          s.pendingWager,
+        ),
+      ),
+    );
+    final (done, total, streak, lives, maxLives, deadline, score, totalMs, wager, pending) = s;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: onClose,
+            icon: Icon(Icons.close_rounded, color: c.textSecondary),
+          ),
+          TimerRing(
+            deadline: deadline,
+            totalMs: totalMs,
+            onExpired: () => ref.read(playSessionProvider(args).notifier).onTimeUp(),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ProgressPill(done: done, total: total),
+          ),
+          const SizedBox(width: 12),
+          if (lives != null) ...[
+            LivesHearts(lives: lives, max: maxLives),
+            const SizedBox(width: 10),
+          ],
+          if (wager && pending != null) ...[
+            Text('🎰 $pending', style: LammaType.labelLg.copyWith(color: c.coinText)),
+            const SizedBox(width: 10),
+          ],
+          StreakFlame(streak: streak),
+          const SizedBox(width: 10),
+          ScorePill(score: score),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypedDock extends ConsumerWidget {
+  const _TypedDock({required this.args});
+
+  final PlayArgs args;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final notifier = ref.read(playSessionProvider(args).notifier);
+    final explicit = ref.watch(
+      playSessionProvider(args).select((s) => s.rules.minefield.enabled || s.rules.suddenDeath),
+    );
+    final lang = ref.watch(playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'));
+    final handwriting =
+        ref.watch(flagProvider(FlagKeys.handwritingInput)) &&
+        ref.watch(
+          playSessionProvider(
+            args,
+          ).select((s) => s.doc?.settings.allowedInputs.contains(InputKind.handwriting) ?? false),
+        );
+    final voice =
+        ref.watch(flagProvider(FlagKeys.voiceInput)) &&
+        ref.watch(
+          playSessionProvider(args)
+              .select((s) => s.doc?.settings.allowedInputs.contains(InputKind.voice) ?? false),
+        );
+    final hint = ref.watch(
+      playSessionProvider(args).select((s) {
+        if (!s.hintsAllowed) return null;
+        final cur = s.detail?.card.format.isPaged == true ? s.currentItem : null;
+        return cur != null && s.hintsRevealed.contains(cur.id) ? cur.hint : null;
+      }),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: c.canvas,
+        border: Border(top: BorderSide(color: c.outline)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('💡 $hint', style: LammaType.labelLg.copyWith(color: c.saffronText)),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: TypedAnswerField(
+                  textDirection: AppLocale.directionFor(lang),
+                  onText: (text) => notifier.answerTyped(text),
+                  onSubmitMiss: explicit ? notifier.submitTypedMiss : null,
+                ),
+              ),
+              if (handwriting)
+                IconButton.filledTonal(
+                  tooltip: context.l10n.answerByHand,
+                  icon: const Icon(Icons.draw_rounded),
+                  onPressed: () => showHandwritingInput(
+                    context,
+                    lang: lang,
+                    quizId: args.quizId,
+                    onCandidate: notifier.answerTyped,
+                  ),
+                ),
+              if (voice)
+                IconButton.filledTonal(
+                  tooltip: context.l10n.answerByVoice,
+                  icon: const Icon(Icons.mic_rounded),
+                  onPressed: () => showVoiceInput(
+                    context,
+                    lang: lang,
+                    quizId: args.quizId,
+                    onCandidate: notifier.answerTyped,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

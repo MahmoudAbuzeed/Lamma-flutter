@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/errors/error_presenter.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/quiz_card_tile.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../data/community_repository.dart';
+
+/// `GET /me/favorites`: the quizzes the user hearted, newest first.
+class FavoritesScreen extends ConsumerWidget {
+  const FavoritesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final favorites = ref.watch(favoritesProvider);
+    return LammaScaffold(
+      accent: c.wrong,
+      appBar: AppBar(title: Text('❤️ ${l10n.favorites}'), backgroundColor: Colors.transparent),
+      body: RefreshIndicator(
+        color: c.saffron,
+        backgroundColor: c.surface,
+        onRefresh: () async {
+          ref.invalidate(favoriteIdsProvider);
+          await ref.read(favoritesProvider.future);
+        },
+        child: favorites.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => ListView(
+            children: [
+              const SizedBox(height: 120),
+              Center(child: Text(describeError(context, e))),
+            ],
+          ),
+          data: (page) => page.items.isEmpty
+              ? ListView(
+                  padding: const EdgeInsets.all(LammaSpace.xl),
+                  children: [
+                    const SizedBox(height: 80),
+                    const Center(child: Mascot(size: 110, mood: MascotMood.sleepy)),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.noFavorites,
+                      textAlign: TextAlign.center,
+                      style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(LammaSpace.gutter),
+                  itemCount: page.items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, i) => StaggerIn(
+                    index: i,
+                    child: QuizCardTile(card: page.items[i], horizontal: true),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}

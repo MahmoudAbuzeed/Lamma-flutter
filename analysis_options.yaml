@@ -1,0 +1,54 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+plugins:
+  riverpod_lint: ^3.1.9
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - "lib/core/l10n/gen/**"
+    - "lib/gen/**"
+    - "packages/**"
+    - build/**
+    - android/**
+    - ios/**
+  errors:
+    invalid_annotation_target: ignore
+    inference_failure_on_function_invocation: ignore
+    inference_failure_on_instance_creation: ignore
+    inference_failure_on_collection_literal: ignore
+    inference_failure_on_untyped_parameter: ignore
+
+linter:
+  rules:
+    public_member_api_docs: false
+    lines_longer_than_80_chars: false
+    avoid_positional_boolean_parameters: false
+    sort_pub_dependencies: false
+    cascade_invocations: false
+    flutter_style_todos: false
+    document_ignores: false
+    prefer_int_literals: false
+    avoid_catches_without_on_clauses: false
+    always_use_package_imports: false
+    unnecessary_type_name_in_constructor: false
+    specify_nonobvious_property_types: false
+    specify_nonobvious_local_variable_types: false
+    comment_references: false
+    discarded_futures: false
+    prefer_if_elements_to_conditional_expressions: false
+    avoid_redundant_argument_values: false
+    unnecessary_const_in_enum_constructor: false
+    prefer_final_locals: false
+    omit_local_variable_types: false
+    unnecessary_async: false
+    use_setters_to_change_properties: false
+    avoid_setters_without_getters: false
+    no_default_cases: false
+    unnecessary_lambdas: false
+    prefer_asserts_with_message: false
+    deprecated_member_use_from_same_package: false
+    unnecessary_breaks: false
+    switch_on_type: false
+    strict_top_level_inference: false

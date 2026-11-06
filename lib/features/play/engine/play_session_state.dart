@@ -1,0 +1,122 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
+
+import '../../quiz/domain/mode.dart';
+import '../../quiz/domain/quiz_detail.dart';
+import '../../quiz/domain/quiz_document.dart';
+import '../domain/answer_payload.dart';
+import '../domain/play_models.dart';
+
+part 'play_session_state.freezed.dart';
+
+@freezed
+abstract class PlayArgs with _$PlayArgs {
+  const factory PlayArgs({
+    required String quizId,
+    required String modeRef,
+    @Default(PlayContext.solo) PlayContext context,
+    String? packId,
+  }) = _PlayArgs;
+}
+
+enum PlayStatus { loading, ready, running, finished, submitting, submitted, error }
+
+enum StopReason { none, eliminated, suddenDeath, timeUp, bingo, gaveUp, completed }
+
+/// One recorded answer.
+@freezed
+abstract class ItemAnswer with _$ItemAnswer {
+  const factory ItemAnswer({
+    required AnswerPayload payload,
+    required int latencyMs,
+
+    /// null = unknown until the server answers (slider, point_map).
+    bool? correct,
+    @Default(0) int points,
+    int? wager,
+    String? revealMediaId,
+    Reveal? reveal,
+    double? closeness,
+  }) = _ItemAnswer;
+}
+
+@freezed
+abstract class PlaySessionState with _$PlaySessionState {
+  const factory PlaySessionState({
+    @Default(PlayStatus.loading) PlayStatus status,
+    QuizDetail? detail,
+    Mode? mode,
+    @Default(<QuizItem>[]) List<QuizItem> items,
+    @Default(0) int seed,
+    @Default(0) int currentIndex,
+    @Default(<String, ItemAnswer>{}) Map<String, ItemAnswer> answers,
+    @Default(<String>{}) Set<String> wrongAttempts,
+    int? livesLeft,
+    @Default(0) int streak,
+    @Default(0) int localScore,
+    @Default(<String>{}) Set<String> hintsRevealed,
+    DateTime? startedAt,
+    DateTime? deadline,
+    DateTime? itemShownAt,
+    @Default(StopReason.none) StopReason stopReason,
+    BingoCard? bingo,
+    @Default(<String>{}) Set<String> bingoMarked,
+    int? pendingWager,
+    PlayResult? result,
+    Object? error,
+    PlayRequest? lastRequest,
+
+    /// The play could not connect and waits in the outbox to be sent later.
+    @Default(false) bool queued,
+  }) = _PlaySessionState;
+
+  const PlaySessionState._();
+
+  ModeRules get rules => mode?.parsed ?? ModeRules.defaults;
+
+  QuizDocument? get doc => detail?.doc;
+
+  QuizItem? get currentItem =>
+      items.isEmpty ? null : items[currentIndex.clamp(0, items.length - 1)];
+
+  bool get isRunning => status == PlayStatus.running;
+
+  int get answeredCount => answers.length;
+
+  int get correctCount => answers.values.where((a) => a.correct == true).length;
+
+  int get scoredTotal => items.where((i) => !i.extra).length;
+
+  bool isAnswered(String itemId) => answers.containsKey(itemId);
+
+  /// Unanswered items in play order; forced order narrows to the current one.
+  List<String> get openItemIds {
+    if (rules.order == OrderKind.forced) {
+      final cur = currentItem;
+      return cur == null || isAnswered(cur.id) ? const [] : [cur.id];
+    }
+    return [
+      for (final i in items)
+        if (!isAnswered(i.id)) i.id,
+    ];
+  }
+
+  bool get allAnswered => items.every((i) => isAnswered(i.id));
+
+  /// Per-item budget in ms for the scorer; null with a whole-quiz timer.
+  int? get perItemTimeMs =>
+      rules.timer.kind == TimerKind.perItem ? rules.timer.seconds * 1000 : null;
+
+  bool get hintsAllowed => (doc?.settings.showHints ?? true) && rules.hints != HintsKind.never;
+
+  bool get isWagerMode => rules.wager.enabled;
+
+  /// Wager range for the next item: `[min, min(max, max(score, min))]`.
+  (int, int) get wagerRange {
+    final w = rules.wager;
+    final hi = w.max < (localScore > w.min ? localScore : w.min)
+        ? w.max
+        : (localScore > w.min ? localScore : w.min);
+    return (w.min, hi);
+  }
+}

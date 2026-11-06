@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/media/media_url.dart';
+import '../../../core/theme/theme.dart';
+import '../../quiz/domain/quiz_document.dart';
+import '../engine/play_session.dart';
+import '../engine/play_session_state.dart';
+import '../inputs/discrete_inputs.dart';
+
+/// Shared selectors for renderers.
+extension PlaySelectors on WidgetRef {
+  ItemAnswer? answerOf(PlayArgs args, String itemId) =>
+      watch(playSessionProvider(args).select((s) => s.answers[itemId]));
+
+  String? mediaUrl(PlayArgs args, String? mediaId, {bool audio = false}) {
+    final detail = read(playSessionProvider(args)).detail;
+    final p = detail?.preloadFor(mediaId);
+    return resolveMediaUrl(audio ? p?.audioUrl : p?.imageUrl());
+  }
+}
+
+PickState pickStateOf(ItemAnswer? a) {
+  if (a == null) return PickState.none;
+  return switch (a.correct) {
+    true => PickState.correct,
+    false => PickState.wrong,
+    null => PickState.pending,
+  };
+}
+
+/// The current prompt banner used by board formats (picture click, map).
+class PromptBanner extends StatelessWidget {
+  const PromptBanner({required this.item, required this.index, required this.total, super.key});
+
+  final QuizItem? item;
+  final int index;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(LammaSpace.gutter, 4, LammaSpace.gutter, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: ShapeDecoration(
+        color: c.surfaceRaised,
+        shape: LammaShape.squircle(
+          LammaRadius.md,
+          side: BorderSide(color: c.saffron.withValues(alpha: 0.5)),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Text('👆', style: TextStyle(fontSize: 18)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Text(
+                item?.prompt.text ?? '',
+                key: ValueKey(item?.id),
+                style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          Text(
+            '${index + 1}/$total',
+            style: LammaType.labelMd.copyWith(color: c.textMuted),
+            textDirection: TextDirection.ltr,
+          ),
+        ],
+      ),
+    );
+  }
+}

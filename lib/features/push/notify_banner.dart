@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../core/l10n/l10n.dart';
+import '../../core/providers/core_providers.dart';
+import '../../core/router/app_router.dart';
+import '../../core/router/routes.dart';
+import '../../core/socket/game_event.dart';
+import '../../core/theme/theme.dart';
+import '../../shared/audio/haptics_service.dart';
+import '../../shared/audio/sfx_service.dart';
+import '../../shared/motion/motion.dart';
+import '../../shared/widgets/widgets.dart';
+
+/// Where a `notify` event (or a push with the same `data`) leads, or null
+/// when it only informs.
+String? notifyPath(String kind, Map<String, dynamic> data) {
+  final roomCode = data['roomCode'] as String?;
+  final inviteCode = data['inviteCode'] as String?;
+  final packId = data['packId'] as String?;
+  return switch (kind) {
+    'invite' ||
+    'room_opened_by_friend' ||
+    'match_starting' when roomCode != null => Routes.roomByCode(roomCode, invite: inviteCode),
+    'friend_request' || 'friend_accepted' || 'friend_joined_app' => Routes.friends,
+    'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
+    _ => null,
+  };
+}
+
+String _emojiFor(String kind) => switch (kind) {
+  'invite' || 'room_opened_by_friend' => '🎉',
+  'match_starting' => '⏱️',
+  'friend_request' || 'friend_accepted' || 'friend_joined_app' => '🤝',
+  'pack_ready' => '🎁',
+  'pack_failed' => '😕',
+  _ => '🏮',
+};
+
+/// Shows `notify` socket events as a banner over every screen. While the
+/// socket is connected the server sends these instead of a push.
+class NotifyBannerHost extends ConsumerStatefulWidget {
+  const NotifyBannerHost({super.key});
+
+  @override
+  ConsumerState<NotifyBannerHost> createState() => _NotifyBannerHostState();
+}
+
+class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
+  static const _visibleFor = Duration(seconds: 5);
+
+  final _queue = <NotifyEvent>[];
+  NotifyEvent? _current;
+  bool _shown = false;
+  StreamSubscription<GameEvent>? _sub;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(gameSocketProvider, (_, socket) {
+      unawaited(_sub?.cancel());
+      _sub = socket?.events.listen((e) {
+        switch (e) {
+          case NotifyEvent():
+            _enqueue(e);
+          case SocialInviteEvent():
+            _enqueue(_fromInvite(e));
+          default:
+        }
+      });
+    }, fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    unawaited(_sub?.cancel());
+    super.dispose();
+  }
+
+  /// A direct invite to an online friend arrives as `social:invite`, not
+  /// `notify`; show it the same way.
+  NotifyEvent _fromInvite(SocialInviteEvent e) {
+    final l10n = context.l10n;
+    final invite = (e.data['invite'] as Map<String, dynamic>?) ?? const {};
+    final from = invite['fromUser'] as Map<String, dynamic>?;
+    final name = (from?['name'] as String?)?.trim();
+    return NotifyEvent('notify', {
+      'kind': 'invite',
+      'title': l10n.invitedBy(name == null || name.isEmpty ? l10n.invitedSomeone : name),
+      'body': invite['title'] as String? ?? '',
+      'data': {
+        'roomId': invite['roomId'],
+        'roomCode': invite['roomCode'],
+        'inviteCode': invite['code'],
+      },
+    });
+  }
+
+  void _enqueue(NotifyEvent e) {
+    _queue.add(e);
+    if (_current == null) _next();
+  }
+
+  void _next() {
+    _timer?.cancel();
+    if (_queue.isEmpty) {
+      setState(() {
+        _current = null;
+        _shown = false;
+      });
+      return;
+    }
+    final e = _queue.removeAt(0);
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.notify, volume: 0.6));
+    ref.read(hapticsProvider).light();
+    setState(() {
+      _current = e;
+      _shown = true;
+    });
+    _timer = Timer(_visibleFor, _hide);
+  }
+
+  void _hide() {
+    _timer?.cancel();
+    if (!mounted) return;
+    setState(() => _shown = false);
+    _timer = Timer(Motion.base, () {
+      if (mounted) _next();
+    });
+  }
+
+  void _open(NotifyEvent e) {
+    final path = notifyPath(e.kind, e.payload);
+    _hide();
+    if (path != null) unawaited(ref.read(routerProvider).push(path));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = _current;
+    if (e == null) return const SizedBox.shrink();
+    final c = context.colors;
+    final motion = context.motion;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: AnimatedSlide(
+          offset: _shown ? Offset.zero : const Offset(0, -1.4),
+          duration: motion.structure ? Motion.enter : Duration.zero,
+          curve: _shown ? Motion.back : Motion.exit,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Dismissible(
+              key: ValueKey(e),
+              direction: DismissDirection.up,
+              onDismissed: (_) => _hide(),
+              child: Material(
+                type: MaterialType.transparency,
+                child: GlowCard(
+                  glow: GlowLevel.card,
+                  color: c.surfaceRaised,
+                  onTap: () => _open(e),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Text(_emojiFor(e.kind), style: const TextStyle(fontSize: 26)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (e.title.isNotEmpty)
+                              Text(
+                                e.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                              ),
+                            if (e.body.isNotEmpty)
+                              Text(
+                                e.body,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,166 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'room_models.freezed.dart';
+part 'room_models.g.dart';
+
+/// `contracts/schemas/room-settings.schema.json`.
+@freezed
+abstract class RoomSettings with _$RoomSettings {
+  const factory RoomSettings({
+    @Default(8) int maxPlayers,
+    @Default(50) int maxSpectators,
+    @Default(false) bool videoEnabled,
+    @Default(true) bool allowLateJoin,
+    @Default('ar-EG') String lang,
+    String? hostVoice,
+    @Default(false) bool autoRematch,
+  }) = _RoomSettings;
+
+  factory RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);
+}
+
+@freezed
+abstract class Room with _$Room {
+  const factory Room({
+    required String id,
+    required String code,
+    String? title,
+    @Default('ar-EG') String lang,
+    @Default('PRIVATE') String visibility,
+    @Default('OPEN') String status,
+    String? hostUserId,
+    @Default(RoomSettings()) RoomSettings settings,
+    DateTime? createdAt,
+    String? livekitRoom,
+    String? currentMatchId,
+  }) = _Room;
+
+  const Room._();
+
+  factory Room.fromJson(Map<String, dynamic> json) => _$RoomFromJson(json);
+
+  bool get isPublic => visibility == 'PUBLIC';
+  bool get inMatch => status == 'IN_MATCH';
+}
+
+@freezed
+abstract class RoomPlayer with _$RoomPlayer {
+  const factory RoomPlayer({
+    required String userId,
+    @Default('') String name,
+    String? username,
+    String? avatarUrl,
+    @Default('PLAYER') String role,
+    @Default(true) bool connected,
+    DateTime? joinedAt,
+    int? team,
+  }) = _RoomPlayer;
+
+  const RoomPlayer._();
+
+  factory RoomPlayer.fromJson(Map<String, dynamic> json) => _$RoomPlayerFromJson(json);
+
+  bool get isHost => role == 'HOST';
+  bool get isSpectator => role == 'SPECTATOR';
+}
+
+/// `room:join` ack snapshot and `GET /rooms/:id`.
+@freezed
+abstract class RoomState with _$RoomState {
+  const factory RoomState({
+    required Room room,
+    @Default(<RoomPlayer>[]) List<RoomPlayer> players,
+    @Default(<RoomPlayer>[]) List<RoomPlayer> spectators,
+    Map<String, dynamic>? me,
+  }) = _RoomState;
+
+  const RoomState._();
+
+  factory RoomState.fromJson(Map<String, dynamic> json) => _$RoomStateFromJson(json);
+
+  String get myRole => me?['role'] as String? ?? 'PLAYER';
+  bool get iAmHost => myRole == 'HOST';
+  bool get iAmSpectator => myRole == 'SPECTATOR';
+
+  RoomPlayer? player(String userId) {
+    for (final p in [...players, ...spectators]) {
+      if (p.userId == userId) return p;
+    }
+    return null;
+  }
+}
+
+/// Rows of `GET /rooms/mine` and `GET /rooms/public`.
+@freezed
+abstract class RoomSummary with _$RoomSummary {
+  const factory RoomSummary({
+    required String id,
+    required String code,
+    String? title,
+    @Default('ar-EG') String lang,
+    @Default('OPEN') String status,
+    @Default('PRIVATE') String visibility,
+    String? hostUserId,
+    DateTime? lastActivityAt,
+    @Default(0) int members,
+    String? myRole,
+    Map<String, dynamic>? host,
+  }) = _RoomSummary;
+
+  factory RoomSummary.fromJson(Map<String, dynamic> json) => _$RoomSummaryFromJson(json);
+}
+
+/// `POST /rooms/:id/invites`.
+@freezed
+abstract class RoomInvite with _$RoomInvite {
+  const factory RoomInvite({
+    required String code,
+    required String link,
+    String? whatsapp,
+    DateTime? expiresAt,
+    String? delivery,
+  }) = _RoomInvite;
+
+  factory RoomInvite.fromJson(Map<String, dynamic> json) => _$RoomInviteFromJson(json);
+}
+
+/// `GET /invites/:code`.
+@freezed
+abstract class InviteInfo with _$InviteInfo {
+  const factory InviteInfo({
+    @Default('ROOM') String kind,
+    Map<String, dynamic>? room,
+    Map<String, dynamic>? fromUser,
+  }) = _InviteInfo;
+
+  const InviteInfo._();
+
+  factory InviteInfo.fromJson(Map<String, dynamic> json) => _$InviteInfoFromJson(json);
+
+  String? get roomId => room?['id'] as String?;
+  String? get roomCode => room?['code'] as String?;
+  String? get roomTitle => room?['title'] as String?;
+  String? get hostName => (room?['host'] as Map<String, dynamic>?)?['name'] as String?;
+}
+
+/// `POST /rooms/:id/livekit/token`.
+@freezed
+abstract class LiveKitGrant with _$LiveKitGrant {
+  const factory LiveKitGrant({
+    required String url,
+    required String token,
+    String? roomName,
+    @Default(true) bool canPublish,
+    @Default(false) bool videoAllowed,
+    Map<String, dynamic>? policy,
+  }) = _LiveKitGrant;
+
+  const LiveKitGrant._();
+
+  factory LiveKitGrant.fromJson(Map<String, dynamic> json) => _$LiveKitGrantFromJson(json);
+
+  int get maxVideoHeight => (policy?['maxVideoHeight'] as num?)?.toInt() ?? 360;
+  bool get simulcast => policy?['simulcast'] != false;
+  bool get adaptiveStream => policy?['adaptiveStream'] != false;
+  bool get dynacast => policy?['dynacast'] != false;
+}

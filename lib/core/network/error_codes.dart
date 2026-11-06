@@ -1,0 +1,47 @@
+/// Error codes from the handoff's Appendix A that the app branches on.
+abstract final class ErrorCodes {
+  static const unauthorized = 'UNAUTHORIZED';
+  static const forbidden = 'FORBIDDEN';
+  static const notFound = 'NOT_FOUND';
+  static const validation = 'VALIDATION';
+  static const rateLimited = 'RATE_LIMITED';
+  static const internal = 'INTERNAL';
+  static const sessionSignedOut = 'SESSION_SIGNED_OUT';
+  static const invalidCredentials = 'INVALID_CREDENTIALS';
+  static const otpLocked = 'OTP_LOCKED';
+  static const guestRestricted = 'GUEST_RESTRICTED';
+
+  static const roomsOff = 'ROOMS_OFF';
+  static const showdownOff = 'SHOWDOWN_OFF';
+  static const livekitOff = 'LIVEKIT_OFF';
+  static const modeBuilderOff = 'MODE_BUILDER_OFF';
+  static const featureUnavailable = 'FEATURE_UNAVAILABLE';
+  static const aiPacksOff = 'AI_PACKS_OFF';
+
+  static const roomSizePlan = 'ROOM_SIZE_PLAN';
+  static const aiDraftQuota = 'AI_DRAFT_QUOTA';
+  static const upgradeUnavailable = 'UPGRADE_UNAVAILABLE';
+
+  static const aiUnavailable = 'AI_UNAVAILABLE';
+  static const speechUnavailable = 'SPEECH_UNAVAILABLE';
+
+  static const bingoCardRequired = 'BINGO_CARD_REQUIRED';
+  static const bingoPoolTooSmall = 'BINGO_POOL_TOO_SMALL';
+  static const disputeLimit = 'DISPUTE_LIMIT';
+
+  /// Codes that mean "this entry point should be hidden", never shown as errors.
+  static const Set<String> flagOff = {
+    roomsOff,
+    showdownOff,
+    livekitOff,
+    modeBuilderOff,
+    featureUnavailable,
+    aiPacksOff,
+  };
+
+  /// Codes that mean the provider is off: a normal state, show the manual path.
+  static const Set<String> providerOff = {aiUnavailable, speechUnavailable};
+
+  /// Codes that mean "upgrade to Pro".
+  static const Set<String> upgrade = {roomSizePlan, aiDraftQuota, upgradeUnavailable};
+}

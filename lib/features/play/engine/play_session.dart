@@ -1,0 +1,486 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:lamma_contracts/lamma_contracts.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/utils/cache_for.dart';
+import '../../progress/data/progress_repository.dart';
+import '../../quiz/data/quiz_repository.dart';
+import '../../quiz/domain/quiz_document.dart';
+import '../../quiz/domain/quiz_enums.dart';
+import '../data/play_outbox.dart';
+import '../domain/answer_payload.dart';
+import '../domain/play_models.dart';
+import 'answer_checker.dart';
+import 'play_session_state.dart';
+
+part 'play_session.g.dart';
+
+/// The solo play engine. Owns the item order, timers, local checks, lives,
+/// wagers and the request the server scores. Widgets watch slices of the
+/// state with `select` so a keystroke never rebuilds the page.
+@riverpod
+class PlaySession extends _$PlaySession {
+  AnswerChecker? _checker;
+  final Map<String, Future<CheckResult?>> _checks = {};
+
+  @override
+  PlaySessionState build(PlayArgs args) {
+    ref.cacheFor(const Duration(minutes: 10));
+    unawaited(_load());
+    return const PlaySessionState();
+  }
+
+  QuizRepository get _repo => ref.read(quizRepositoryProvider);
+
+  AnswerChecker? get checker => _checker;
+
+  Future<void> _load() async {
+    try {
+      final detail = await ref.read(quizDetailProvider(args.quizId).future);
+      var mode = detail.modeByRef(args.modeRef);
+      mode ??= await ref.read(modesRepositoryProvider).get(args.modeRef);
+      final doc = detail.doc;
+      if (doc == null) throw StateError('quiz has no published document');
+      _checker = AnswerChecker(detail);
+      final rules = mode.parsed;
+      final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+      var items = List<QuizItem>.of(doc.items);
+      if (rules.order == OrderKind.random || doc.settings.shuffleItems) {
+        items.shuffle(math.Random(seed));
+      }
+      BingoCard? bingo;
+      if (rules.bingo.enabled) bingo = await _repo.bingoCard(args.quizId, mode.ref);
+      state = state.copyWith(
+        status: PlayStatus.ready,
+        detail: detail,
+        mode: mode,
+        items: items,
+        seed: seed,
+        livesLeft: rules.minefield.enabled ? rules.minefield.lives : null,
+        bingo: bingo,
+      );
+    } catch (e) {
+      state = state.copyWith(status: PlayStatus.error, error: e);
+    }
+  }
+
+  /// Starts the clock. Call once the preload is done.
+  void start() {
+    if (state.status != PlayStatus.ready) return;
+    final now = DateTime.now();
+    final rules = state.rules;
+    final DateTime? deadline = switch (rules.timer.kind) {
+      TimerKind.quiz => now.add(
+        Duration(seconds: state.doc?.settings.timeLimitSec ?? rules.timer.seconds),
+      ),
+      TimerKind.perItem => now.add(Duration(seconds: rules.timer.seconds)),
+      TimerKind.none => null,
+    };
+    state = state.copyWith(
+      status: PlayStatus.running,
+      startedAt: now,
+      deadline: deadline,
+      itemShownAt: now,
+    );
+  }
+
+  /// Marks the current item as shown (paged formats call this on page change).
+  void itemShown(int index) {
+    if (!state.isRunning) return;
+    final now = DateTime.now();
+    final perItem = state.perItemTimeMs;
+    state = state.copyWith(
+      currentIndex: index,
+      itemShownAt: now,
+      deadline: perItem == null ? state.deadline : now.add(Duration(milliseconds: perItem)),
+      pendingWager: null,
+    );
+  }
+
+  int _latency() {
+    final shown = state.itemShownAt ?? state.startedAt ?? DateTime.now();
+    final ms = DateTime.now().difference(shown).inMilliseconds;
+    return math.max(250, ms);
+  }
+
+  void placeWager(int points) {
+    final (lo, hi) = state.wagerRange;
+    state = state.copyWith(pendingWager: points.clamp(lo, hi));
+  }
+
+  void revealHint(String itemId) =>
+      state = state.copyWith(hintsRevealed: {...state.hintsRevealed, itemId});
+
+  /// Typed path: returns the hit item id, or null on a miss.
+  String? answerTyped(String text, {Iterable<String>? candidates}) {
+    if (!state.isRunning) return null;
+    final checker = _checker;
+    if (checker == null) return null;
+    final result = checker.checkTyped(text, candidates ?? state.openItemIds);
+    if (result is Hit) {
+      _record(result.itemId, TextAnswer(text), correct: true);
+      return result.itemId;
+    }
+    return null;
+  }
+
+  /// Explicit submit of a typed guess (minefield / sudden death only): a miss
+  /// costs a life and is charged to the first open item.
+  void submitTypedMiss(String text) {
+    if (!state.isRunning) return;
+    final open = state.openItemIds;
+    if (open.isEmpty) return;
+    _record(open.first, TextAnswer(text), correct: false);
+  }
+
+  /// Discrete answer (option, true/false, region, emoji). Returns correctness
+  /// when known locally.
+  bool? answer(String itemId, AnswerPayload payload) {
+    if (!state.isRunning || state.isAnswered(itemId)) return null;
+    final item = state.doc?.itemById(itemId);
+    if (item == null) return null;
+    final check = _checker?.check(itemId, item.input.kind, payload) ?? const Unknown();
+    final correct = switch (check) {
+      Hit() => true,
+      Miss() => false,
+      Unknown() => null,
+    };
+    _record(itemId, payload, correct: correct);
+    if (correct == null) unawaited(_serverCheck(itemId, payload));
+    return correct;
+  }
+
+  /// CLICKABLE: a pool chip answers whichever open item owns it. A wrong chip
+  /// only costs an item in minefield / sudden death modes.
+  String? answerChip(String chipId) {
+    if (!state.isRunning) return null;
+    final checker = _checker;
+    final open = state.openItemIds;
+    if (checker == null || open.isEmpty) return null;
+    final payload = RegionAnswer(chipId);
+    for (final id in open) {
+      if (checker.check(id, InputKind.tapRegion, payload) is Hit) {
+        _record(id, payload, correct: true);
+        return id;
+      }
+    }
+    if (state.rules.minefield.enabled || state.rules.suddenDeath) {
+      _record(open.first, payload, correct: false);
+    } else {
+      state = state.copyWith(wrongAttempts: {...state.wrongAttempts, chipId});
+    }
+    return null;
+  }
+
+  /// PICTURE_CLICK / MAP: a tapped region answers the current open prompt.
+  bool? answerRegion(String regionId) {
+    final open = state.openItemIds;
+    if (open.isEmpty) return null;
+    return answer(open.first, RegionAnswer(regionId));
+  }
+
+  /// Whole-document submit (ORDER_UP, SORTABLE): one payload for every item.
+  void answerAll(AnswerPayload payload) {
+    if (!state.isRunning) return;
+    final doc = state.doc;
+    if (doc == null) return;
+    final kind = doc.items.first.input.kind;
+    final results =
+        _checker?.checkAll(doc.items.map((i) => i.id), kind, payload) ?? const <String, bool>{};
+    final latency = _latency();
+    final answers = Map<String, ItemAnswer>.of(state.answers);
+    for (final item in doc.items) {
+      answers[item.id] = ItemAnswer(
+        payload: payload,
+        latencyMs: latency,
+        correct: results[item.id],
+      );
+    }
+    state = state.copyWith(answers: answers);
+    _rescore();
+    _finishIfDone(StopReason.completed);
+  }
+
+  void _record(String itemId, AnswerPayload payload, {required bool? correct}) {
+    final rules = state.rules;
+    final answers = Map<String, ItemAnswer>.of(state.answers)
+      ..[itemId] = ItemAnswer(
+        payload: payload,
+        latencyMs: _latency(),
+        correct: correct,
+        wager: state.pendingWager,
+      );
+    var lives = state.livesLeft;
+    var stop = StopReason.none;
+    var wrong = state.wrongAttempts;
+    if (correct == false) {
+      wrong = {...wrong, itemId};
+      if (rules.suddenDeath) stop = StopReason.suddenDeath;
+      if (lives != null) {
+        lives -= 1;
+        if (lives <= 0) stop = StopReason.eliminated;
+      }
+    }
+    var marked = state.bingoMarked;
+    if (correct == true && state.bingo != null && payload is RegionAnswer) {
+      marked = {...marked, payload.regionId};
+      if (_bingoLines(marked) > 0) stop = StopReason.bingo;
+    }
+    state = state.copyWith(
+      answers: answers,
+      livesLeft: lives,
+      wrongAttempts: wrong,
+      bingoMarked: marked,
+      pendingWager: null,
+    );
+    _rescore();
+    if (stop != StopReason.none) {
+      _finish(stop);
+      return;
+    }
+    _advance();
+    _finishIfDone(StopReason.completed);
+  }
+
+  void _advance() {
+    if (!state.isRunning) return;
+    final items = state.items;
+    if (state.rules.order == OrderKind.forced || state.detail?.card.format.isPaged == true) {
+      final next = items.indexWhere((i) => !state.isAnswered(i.id), state.currentIndex);
+      final idx = next >= 0 ? next : items.indexWhere((i) => !state.isAnswered(i.id));
+      if (idx >= 0 && idx != state.currentIndex) itemShown(idx);
+    }
+  }
+
+  /// Completed rows, columns and diagonals, counted like the server's
+  /// `countLines` (one answer can complete two lines at once).
+  int _bingoLines(Set<String> marked) {
+    final card = state.bingo;
+    if (card == null) return 0;
+    final n = card.size;
+    bool at(int r, int c) => marked.contains(card.cells[r * n + c].id);
+    bool full(bool Function(int i) cell) => List.generate(n, cell).every((x) => x);
+    var lines = 0;
+    for (var r = 0; r < n; r++) {
+      if (full((c) => at(r, c))) lines++;
+    }
+    for (var c = 0; c < n; c++) {
+      if (full((r) => at(r, c))) lines++;
+    }
+    if (full((i) => at(i, i))) lines++;
+    if (full((i) => at(i, n - 1 - i))) lines++;
+    return lines;
+  }
+
+  /// Mirrors the server's scoring. With [finished], unanswered items are
+  /// scored as misses after the answered ones, in document order, as the
+  /// server does: they cost the minimum bet in wager modes and the wrong-answer
+  /// penalty elsewhere.
+  void _rescore({bool finished = false}) {
+    final doc = state.doc;
+    if (doc == null) return;
+    final items = <PlayScoreItem>[];
+    for (final item in state.items) {
+      final a = state.answers[item.id];
+      if (a == null) continue;
+      items.add(
+        PlayScoreItem(
+          itemId: item.id,
+          isCorrect: a.correct ?? false,
+          closeness: a.closeness,
+          latencyMs: a.latencyMs,
+          difficulty: item.difficulty ?? state.detail?.card.difficulty ?? Difficulty.medium,
+          wager: a.wager,
+          extra: item.extra,
+        ),
+      );
+    }
+    if (finished) {
+      for (final item in doc.items) {
+        if (item.extra || state.answers.containsKey(item.id)) continue;
+        items.add(
+          PlayScoreItem(
+            itemId: item.id,
+            isCorrect: false,
+            latencyMs: 0,
+            difficulty: item.difficulty ?? state.detail?.card.difficulty ?? Difficulty.medium,
+          ),
+        );
+      }
+    }
+    final score = scorePlay(items, state.rules, perItemTimeMs: state.perItemTimeMs);
+    final perItem = {for (final p in score.perItem) p.itemId: p};
+    final answers = state.answers.map(
+      (id, a) => MapEntry(id, a.copyWith(points: perItem[id]?.points ?? 0)),
+    );
+    final last = score.perItem.isEmpty ? 0 : score.perItem.last.streak;
+    final card = state.bingo;
+    final bonus = card == null
+        ? 0
+        : _bingoLines(state.bingoMarked) *
+              (card.lineBonus > 0 ? card.lineBonus : state.rules.scoring.basePoints * card.size);
+    state = state.copyWith(localScore: score.score + bonus, streak: last, answers: answers);
+  }
+
+  Future<void> _serverCheck(String itemId, AnswerPayload payload) async {
+    final detail = state.detail;
+    if (detail == null) return;
+    final future = _checks.putIfAbsent(
+      '$itemId:${payload.toJson()}',
+      () => _repo
+          .check(
+            args.quizId,
+            version: detail.card.publishedVersion ?? 1,
+            itemId: itemId,
+            payload: payload,
+            modeId: state.mode?.ref,
+          )
+          .then<CheckResult?>((r) => r)
+          .catchError((Object _) => null),
+    );
+    final res = await future;
+    if (res == null) return;
+    final a = state.answers[itemId];
+    if (a == null) return;
+    final answers = Map<String, ItemAnswer>.of(state.answers)
+      ..[itemId] = a.copyWith(
+        correct: res.isCorrect,
+        closeness: res.closeness,
+        reveal: res.reveal,
+        revealMediaId: res.reveal?.mediaId,
+      );
+    state = state.copyWith(answers: answers);
+    _rescore();
+  }
+
+  /// PICTURE_BOX: a local hit still needs the server to tell which picture.
+  Future<String?> revealMedia(String itemId) async {
+    final a = state.answers[itemId];
+    final detail = state.detail;
+    if (a == null || detail == null) return a?.revealMediaId;
+    if (a.revealMediaId != null) return a.revealMediaId;
+    try {
+      final res = await _repo.check(
+        args.quizId,
+        version: detail.card.publishedVersion ?? 1,
+        itemId: itemId,
+        payload: a.payload,
+      );
+      final answers = Map<String, ItemAnswer>.of(state.answers)
+        ..[itemId] = a.copyWith(revealMediaId: res.reveal?.mediaId, reveal: res.reveal);
+      state = state.copyWith(answers: answers);
+      return res.reveal?.mediaId;
+    } on ApiException {
+      return null;
+    }
+  }
+
+  void onTimeUp() {
+    if (!state.isRunning) return;
+    if (state.perItemTimeMs != null) {
+      // Per-item timer: the current item is lost; move on.
+      final cur = state.currentItem;
+      if (cur != null && !state.isAnswered(cur.id)) {
+        final open = state.openItemIds;
+        if (open.isEmpty ||
+            state.rules.order != OrderKind.forced && !state.detail!.card.format.isPaged) {
+          _finish(StopReason.timeUp);
+          return;
+        }
+        _record(cur.id, const TextAnswer(''), correct: false);
+      }
+      if (state.isRunning && state.allAnswered) _finish(StopReason.completed);
+      return;
+    }
+    _finish(StopReason.timeUp);
+  }
+
+  void giveUp() {
+    if (!state.isRunning) return;
+    _finish(StopReason.gaveUp);
+  }
+
+  void _finishIfDone(StopReason reason) {
+    if (state.isRunning && state.allAnswered) _finish(reason);
+  }
+
+  void _finish(StopReason reason) {
+    state = state.copyWith(status: PlayStatus.finished, stopReason: reason, deadline: null);
+    _rescore(finished: true);
+    unawaited(submit());
+  }
+
+  PlayRequest buildRequest() {
+    final s = state;
+    final answers = <PlayAnswer>[];
+    final whole = s.detail?.card.format.submitsWholeDocument ?? false;
+    for (final item in s.items) {
+      final a = s.answers[item.id];
+      if (a == null) continue;
+      if (a.payload is TextAnswer && (a.payload as TextAnswer).text.isEmpty) continue;
+      answers.add(
+        PlayAnswer(
+          itemId: item.id,
+          payload: a.payload,
+          latencyMs: a.latencyMs,
+          wager: s.isWagerMode ? a.wager : null,
+        ),
+      );
+    }
+    if (whole && answers.isEmpty && s.answers.isNotEmpty) {
+      final first = s.answers.values.first;
+      for (final item in s.items) {
+        answers.add(
+          PlayAnswer(itemId: item.id, payload: first.payload, latencyMs: first.latencyMs),
+        );
+      }
+    }
+    final duration = s.startedAt == null
+        ? 0
+        : DateTime.now().difference(s.startedAt!).inMilliseconds;
+    return PlayRequest(
+      version: s.detail?.card.publishedVersion ?? 1,
+      modeId: s.mode?.ref ?? args.modeRef,
+      durationMs: math.max(duration, answers.fold<int>(0, (sum, a) => sum + a.latencyMs)),
+      finished: s.stopReason != StopReason.gaveUp,
+      gaveUp: s.stopReason == StopReason.gaveUp,
+      context: args.context,
+      packId: args.packId,
+      cardSeed: s.bingo?.cardSeed,
+      answers: answers,
+    );
+  }
+
+  Future<void> submit() async {
+    if (state.status == PlayStatus.submitting ||
+        state.status == PlayStatus.submitted ||
+        state.queued) {
+      return;
+    }
+    final request = state.lastRequest ?? buildRequest();
+    state = state.copyWith(status: PlayStatus.submitting, lastRequest: request, error: null);
+    try {
+      final result = await _repo.submitPlay(args.quizId, request);
+      state = state.copyWith(status: PlayStatus.submitted, result: result);
+      ref.read(progressVersionProvider.notifier).bump();
+      ref.invalidate(quizDetailProvider(args.quizId));
+    } on ApiNetworkError catch (e) {
+      // Never reached the server: keep it and send it once back online.
+      final userId = ref.read(authControllerProvider).user?.id;
+      if (userId == null) {
+        state = state.copyWith(status: PlayStatus.finished, error: e);
+        return;
+      }
+      await ref
+          .read(playOutboxProvider.notifier)
+          .add(userId: userId, quizId: args.quizId, body: request.toJson());
+      state = state.copyWith(status: PlayStatus.finished, queued: true, error: null);
+    } on ApiException catch (e) {
+      state = state.copyWith(status: PlayStatus.finished, error: e);
+    }
+  }
+}

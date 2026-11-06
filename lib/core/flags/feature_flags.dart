@@ -1,0 +1,121 @@
+import 'dart:convert';
+
+/// `GET /feature-flags`. A missing flag is ON, except the money and AI-pack
+/// flags, which are OFF unless explicitly true (fail-closed).
+class FeatureFlags {
+  const FeatureFlags(this.raw);
+
+  factory FeatureFlags.fromJson(dynamic json) {
+    final map = <String, bool>{};
+    if (json is List) {
+      for (final row in json) {
+        if (row is Map && row['key'] is String) map[row['key'] as String] = row['enabled'] == true;
+      }
+    } else if (json is Map) {
+      json.forEach((k, v) {
+        if (v is bool) {
+          map[k as String] = v;
+        } else if (v is Map && v['enabled'] is bool) {
+          map[k as String] = v['enabled'] as bool;
+        }
+      });
+    }
+    return FeatureFlags(map);
+  }
+
+  factory FeatureFlags.fromCache(String? cached) {
+    if (cached == null) return FeatureFlags.empty;
+    try {
+      return FeatureFlags(
+        (jsonDecode(cached) as Map<String, dynamic>).map((k, v) => MapEntry(k, v == true)),
+      );
+    } catch (_) {
+      return FeatureFlags.empty;
+    }
+  }
+
+  static const FeatureFlags empty = FeatureFlags({});
+
+  final Map<String, bool> raw;
+
+  static const Set<String> defaultOff = {
+    FlagKeys.subscription,
+    FlagKeys.paymentRevenuecat,
+    FlagKeys.paymentPaymob,
+    FlagKeys.coinsStore,
+    FlagKeys.gifting,
+    FlagKeys.aiPacks,
+  };
+
+  bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
+
+  String toCache() => jsonEncode(raw);
+
+  FeatureFlags withOverride(String key, bool? value) {
+    final next = Map<String, bool>.of(raw);
+    if (value == null) {
+      next.remove(key);
+    } else {
+      next[key] = value;
+    }
+    return FeatureFlags(next);
+  }
+}
+
+abstract final class FlagKeys {
+  static const rooms = 'rooms';
+  static const videoRooms = 'video_rooms';
+  static const publicRooms = 'public_rooms';
+  static const showdown = 'showdown';
+  static const studio = 'studio';
+  static const modeBuilder = 'mode_builder';
+  static const playlists = 'playlists';
+  static const dailyDose = 'daily_dose';
+  static const leagues = 'leagues';
+  static const badges = 'badges';
+  static const push = 'push';
+  static const guestPlay = 'guest_play';
+  static const aiDrafts = 'ai_drafts';
+  static const aiHost = 'ai_host';
+  static const aiReferee = 'ai_referee';
+  static const handwritingInput = 'handwriting_input';
+  static const voiceInput = 'voice_input';
+  static const audioPrompts = 'audio_prompts';
+  static const videoPrompts = 'video_prompts';
+  static const signupCaptcha = 'signup_captcha';
+  static const subscription = 'subscription';
+  static const paymentRevenuecat = 'payment_revenuecat';
+  static const paymentPaymob = 'payment_paymob';
+  static const coinsStore = 'coins_store';
+  static const gifting = 'gifting';
+  static const aiPacks = 'ai_packs';
+
+  static const List<String> all = [
+    rooms,
+    videoRooms,
+    publicRooms,
+    showdown,
+    studio,
+    modeBuilder,
+    playlists,
+    dailyDose,
+    leagues,
+    badges,
+    push,
+    guestPlay,
+    aiDrafts,
+    aiHost,
+    aiReferee,
+    handwritingInput,
+    voiceInput,
+    audioPrompts,
+    videoPrompts,
+    signupCaptcha,
+    subscription,
+    paymentRevenuecat,
+    paymentPaymob,
+    coinsStore,
+    gifting,
+    aiPacks,
+  ];
+}

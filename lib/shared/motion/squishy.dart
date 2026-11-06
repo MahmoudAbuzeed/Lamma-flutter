@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import 'motion_scale.dart';
+import 'motion_tokens.dart';
+
+/// Press feedback for anything tappable: scale 0.96 on pointer down,
+/// easeOutBack release. Uses a [Listener] so it never fights gesture arenas.
+class Squishy extends StatefulWidget {
+  const Squishy({
+    required this.child,
+    super.key,
+    this.onTap,
+    this.onLongPress,
+    this.enabled = true,
+    this.pressedScale = 0.96,
+    this.semanticLabel,
+    this.pressedBuilder,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool enabled;
+  final double pressedScale;
+  final String? semanticLabel;
+
+  /// Lets a parent draw a pressed state (the button lip) without a second controller.
+  final Widget Function(BuildContext context, double pressed, Widget child)? pressedBuilder;
+
+  @override
+  State<Squishy> createState() => _SquishyState();
+}
+
+class _SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: Motion.instant,
+    reverseDuration: Motion.snappy,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent _) {
+    if (!widget.enabled) return;
+    _ctrl.forward();
+  }
+
+  void _up(PointerEvent _) {
+    if (!widget.enabled) return;
+    _ctrl.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = context.motion != MotionScale.full;
+    final curved = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut, reverseCurve: Motion.back);
+    return Semantics(
+      button: widget.onTap != null,
+      label: widget.semanticLabel,
+      child: Listener(
+        onPointerDown: _down,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.enabled ? widget.onTap : null,
+          onLongPress: widget.enabled ? widget.onLongPress : null,
+          child: AnimatedBuilder(
+            animation: curved,
+            builder: (context, child) {
+              final pressed = curved.value;
+              final inner = widget.pressedBuilder?.call(context, pressed, child!) ?? child!;
+              if (reduced) {
+                return Opacity(opacity: 1 - 0.15 * pressed, child: inner);
+              }
+              return Transform.scale(scale: 1 - (1 - widget.pressedScale) * pressed, child: inner);
+            },
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/socket/ack.dart';
+import '../../../core/socket/game_event.dart';
+import '../../match/data/match_controller.dart';
+import '../../match/domain/match_models.dart';
+import '../domain/room_models.dart';
+import 'rooms_repository.dart';
+
+part 'room_controller.freezed.dart';
+part 'room_controller.g.dart';
+
+enum RoomStatus { idle, joining, joined, left, kicked, closed, error }
+
+@freezed
+abstract class RoomSession with _$RoomSession {
+  const factory RoomSession({
+    @Default(RoomStatus.idle) RoomStatus status,
+    RoomState? state,
+    RoomInvite? invite,
+    String? matchId,
+    DateTime? rematchAt,
+    String? rematchQuizId,
+    String? rematchModeId,
+    Object? error,
+    String? lastErrorCode,
+  }) = _RoomSession;
+
+  const RoomSession._();
+
+  bool get iAmHost => state?.iAmHost ?? false;
+  bool get inMatch => matchId != null;
+}
+
+/// One social room: joins over the socket, mirrors `room:*` events, and
+/// exposes the host actions. Keyed by room id.
+@riverpod
+class RoomController extends _$RoomController {
+  StreamSubscription<GameEvent>? _sub;
+
+  @override
+  RoomSession build(String roomId) {
+    final socket = ref.watch(gameSocketProvider);
+    _sub = socket?.events.listen(_onEvent);
+    ref.onDispose(() {
+      _sub?.cancel();
+      if (socket?.currentRoomId == roomId) {
+        socket?.currentRoomId = null;
+        socket?.onRejoined = null;
+      }
+    });
+    return const RoomSession();
+  }
+
+  String get _myUserId => ref.read(authControllerProvider).user?.id ?? '';
+
+  Future<bool> join({String? code, String? inviteCode}) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) {
+      state = state.copyWith(status: RoomStatus.error, lastErrorCode: 'NOT_CONNECTED');
+      return false;
+    }
+    state = state.copyWith(status: RoomStatus.joining, error: null, lastErrorCode: null);
+    final ack = await socket.emitAck('room:join', {
+      if (code != null) 'code': code else 'roomId': roomId,
+      'inviteCode': ?inviteCode,
+    });
+    switch (ack) {
+      case AckOk(:final data):
+        _applyJoin(data);
+        socket
+          ..currentRoomId = roomId
+          ..onRejoined = _applyJoin;
+        return true;
+      case AckErr(:final code):
+        state = state.copyWith(status: RoomStatus.error, lastErrorCode: code, error: ack);
+        return false;
+    }
+  }
+
+  void _applyJoin(Map<String, dynamic> data) {
+    final snapshot = data['snapshot'];
+    final match = data['match'];
+    final roomState = snapshot is Map<String, dynamic> ? RoomState.fromJson(snapshot) : state.state;
+    String? matchId = state.matchId;
+    if (match is Map<String, dynamic>) {
+      final snap = MatchSnapshot.fromWire(match);
+      matchId = snap.matchId ?? roomState?.room.currentMatchId ?? matchId;
+      if (matchId != null) ref.read(matchControllerProvider(matchId).notifier).applySnapshot(snap);
+    } else {
+      matchId = roomState?.room.currentMatchId;
+    }
+    state = state.copyWith(status: RoomStatus.joined, state: roomState, matchId: matchId);
+  }
+
+  void _onEvent(GameEvent e) {
+    final s = state.state;
+    if (e is MatchEvent && e.name == 'match:pending' && e.roomId == roomId) {
+      state = state.copyWith(matchId: e.matchId, rematchAt: null);
+      return;
+    }
+    if (e is! RoomEvent) return;
+    final data = e.data;
+    if (data['roomId'] != null && data['roomId'] != roomId) return;
+    switch (e.name) {
+      case 'room:player_joined':
+        if (s == null) return;
+        final p = RoomPlayer.fromJson(data['player'] as Map<String, dynamic>);
+        final others = s.players.where((x) => x.userId != p.userId).toList();
+        final spectators = s.spectators.where((x) => x.userId != p.userId).toList();
+        state = state.copyWith(
+          state: p.isSpectator
+              ? s.copyWith(spectators: [...spectators, p], players: others)
+              : s.copyWith(players: [...others, p], spectators: spectators),
+        );
+      case 'room:player_left':
+        if (s == null) return;
+        final id = data['userId'] as String?;
+        state = state.copyWith(
+          state: s.copyWith(
+            players: s.players.where((p) => p.userId != id).toList(),
+            spectators: s.spectators.where((p) => p.userId != id).toList(),
+          ),
+        );
+      case 'room:presence':
+        if (s == null) return;
+        final id = data['userId'] as String?;
+        final connected = data['connected'] == true;
+        state = state.copyWith(
+          state: s.copyWith(
+            players: [
+              for (final p in s.players) p.userId == id ? p.copyWith(connected: connected) : p,
+            ],
+            spectators: [
+              for (final p in s.spectators) p.userId == id ? p.copyWith(connected: connected) : p,
+            ],
+          ),
+        );
+      case 'room:host_changed':
+        if (s == null) return;
+        final hostId = data['hostUserId'] as String?;
+        state = state.copyWith(
+          state: s.copyWith(
+            room: s.room.copyWith(hostUserId: hostId),
+            players: [
+              for (final p in s.players)
+                p.copyWith(role: p.userId == hostId ? 'HOST' : (p.isHost ? 'PLAYER' : p.role)),
+            ],
+            me: {'role': hostId == _myUserId ? 'HOST' : (s.myRole == 'HOST' ? 'PLAYER' : s.myRole)},
+          ),
+        );
+      case 'room:settings_changed':
+        if (s == null) return;
+        final settings = data['settings'];
+        if (settings is Map<String, dynamic>) {
+          state = state.copyWith(
+            state: s.copyWith(room: s.room.copyWith(settings: RoomSettings.fromJson(settings))),
+          );
+        }
+      case 'room:role_changed':
+        if (s == null) return;
+        final id = data['userId'] as String?;
+        final role = data['role'] as String? ?? 'PLAYER';
+        final all = [...s.players, ...s.spectators];
+        final changed = [for (final p in all) p.userId == id ? p.copyWith(role: role) : p];
+        state = state.copyWith(
+          state: s.copyWith(
+            players: changed.where((p) => !p.isSpectator).toList(),
+            spectators: changed.where((p) => p.isSpectator).toList(),
+            me: id == _myUserId ? {'role': role} : s.me,
+          ),
+        );
+      case 'room:kicked':
+        state = state.copyWith(status: RoomStatus.kicked);
+      case 'room:closed':
+        state = state.copyWith(status: RoomStatus.closed);
+      case 'room:rematch_scheduled':
+        final at = (data['startsAt'] as num?)?.toInt();
+        state = state.copyWith(
+          rematchAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
+          rematchQuizId: data['quizId'] as String?,
+          rematchModeId: data['modeId'] as String?,
+          matchId: null,
+        );
+      case 'room:rematch_cancelled':
+        state = state.copyWith(rematchAt: null);
+    }
+  }
+
+  Future<AckErr<Map<String, dynamic>>?> _hostEmit(
+    String event,
+    Map<String, dynamic> payload,
+  ) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck(event, {'roomId': roomId, ...payload});
+    return ack.errorOrNull;
+  }
+
+  Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) =>
+      _hostEmit('room:settings', {'patch': patch});
+
+  Future<AckErr<Map<String, dynamic>>?> kick(String userId) =>
+      _hostEmit('room:kick', {'userId': userId});
+
+  Future<AckErr<Map<String, dynamic>>?> promote(String userId, String role) =>
+      _hostEmit('room:promote', {'userId': userId, 'role': role});
+
+  /// Starts a match; the `match:pending` event carries the id to everyone.
+  Future<AckErr<Map<String, dynamic>>?> start({
+    required String quizId,
+    required String modeRef,
+    String? kind,
+  }) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('room:start', {
+      'roomId': roomId,
+      'quizId': quizId,
+      'modeId': modeRef,
+      'kind': ?kind,
+    });
+    if (ack is AckOk<Map<String, dynamic>>) {
+      state = state.copyWith(matchId: ack.data['matchId'] as String?, rematchAt: null);
+      return null;
+    }
+    return ack.errorOrNull;
+  }
+
+  Future<RoomInvite?> createInvite({String? toUserId}) async {
+    try {
+      final invite = await ref.read(roomsRepositoryProvider).invite(roomId, toUserId: toUserId);
+      if (toUserId == null) state = state.copyWith(invite: invite);
+      return invite;
+    } on ApiException catch (e) {
+      state = state.copyWith(error: e);
+      return null;
+    }
+  }
+
+  Future<void> leave() async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket != null) {
+      await socket.emitAck('room:leave', {'roomId': roomId});
+      if (socket.currentRoomId == roomId) {
+        socket
+          ..currentRoomId = null
+          ..onRejoined = null;
+      }
+    }
+    state = state.copyWith(status: RoomStatus.left);
+  }
+
+  Future<void> close() async {
+    try {
+      await ref.read(roomsRepositoryProvider).close(roomId);
+    } on ApiException catch (e) {
+      state = state.copyWith(error: e);
+    }
+  }
+
+  void sendMediaState({required bool mic, required bool cam}) =>
+      ref.read(gameSocketProvider)?.emit('media:state', {'roomId': roomId, 'mic': mic, 'cam': cam});
+}

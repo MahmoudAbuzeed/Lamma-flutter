@@ -1,0 +1,456 @@
+import 'dart:math' as math;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../../quiz/domain/quiz_document.dart';
+
+/// Feedback state of one option after it was picked.
+enum PickState { none, correct, wrong, pending }
+
+/// Plays the hit/miss feedback for a discrete answer.
+void playFeedback(WidgetRef ref, bool? correct) {
+  if (correct == true) {
+    ref.read(hapticsProvider).correct();
+    ref.read(sfxServiceProvider).play(Sfx.correct);
+  } else if (correct == false) {
+    ref.read(hapticsProvider).wrong();
+    ref.read(sfxServiceProvider).play(Sfx.wrong);
+  } else {
+    ref.read(hapticsProvider).tap();
+  }
+}
+
+/// 2×2 grid (or a column for long labels / media) of option tiles.
+class McqOptions extends StatelessWidget {
+  const McqOptions({
+    required this.options,
+    required this.onPick,
+    required this.picked,
+    required this.pickState,
+    super.key,
+    this.correctId,
+    this.mediaUrl,
+    this.shuffleSeed,
+  });
+
+  final List<Option> options;
+  final ValueChanged<Option> onPick;
+  final String? picked;
+  final PickState pickState;
+
+  /// Known after a reveal; highlights the right answer when the pick was wrong.
+  final String? correctId;
+  final String? Function(String mediaId)? mediaUrl;
+  final int? shuffleSeed;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = List<Option>.of(options);
+    if (shuffleSeed != null) list.shuffle(math.Random(shuffleSeed));
+    final hasMedia = list.any((o) => o.mediaId != null);
+    final long = list.any((o) => (o.text?.length ?? 0) > 28);
+    final tiles = [
+      for (final (i, o) in list.indexed)
+        StaggerIn(
+          index: i,
+          child: _OptionTile(
+            option: o,
+            state: picked == o.id
+                ? pickState
+                : (correctId == o.id && pickState == PickState.wrong
+                      ? PickState.correct
+                      : PickState.none),
+            onTap: picked == null ? () => onPick(o) : null,
+            imageUrl: o.mediaId == null ? null : mediaUrl?.call(o.mediaId!),
+            tall: hasMedia,
+          ),
+        ),
+    ];
+    if (long || hasMedia && list.length > 4) {
+      return Column(
+        children: [
+          for (final t in tiles) Padding(padding: const EdgeInsets.only(bottom: 10), child: t),
+        ],
+      );
+    }
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: hasMedia ? 1 : 1.9,
+      children: tiles,
+    );
+  }
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    required this.option,
+    required this.state,
+    required this.onTap,
+    this.imageUrl,
+    this.tall = false,
+  });
+
+  final Option option;
+  final PickState state;
+  final VoidCallback? onTap;
+  final String? imageUrl;
+  final bool tall;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (bg, border, fg) = switch (state) {
+      PickState.correct => (c.correctSoft, c.correct, c.correct),
+      PickState.wrong => (c.wrongSoft, c.wrong, c.wrong),
+      PickState.pending => (c.surfaceRaised, c.textSecondary, c.textPrimary),
+      PickState.none => (c.surface, c.outline, c.textPrimary),
+    };
+    return Squishy(
+      onTap: onTap,
+      enabled: onTap != null,
+      child: AnimatedContainer(
+        duration: Motion.base,
+        curve: Motion.emphasized,
+        decoration: ShapeDecoration(
+          color: bg,
+          shape: LammaShape.squircle(
+            LammaRadius.md,
+            side: BorderSide(color: border, width: state == PickState.none ? 1 : 2),
+          ),
+        ),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (imageUrl != null)
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(LammaRadius.sm),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl!,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                  ),
+                ),
+              ),
+            if (option.text != null)
+              Padding(
+                padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
+                child: Text(
+                  option.text!,
+                  style: LammaType.titleMd.copyWith(color: fg),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            if (state == PickState.correct)
+              Icon(Icons.check_circle_rounded, color: c.correct, size: 20),
+            if (state == PickState.wrong) Icon(Icons.cancel_rounded, color: c.wrong, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Swipe right = true, left = false, plus two buttons for accessibility.
+class TrueFalseInput extends StatefulWidget {
+  const TrueFalseInput({
+    required this.onPick,
+    required this.picked,
+    required this.pickState,
+    super.key,
+  });
+
+  final ValueChanged<bool> onPick;
+  final bool? picked;
+  final PickState pickState;
+
+  @override
+  State<TrueFalseInput> createState() => _TrueFalseInputState();
+}
+
+class _TrueFalseInputState extends State<TrueFalseInput> {
+  double _dx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final done = widget.picked != null;
+    final color = switch (widget.pickState) {
+      PickState.correct => c.correct,
+      PickState.wrong => c.wrong,
+      _ => c.textSecondary,
+    };
+    return Column(
+      children: [
+        GestureDetector(
+          onHorizontalDragUpdate: done
+              ? null
+              : (d) => setState(() => _dx = (_dx + d.delta.dx).clamp(-140, 140)),
+          onHorizontalDragEnd: done
+              ? null
+              : (_) {
+                  if (_dx.abs() > 80) widget.onPick(_dx > 0);
+                  setState(() => _dx = 0);
+                },
+          child: AnimatedContainer(
+            duration: _dx == 0 ? Motion.base : Duration.zero,
+            curve: Motion.back,
+            transform: Matrix4.translationValues(_dx, 0, 0)..rotateZ(_dx / 900),
+            height: 120,
+            decoration: ShapeDecoration(
+              color: done ? color.withValues(alpha: 0.15) : c.surface,
+              shape: LammaShape.squircle(
+                LammaRadius.lg,
+                side: BorderSide(color: done ? color : c.outlineStrong, width: 2),
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              done
+                  ? (widget.picked! ? '✅' : '❌')
+                  : (_dx > 30 ? '✅' : (_dx < -30 ? '❌' : '👈 ❌   ✅ 👉')),
+              style: const TextStyle(fontSize: 34),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: LammaButton(
+                label: '❌  ${l10n.wrong.split('…').first}',
+                kind: LammaButtonKind.secondary,
+                onPressed: done ? null : () => widget.onPick(false),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: LammaButton(
+                label: '✅  ${l10n.correct}',
+                kind: LammaButtonKind.secondary,
+                onPressed: done ? null : () => widget.onPick(true),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class SliderInput extends StatefulWidget {
+  const SliderInput({
+    required this.range,
+    required this.onSubmit,
+    required this.answered,
+    super.key,
+    this.revealValue,
+    this.closeness,
+  });
+
+  final SliderRange range;
+  final ValueChanged<double> onSubmit;
+  final bool answered;
+  final double? revealValue;
+  final double? closeness;
+
+  @override
+  State<SliderInput> createState() => _SliderInputState();
+}
+
+class _SliderInputState extends State<SliderInput> {
+  late double _value = (widget.range.min + widget.range.max) / 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final step = widget.range.step;
+    final divisions = step == null || step <= 0
+        ? null
+        : ((widget.range.max - widget.range.min) / step).round().clamp(1, 1000);
+    final label = step != null && step < 1 ? _value.toStringAsFixed(2) : _value.round().toString();
+    return Column(
+      children: [
+        Text(
+          '$label ${widget.range.unit ?? ''}',
+          style: LammaType.numberScore.copyWith(
+            fontSize: 40,
+            color: widget.answered
+                ? (widget.closeness == 1 ? c.correct : c.saffronText)
+                : c.textPrimary,
+          ),
+          textDirection: TextDirection.ltr,
+        ),
+        Slider(
+          value: _value,
+          min: widget.range.min,
+          max: widget.range.max,
+          divisions: divisions,
+          activeColor: c.saffron,
+          onChanged: widget.answered ? null : (v) => setState(() => _value = v),
+        ),
+        Row(
+          children: [
+            Text(
+              '${widget.range.min}',
+              style: LammaType.labelMd.copyWith(color: c.textMuted),
+              textDirection: TextDirection.ltr,
+            ),
+            const Spacer(),
+            Text(
+              '${widget.range.max}',
+              style: LammaType.labelMd.copyWith(color: c.textMuted),
+              textDirection: TextDirection.ltr,
+            ),
+          ],
+        ),
+        if (widget.answered && widget.revealValue != null)
+          Text(
+            '🎯 ${widget.revealValue}',
+            style: LammaType.titleMd.copyWith(color: c.correct),
+            textDirection: TextDirection.ltr,
+          ),
+        if (!widget.answered) ...[
+          const SizedBox(height: 10),
+          LammaButton(
+            label: '✔',
+            expand: false,
+            size: LammaButtonSize.md,
+            onPressed: () => widget.onSubmit(_value),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class EmojiInput extends StatelessWidget {
+  const EmojiInput({
+    required this.options,
+    required this.onPick,
+    required this.picked,
+    required this.pickState,
+    super.key,
+  });
+
+  final List<String> options;
+  final ValueChanged<String> onPick;
+  final String? picked;
+  final PickState pickState;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final (i, e) in options.indexed)
+          StaggerIn(
+            index: i,
+            child: Squishy(
+              onTap: picked == null ? () => onPick(e) : null,
+              child: AnimatedContainer(
+                duration: Motion.base,
+                width: 64,
+                height: 64,
+                decoration: ShapeDecoration(
+                  color: picked == e
+                      ? (pickState == PickState.correct
+                            ? c.correctSoft
+                            : (pickState == PickState.wrong ? c.wrongSoft : c.surfaceRaised))
+                      : c.surface,
+                  shape: LammaShape.squircle(
+                    LammaRadius.md,
+                    side: BorderSide(
+                      color: picked == e
+                          ? (pickState == PickState.correct ? c.correct : c.wrong)
+                          : c.outline,
+                    ),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(e, style: const TextStyle(fontSize: 30)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Shows the answer state of a free-text row (CLASSIC rows, PICTURE_BOX).
+class AnswerSlot extends StatelessWidget {
+  const AnswerSlot({required this.text, required this.state, super.key, this.compact = false});
+
+  final String? text;
+  final PickState state;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final filled = text != null && text!.isNotEmpty;
+    final (bg, border, fg) = switch (state) {
+      PickState.correct => (c.correctSoft, c.correct, c.correct),
+      PickState.wrong => (c.wrongSoft, c.wrong, c.wrong),
+      _ => (Colors.transparent, c.outlineStrong, c.textMuted),
+    };
+    return AnimatedContainer(
+      duration: Motion.base,
+      curve: Motion.emphasized,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: compact ? 4 : 8),
+      decoration: ShapeDecoration(
+        color: bg,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: border,
+            width: filled ? 1.5 : 1,
+            style: filled ? BorderStyle.solid : BorderStyle.solid,
+          ),
+        ),
+      ),
+      child: Text(
+        filled ? text! : '· · ·',
+        style: (compact ? LammaType.labelLg : LammaType.titleMd).copyWith(color: fg),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// Shared "coming soon" chip for inputs not shipped yet (handwriting, voice, pin on map).
+class InputComingSoon extends StatelessWidget {
+  const InputComingSoon({required this.label, super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Center(
+      child: Text(
+        '$label · ${context.l10n.comingSoon}',
+        style: LammaType.labelLg.copyWith(color: c.textMuted),
+      ),
+    );
+  }
+}

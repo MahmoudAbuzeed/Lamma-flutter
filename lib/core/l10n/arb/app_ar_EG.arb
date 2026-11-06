@@ -1,0 +1,377 @@
+{
+  "@@locale": "ar_EG",
+  "appName": "لمّة",
+  "tabHome": "الرئيسية",
+  "tabDiscover": "اكتشف",
+  "tabLive": "لايف",
+  "tabStudio": "استوديو",
+  "tabMe": "أنا",
+  "onboardTitle1": "العب في ١٠ أشكال",
+  "onboardBody1": "اكتب، اختار، دوس، رتّب، واتحدّى نفسك في كويزات عربي وإنجليزي.",
+  "onboardTitle2": "لمّة مع صحابك",
+  "onboardBody2": "اعمل غرفة، ابعت اللينك على واتساب، والعبوا سوا بالصوت والصورة.",
+  "onboardTitle3": "اكسب واتحدّى",
+  "onboardBody3": "نقط خبرة، سلسلة كل يوم، دوري كل أسبوع، و١٤٠ وسام مستنيينك.",
+  "next": "كمّل",
+  "skip": "عدّي",
+  "getStarted": "يلا نبدأ",
+  "ageGateTitle": "عندك ١٣ سنة أو أكتر؟",
+  "ageGateBody": "لمّة للي عندهم ١٣ سنة أو أكتر. أكّد قبل ما تكمّل.",
+  "ageGateConfirm": "أيوه، عندي ١٣ سنة أو أكتر",
+  "authTitle": "يلا نلعب!",
+  "authSubtitle": "ادخل كضيف أو اعمل حساب عشان اللي وصلتله ميضيعش.",
+  "continueAsGuest": "العب كضيف",
+  "signInWithGoogle": "كمّل بجوجل",
+  "signInWithApple": "كمّل بآبل",
+  "signInWithEmail": "كمّل بالإيميل",
+  "login": "سجّل دخول",
+  "register": "اعمل حساب",
+  "email": "الإيميل",
+  "password": "الباسورد",
+  "name": "اسمك",
+  "forgotPassword": "نسيت الباسورد؟",
+  "noAccountYet": "معندكش حساب؟",
+  "haveAccount": "عندك حساب؟",
+  "otpTitle": "اكتب الكود",
+  "otpBody": "بعتنالك كود من ٦ أرقام على {email}.",
+  "@otpBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "otpResend": "ابعت الكود تاني",
+  "otpResent": "بعتنالك كود جديد",
+  "verify": "أكّد",
+  "resetTitle": "باسورد جديد",
+  "resetBody": "اكتب الكود اللي وصلك والباسورد الجديد.",
+  "resetCode": "الكود",
+  "newPassword": "الباسورد الجديد",
+  "sendResetCode": "ابعتلي الكود",
+  "resetSent": "لو الإيميل ده عندنا، هيوصلك كود.",
+  "errorGeneric": "حصلت حاجة غلط، جرّب تاني.",
+  "errorNetwork": "مفيش نت دلوقتي. اتأكد إنك متوصّل وجرّب تاني.",
+  "errorTimeout": "السيرفر اتأخر أوي في الرد. جرّب تاني.",
+  "retry": "جرّب تاني",
+  "cancel": "بلاش",
+  "ok": "تمام",
+  "save": "احفظ",
+  "loading": "ثانية واحدة…",
+  "playCta": "يلا نلعب!",
+  "correct": "برافو!",
+  "wrong": "مش دي… جرّب تاني",
+  "streakCount": "ولّعت! {n} ورا بعض",
+  "@streakCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "streakAtRisk": "سلسلتك هتضيع النهارده! العب كويز واحد بس",
+  "dailyTitle": "جرعة النهارده",
+  "emptyRooms": "مفيش لمّة دلوقتي… اعمل واحدة وادعي صحابك",
+  "giveUpQuestion": "هتسلّم؟ اللي جاوبته هيتحسبلك",
+  "giveUp": "سلّمت",
+  "perfect": "فُل الفُل! ولا غلطة واحدة",
+  "showdownQueue": "بندوّرلك على حد تلعب قصاده…",
+  "guestNudge": "اعمل حساب عشان اسمك يظهر في الترتيب",
+  "settings": "الإعدادات",
+  "language": "اللغة",
+  "languageArEg": "عربي مصري",
+  "languageAr": "عربي فصحى",
+  "languageEn": "English",
+  "numerals": "الأرقام",
+  "numeralsArabic": "١٢٣ عربي",
+  "numeralsWestern": "123 إنجليزي",
+  "theme": "الشكل",
+  "themeSystem": "زي الجهاز",
+  "themeDark": "غامق",
+  "themeLight": "فاتح",
+  "sound": "الصوت",
+  "haptics": "الهزّاز",
+  "timerHeartbeat": "دقّات العدّاد",
+  "reduceMotion": "حركة أقل",
+  "logout": "اخرج من الحساب",
+  "logoutEverywhere": "اخرج من كل الأجهزة",
+  "deleteAccount": "امسح الحساب",
+  "deleteAccountBody": "كل حاجة هتتمسح. اكتب {phrase} عشان تأكّد.",
+  "@deleteAccountBody": {
+    "placeholders": {
+      "phrase": {
+        "type": "String"
+      }
+    }
+  },
+  "profile": "البروفايل",
+  "editProfile": "عدّل البروفايل",
+  "username": "اليوزرنيم",
+  "bio": "كلمتين عنك",
+  "country": "البلد",
+  "xp": "خبرة",
+  "coins": "كوينز",
+  "streak": "السلسلة",
+  "streakDays": "{n} يوم",
+  "@streakDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "league": "الدوري",
+  "badges": "الأوسمة",
+  "badgesProgress": "{unlocked} من {total}",
+  "@badgesProgress": {
+    "placeholders": {
+      "unlocked": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "missions": "مهام النهارده",
+  "featured": "اختياراتنا",
+  "popular": "الأكتر لعبًا",
+  "newest": "الجديد",
+  "forYou": "ليك",
+  "nearYou": "حواليك",
+  "categories": "الأقسام",
+  "search": "دوّر",
+  "searchHint": "دوّر على كويز…",
+  "random": "كويز على البركة",
+  "play": "العب",
+  "plays": "{n} لعبة",
+  "@plays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "items": "{n} سؤال",
+  "@items": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modes": "طرق اللعب",
+  "leaderboard": "الترتيب",
+  "comments": "التعليقات",
+  "about": "عن الكويز",
+  "yourBest": "أحسن نتيجة ليك",
+  "guest": "ضيف",
+  "welcomeBack": "نوّرت تاني يا {name}",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hello": "أهلًا يا {name}",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "comingSoon": "قريب أوي",
+  "featureOff": "دي مش شغالة دلوقتي",
+  "accountLocked": "الحساب اتقفل شوية. جرّب كمان {mins} دقيقة.",
+  "@accountLocked": {
+    "placeholders": {
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionExpired": "خرجناك من الحساب، ادخل تاني.",
+  "rateLimited": "براحة شوية، استنى ثانية وجرّب تاني.",
+  "sessionSignedOut": "اتسجّل خروجك من كل الأجهزة.",
+  "debugMenu": "أدوات المطوّر",
+  "shareApp": "شارك",
+  "favorites": "المفضّلة",
+  "addedToFavorites": "اتضافت للمفضّلة",
+  "removedFromFavorites": "اتشالت من المفضّلة",
+  "noFavorites": "دوس على القلب في أي كويز عشان يتحفظ هنا",
+  "rateQuiz": "إيه رأيك في الكويز؟",
+  "ratingThanks": "متشكرين على رأيك!",
+  "addToPlaylist": "ضيفه لقائمة",
+  "addedToPlaylist": "اتضاف لـ {title}",
+  "@addedToPlaylist": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "newPlaylist": "قائمة جديدة",
+  "shareQuiz": "شارك الكويز",
+  "report": "بلّغ",
+  "reportTitle": "إيه المشكلة؟",
+  "reportDetails": "قول تفاصيل أكتر (لو حابب)",
+  "reportSent": "شكرًا، هنبص عليه",
+  "reasonWrongAnswer": "إجابة غلط",
+  "reasonOffensive": "كلام أو صور مسيئة",
+  "reasonCopyright": "متاخد من حد من غير إذن",
+  "reasonSpam": "سبام",
+  "reasonCheating": "غش",
+  "reasonHarassment": "مضايقة",
+  "reasonOther": "حاجة تانية",
+  "deleteComment": "امسح التعليق",
+  "noComments": "مفيش تعليقات لسه. خليك أول واحد يعلّق!",
+  "creatorQuizzes": "الكويزات",
+  "totalPlays": "لعبات",
+  "versions": "النسخ",
+  "restore": "رجّعها",
+  "restoreConfirm": "ننسخ النسخة {n} في المسودة؟",
+  "@restoreConfirm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "versionLive": "متنشرة",
+  "versionDraft": "مسودة",
+  "collaborators": "اللي شغالين معاك",
+  "addCollaborator": "ضيف باليوزرنيم",
+  "roleCoAuthor": "شريك في الكتابة",
+  "roleEditor": "محرّر",
+  "analytics": "إحصائيات",
+  "analyticsDays": "آخر {n} يوم",
+  "@analyticsDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "finishes": "خلّصوه",
+  "avgScore": "متوسط النتيجة",
+  "completion": "نسبة اللي خلّصوه",
+  "gaveUpRate": "سلّموا",
+  "popularWrong": "أكتر إجابات غلط اتكررت",
+  "analyticsLocked": "إحصائيات كل سؤال مع برو",
+  "noData": "لسه مفيش حاجة",
+  "importText": "الزق نص",
+  "importPhoto": "من صورة",
+  "suggestionApplied": "ملّينا البيانات من الصورة. راجعها قبل ما تحفظ.",
+  "curation": "الترشيحات",
+  "curatorOf": "بترشّح في",
+  "editorOf": "بتحرّر في",
+  "curationQueue": "مستني في المعمل",
+  "pickCurator": "ترشيح المرشّح",
+  "pickEditor": "اختيار المحرّر",
+  "pickFeatured": "مميّز",
+  "picked": "اترشّح!",
+  "applyCurator": "قدّم عشان ترشّح في موضوع",
+  "applyNote": "ليه إنت؟",
+  "applied": "طلبك وصل",
+  "packs": "فاجئني",
+  "packsSubtitle": "باقة كويزات متختارة ليك",
+  "newPack": "باقة جديدة",
+  "packBuilding": "نور بيجهّز الباقة…",
+  "packFailed": "معرفناش نجهّز الباقة",
+  "packExpired": "الباقة خلصت",
+  "writtenByAi": "كتبها ذكاء لمّة",
+  "packProgress": "لعبت {played} من {total}",
+  "@packProgress": {
+    "placeholders": {
+      "played": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackThanks": "متشكرين على رأيك",
+  "plans": "الاشتراك",
+  "monthly": "شهري",
+  "yearly": "سنوي",
+  "pricePerMonth": "{price} ج.م / شهر",
+  "@pricePerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerYear": "{price} ج.م / سنة",
+  "@pricePerYear": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribe": "اشترك",
+  "currentPlan": "باقتك",
+  "manageSubscription": "اتحكم في اشتراكك",
+  "notifications": "الإشعارات",
+  "open": "افتح",
+  "roomSizeCap": "باقتك بتسمح لحد {n} لاعبين",
+  "@roomSizeCap": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "grid": "الشبكة",
+  "gridSize": "المقاس",
+  "gridHint": "دوس على خانة عشان تقفلها. اكتب حروف الإجابة، وبعدين اكتب تلميح لكل كلمة.",
+  "across": "بالعرض",
+  "down": "بالطول",
+  "clue": "التلميح",
+  "suggestClues": "اقترحلي تلميحات",
+  "reasonBoring": "رخم",
+  "hotspotHint": "اسحب على الصورة عشان تحدد مكان، وبعدين سمّيه.",
+  "uploadImage": "ارفع الصورة",
+  "playQueued": "إنت مش متصل. لعبتك اتحفظت وهتتبعت أول ما النت يرجع.",
+  "sendNow": "ابعتها دلوقتي",
+  "playSent": "لعبتك المحفوظة اتبعتت",
+  "draftRestored": "رجّعنا تعديلات ماكانتش اتحفظت",
+  "offlineCached": "مش متصل: دي آخر قائمة محفوظة",
+  "voiceListening": "قول إجابتك…",
+  "voiceNothing": "ماسمعتش حاجة",
+  "voiceHeard": "سمعت: {text}",
+  "@voiceHeard": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByVoice": "جاوب بصوتك",
+  "importVoice": "أملي الأسئلة",
+  "importVoiceHint": "قول كل سؤال وإجابته، واسكت شوية أو قول \"وبعدين\".",
+  "handwritingPrompt": "اكتب إجابتك بإيدك",
+  "handwritingNothing": "معرفناش نقراها",
+  "handwritingRead": "قريناها: {text}",
+  "@handwritingRead": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "answerByHand": "جاوب بخط إيدك",
+  "invitedBy": "{name} عازمك تلعب",
+  "@invitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitedSomeone": "واحد صاحبك"
+}

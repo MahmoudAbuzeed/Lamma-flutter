@@ -1,0 +1,389 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../analytics/analytics_service.dart';
+import '../auth/auth_repository.dart';
+import '../auth/auth_state.dart';
+import '../auth/session_manager.dart';
+import '../auth/social_sign_in.dart';
+import '../auth/user.dart';
+import '../flags/feature_flags.dart';
+import '../l10n/app_locale.dart';
+import '../network/api_client.dart';
+import '../network/api_exception.dart';
+import '../socket/game_socket.dart';
+import '../socket/socket_state.dart';
+import '../storage/prefs.dart';
+import '../storage/token_store.dart';
+
+part 'core_providers.g.dart';
+
+/// Overridden at bootstrap with the loaded instances.
+@Riverpod(keepAlive: true)
+Prefs prefs(Ref ref) => throw UnimplementedError('override prefsProvider in bootstrap');
+
+@Riverpod(keepAlive: true)
+TokenStore tokenStore(Ref ref) =>
+    throw UnimplementedError('override tokenStoreProvider in bootstrap');
+
+@Riverpod(keepAlive: true)
+SessionManager sessionManager(Ref ref) {
+  // Reading apiClientProvider here would be circular: it depends on this provider.
+  final dio = buildRefreshDio();
+  ref.onDispose(dio.close);
+  return SessionManager(tokens: ref.watch(tokenStoreProvider), refreshClient: () => dio);
+}
+
+@Riverpod(keepAlive: true)
+ApiClient apiClient(Ref ref) {
+  final session = ref.watch(sessionManagerProvider);
+  return ApiClient(
+    wireLocale: () => ref.read(localeControllerProvider).wire,
+    accessToken: () => session.accessToken,
+    refresh: session.refreshAccessToken,
+    onSessionExpired: session.notifyExpired,
+  );
+}
+
+@Riverpod(keepAlive: true)
+AuthRepository authRepository(Ref ref) => AuthRepository(ref.watch(apiClientProvider));
+
+@Riverpod(keepAlive: true)
+SocialSignIn socialSignIn(Ref ref) => SocialSignIn();
+
+@Riverpod(keepAlive: true)
+AnalyticsService analytics(Ref ref) {
+  final service = AnalyticsService(
+    api: ref.watch(apiClientProvider),
+    prefs: ref.watch(prefsProvider),
+    canSend: () => ref.read(authControllerProvider).isSignedIn,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+}
+
+/// UI locale: device → persisted choice → the signed-in user's `locale`.
+@Riverpod(keepAlive: true)
+class LocaleController extends _$LocaleController {
+  @override
+  AppLocale build() {
+    final saved = ref.watch(prefsProvider).locale;
+    if (saved != null) return AppLocale.fromWire(saved);
+    return AppLocale.fromDevice(WidgetsBinding.instance.platformDispatcher.locale);
+  }
+
+  Future<void> set(AppLocale locale) async {
+    state = locale;
+    await ref.read(prefsProvider).setLocale(locale.wire);
+  }
+}
+
+@Riverpod(keepAlive: true)
+class ThemeModeController extends _$ThemeModeController {
+  @override
+  ThemeMode build() => switch (ref.watch(prefsProvider).themeMode) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    'system' => ThemeMode.system,
+    _ => ThemeMode.light,
+  };
+
+  Future<void> set(ThemeMode mode) async {
+    state = mode;
+    await ref.read(prefsProvider).setThemeMode(mode.name);
+  }
+}
+
+@Riverpod(keepAlive: true)
+class FeatureFlagsController extends _$FeatureFlagsController {
+  final Map<String, bool> _overrides = {};
+
+  @override
+  FeatureFlags build() => FeatureFlags.fromCache(ref.watch(prefsProvider).flagsCache);
+
+  Future<void> refresh() async {
+    try {
+      final flags = await ref
+          .read(apiClientProvider)
+          .get('/feature-flags', auth: false, parse: FeatureFlags.fromJson);
+      await ref.read(prefsProvider).setFlagsCache(flags.toCache());
+      state = _applyOverrides(flags);
+    } on ApiException {
+      // Keep the cached flags; a missing flag counts as on anyway.
+    }
+  }
+
+  /// Debug menu: force a flag on/off (null clears the override).
+  void setOverride(String key, bool? value) {
+    if (value == null) {
+      _overrides.remove(key);
+    } else {
+      _overrides[key] = value;
+    }
+    state = _applyOverrides(FeatureFlags.fromCache(ref.read(prefsProvider).flagsCache));
+  }
+
+  FeatureFlags _applyOverrides(FeatureFlags base) {
+    var f = base;
+    _overrides.forEach((k, v) => f = f.withOverride(k, v));
+    return f;
+  }
+}
+
+/// `ref.watch(flagProvider(FlagKeys.rooms))` rebuilds only for that flag.
+@riverpod
+bool flag(Ref ref, String key) =>
+    ref.watch(featureFlagsControllerProvider.select((f) => f.isOn(key)));
+
+@Riverpod(keepAlive: true)
+class AuthController extends _$AuthController {
+  @override
+  AuthState build() {
+    final session = ref.watch(sessionManagerProvider);
+    final sub = session.expired.listen((_) => _expire(SignOutReason.sessionExpired));
+    ref.onDispose(sub.cancel);
+    return const AuthUnknown();
+  }
+
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
+  SessionManager get _session => ref.read(sessionManagerProvider);
+  Prefs get _prefs => ref.read(prefsProvider);
+
+  /// Called once from the splash screen.
+  Future<void> bootstrap() async {
+    final tokens = ref.read(tokenStoreProvider);
+    unawaited(ref.read(featureFlagsControllerProvider.notifier).refresh());
+    if (!tokens.hasSession) {
+      state = const SignedOut();
+      return;
+    }
+    try {
+      final user = await _repo.me();
+      await _adopt(
+        Session(user: user, accessToken: tokens.accessToken!, refreshToken: tokens.refreshToken!),
+      );
+    } on ApiHttpError catch (e) {
+      if (e.isUnauthorized) {
+        await _session.clear();
+        state = const SignedOut(reason: SignOutReason.sessionExpired);
+      } else {
+        _offlineFallback(tokens);
+      }
+    } on ApiException {
+      _offlineFallback(tokens);
+    }
+  }
+
+  void _offlineFallback(TokenStore tokens) {
+    final cached = _prefs.userCache;
+    if (cached != null) {
+      final user = User.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+      state = SignedIn(
+        Session(
+          user: user,
+          accessToken: tokens.accessToken ?? '',
+          refreshToken: tokens.refreshToken ?? '',
+        ),
+      );
+    } else {
+      state = const SignedOut();
+    }
+  }
+
+  Future<void> _adopt(Session session) async {
+    await _session.save(session);
+    await _prefs.setUserCache(jsonEncode(session.user.toJson()));
+    if (session.user.isGuest) await _prefs.setGuestUserId(session.user.id);
+    state = SignedIn(session);
+    final locale = AppLocale.fromWire(session.user.locale);
+    if (ref.read(localeControllerProvider) != locale) {
+      await ref.read(localeControllerProvider.notifier).set(locale);
+    }
+    unawaited(ref.read(featureFlagsControllerProvider.notifier).refresh());
+  }
+
+  Future<void> continueAsGuest({String? name}) async {
+    final session = await _repo.guest(name: name, locale: ref.read(localeControllerProvider).wire);
+    await _adopt(session);
+  }
+
+  /// Returns a [RequiresVerification] when the email still needs its OTP.
+  Future<RequiresVerification?> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final result = await _repo.register(
+      name: name,
+      email: email,
+      password: password,
+      ageConfirmed: _prefs.ageConfirmed,
+      locale: ref.read(localeControllerProvider).wire,
+    );
+    return await _handleAuthResult(result);
+  }
+
+  Future<RequiresVerification?> login({required String email, required String password}) async {
+    final result = await _repo.login(email: email, password: password);
+    return await _handleAuthResult(result);
+  }
+
+  Future<RequiresVerification?> _handleAuthResult(Object result) async {
+    if (result is Session) {
+      await _adopt(result);
+      return null;
+    }
+    return RequiresVerification((result as RequiresVerificationResult).email);
+  }
+
+  Future<void> verifyOtp({required String email, required String otp}) async {
+    await _adopt(await _repo.verifyOtp(email: email, otp: otp));
+  }
+
+  Future<void> resendOtp(String email) => _repo.resendOtp(email);
+
+  String? get _guestCarryOver => state.isGuest ? state.user!.id : _prefs.guestUserId;
+
+  /// Returns false when the provider is not configured or the user cancelled.
+  Future<bool> signInWithGoogle() async {
+    final idToken = await ref.read(socialSignInProvider).googleIdToken();
+    if (idToken == null) return false;
+    final result = await _repo.google(
+      idToken: idToken,
+      guestUserId: _guestCarryOver,
+      ageConfirmed: _prefs.ageConfirmed,
+    );
+    await _adopt(result.session);
+    await _prefs.setGuestUserId(null);
+    return true;
+  }
+
+  Future<bool> signInWithApple() async {
+    final cred = await ref.read(socialSignInProvider).apple();
+    if (cred == null) return false;
+    final result = await _repo.apple(
+      identityToken: cred.identityToken,
+      fullName: cred.fullName,
+      guestUserId: _guestCarryOver,
+      ageConfirmed: _prefs.ageConfirmed,
+    );
+    await _adopt(result.session);
+    await _prefs.setGuestUserId(null);
+    return true;
+  }
+
+  Future<void> forgotPassword(String email) => _repo.forgotPassword(email);
+
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) => _repo.resetPassword(email: email, code: code, password: password);
+
+  Future<void> updateProfile(Map<String, dynamic> patch) async {
+    final user = await _repo.patchMe(patch);
+    final current = state;
+    if (current is SignedIn) {
+      final session = current.session.copyWith(user: user);
+      await _prefs.setUserCache(jsonEncode(user.toJson()));
+      state = SignedIn(session);
+    }
+  }
+
+  Future<void> refreshMe() async {
+    final current = state;
+    if (current is! SignedIn) return;
+    final user = await _repo.me();
+    await _prefs.setUserCache(jsonEncode(user.toJson()));
+    state = SignedIn(current.session.copyWith(user: user));
+  }
+
+  /// Changes the UI locale, tells the server, and reconnects the socket
+  /// (the server reads the locale once per connection).
+  Future<void> setLocale(AppLocale locale) async {
+    await ref.read(localeControllerProvider.notifier).set(locale);
+    if (state.isSignedIn) {
+      await updateProfile({'locale': locale.wire});
+      ref.read(gameSocketProvider)?.reconnect();
+    }
+  }
+
+  Future<void> signOut({bool everywhere = false}) async {
+    final tokens = ref.read(tokenStoreProvider);
+    try {
+      await ref.read(analyticsProvider).flush();
+      await _repo.logout(refreshToken: tokens.refreshToken, everywhere: everywhere);
+    } on ApiException {
+      // Local sign-out proceeds regardless.
+    }
+    await _session.clear();
+    await _prefs.setUserCache(null);
+    state = const SignedOut(reason: SignOutReason.userAction);
+  }
+
+  Future<void> deleteAccount() async {
+    await _repo.deleteAccount();
+    await _session.clear();
+    await _prefs.setUserCache(null);
+    await _prefs.setGuestUserId(null);
+    state = const SignedOut(reason: SignOutReason.accountDeleted);
+  }
+
+  Future<void> _expire(SignOutReason reason) async {
+    if (state is! SignedIn) return;
+    await _session.clear();
+    await _prefs.setUserCache(null);
+    state = SignedOut(reason: reason);
+  }
+
+  /// Debug: corrupt the access token so the next request exercises refresh.
+  void debugCorruptAccessToken() => ref.read(tokenStoreProvider).corruptAccessToken();
+
+  /// Debug: replace the refresh token with a used one so refresh fails.
+  Future<void> debugBreakRefreshToken() async {
+    final tokens = ref.read(tokenStoreProvider);
+    await tokens.save(accessToken: 'corrupt', refreshToken: '${tokens.refreshToken}x');
+  }
+}
+
+/// The socket lives while someone is signed in. Token rotation is picked up
+/// on reconnect attempts; a signed-out-everywhere error signs the user out.
+@Riverpod(keepAlive: true)
+GameSocket? gameSocket(Ref ref) {
+  final signedIn = ref.watch(authControllerProvider.select((s) => s.isSignedIn));
+  if (!signedIn) return null;
+  final socket = GameSocket(tokenProvider: () => ref.read(sessionManagerProvider).accessToken);
+  void onState() {
+    final s = socket.state.value;
+    if (s is SocketFailed && s.reason == 'session signed out') {
+      ref.read(authControllerProvider.notifier)._expire(SignOutReason.signedOutEverywhere);
+    }
+  }
+
+  socket.state.addListener(onState);
+  socket.connect();
+  ref.onDispose(() {
+    socket.state.removeListener(onState);
+    socket.dispose();
+  });
+  return socket;
+}
+
+@riverpod
+Stream<SocketState> socketState(Ref ref) {
+  final socket = ref.watch(gameSocketProvider);
+  if (socket == null) return Stream.value(const SocketDisconnected());
+  final controller = StreamController<SocketState>();
+  controller.add(socket.state.value);
+  void listener() => controller.add(socket.state.value);
+  socket.state.addListener(listener);
+  ref.onDispose(() {
+    socket.state.removeListener(listener);
+    controller.close();
+  });
+  return controller.stream;
+}

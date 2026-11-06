@@ -1,0 +1,7 @@
+{
+  "API_URL": "http://127.0.0.1:3100/api",
+  "APP_LINK_BASE": "https://app.example.com",
+  "FLAVOR": "dev",
+  "GOOGLE_CLIENT_ID": "",
+  "GOOGLE_SERVER_CLIENT_ID": ""
+}

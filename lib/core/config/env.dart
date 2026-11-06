@@ -1,0 +1,28 @@
+/// Build-time configuration, injected with `--dart-define-from-file=env/<flavor>.json`.
+///
+/// Nothing here is secret: the client never holds provider keys.
+abstract final class Env {
+  static const String apiUrl = String.fromEnvironment(
+    'API_URL',
+    defaultValue: 'http://127.0.0.1:3100/api',
+  );
+
+  /// Socket.IO host: the API origin without the `/api` prefix.
+  static String get socketUrl =>
+      apiUrl.endsWith('/api') ? apiUrl.substring(0, apiUrl.length - 4) : apiUrl;
+
+  static const String appLinkBase = String.fromEnvironment(
+    'APP_LINK_BASE',
+    defaultValue: 'https://app.example.com',
+  );
+
+  static const String flavor = String.fromEnvironment('FLAVOR', defaultValue: 'dev');
+
+  static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  static const String googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+
+  static bool get isDev => flavor == 'dev';
+
+  /// Google sign-in needs an iOS OAuth client id; the button hides without one.
+  static bool get googleSignInConfigured => googleClientId.isNotEmpty;
+}

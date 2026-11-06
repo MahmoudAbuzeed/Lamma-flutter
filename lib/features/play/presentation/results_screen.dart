@@ -1,0 +1,476 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../core/errors/error_presenter.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../../progress/data/progress_repository.dart';
+import '../../quiz/data/quiz_repository.dart';
+import '../data/play_outbox.dart';
+import '../domain/play_models.dart';
+import '../engine/play_session.dart';
+import '../engine/play_session_state.dart';
+import 'play_screen.dart';
+
+class ResultsScreen extends ConsumerStatefulWidget {
+  const ResultsScreen({
+    required this.quizId,
+    required this.modeRef,
+    super.key,
+    this.playContext = 'SOLO',
+    this.packId,
+  });
+
+  final String quizId;
+  final String modeRef;
+  final String playContext;
+  final String? packId;
+
+  @override
+  ConsumerState<ResultsScreen> createState() => _ResultsScreenState();
+}
+
+class _ResultsScreenState extends ConsumerState<ResultsScreen> {
+  late final PlayArgs args = PlayArgs(
+    quizId: widget.quizId,
+    modeRef: widget.modeRef,
+    context: parsePlayContext(widget.playContext),
+    packId: widget.packId,
+  );
+  bool _celebrated = false;
+
+  void _celebrate(PlayResult r) {
+    if (_celebrated) return;
+    _celebrated = true;
+    ref.read(sfxServiceProvider).play(r.isPerfect ? Sfx.podium : Sfx.reveal);
+    ref.read(hapticsProvider).heavy();
+    if (r.isPerfect || r.pct >= 0.9) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ConfettiBurst.show(context);
+      });
+    }
+    Future<void>.delayed(const Duration(milliseconds: 1500), _showBadges);
+  }
+
+  Future<void> _showBadges() async {
+    if (!mounted) return;
+    final badges = ref.read(badgeUnlockQueueProvider.notifier).drain();
+    for (final b in badges) {
+      if (!mounted) return;
+      await showBadgeUnlock(context, b);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final s = ref.watch(playSessionProvider(args));
+    final result = s.result;
+    final isGuest = ref.watch(authControllerProvider.select((a) => a.isGuest));
+    if (result != null) _celebrate(result);
+    final pct = result?.pct ?? (s.scoredTotal == 0 ? 0.0 : s.correctCount / s.scoredTotal);
+    final mood = pct >= 0.9
+        ? MascotMood.celebrate
+        : (pct >= 0.5 ? MascotMood.happy : MascotMood.thinking);
+    return LammaScaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(LammaSpace.gutter),
+                children: [
+                  Center(child: Mascot(size: 120, mood: mood)),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: CountUp(
+                      value: result?.score ?? s.localScore,
+                      style: LammaType.numberScore.copyWith(color: c.saffronText),
+                    ),
+                  ),
+                  Center(
+                    child: Text(
+                      result == null
+                          ? (s.status == PlayStatus.submitting ? l10n.loading : '')
+                          : (result.isPerfect
+                                ? l10n.perfect
+                                : '${result.correct} / ${result.total}'),
+                      style: LammaType.displaySm.copyWith(
+                        color: result?.isPerfect ?? false ? c.correct : c.textSecondary,
+                      ),
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (result != null)
+                    StaggerIn(
+                      index: 1,
+                      child: Row(
+                        children: [
+                          _Stat(
+                            emoji: '🔥',
+                            label: l10n.streak,
+                            value: '${result.bestStreak}',
+                            color: c.flameText,
+                          ),
+                          const SizedBox(width: 8),
+                          _Stat(
+                            emoji: '✨',
+                            label: l10n.xp,
+                            value: '+${result.xpAwarded}',
+                            color: c.xp,
+                          ),
+                          const SizedBox(width: 8),
+                          _Stat(
+                            emoji: '🏆',
+                            label: l10n.leaderboard,
+                            value: result.rank == null ? '—' : '#${result.rank}',
+                            color: c.saffronText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (result?.progress?.completedMissions.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 12),
+                    for (final m in result!.progress!.completedMissions)
+                      StaggerIn(
+                        index: 2,
+                        child: GlowCard(
+                          glow: GlowLevel.soft,
+                          accent: c.correct,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          child: Row(
+                            children: [
+                              const Text('🎯', style: TextStyle(fontSize: 20)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${m['slug']}',
+                                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                                ),
+                              ),
+                              Text(
+                                '✨ ${m['rewardXp']}  🪙 ${m['rewardCoins']}',
+                                style: LammaType.labelLg.copyWith(color: c.coinText),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (isGuest) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.guestNudge,
+                      style: LammaType.labelLg.copyWith(color: c.textMuted),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if (s.queued) ...[
+                    const SizedBox(height: 12),
+                    GlowCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: [
+                          Text(
+                            '📮 ${l10n.playQueued}',
+                            textAlign: TextAlign.center,
+                            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                          ),
+                          const SizedBox(height: 8),
+                          LammaButton(
+                            label: l10n.sendNow,
+                            kind: LammaButtonKind.secondary,
+                            size: LammaButtonSize.md,
+                            onPressed: () async {
+                              final sent = await ref.read(playOutboxProvider.notifier).flush();
+                              if (sent > 0 && context.mounted) showToast(context, l10n.playSent);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (s.error != null) ...[
+                    const SizedBox(height: 12),
+                    GlowCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: [
+                          Text(
+                            describeError(context, s.error!),
+                            style: LammaType.bodyMd.copyWith(color: c.wrong),
+                          ),
+                          const SizedBox(height: 8),
+                          LammaButton(
+                            label: l10n.retry,
+                            kind: LammaButtonKind.secondary,
+                            size: LammaButtonSize.md,
+                            onPressed: () => ref.read(playSessionProvider(args).notifier).submit(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  for (final (i, item) in s.items.indexed)
+                    StaggerIn(
+                      index: 3 + i,
+                      child: _ReviewRow(
+                        index: i,
+                        prompt: item.prompt.text ?? item.prompt.kind.wire,
+                        answer: s.answers[item.id],
+                        server: result?.forItem(item.id),
+                        onDispute:
+                            item.input.kind.isText &&
+                                result != null &&
+                                (result.forItem(item.id)?.isCorrect == false)
+                            ? () => _dispute(item.id, s)
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LammaButton(
+                      label: '🔁',
+                      kind: LammaButtonKind.secondary,
+                      onPressed: () {
+                        ref.invalidate(playSessionProvider(args));
+                        context.pushReplacement(
+                          Routes.play(
+                            widget.quizId,
+                            widget.modeRef,
+                            context: widget.playContext,
+                            packId: widget.packId,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: LammaButton(label: l10n.ok, onPressed: () => context.go(Routes.home)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _dispute(String itemId, PlaySessionState s) async {
+    final typed = (s.answers[itemId]?.payload.toJson()['text'] as String?) ?? '';
+    try {
+      final res = await ref
+          .read(quizRepositoryProvider)
+          .dispute(
+            widget.quizId,
+            itemId: itemId,
+            typed: typed,
+            version: s.detail?.card.publishedVersion,
+          );
+      if (mounted) {
+        showToast(
+          context,
+          res['verdict']?.toString() ?? res['message']?.toString() ?? context.l10n.ok,
+        );
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.emoji, required this.label, required this.value, required this.color});
+
+  final String emoji;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Expanded(
+      child: GlowCard(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Column(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 20)),
+            Text(
+              value,
+              style: LammaType.displaySm.copyWith(color: color),
+              textDirection: TextDirection.ltr,
+            ),
+            Text(label, style: LammaType.labelSm.copyWith(color: c.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({
+    required this.index,
+    required this.prompt,
+    required this.answer,
+    required this.server,
+    this.onDispute,
+  });
+
+  final int index;
+  final String prompt;
+  final ItemAnswer? answer;
+  final PerItemResult? server;
+  final VoidCallback? onDispute;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final correct = server?.isCorrect ?? answer?.correct;
+    final reveal = server?.reveal ?? answer?.reveal;
+    final yours = answer?.payload.toJson().values.map((v) => v.toString()).join(', ');
+    final revealText =
+        reveal?.text ??
+        reveal?.optionId ??
+        reveal?.value?.toString() ??
+        reveal?.regionId ??
+        reveal?.emoji ??
+        '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GlowCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Text(
+              correct == true ? '✅' : (correct == false ? '❌' : '⏭️'),
+              style: const TextStyle(fontSize: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prompt,
+                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (correct != true && revealText.isNotEmpty)
+                    Text('🎯 $revealText', style: LammaType.labelLg.copyWith(color: c.correct)),
+                  if (correct == false && yours != null && yours.isNotEmpty)
+                    Text('✍️ $yours', style: LammaType.labelMd.copyWith(color: c.wrong)),
+                  if (server?.explanation != null && server!.explanation!.isNotEmpty)
+                    Text(
+                      server!.explanation!,
+                      style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                    ),
+                ],
+              ),
+            ),
+            if (server != null)
+              Text(
+                '+${server!.points}',
+                style: LammaType.labelLg.copyWith(color: c.saffronText),
+                textDirection: TextDirection.ltr,
+              ),
+            if (onDispute != null)
+              IconButton(
+                onPressed: onDispute,
+                icon: Icon(Icons.gavel_rounded, size: 18, color: c.textMuted),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen badge card: flips in, glows, confetti.
+Future<void> showBadgeUnlock(BuildContext context, Map<String, dynamic> badge) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.7),
+    builder: (ctx) {
+      final c = ctx.colors;
+      WidgetsBinding.instance.addPostFrameCallback((_) => ConfettiBurst.show(ctx, count: 80));
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        child: PopIn(
+          child: GlowCard(
+            glow: GlowLevel.hero,
+            radius: LammaRadius.xl,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(badge['icon']?.toString() ?? '🏅', style: const TextStyle(fontSize: 64)),
+                const SizedBox(height: 8),
+                Text(
+                  badge['name']?.toString() ?? '',
+                  style: LammaType.displayMd.copyWith(color: c.textPrimary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  badge['description']?.toString() ?? '',
+                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 1; i <= ((badge['maxLevel'] as num?)?.toInt() ?? 1); i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: i <= ((badge['level'] as num?)?.toInt() ?? 1)
+                              ? c.saffron
+                              : c.outlineStrong,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '✨ +${badge['xpReward'] ?? 0}',
+                  style: LammaType.titleLg.copyWith(color: c.xp),
+                ),
+                const SizedBox(height: 16),
+                LammaButton(
+                  label: ctx.l10n.ok,
+                  size: LammaButtonSize.md,
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}

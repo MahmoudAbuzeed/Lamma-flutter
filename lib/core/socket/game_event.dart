@@ -1,0 +1,120 @@
+/// Every server → client event, parsed from its name. Payloads stay as maps
+/// at this layer; feature code maps the ones it needs into models.
+sealed class GameEvent {
+  const GameEvent(this.name, this.data);
+
+  final String name;
+  final Map<String, dynamic> data;
+
+  int? get serverNow => (data['serverNow'] as num?)?.toInt();
+}
+
+class HelloEvent extends GameEvent {
+  const HelloEvent(super.name, super.data);
+}
+
+/// `room:*` events (player joined/left, presence, host changed, settings,
+/// role changed, kicked, closed, rematch scheduled/cancelled).
+class RoomEvent extends GameEvent {
+  const RoomEvent(super.name, super.data);
+
+  String? get roomId => data['roomId'] as String?;
+}
+
+/// `match:*` events; carry `matchId` and a monotonic `seq`.
+class MatchEvent extends GameEvent {
+  const MatchEvent(super.name, super.data);
+
+  String? get matchId => data['matchId'] as String?;
+  String? get roomId => data['roomId'] as String?;
+  int? get seq => (data['seq'] as num?)?.toInt();
+}
+
+/// `media:*` events mirrored from LiveKit.
+class MediaEvent extends GameEvent {
+  const MediaEvent(super.name, super.data);
+}
+
+class SocialInviteEvent extends GameEvent {
+  const SocialInviteEvent(super.name, super.data);
+}
+
+class SocialFriendRequestEvent extends GameEvent {
+  const SocialFriendRequestEvent(super.name, super.data);
+}
+
+class SocialFriendAcceptedEvent extends GameEvent {
+  const SocialFriendAcceptedEvent(super.name, super.data);
+}
+
+class ShowdownMatchedEvent extends GameEvent {
+  const ShowdownMatchedEvent(super.name, super.data);
+
+  String get roomId => data['roomId'] as String;
+  String? get code => data['code'] as String?;
+  String? get quizId => data['quizId'] as String?;
+  bool get isBot => data['isBot'] == true;
+  Map<String, dynamic>? get opponent => data['opponent'] as Map<String, dynamic>?;
+}
+
+class NotifyEvent extends GameEvent {
+  const NotifyEvent(super.name, super.data);
+
+  String get kind => data['kind'] as String? ?? 'generic';
+  String get title => data['title'] as String? ?? '';
+  String get body => data['body'] as String? ?? '';
+  Map<String, dynamic> get payload => (data['data'] as Map<String, dynamic>?) ?? const {};
+}
+
+class BadgeUnlockedEvent extends GameEvent {
+  const BadgeUnlockedEvent(super.name, super.data);
+
+  List<Map<String, dynamic>> get badges =>
+      (data['badges'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>();
+  int get xpGain => (data['xpGain'] as num?)?.toInt() ?? 0;
+}
+
+class ProgressEvent extends GameEvent {
+  const ProgressEvent(super.name, super.data);
+}
+
+class ServerRestartEvent extends GameEvent {
+  const ServerRestartEvent(super.name, super.data);
+
+  int get inSeconds => (data['inSeconds'] as num?)?.toInt() ?? 5;
+}
+
+class SocketErrorEvent extends GameEvent {
+  const SocketErrorEvent(super.name, super.data);
+
+  String get code => data['code'] as String? ?? 'UNKNOWN';
+  String get message => data['message'] as String? ?? '';
+  String? get reason => data['reason'] as String?;
+}
+
+class UnknownEvent extends GameEvent {
+  const UnknownEvent(super.name, super.data);
+}
+
+/// One switch on the event name; unknown names are not errors.
+GameEvent parseGameEvent(String name, dynamic raw) {
+  final data = raw is Map<String, dynamic>
+      ? raw
+      : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+  if (name == 'hello') return HelloEvent(name, data);
+  if (name.startsWith('room:')) return RoomEvent(name, data);
+  if (name.startsWith('match:')) return MatchEvent(name, data);
+  if (name.startsWith('media:')) return MediaEvent(name, data);
+  return switch (name) {
+    'social:invite' => SocialInviteEvent(name, data),
+    'social:friend_request' => SocialFriendRequestEvent(name, data),
+    'social:friend_accepted' => SocialFriendAcceptedEvent(name, data),
+    'showdown:matched' => ShowdownMatchedEvent(name, data),
+    'notify' => NotifyEvent(name, data),
+    'badge:unlocked' => BadgeUnlockedEvent(name, data),
+    'progress' => ProgressEvent(name, data),
+    'server:restart' => ServerRestartEvent(name, data),
+    'error' => SocketErrorEvent(name, data),
+    _ => UnknownEvent(name, data),
+  };
+}
