@@ -36,8 +36,9 @@ class _FlipSwitcherState extends State<FlipSwitcher> with SingleTickerProviderSt
     vsync: this,
     duration: widget.duration,
   );
-  late Widget _current = widget.child;
-  Widget? _outgoing;
+  int _serial = 0;
+  late _Slot _current = _Slot(widget.child, _serial);
+  _Slot? _outgoing;
 
   @override
   void initState() {
@@ -51,17 +52,19 @@ class _FlipSwitcherState extends State<FlipSwitcher> with SingleTickerProviderSt
   void didUpdateWidget(FlipSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.duration != widget.duration) _ctrl.duration = widget.duration;
-    if (Widget.canUpdate(_current, widget.child)) {
-      _current = widget.child;
+    if (Widget.canUpdate(_current.child, widget.child)) {
+      _current = _Slot(widget.child, _current.id);
       return;
     }
+    final next = _Slot(widget.child, ++_serial);
     if (!context.motion.structure) {
-      _current = widget.child;
+      _ctrl.stop();
+      _current = next;
       _outgoing = null;
       return;
     }
     _outgoing = _current;
-    _current = widget.child;
+    _current = next;
     _ctrl.forward(from: 0);
   }
 
@@ -71,51 +74,72 @@ class _FlipSwitcherState extends State<FlipSwitcher> with SingleTickerProviderSt
     super.dispose();
   }
 
+  // The tree has the same shape idle and mid-turn, and each child keeps its keyed slot, so
+  // starting or ending a turn never remounts the live child (or its GlobalKeys).
+  Widget _slot(_Slot slot, {required bool shown, required double opacity}) => KeyedSubtree(
+    key: ValueKey(slot.id),
+    child: Offstage(
+      offstage: !shown,
+      child: Opacity(opacity: opacity, child: slot.child),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final outgoing = _outgoing;
-    if (outgoing == null) return _current;
     final turn = widget.flip && context.motion == MotionScale.full;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final sign = widget.axis == FlipAxis.horizontal && rtl ? -1.0 : 1.0;
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (context, _) {
+        final outgoing = _outgoing;
         final t = _ctrl.value;
         final firstHalf = t < 0.5;
-        final Widget shown;
-        if (!turn) {
-          shown = Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(opacity: 1 - Motion.standard.transform(t), child: outgoing),
-              Opacity(opacity: Motion.standard.transform(t), child: _current),
-            ],
-          );
-        } else {
+        final m = Matrix4.identity();
+        var outShown = false;
+        var inShown = true;
+        var outOpacity = 1.0;
+        var inOpacity = 1.0;
+        if (outgoing != null && turn) {
           final angle = firstHalf
               ? Motion.exit.transform(t * 2) * (math.pi / 2) * sign
               : -(1 - Motion.standard.transform((t - 0.5) * 2)) * (math.pi / 2) * sign;
-          final m = Matrix4.identity()..setEntry(3, 2, widget.perspective);
+          m.setEntry(3, 2, widget.perspective);
           if (widget.axis == FlipAxis.horizontal) {
             m.rotateY(angle);
           } else {
             m.rotateX(angle);
           }
-          shown = Transform(
+          outShown = firstHalf;
+          inShown = !firstHalf;
+        } else if (outgoing != null) {
+          outShown = true;
+          outOpacity = 1 - Motion.standard.transform(t);
+          inOpacity = Motion.standard.transform(t);
+        }
+        return IgnorePointer(
+          ignoring: outgoing != null,
+          child: Transform(
             alignment: Alignment.center,
             transform: m,
             child: Stack(
               alignment: Alignment.center,
+              fit: StackFit.passthrough,
               children: [
-                Offstage(offstage: !firstHalf, child: outgoing),
-                Offstage(offstage: firstHalf, child: _current),
+                if (outgoing != null) _slot(outgoing, shown: outShown, opacity: outOpacity),
+                _slot(_current, shown: inShown, opacity: inOpacity),
               ],
             ),
-          );
-        }
-        return IgnorePointer(child: shown);
+          ),
+        );
       },
     );
   }
+}
+
+class _Slot {
+  const _Slot(this.child, this.id);
+
+  final Widget child;
+  final int id;
 }

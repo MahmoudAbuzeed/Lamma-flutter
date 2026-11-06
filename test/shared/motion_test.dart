@@ -119,6 +119,34 @@ void main() {
       expect(find.text('A'), findsNothing);
     });
 
+    for (final scale in [MotionScale.full, MotionScale.reduced]) {
+      testWidgets('keeps the live child mounted as a turn starts and ends (${scale.name})', (
+        tester,
+      ) async {
+        var key = 'A';
+        late StateSetter set;
+        await tester.pumpWidget(
+          _host(
+            scale: scale,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                set = setState;
+                return FlipSwitcher(child: _Probe(key, key: ValueKey(key)));
+              },
+            ),
+          ),
+        );
+        final a = tester.state(find.byType(_Probe));
+        set(() => key = 'B');
+        await tester.pump();
+        expect(tester.state(find.byType(_Probe).first), same(a), reason: 'outgoing remounted');
+        await tester.pump(const Duration(milliseconds: 100));
+        final b = tester.state(find.byKey(const ValueKey('B'), skipOffstage: false));
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.state(find.byType(_Probe)), same(b), reason: 'incoming remounted at the end');
+      });
+    }
+
     testWidgets('swaps at once under off motion', (tester) async {
       var key = 'A';
       late StateSetter set;
@@ -139,4 +167,18 @@ void main() {
       expect(find.text('A'), findsNothing);
     });
   });
+}
+
+class _Probe extends StatefulWidget {
+  const _Probe(this.label, {super.key});
+
+  final String label;
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  Widget build(BuildContext context) => Text(widget.label);
 }

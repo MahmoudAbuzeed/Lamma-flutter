@@ -60,6 +60,7 @@ Future<NavLog> pumpScreen(
   List<dynamic> overrides = const [],
   Locale locale = en,
   Map<String, Object> prefs = const {},
+  MotionScale motion = MotionScale.off,
 }) async {
   // Phone width, and tall enough that every section of a tab is built, so
   // "not on this screen" assertions mean what they say.
@@ -101,7 +102,7 @@ Future<NavLog> pumpScreen(
         supportedLocales: L10n.supportedLocales,
         localizationsDelegates: L10n.localizationsDelegates,
         builder: (context, child) => MotionScope(
-          scale: MotionScale.off,
+          scale: motion,
           child: LammaBackground(child: child!),
         ),
       ),

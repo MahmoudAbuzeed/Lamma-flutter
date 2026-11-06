@@ -151,39 +151,57 @@ class _OptionTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(LammaRadius.md),
               child: child,
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (imageUrl != null)
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(LammaRadius.sm),
-                        child: CachedNetworkImage(
-                          imageUrl: imageUrl!,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
+            // The mark sits in the corner so a verdict never re-lays the tile out.
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (imageUrl != null)
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(LammaRadius.sm),
+                            child: CachedNetworkImage(
+                              imageUrl: imageUrl!,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                            ),
+                          ),
                         ),
-                      ),
+                      if (option.text != null)
+                        // Beside an image the label keeps its size; alone it may shrink.
+                        Flexible(
+                          flex: imageUrl == null ? 1 : 0,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
+                            child: Text(
+                              option.text!,
+                              style: LammaType.titleMd.copyWith(color: fg),
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (state == PickState.correct || state == PickState.wrong)
+                  PositionedDirectional(
+                    top: 6,
+                    end: 6,
+                    child: Icon(
+                      state == PickState.correct
+                          ? Icons.check_circle_rounded
+                          : Icons.cancel_rounded,
+                      color: state == PickState.correct ? c.correct : c.wrong,
+                      size: 18,
                     ),
-                  if (option.text != null)
-                    Padding(
-                      padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
-                      child: Text(
-                        option.text!,
-                        style: LammaType.titleMd.copyWith(color: fg),
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  if (state == PickState.correct)
-                    Icon(Icons.check_circle_rounded, color: c.correct, size: 20),
-                  if (state == PickState.wrong)
-                    Icon(Icons.cancel_rounded, color: c.wrong, size: 20),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

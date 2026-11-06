@@ -61,18 +61,22 @@ abstract final class FlyTo {
       final completer = _Completer();
       entry = OverlayEntry(
         builder: (_) => IgnorePointer(
-          child: _Flyer(
-            from: a,
-            to: b,
-            delay: Motion.staggerItem * i,
-            duration: duration,
-            seed: i,
-            sprite: sprite,
-            onDone: () {
-              entry.remove();
-              onEachLanded?.call();
-              completer.complete();
-            },
+          child: Stack(
+            children: [
+              _Flyer(
+                from: a,
+                to: b,
+                delay: Motion.staggerItem * i,
+                duration: duration,
+                seed: i,
+                sprite: sprite,
+                onDone: () {
+                  entry.remove();
+                  onEachLanded?.call();
+                  completer.complete();
+                },
+              ),
+            ],
           ),
         ),
       );

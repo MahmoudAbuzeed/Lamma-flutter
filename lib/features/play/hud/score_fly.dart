@@ -23,6 +23,8 @@ abstract final class ScoreFly {
     final keys = PlayKeys.maybeOf(context);
     if (points <= 0 || keys == null) return;
     final c = context.colors;
+    // Read now: the answered page usually turns away (and unmounts) before the coin lands.
+    final sfx = ref.read(sfxServiceProvider);
     unawaited(
       FlyTo.runFrom(
         context,
@@ -33,7 +35,7 @@ abstract final class ScoreFly {
           style: LammaType.titleLg.copyWith(color: c.saffronText),
           textDirection: TextDirection.ltr,
         ),
-        onEachLanded: () => unawaited(ref.read(sfxServiceProvider).play(Sfx.coin, volume: 0.6)),
+        onEachLanded: () => unawaited(sfx.play(Sfx.coin, volume: 0.6)),
       ),
     );
   }
