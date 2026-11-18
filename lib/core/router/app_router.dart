@@ -131,6 +131,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               modeRef: s.uri.queryParameters['mode'] ?? 'classic',
               playContext: s.uri.queryParameters['context'] ?? 'SOLO',
               packId: s.uri.queryParameters['pack'],
+              difficulty: s.uri.queryParameters['difficulty'],
             ),
           ),
           GoRoute(
@@ -140,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               modeRef: s.uri.queryParameters['mode'] ?? 'classic',
               playContext: s.uri.queryParameters['context'] ?? 'SOLO',
               packId: s.uri.queryParameters['pack'],
+              difficulty: s.uri.queryParameters['difficulty'],
             ),
           ),
         ],
@@ -174,6 +176,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => CreateRoomScreen(
           quizId: s.uri.queryParameters['quiz'],
           modeRef: s.uri.queryParameters['mode'],
+          difficulty: s.uri.queryParameters['difficulty'],
         ),
       ),
       GoRoute(

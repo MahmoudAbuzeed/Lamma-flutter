@@ -15,6 +15,7 @@ import '../../../../shared/audio/haptics_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../discover/data/discover_repository.dart';
+import '../../../play/data/play_difficulty_controller.dart';
 import '../../../quiz/data/quiz_repository.dart';
 import '../../../quiz/domain/mode.dart';
 import '../../../quiz/presentation/mode_card.dart';
@@ -62,7 +63,10 @@ class _ModeRailState extends ConsumerState<ModeRail> {
       final formats = mode.applicableFormats;
       final format = formats.isEmpty ? null : formats[math.Random().nextInt(formats.length)];
       final lang = ref.read(localeControllerProvider).wire;
-      final card = await ref.read(discoverRepositoryProvider).random(lang: lang, format: format);
+      final difficulty = ref.read(playDifficultyControllerProvider);
+      final card = await ref
+          .read(discoverRepositoryProvider)
+          .random(lang: lang, format: format, difficulty: difficulty.level?.wire);
       if (!mounted) return;
       if (card == null) {
         showToast(context, context.l10n.noQuizForMode);
@@ -70,7 +74,10 @@ class _ModeRailState extends ConsumerState<ModeRail> {
       }
       ref
           .read(analyticsProvider)
-          .track('mode_card_play', props: {'mode': mode.ref, 'format': format});
+          .track(
+            'mode_card_play',
+            props: {'mode': mode.ref, 'format': format, 'difficulty': difficulty.wire},
+          );
       unawaited(context.push(Routes.quiz(card.id, modeId: mode.ref)));
     } catch (e) {
       if (mounted) showError(context, e);

@@ -17,6 +17,7 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../play/data/play_difficulty_controller.dart';
 import '../data/quiz_repository.dart';
 import '../domain/mode.dart';
 import '../domain/quiz_card.dart';
@@ -98,6 +99,9 @@ class _Body extends ConsumerWidget {
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
     final partyOn =
         ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.party));
+    final difficulty = ref.watch(playDifficultyControllerProvider);
+    // The Daily Dose and party matches run at their own level.
+    final showLevel = playContext != 'DAILY' && !(mode?.isParty ?? false);
     return DefaultTabController(
       length: 3,
       child: LammaScaffold(
@@ -195,7 +199,15 @@ class _Body extends ConsumerWidget {
                 onFlipped: () => ref.read(hapticsProvider).light(),
                 onPlay: (m) {
                   onMode(m);
-                  context.push(Routes.play(card.id, m.ref, context: playContext, packId: packId));
+                  context.push(
+                    Routes.play(
+                      card.id,
+                      m.ref,
+                      context: playContext,
+                      packId: packId,
+                      difficulty: difficulty.wire,
+                    ),
+                  );
                 },
               ),
             ),
@@ -262,40 +274,61 @@ class _Body extends ConsumerWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 12),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!(mode?.isParty ?? false))
-                  Expanded(
-                    child: LammaButton(
-                      label: l10n.playCta,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      onPressed: mode == null
-                          ? null
-                          : () => context.push(
-                              Routes.play(card.id, mode.ref, context: playContext, packId: packId),
-                            ),
-                    ),
+                if (showLevel) ...[
+                  DifficultyPicker(
+                    value: difficulty,
+                    showHeader: false,
+                    onChanged: (d) => ref.read(playDifficultyControllerProvider.notifier).set(d),
                   ),
-                if (partyOn) ...[
-                  if (!(mode?.isParty ?? false)) const SizedBox(width: LammaSpace.sm),
-                  Flexible(
-                    flex: (mode?.isParty ?? false) ? 1 : 0,
-                    child: LammaButton(
-                      label: l10n.playWithFriends,
-                      icon: const Icon(Icons.groups_rounded),
-                      kind: (mode?.isParty ?? false)
-                          ? LammaButtonKind.primary
-                          : LammaButtonKind.secondary,
-                      expand: mode?.isParty ?? false,
-                      onPressed: () => context.push(
-                        Routes.createRoom(
-                          quizId: card.id,
-                          modeRef: (mode?.isParty ?? false) ? mode!.ref : 'party',
+                  const SizedBox(height: LammaSpace.sm),
+                ],
+                Row(
+                  children: [
+                    if (!(mode?.isParty ?? false))
+                      Expanded(
+                        child: LammaButton(
+                          label: l10n.playCta,
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          onPressed: mode == null
+                              ? null
+                              : () => context.push(
+                                  Routes.play(
+                                    card.id,
+                                    mode.ref,
+                                    context: playContext,
+                                    packId: packId,
+                                    difficulty: difficulty.wire,
+                                  ),
+                                ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
+                    if (partyOn) ...[
+                      if (!(mode?.isParty ?? false)) const SizedBox(width: LammaSpace.sm),
+                      Flexible(
+                        flex: (mode?.isParty ?? false) ? 1 : 0,
+                        child: LammaButton(
+                          label: l10n.playWithFriends,
+                          icon: const Icon(Icons.groups_rounded),
+                          kind: (mode?.isParty ?? false)
+                              ? LammaButtonKind.primary
+                              : LammaButtonKind.secondary,
+                          expand: mode?.isParty ?? false,
+                          onPressed: () => context.push(
+                            Routes.createRoom(
+                              quizId: card.id,
+                              modeRef: (mode?.isParty ?? false) ? mode!.ref : 'party',
+                              difficulty: difficulty.wire,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),

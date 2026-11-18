@@ -36,9 +36,9 @@ class DiscoverRepository {
     },
   );
 
-  Future<QuizCard?> random({String? lang, String? format}) => _api.get(
+  Future<QuizCard?> random({String? lang, String? format, String? difficulty}) => _api.get(
     '/discover/random',
-    query: {'lang': lang, 'format': format},
+    query: {'lang': lang, 'format': format, 'difficulty': ?difficulty},
     parse: (j) => j == null || (j is Map && j.isEmpty) ? null : QuizCard.fromJson(asJson(j)),
   );
 

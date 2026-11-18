@@ -48,9 +48,9 @@ class QuizRepository {
   Future<QuizDetail> detail(String id) =>
       _api.get('/quizzes/$id', parse: (j) => QuizDetail.fromJson(asJson(j)));
 
-  Future<BingoCard> bingoCard(String id, String modeId) => _api.get(
+  Future<BingoCard> bingoCard(String id, String modeId, {String? difficulty}) => _api.get(
     '/quizzes/$id/bingo-card',
-    query: {'modeId': modeId},
+    query: {'modeId': modeId, 'difficulty': ?difficulty},
     parse: (j) => BingoCard.fromJson(asJson(j)),
   );
 
@@ -95,12 +95,12 @@ class QuizRepository {
     parse: asJson,
   );
 
-  Future<Paged<PlayHistoryEntry>> history({String? cursor}) =>
-      historyRaw(cursor: cursor).then(parseHistory);
+  Future<Paged<PlayHistoryEntry>> history({String? cursor, String? q}) =>
+      historyRaw(cursor: cursor, q: q).then(parseHistory);
 
   /// The raw page, so it can be cached for offline viewing.
-  Future<Map<String, dynamic>> historyRaw({String? cursor}) =>
-      _api.get('/me/plays', query: {'cursor': cursor}, parse: asJson);
+  Future<Map<String, dynamic>> historyRaw({String? cursor, String? q}) =>
+      _api.get('/me/plays', query: {'cursor': cursor, 'q': q}, parse: asJson);
 
   static Paged<PlayHistoryEntry> parseHistory(Map<String, dynamic> json) =>
       Paged.fromJson(json, PlayHistoryEntry.fromJson);
@@ -196,6 +196,33 @@ Future<HistoryPage> playHistory(Ref ref) async {
     if (decoded == null || decoded['userId'] != userId) rethrow;
     return (
       page: QuizRepository.parseHistory(decoded['page'] as Map<String, dynamic>),
+      fromCache: true,
+    );
+  }
+}
+
+/// Play history filtered by quiz title on the server (`GET /me/plays?q=`).
+/// Offline, the cached first page is filtered locally instead.
+@riverpod
+Future<HistoryPage> historySearch(Ref ref, String q) async {
+  ref.cacheFor(const Duration(seconds: 30));
+  final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+  try {
+    final page = await ref.watch(quizRepositoryProvider).history(q: q);
+    return (page: page, fromCache: false);
+  } on ApiNetworkError {
+    final cached = ref.read(prefsProvider).historyCache;
+    final decoded = cached == null ? null : jsonDecode(cached) as Map<String, dynamic>;
+    if (decoded == null || decoded['userId'] != userId) rethrow;
+    final needle = q.toLowerCase();
+    final page = QuizRepository.parseHistory(decoded['page'] as Map<String, dynamic>);
+    return (
+      page: Paged(
+        items: [
+          for (final e in page.items)
+            if ((e.quiz?.title ?? '').toLowerCase().contains(needle)) e,
+        ],
+      ),
       fromCache: true,
     );
   }

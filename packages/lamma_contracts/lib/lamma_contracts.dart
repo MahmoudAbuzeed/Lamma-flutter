@@ -4,6 +4,7 @@
 library;
 
 export 'src/answer_keys.dart';
+export 'src/difficulty.dart';
 export 'src/edit_distance.dart';
 export 'src/geo.dart';
 export 'src/hash.dart';

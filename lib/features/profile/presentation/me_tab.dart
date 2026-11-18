@@ -40,7 +40,7 @@ class MeTab extends ConsumerWidget {
         await ref.read(progressProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
+        padding: EdgeInsets.only(bottom: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
         children: [
           PageHeader(
             title: l10n.tabMe,

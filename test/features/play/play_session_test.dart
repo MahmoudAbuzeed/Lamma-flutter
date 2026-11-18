@@ -10,6 +10,7 @@ import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fixtures.dart';
@@ -23,9 +24,9 @@ class _FakeProgressVersion extends ProgressVersion {
 
 class _FakeRequest extends Fake implements PlayRequest;
 
-ProviderContainer containerFor(QuizDetail detail) {
+ProviderContainer containerFor(QuizDetail detail, {QuizRepository? fakeRepo}) {
   registerFallbackValue(_FakeRequest());
-  final repo = _FakeQuizRepository();
+  final repo = fakeRepo ?? _FakeQuizRepository();
   when(() => repo.submitPlay(any(), any())).thenAnswer(
     (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
   );
@@ -186,5 +187,115 @@ void main() {
         reason: 'one shared payload',
       );
     }
+  });
+
+  test('map-5: a pin answer waits for the server, then takes its verdict and reveal', () async {
+    final detail = fixtureDetail('map-5');
+    final repo = _FakeQuizRepository();
+    registerFallbackValue(const RegionAnswer('fallback'));
+    when(
+      () => repo.check(
+        any(),
+        version: any(named: 'version'),
+        itemId: any(named: 'itemId'),
+        payload: any(named: 'payload'),
+        modeId: any(named: 'modeId'),
+      ),
+    ).thenAnswer(
+      (_) async => const CheckResult(
+        isCorrect: true,
+        closeness: 1,
+        reveal: Reveal(point: {'lat': 30.0444, 'lng': 31.2357}),
+      ),
+    );
+    final c = containerFor(detail, fakeRepo: repo);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    // Free order: the regions come first, then the pin prompt is the open one.
+    expect(n.answerRegion('FR'), isTrue);
+    expect(n.answerRegion('BR'), isTrue);
+    expect(c.read(playSessionProvider(args)).openItemIds.first, 'p-cairo');
+    expect(n.answerPoint(30, 31.2), isNull);
+    var a = c.read(playSessionProvider(args)).answers['p-cairo']!;
+    expect(a.payload, isA<PointAnswer>());
+    expect(a.correct, isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    a = c.read(playSessionProvider(args)).answers['p-cairo']!;
+    expect(a.correct, isTrue);
+    expect(a.reveal?.lat, closeTo(30.0444, 1e-9));
+    expect(a.reveal?.pointText, '📍 30.04, 31.24');
+    verify(
+      () => repo.check(
+        detail.id,
+        version: 1,
+        itemId: 'p-cairo',
+        payload: any(named: 'payload'),
+        modeId: 'classic',
+      ),
+    ).called(1);
+  });
+
+  group('difficulty levels', () {
+    test('EASY minefield gives three lives and the request names the level', () async {
+      final detail = fixtureDetail('mcq-1', modes: [officialMode('minefield')]);
+      final c = containerFor(detail);
+      final args = PlayArgs(
+        quizId: detail.id,
+        modeRef: 'minefield',
+        difficulty: PlayDifficulty.easy,
+      );
+      final s = await ready(c, args);
+      expect(s.difficulty, DifficultyLevel.easy);
+      expect(s.livesLeft, 3);
+      expect(s.rules.minefield.lives, 3);
+      expect(s.rules.scoring.basePoints, 800);
+      expect(s.rules.timer.seconds, 450);
+      c.read(playSessionProvider(args).notifier).start();
+      final req = c.read(playSessionProvider(args).notifier).buildRequest();
+      expect(req.difficulty, 'EASY');
+      expect(req.toJson()['difficulty'], 'EASY');
+    });
+
+    test('HARD sudden-death shortens the item timer and drops hints', () async {
+      final detail = fixtureDetail('mcq-1', modes: [officialMode('sudden-death')]);
+      final c = containerFor(detail);
+      final args = PlayArgs(
+        quizId: detail.id,
+        modeRef: 'sudden-death',
+        difficulty: PlayDifficulty.hard,
+      );
+      final s = await ready(c, args);
+      expect(s.perItemTimeMs, 7000);
+      expect(s.hintsAllowed, isFalse);
+      expect(s.rules.scoring.basePoints, 1300);
+      expect(s.rules.suddenDeath, isTrue);
+    });
+
+    test('MEDIUM is the mode as written and sends no level', () async {
+      final detail = fixtureDetail('mcq-1');
+      final c = containerFor(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      final s = await ready(c, args);
+      expect(s.difficulty, DifficultyLevel.medium);
+      expect(s.rules.toJson(), officialMode('classic').parsed.toJson());
+      final req = c.read(playSessionProvider(args).notifier).buildRequest();
+      expect(req.toJson()['difficulty'], 'MEDIUM');
+    });
+
+    test('RANDOM draws one level for the whole play', () async {
+      final detail = fixtureDetail('mcq-1');
+      final c = containerFor(detail);
+      final args = PlayArgs(
+        quizId: detail.id,
+        modeRef: 'classic',
+        difficulty: PlayDifficulty.random,
+      );
+      final s = await ready(c, args);
+      expect(s.difficulty, isNotNull);
+      expect(DifficultyLevel.values, contains(s.difficulty));
+      final req = c.read(playSessionProvider(args).notifier).buildRequest();
+      expect(req.difficulty, s.difficulty!.wire);
+    });
   });
 }

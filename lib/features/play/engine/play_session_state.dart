@@ -16,6 +16,7 @@ abstract class PlayArgs with _$PlayArgs {
     required String modeRef,
     @Default(PlayContext.solo) PlayContext context,
     String? packId,
+    @Default(PlayDifficulty.medium) PlayDifficulty difficulty,
   }) = _PlayArgs;
 }
 
@@ -76,11 +77,15 @@ abstract class PlaySessionState with _$PlaySessionState {
     /// When the current reveal hold began; the per-item ring freezes on it.
     DateTime? revealStartedAt,
     String? lastAnsweredId,
+
+    /// The level this play runs at (random already drawn) and the mode's rules under it.
+    DifficultyLevel? difficulty,
+    ModeRules? effectiveRules,
   }) = _PlaySessionState;
 
   const PlaySessionState._();
 
-  ModeRules get rules => mode?.parsed ?? ModeRules.defaults;
+  ModeRules get rules => effectiveRules ?? mode?.parsed ?? ModeRules.defaults;
 
   QuizDocument? get doc => detail?.doc;
 

@@ -67,6 +67,9 @@ abstract class MatchStarted with _$MatchStarted {
 
     /// Party mode: whether a finale question will follow the last item.
     @Default(false) bool finale,
+
+    /// The resolved level; `rules` and `itemTimeMs` already include it.
+    String? difficulty,
   }) = _MatchStarted;
 
   const MatchStarted._();
@@ -274,6 +277,7 @@ abstract class MatchSnapshot with _$MatchSnapshot {
 
     /// Party: this item's pick, or the finale bet once FINALE_WAGER began.
     int? myWager,
+    String? difficulty,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();

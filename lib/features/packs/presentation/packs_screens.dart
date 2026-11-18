@@ -12,6 +12,7 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
+import '../../play/data/play_difficulty_controller.dart';
 import '../data/packs_repository.dart';
 
 /// "Surprise me": ask for a new pack (optionally themed by category) and
@@ -33,7 +34,11 @@ class _PacksScreenState extends ConsumerState<PacksScreen> {
     try {
       final pack = await ref
           .read(packsRepositoryProvider)
-          .request(lang: ref.read(localeControllerProvider).wire, categoryId: _categoryId);
+          .request(
+            lang: ref.read(localeControllerProvider).wire,
+            categoryId: _categoryId,
+            difficulty: ref.read(playDifficultyControllerProvider).level?.wire,
+          );
       ref.invalidate(myPacksProvider);
       if (mounted) await context.push(Routes.pack(pack.id));
     } catch (e) {

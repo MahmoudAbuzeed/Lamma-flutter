@@ -29,22 +29,28 @@ class StudioTab extends ConsumerStatefulWidget {
 
 class _StudioTabState extends ConsumerState<StudioTab> {
   _Filter? _filter;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
-    final drafts = ref.watch(myDraftsProvider);
+    final searching = _query.isNotEmpty;
+    final drafts = searching
+        ? ref.watch(myDraftsSearchProvider(_query))
+        : ref.watch(myDraftsProvider);
     final modeBuilderOn = ref.watch(flagProvider(FlagKeys.modeBuilder));
     return RefreshIndicator(
       color: c.saffron,
       backgroundColor: c.surface,
       onRefresh: () async {
         ref.invalidate(myDraftsProvider);
-        await ref.read(myDraftsProvider.future);
+        await (searching
+            ? ref.read(myDraftsSearchProvider(_query).future)
+            : ref.read(myDraftsProvider.future));
       },
       child: ListView(
-        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
+        padding: EdgeInsets.only(bottom: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
         children: [
           PageHeader(title: l10n.tabStudio),
           Padding(
@@ -82,7 +88,11 @@ class _StudioTabState extends ConsumerState<StudioTab> {
               ],
             ),
           ),
-          const SizedBox(height: LammaSpace.lg),
+          const SizedBox(height: LammaSpace.md),
+          ListSearchField(
+            hint: l10n.searchMyQuizzesHint,
+            onQuery: (q) => setState(() => _query = q),
+          ),
           FilterChipRail<_Filter>(
             items: _Filter.values,
             selected: _filter,
@@ -113,11 +123,16 @@ class _StudioTabState extends ConsumerState<StudioTab> {
                     q,
               ];
               if (list.isEmpty) {
+                final fresh = all.isEmpty && !searching;
                 return [
                   EmptyState(
                     mood: MascotMood.thinking,
-                    title: all.isEmpty ? l10n.noQuizzesYet : l10n.noQuizzesHere,
-                    actionLabel: all.isEmpty ? l10n.newQuiz : null,
+                    title: searching
+                        ? l10n.noResults
+                        : all.isEmpty
+                        ? l10n.noQuizzesYet
+                        : l10n.noQuizzesHere,
+                    actionLabel: fresh ? l10n.newQuiz : null,
                     actionIcon: Icons.add_rounded,
                     onAction: () => _newQuiz(context),
                   ),
@@ -161,6 +176,7 @@ class _StudioTabState extends ConsumerState<StudioTab> {
   Future<void> _newQuiz(BuildContext context) async {
     final result = await showModalBottomSheet<(String, QuizFormat)>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => const _NewQuizSheet(),
     );
@@ -238,7 +254,9 @@ class _NewQuizSheetState extends State<_NewQuizSheet> {
         LammaSpace.gutter,
         LammaSpace.sm,
         LammaSpace.gutter,
-        LammaSpace.gutter + MediaQuery.viewInsetsOf(context).bottom,
+        LammaSpace.gutter +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

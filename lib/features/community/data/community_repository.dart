@@ -79,9 +79,9 @@ class CommunityRepository {
   Future<void> unfavorite(String quizId) => _api.delete('/quizzes/$quizId/favorite', parse: (_) {});
 
   /// Items arrive as `{ id, createdAt, quiz }`; the card is under `quiz`.
-  Future<Paged<QuizCard>> favorites({String? cursor}) => _api.get(
+  Future<Paged<QuizCard>> favorites({String? cursor, String? q}) => _api.get(
     '/me/favorites',
-    query: {'cursor': cursor},
+    query: {'cursor': cursor, 'q': q},
     parse: (j) => Paged.fromJson(
       asJson(j),
       (m) => QuizCard.fromJson((m['quiz'] as Map<String, dynamic>?) ?? m),
@@ -121,6 +121,15 @@ Future<Paged<QuizCard>> favorites(Ref ref) {
     ..cacheFor(const Duration(seconds: 30))
     ..watch(favoriteIdsProvider);
   return ref.watch(communityRepositoryProvider).favorites();
+}
+
+/// Favorites filtered by quiz title on the server (`GET /me/favorites?q=`).
+@riverpod
+Future<Paged<QuizCard>> favoritesSearch(Ref ref, String q) {
+  ref
+    ..cacheFor(const Duration(seconds: 30))
+    ..watch(favoriteIdsProvider);
+  return ref.watch(communityRepositoryProvider).favorites(q: q);
 }
 
 /// Ids of the quizzes the signed-in user favorited. The quiz read carries no

@@ -130,6 +130,9 @@
   "difficultyMedium": "متوسط",
   "difficultyHard": "صعب",
   "difficultyExpert": "خبير",
+  "difficultyLevel": "المستوى",
+  "difficultyRandom": "عشوائي",
+  "difficultyRandomHint": "يتحدد لما تبدأ",
   "badgeCatPlay": "لعب",
   "badgeCatStreak": "سلسلة",
   "badgeCatLive": "لايف",
@@ -170,6 +173,12 @@
   "categories": "الأقسام",
   "search": "دوّر",
   "searchHint": "دوّر على كويز…",
+  "searchPlaysHint": "دوّر في لعبك…",
+  "searchFavoritesHint": "دوّر في المفضلة…",
+  "searchMyQuizzesHint": "دوّر في كويزاتي…",
+  "searchFriendsHint": "دوّر على صاحب أو @يوزرنيم",
+  "searchInCategoryHint": "دوّر في التصنيف ده…",
+  "peopleYouCanAdd": "ناس تقدر تضيفهم",
   "random": "كويز على البركة",
   "play": "العب",
   "plays": "{n, plural, =1{لعبة واحدة} =2{لعبتين} few{{n} لعبات} other{{n} لعبة}}",
@@ -211,6 +220,21 @@
     }
   },
   "comingSoon": "قريب أوي",
+  "confirmAnswer": "تأكيد",
+  "globeTapCountry": "دوس على البلد",
+  "globeTapToDropPin": "دوس على الكرة الأرضية عشان تحط الدبوس",
+  "globeMovePin": "دوس تاني عشان تحرّك الدبوس وبعدين أكّد",
+  "globeSelected": "اخترت: {name}",
+  "@globeSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "globeZoomIn": "تكبير",
+  "globeZoomOut": "تصغير",
+  "naturalEarthCredit": "بيانات الخرائط: Natural Earth (ملكية عامة)",
   "featureOff": "دي مش شغالة دلوقتي",
   "accountLocked": "الحساب اتقفل شوية. جرّب كمان {mins} دقيقة.",
   "@accountLocked": {

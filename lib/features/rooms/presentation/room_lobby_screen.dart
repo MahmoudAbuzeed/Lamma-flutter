@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -286,6 +287,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     isHost: session.iAmHost,
                     onPickQuiz: _pickQuiz,
                     onPickMode: (m) => _room.updateSettings({'nextModeId': m.ref}),
+                    onPickDifficulty: (d) => _room.updateSettings({'nextDifficulty': d.wire}),
                   ),
                   const SizedBox(height: LammaSpace.lg),
                   if (session.iAmHost)
@@ -341,12 +343,21 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final s = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     if (s?.nextQuizId == null || s?.nextModeId == null) return;
     setState(() => _starting = true);
-    final err = await _room.start(quizId: s!.nextQuizId!, modeRef: s.nextModeId!);
+    final err = await _room.start(
+      quizId: s!.nextQuizId!,
+      modeRef: s.nextModeId!,
+      difficulty: s.nextDifficulty,
+    );
     if (mounted) {
       setState(() => _starting = false);
       if (err != null) showToast(context, err.message.isEmpty ? err.code : err.message);
     }
-    ref.read(analyticsProvider).track('party_start', props: {'roomId': widget.roomId});
+    ref
+        .read(analyticsProvider)
+        .track(
+          'party_start',
+          props: {'roomId': widget.roomId, 'difficulty': s.nextDifficulty ?? 'MEDIUM'},
+        );
   }
 
   Future<void> _confirmClose() async {
@@ -622,12 +633,14 @@ class _PickedQuiz extends ConsumerWidget {
     required this.isHost,
     required this.onPickQuiz,
     required this.onPickMode,
+    required this.onPickDifficulty,
   });
 
   final RoomSettings settings;
   final bool isHost;
   final VoidCallback onPickQuiz;
   final ValueChanged<Mode> onPickMode;
+  final ValueChanged<PlayDifficulty> onPickDifficulty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -670,6 +683,23 @@ class _PickedQuiz extends ConsumerWidget {
             alignment: AlignmentDirectional.centerStart,
             child: SizedBox(height: 92, child: ModeChip(mode: mode, selected: true)),
           ),
+        if (card != null) ...[
+          const SizedBox(height: LammaSpace.sm),
+          if (isHost)
+            DifficultyPicker(
+              value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+              onChanged: onPickDifficulty,
+              compact: true,
+              showHeader: false,
+            )
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: DifficultyBadge(
+                choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+              ),
+            ),
+        ],
         if (mode?.isParty ?? modeRef == 'party') ...[
           const SizedBox(height: LammaSpace.sm),
           GlowCard(

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -43,12 +44,16 @@ class PlayScreen extends ConsumerStatefulWidget {
     super.key,
     this.playContext = 'SOLO',
     this.packId,
+    this.difficulty,
   });
 
   final String quizId;
   final String modeRef;
   final String playContext;
   final String? packId;
+
+  /// `EASY | MEDIUM | HARD | RANDOM` (the player's choice; random is drawn by the engine).
+  final String? difficulty;
 
   @override
   ConsumerState<PlayScreen> createState() => _PlayScreenState();
@@ -60,6 +65,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     modeRef: widget.modeRef,
     context: parsePlayContext(widget.playContext),
     packId: widget.packId,
+    difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
   );
   final _scorePill = GlobalKey(debugLabel: 'scorePill');
   bool _started = false;
@@ -103,6 +109,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
           widget.modeRef,
           context: widget.playContext,
           packId: widget.packId,
+          difficulty: widget.difficulty,
         ),
       );
     }
@@ -166,6 +173,17 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     }
     if (!mounted || !_stillReady) return;
     ref.read(playSessionProvider(args).notifier).start();
+    ref
+        .read(analyticsProvider)
+        .track(
+          'play_start',
+          props: {
+            'quiz': widget.quizId,
+            'mode': widget.modeRef,
+            'difficulty': ref.read(playSessionProvider(args)).difficulty?.wire,
+            'context': widget.playContext,
+          },
+        );
     unawaited(_maybeAskWager());
   }
 
@@ -211,6 +229,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     if (!running) {
       final card = ref.watch(playSessionProvider(args).select((s) => s.detail?.card));
       final mode = ref.watch(playSessionProvider(args).select((s) => s.mode));
+      final rules = ref.watch(playSessionProvider(args).select((s) => s.effectiveRules));
+      final difficulty = ref.watch(playSessionProvider(args).select((s) => s.difficulty));
       body = KeyedSubtree(
         key: const ValueKey('intro'),
         child: SafeArea(
@@ -228,7 +248,13 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                     ],
                   ),
                 )
-              : ModeIntroCard(card: card, mode: mode, countdown: _count),
+              : ModeIntroCard(
+                  card: card,
+                  mode: mode,
+                  countdown: _count,
+                  rules: rules,
+                  difficulty: difficulty,
+                ),
         ),
       );
     } else {

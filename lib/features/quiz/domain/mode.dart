@@ -55,24 +55,26 @@ abstract class Mode with _$Mode {
   }
 
   /// Short rule chips shown under a mode name.
-  List<String> ruleTags() {
-    final r = parsed;
-    return [
-      switch (r.timer.kind) {
-        TimerKind.quiz => '⏱️ ${r.timer.seconds}s',
-        TimerKind.perItem => '⏱️ ${r.timer.seconds}s/❓',
-        TimerKind.none => '⏱️ ∞',
-      },
-      if (r.order == OrderKind.forced) '🔢',
-      if (r.order == OrderKind.random) '🔀',
-      if (r.minefield.enabled) '💣 ${r.minefield.lives}',
-      if (r.suddenDeath) '💀',
-      if (r.wager.enabled) '🎰',
-      if (r.party.enabled) '🎉',
-      if (r.buzzer.enabled) '🔔',
-      if (r.team.enabled) '🧑‍🤝‍🧑 ${r.team.size}',
-      if (r.bingo.enabled) '🎱 ${r.bingo.size}×${r.bingo.size}',
-      if (r.hints == HintsKind.never) '🙈',
-    ];
-  }
+  List<String> ruleTags() => ruleTagsFor(parsed);
+}
+
+/// Short rule chips for any ruleset (a mode's own, or the rules under a level).
+List<String> ruleTagsFor(ModeRules r) {
+  return [
+    switch (r.timer.kind) {
+      TimerKind.quiz => '⏱️ ${r.timer.seconds}s',
+      TimerKind.perItem => '⏱️ ${r.timer.seconds}s/❓',
+      TimerKind.none => '⏱️ ∞',
+    },
+    if (r.order == OrderKind.forced) '🔢',
+    if (r.order == OrderKind.random) '🔀',
+    if (r.minefield.enabled) '💣 ${r.minefield.lives}',
+    if (r.suddenDeath) '💀',
+    if (r.wager.enabled) '🎰',
+    if (r.party.enabled) '🎉',
+    if (r.buzzer.enabled) '🔔',
+    if (r.team.enabled) '🧑‍🤝‍🧑 ${r.team.size}',
+    if (r.bingo.enabled) '🎱 ${r.bingo.size}×${r.bingo.size}',
+    if (r.hints == HintsKind.never) '🙈',
+  ];
 }

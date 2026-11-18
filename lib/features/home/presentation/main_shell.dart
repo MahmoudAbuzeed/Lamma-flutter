@@ -6,21 +6,21 @@ import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
-import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/presentation/auth_upgrade.dart';
 import '../../community/data/community_repository.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../progress/data/progress_repository.dart';
+import '../../rooms/data/pending_invites.dart';
 import '../../rooms/data/rooms_repository.dart';
 import '../../social/data/social_repository.dart';
 import '../../studio/data/studio_repository.dart';
 
 /// Bottom tabs, one job each: Home (play now) · Discover (browse) · Together
 /// (play with people) · Studio (create) · Me (progress, library, account).
-/// Together and Studio hide with their flags.
+/// Together and Studio hide with their flags. Together wears the count of
+/// fresh room invites, Me the count of incoming friend requests.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({required this.shell, super.key});
 
@@ -53,7 +53,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final c = context.colors;
     ref.listen(authControllerProvider.select((s) => (id: s.user?.id, guest: s.isGuest)), (
       prev,
       next,
@@ -75,48 +74,74 @@ class _MainShellState extends ConsumerState<MainShell> {
     final studioOn = ref.watch(flagProvider(FlagKeys.studio));
     final roomsOn =
         ref.watch(flagProvider(FlagKeys.rooms)) || ref.watch(flagProvider(FlagKeys.showdown));
-    final tabs = <_Tab>[
-      _Tab(0, l10n.tabHome, Icons.home_outlined, Icons.home_rounded),
-      _Tab(1, l10n.tabDiscover, Icons.explore_outlined, Icons.explore_rounded),
-      if (roomsOn) _Tab(2, l10n.tabLive, Icons.groups_outlined, Icons.groups_rounded),
-      if (studioOn) _Tab(3, l10n.tabStudio, Icons.brush_outlined, Icons.brush_rounded),
-      _Tab(4, l10n.tabMe, Icons.account_circle_outlined, Icons.account_circle_rounded),
+    final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
+    ref.watch(pendingInvitesProvider);
+    final invites = roomsOn ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
+    final requests = isGuest
+        ? 0
+        : ref.watch(friendRequestsProvider.select((r) => r.value?.incoming.length ?? 0));
+    final tabs = <(int, LammaNavItem)>[
+      (
+        0,
+        LammaNavItem(
+          label: l10n.tabHome,
+          icon: Icons.home_outlined,
+          activeIcon: Icons.home_rounded,
+        ),
+      ),
+      (
+        1,
+        LammaNavItem(
+          label: l10n.tabDiscover,
+          icon: Icons.explore_outlined,
+          activeIcon: Icons.explore_rounded,
+        ),
+      ),
+      if (roomsOn)
+        (
+          2,
+          LammaNavItem(
+            label: l10n.tabLive,
+            icon: Icons.groups_outlined,
+            activeIcon: Icons.groups_rounded,
+            badge: invites,
+          ),
+        ),
+      if (studioOn)
+        (
+          3,
+          LammaNavItem(
+            label: l10n.tabStudio,
+            icon: Icons.brush_outlined,
+            activeIcon: Icons.brush_rounded,
+          ),
+        ),
+      (
+        4,
+        LammaNavItem(
+          label: l10n.tabMe,
+          icon: Icons.account_circle_outlined,
+          activeIcon: Icons.account_circle_rounded,
+          badge: requests,
+        ),
+      ),
     ];
-    final current = tabs
-        .indexWhere((t) => t.branch == shell.currentIndex)
-        .clamp(0, tabs.length - 1);
+    final current = tabs.indexWhere((t) => t.$1 == shell.currentIndex).clamp(0, tabs.length - 1);
     return LammaBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBody: true,
         body: StatusBarScrim(child: shell),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: LammaNavBar(
+          items: [for (final (_, item) in tabs) item],
           selectedIndex: current,
-          onDestinationSelected: (i) {
+          onSelect: (i) {
             ref.read(hapticsProvider).tap();
-            shell.goBranch(tabs[i].branch, initialLocation: tabs[i].branch == shell.currentIndex);
+            final branch = tabs[i].$1;
+            shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
           },
-          destinations: [
-            for (final t in tabs)
-              NavigationDestination(
-                icon: Icon(t.icon),
-                selectedIcon: PopIn(
-                  key: ValueKey('tab-${t.branch}-${current == tabs.indexOf(t)}'),
-                  child: Icon(t.activeIcon, color: c.saffron),
-                ),
-                label: t.label,
-              ),
-          ],
         ),
       ),
     );
   }
-}
-
-class _Tab {
-  const _Tab(this.branch, this.label, this.icon, this.activeIcon);
-
-  final int branch;
-  final String label;
-  final IconData icon;
-  final IconData activeIcon;
 }

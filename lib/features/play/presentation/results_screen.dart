@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
@@ -28,12 +29,14 @@ class ResultsScreen extends ConsumerStatefulWidget {
     super.key,
     this.playContext = 'SOLO',
     this.packId,
+    this.difficulty,
   });
 
   final String quizId;
   final String modeRef;
   final String playContext;
   final String? packId;
+  final String? difficulty;
 
   @override
   ConsumerState<ResultsScreen> createState() => _ResultsScreenState();
@@ -45,6 +48,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     modeRef: widget.modeRef,
     context: parsePlayContext(widget.playContext),
     packId: widget.packId,
+    difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
   );
   bool _celebrated = false;
 
@@ -124,6 +128,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       textDirection: TextDirection.ltr,
                     ),
                   ),
+                  if (s.difficulty != null) ...[
+                    const SizedBox(height: 6),
+                    Center(child: DifficultyBadge(level: s.difficulty)),
+                  ],
                   if (result != null) ...[
                     const SizedBox(height: 4),
                     Center(
@@ -308,11 +316,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       onPressed: () {
                         ref.invalidate(playSessionProvider(args));
                         context.pushReplacement(
+                          // The choice, not the drawn level: a random play draws again.
                           Routes.play(
                             widget.quizId,
                             widget.modeRef,
                             context: widget.playContext,
                             packId: widget.packId,
+                            difficulty: widget.difficulty,
                           ),
                         );
                       },
@@ -412,6 +422,7 @@ class _ReviewRow extends StatelessWidget {
         reveal?.value?.toString() ??
         reveal?.regionId ??
         reveal?.emoji ??
+        reveal?.pointText ??
         '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

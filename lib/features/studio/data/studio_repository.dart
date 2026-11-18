@@ -40,8 +40,9 @@ class StudioRepository {
 
   final ApiClient _api;
 
-  Future<List<QuizCard>> mine() => _api.get(
+  Future<List<QuizCard>> mine({String? q}) => _api.get(
     '/studio/quizzes',
+    query: {'q': q},
     parse: (j) => (j is List ? j : (asJson(j)['items'] as List<dynamic>))
         .map((e) => QuizCard.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -222,6 +223,16 @@ StudioRepository studioRepository(Ref ref) => StudioRepository(ref.watch(apiClie
 Future<List<QuizCard>> myDrafts(Ref ref) {
   ref.cacheFor(const Duration(seconds: 20));
   return ref.watch(studioRepositoryProvider).mine();
+}
+
+/// My quizzes filtered by title on the server (`GET /studio/quizzes?q=`).
+/// Follows [myDrafts] so the invalidations after a save or publish reach it.
+@riverpod
+Future<List<QuizCard>> myDraftsSearch(Ref ref, String q) {
+  ref
+    ..cacheFor(const Duration(seconds: 20))
+    ..watch(myDraftsProvider);
+  return ref.watch(studioRepositoryProvider).mine(q: q);
 }
 
 @riverpod

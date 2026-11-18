@@ -23,6 +23,7 @@ void main() {
         {'id': 'EG', 'svgId': 'EG'},
       ],
       'mapAssetId': 'map-arab-world',
+      'difficulty': 'HARD',
       'myAnswer': {
         'answerId': 'a',
         'payload': {'regionId': 'EG'},
@@ -36,6 +37,7 @@ void main() {
     expect(snap.item?.item.id, 'q3');
     expect(snap.item?.timeLimitMs, 12000);
     expect(snap.item?.mapAssetId, 'map-arab-world');
+    expect(snap.difficulty, 'HARD');
     expect(snap.item?.regions?.single.id, 'EG');
     expect(snap.reveal?.itemIdx, 2);
     expect(snap.reveal?.correct?.regionId, 'EG');

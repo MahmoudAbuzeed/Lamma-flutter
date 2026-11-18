@@ -79,6 +79,7 @@ void main() {
         () => repo.random(
           lang: any(named: 'lang'),
           format: any(named: 'format'),
+          difficulty: any(named: 'difficulty'),
         ),
       ).thenAnswer((_) async => quiz('x'));
       final nav = await pumpScreen(
@@ -104,6 +105,7 @@ void main() {
         () => repo.random(
           lang: any(named: 'lang'),
           format: any(named: 'format'),
+          difficulty: any(named: 'difficulty'),
         ),
       ).thenAnswer((_) async => null);
       final nav = await pumpScreen(

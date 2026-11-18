@@ -109,9 +109,9 @@ class PacksRepository {
 
   /// 403 `AI_PACKS_OFF` unless the flag is on; 409 `AI_PACK_PENDING` while
   /// one is building.
-  Future<AiPack> request({String? lang, String? categoryId}) => _api.post(
+  Future<AiPack> request({String? lang, String? categoryId, String? difficulty}) => _api.post(
     '/packs/ai',
-    data: {'lang': ?lang, 'categoryId': ?categoryId},
+    data: {'lang': ?lang, 'categoryId': ?categoryId, 'difficulty': ?difficulty},
     parse: (j) => AiPack.fromJson(asJson(j)),
   );
 

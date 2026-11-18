@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/media/media_url.dart';
@@ -18,6 +19,7 @@ import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
 import '../../play/inputs/discrete_inputs.dart';
 import '../../play/prompts/prompt_view.dart';
+import '../../play/renderers/globe_quiz_board.dart';
 import '../../quiz/domain/leaderboard.dart';
 import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
@@ -452,7 +454,18 @@ class _PhaseBody extends ConsumerWidget {
         if (showdown && m.standings.length == 2) {
           return _VersusIntro(standings: m.standings, myId: myId, deadline: deadline);
         }
-        return _Countdown(deadline: deadline, title: m.started?.quizTitle ?? '');
+        return Column(
+          children: [
+            Expanded(
+              child: _Countdown(deadline: deadline, title: m.started?.quizTitle ?? ''),
+            ),
+            if (DifficultyLevel.tryParse(m.difficulty) case final DifficultyLevel level)
+              Padding(
+                padding: const EdgeInsets.only(bottom: LammaSpace.lg),
+                child: DifficultyBadge(level: level),
+              ),
+          ],
+        );
       case MatchPhase.roundIntro:
         return Center(
           child: Column(
@@ -548,6 +561,7 @@ class _PhaseBody extends ConsumerWidget {
             r?.correct?.value?.toString() ??
             r?.correct?.regionId ??
             r?.correct?.emoji ??
+            r?.correct?.pointText ??
             '';
         return ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
@@ -681,6 +695,7 @@ class _PhaseBody extends ConsumerWidget {
         r?.correct?.value?.toString() ??
         r?.correct?.regionId ??
         r?.correct?.emoji ??
+        r?.correct?.pointText ??
         '';
   }
 
@@ -915,7 +930,7 @@ class _LiveInputState extends State<_LiveInput> {
                 ?.map((r) => Option(id: r.id, text: r.label ?? r.svgId ?? r.id))
                 .toList() ??
             const <Option>[];
-        return Wrap(
+        Widget chipWrap(BuildContext _) => Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -931,6 +946,23 @@ class _LiveInputState extends State<_LiveInput> {
                       },
               ),
           ],
+        );
+        final mapId = widget.item.mapAssetId;
+        if (mapId == null || widget.item.pool != null) return chipWrap(context);
+        // The question body scrolls, so the globe takes a fixed share of the screen.
+        return SizedBox(
+          height: (MediaQuery.sizeOf(context).height * 0.55).clamp(260.0, 420.0),
+          child: GlobeQuizBoard(
+            mapAssetId: mapId,
+            regions: widget.item.regions ?? const <Region>[],
+            answered: {?_picked: null},
+            enabled: !answered,
+            onRegionTap: (id) {
+              setState(() => _picked = id);
+              widget.onAnswer(RegionAnswer(id));
+            },
+            fallback: chipWrap,
+          ),
         );
       case InputKind.dragOrder:
         final items = widget.item.pool ?? const <Option>[];

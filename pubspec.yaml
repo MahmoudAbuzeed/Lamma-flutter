@@ -81,8 +81,12 @@ flutter:
     - assets/sfx/
     - assets/images/
     - assets/maps/
+    - assets/maps/globe/
     - assets/rive/
     - assets/lottie/
+
+  shaders:
+    - shaders/globe.frag
 
   fonts:
     - family: Baloo

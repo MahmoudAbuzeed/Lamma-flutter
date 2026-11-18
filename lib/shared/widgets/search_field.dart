@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/l10n.dart';
@@ -94,4 +96,84 @@ class SearchField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Search box that filters a list on the server. It waits for [minLength]
+/// characters and a short pause before calling [onQuery] with the trimmed
+/// text; clearing the box reports an empty query at once.
+class ListSearchField extends StatefulWidget {
+  const ListSearchField({
+    required this.onQuery,
+    super.key,
+    this.hint,
+    this.padding = const EdgeInsets.fromLTRB(
+      LammaSpace.gutter,
+      LammaSpace.sm,
+      LammaSpace.gutter,
+      LammaSpace.md,
+    ),
+    this.debounce = const Duration(milliseconds: 250),
+    this.minLength = 2,
+  });
+
+  final ValueChanged<String> onQuery;
+  final String? hint;
+  final EdgeInsetsGeometry padding;
+  final Duration debounce;
+  final int minLength;
+
+  @override
+  State<ListSearchField> createState() => _ListSearchFieldState();
+}
+
+class _ListSearchFieldState extends State<ListSearchField> {
+  final _ctrl = TextEditingController();
+  Timer? _timer;
+  String _sent = '';
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _effective(String text) {
+    final q = text.trim();
+    return q.length >= widget.minLength ? q : '';
+  }
+
+  void _changed(String text) {
+    _timer?.cancel();
+    final next = _effective(text);
+    if (next == _sent) return;
+    if (next.isEmpty) {
+      _emit('');
+    } else {
+      _timer = Timer(widget.debounce, () => _emit(next));
+    }
+  }
+
+  void _submitted(String text) {
+    _timer?.cancel();
+    final next = _effective(text);
+    if (next != _sent) _emit(next);
+  }
+
+  void _emit(String q) {
+    if (!mounted) return;
+    _sent = q;
+    widget.onQuery(q);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: widget.padding,
+    child: SearchField.live(
+      controller: _ctrl,
+      hint: widget.hint,
+      onChanged: _changed,
+      onSubmitted: _submitted,
+    ),
+  );
 }

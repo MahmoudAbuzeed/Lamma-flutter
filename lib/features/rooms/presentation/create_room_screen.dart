@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -11,16 +12,20 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../monetization/data/subscription_repository.dart';
+import '../../play/data/play_difficulty_controller.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../data/rooms_repository.dart';
 
 /// Host a party: name, privacy, size and call options, then the lobby. A quiz
 /// and mode passed in (from a quiz page) are already picked in the lobby.
 class CreateRoomScreen extends ConsumerStatefulWidget {
-  const CreateRoomScreen({super.key, this.quizId, this.modeRef});
+  const CreateRoomScreen({super.key, this.quizId, this.modeRef, this.difficulty});
 
   final String? quizId;
   final String? modeRef;
+
+  /// Preselects the level (`EASY | MEDIUM | HARD | RANDOM`), else the device's last choice.
+  final String? difficulty;
 
   @override
   ConsumerState<CreateRoomScreen> createState() => _CreateRoomScreenState();
@@ -33,6 +38,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   bool _lateJoin = true;
   bool _video = false;
   bool _creating = false;
+  PlayDifficulty _difficulty = PlayDifficulty.medium;
+
+  @override
+  void initState() {
+    super.initState();
+    _difficulty =
+        PlayDifficulty.tryParse(widget.difficulty) ?? ref.read(playDifficultyControllerProvider);
+  }
 
   @override
   void dispose() {
@@ -55,13 +68,18 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
               'videoEnabled': _video && !_public,
               'nextQuizId': ?widget.quizId,
               'nextModeId': ?(widget.quizId == null ? null : widget.modeRef),
+              'nextDifficulty': _difficulty.wire,
             },
           );
       ref
         ..invalidate(myRoomsProvider)
         ..read(analyticsProvider).track(
           'party_create',
-          props: {'visibility': _public ? 'PUBLIC' : 'PRIVATE', 'maxPlayers': _maxPlayers},
+          props: {
+            'visibility': _public ? 'PUBLIC' : 'PRIVATE',
+            'maxPlayers': _maxPlayers,
+            'difficulty': _difficulty.wire,
+          },
         );
       if (mounted) context.pushReplacement(Routes.room(state.room.id));
     } catch (e) {
@@ -123,6 +141,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
             ),
             const SizedBox(height: LammaSpace.lg),
           ],
+          DifficultyPicker(
+            value: _difficulty,
+            onChanged: (d) {
+              setState(() => _difficulty = d);
+              ref.read(playDifficultyControllerProvider.notifier).set(d);
+            },
+          ),
+          const SizedBox(height: LammaSpace.lg),
           RowGroup(
             children: [
               LammaListRow(

@@ -265,6 +265,7 @@ class RoomController extends _$RoomController {
     required String quizId,
     required String modeRef,
     String? kind,
+    String? difficulty,
   }) async {
     final socket = ref.read(gameSocketProvider);
     if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
@@ -273,6 +274,7 @@ class RoomController extends _$RoomController {
       'quizId': quizId,
       'modeId': modeRef,
       'kind': ?kind,
+      'difficulty': ?difficulty,
     });
     if (ack is AckOk<Map<String, dynamic>>) {
       state = state.copyWith(matchId: ack.data['matchId'] as String?, rematchAt: null);

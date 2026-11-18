@@ -22,7 +22,6 @@ class FriendsScreen extends ConsumerStatefulWidget {
 }
 
 class _FriendsScreenState extends ConsumerState<FriendsScreen> {
-  final _search = TextEditingController();
   String _query = '';
 
   @override
@@ -32,12 +31,6 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     if (code != null && code.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _acceptInvite(code));
     }
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
   }
 
   Future<void> _acceptInvite(String code) async {
@@ -70,7 +63,10 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
-    final friends = ref.watch(friendsProvider);
+    final searching = _query.isNotEmpty;
+    final friends = searching
+        ? ref.watch(friendsSearchProvider(_query))
+        : ref.watch(friendsProvider);
     final requests = ref.watch(friendRequestsProvider);
     final results = ref.watch(userSearchProvider(_query));
     final repo = ref.read(socialRepositoryProvider);
@@ -111,71 +107,90 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
             ListView(
               padding: const EdgeInsets.all(LammaSpace.gutter),
               children: [
-                SearchField.live(
-                  controller: _search,
-                  hint: l10n.findByUsername,
-                  onChanged: (v) => setState(() => _query = v),
+                ListSearchField(
+                  padding: EdgeInsets.zero,
+                  hint: l10n.searchFriendsHint,
+                  onQuery: (q) => setState(() => _query = q),
                 ),
-                if (_query.trim().length >= 2) ...[
-                  const SizedBox(height: LammaSpace.sm),
-                  for (final u in results.value ?? const <Friend>[])
-                    FriendRow(
-                      friend: u,
-                      showPresence: false,
-                      trailing: IconButton(
-                        tooltip: l10n.addFriend,
-                        icon: Icon(Icons.person_add_rounded, color: c.saffronText),
-                        onPressed: () => _run(() => repo.sendRequest(userId: u.id)),
-                      ),
-                    ),
-                  const Divider(),
-                ],
                 const SizedBox(height: LammaSpace.sm),
                 ...friends.when(
                   loading: () => [const Center(child: CircularProgressIndicator())],
                   error: (e, _) => [Text(describeError(context, e))],
-                  data: (list) => list.isEmpty
-                      ? [
-                          EmptyState(
-                            title: l10n.noFriendsYet,
-                            actionLabel: l10n.inviteFriends,
-                            actionIcon: Icons.share_rounded,
-                            onAction: () => shareFriendInvite(context, ref),
-                          ),
-                        ]
-                      : [
-                          for (final (i, f) in ([
-                            ...list,
-                          ]..sort((a, b) => a.presenceRank.compareTo(b.presenceRank))).indexed)
-                            StaggerIn(
-                              index: i,
-                              child: FriendRow(
-                                friend: f,
-                                trailing: PopupMenuButton<String>(
-                                  icon: Icon(Icons.more_vert_rounded, color: c.textMuted),
-                                  onSelected: (v) => _run(
-                                    () => v == 'block' ? repo.block(f.id) : repo.unfriend(f.id),
+                  data: (list) {
+                    // People who match the query but are not friends yet.
+                    final others = [
+                      for (final u in results.value ?? const <Friend>[])
+                        if (!list.any((f) => f.id == u.id)) u,
+                    ];
+                    if (list.isEmpty && !searching) {
+                      return [
+                        EmptyState(
+                          title: l10n.noFriendsYet,
+                          actionLabel: l10n.inviteFriends,
+                          actionIcon: Icons.share_rounded,
+                          onAction: () => shareFriendInvite(context, ref),
+                        ),
+                      ];
+                    }
+                    if (list.isEmpty && others.isEmpty) {
+                      return [
+                        if (results.isLoading)
+                          const Center(child: CircularProgressIndicator())
+                        else
+                          EmptyState(mood: MascotMood.thinking, title: l10n.noResults),
+                      ];
+                    }
+                    return [
+                      for (final (i, f) in ([
+                        ...list,
+                      ]..sort((a, b) => a.presenceRank.compareTo(b.presenceRank))).indexed)
+                        StaggerIn(
+                          index: i,
+                          child: FriendRow(
+                            friend: f,
+                            trailing: PopupMenuButton<String>(
+                              icon: Icon(Icons.more_vert_rounded, color: c.textMuted),
+                              onSelected: (v) =>
+                                  _run(() => v == 'block' ? repo.block(f.id) : repo.unfriend(f.id)),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: 'unfriend',
+                                  child: ListTile(
+                                    leading: const Icon(Icons.person_remove_rounded),
+                                    title: Text(l10n.unfriend),
                                   ),
-                                  itemBuilder: (_) => [
-                                    PopupMenuItem(
-                                      value: 'unfriend',
-                                      child: ListTile(
-                                        leading: const Icon(Icons.person_remove_rounded),
-                                        title: Text(l10n.unfriend),
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'block',
-                                      child: ListTile(
-                                        leading: Icon(Icons.block_rounded, color: c.wrong),
-                                        title: Text(l10n.block),
-                                      ),
-                                    ),
-                                  ],
                                 ),
-                              ),
+                                PopupMenuItem(
+                                  value: 'block',
+                                  child: ListTile(
+                                    leading: Icon(Icons.block_rounded, color: c.wrong),
+                                    title: Text(l10n.block),
+                                  ),
+                                ),
+                              ],
                             ),
-                        ],
+                          ),
+                        ),
+                      if (others.isNotEmpty) ...[
+                        const SizedBox(height: LammaSpace.md),
+                        Text(
+                          l10n.peopleYouCanAdd,
+                          style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                        ),
+                        const SizedBox(height: LammaSpace.xs),
+                        for (final u in others)
+                          FriendRow(
+                            friend: u,
+                            showPresence: false,
+                            trailing: IconButton(
+                              tooltip: l10n.addFriend,
+                              icon: Icon(Icons.person_add_rounded, color: c.saffronText),
+                              onPressed: () => _run(() => repo.sendRequest(userId: u.id)),
+                            ),
+                          ),
+                      ],
+                    ];
+                  },
                 ),
               ],
             ),

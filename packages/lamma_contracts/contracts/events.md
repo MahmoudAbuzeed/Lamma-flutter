@@ -1,4 +1,4 @@
-# Realtime event catalog (v0.9, as implemented)
+# Realtime event catalog (v0.10, as implemented)
 
 Namespace `/game`, WebSocket transport only. Auth: `handshake.auth.token` = access JWT
 (refresh tokens are rejected; banned users are disconnected). On connect the server emits
@@ -12,11 +12,13 @@ Every client → server event takes an ack `(res) => void`:
 switch on `code`.
 Codes you will meet: `UNAUTHORIZED`, `RATE_LIMITED` (20 events/s, 5 answers/s per socket),
 `BAD_REQUEST`, `NOT_HOST`, `ROOM_PRIVATE`, `ROOM_FULL`, `MATCH_RUNNING`, `NO_PLAYERS`,
-`MODE_NOT_APPLICABLE`, `SHOWDOWN_OFF`, `ROOMS_OFF`, `HTTP_404`.
+`MODE_NOT_APPLICABLE`, `SHOWDOWN_OFF`, `ROOMS_OFF`, the specific `*_NOT_FOUND` codes, and
+`ERROR` for an unexpected server failure.
 
 Match events carry `matchId`, `seq` (monotonic per match) and `serverNow`. Drop any match
 event whose `seq` is not greater than the last one you applied; after a reconnect, request
-`match:resync` and continue from the snapshot.
+`match:resync` and continue from the snapshot (missed events are not replayed). Exceptions
+without `seq`: `match:pending`, `match:bingo_card` and `match:recap`; apply them as they come.
 
 ## Client → server
 
@@ -24,10 +26,10 @@ event whose `seq` is not greater than the last one you applied; after a reconnec
 |---|---|---|
 | `room:join` | `{ roomId }` or `{ code }`, plus `inviteCode?` for private rooms | `snapshot: RoomState`, `match: MatchSnapshot \| null` |
 | `room:leave` | `{ roomId }` | — |
-| `room:settings` | `{ roomId, patch: Partial<RoomSettings> }` (host) | `settings` |
+| `room:settings` | `{ roomId, patch: Partial<RoomSettings> }` (host; the patch may carry `nextDifficulty: 'EASY' \| 'MEDIUM' \| 'HARD' \| 'RANDOM' \| null`) | `settings` |
 | `room:kick` | `{ roomId, userId }` (host) | — |
 | `room:promote` | `{ roomId, userId, role: 'PLAYER' \| 'SPECTATOR' }` (host) | `role` |
-| `room:start` | `{ roomId, quizId, modeId, kind?: 'ROOM' \| 'LIVE5' }` (host) | `matchId` |
+| `room:start` | `{ roomId, quizId, modeId, kind?: 'ROOM' \| 'LIVE5', difficulty?: 'EASY' \| 'MEDIUM' \| 'HARD' \| 'RANDOM' }` (host; `difficulty` falls back to `settings.nextDifficulty`, then MEDIUM; see `contracts/difficulty.md`) | `matchId` |
 | `room:ping` | `{ t?, rtt? }` — send your measured RTT so the server credits up to 150 ms on answers | `t, serverNow` |
 | `media:state` | `{ roomId, mic, cam }` (UI mirror only) | — |
 | `match:answer` | `{ matchId, itemIdx, seq, answerId: uuid, payload }` — `seq` is the `phaseSeq` of the QUESTION phase | `status: 'accepted' \| 'dup' \| 'late' \| 'wrong_phase' \| 'locked' \| 'not_player' \| 'beaten'`, `serverMs` |
@@ -59,17 +61,17 @@ point_map `{ lat, lng }`; emoji `{ emoji }`.
 | `room:role_changed` | `{ userId, role, serverNow }` |
 | `room:kicked` | `{ roomId }` (to the kicked user) |
 | `room:closed` | `{ roomId, serverNow }` |
-| `room:rematch_scheduled` | `{ roomId, afterMatchId, quizId, modeId, startsAt, serverNow }` (settings.autoRematch; show a countdown to `startsAt`) |
+| `room:rematch_scheduled` | `{ roomId, afterMatchId, quizId, modeId, difficulty, startsAt, serverNow }` (settings.autoRematch; show a countdown to `startsAt`; `difficulty` is the room's choice, RANDOM is drawn again at the start) |
 | `room:rematch_cancelled` | `{ roomId, reason: 'disabled' \| 'host_away' \| 'not_enough_players' \| 'start_failed', serverNow }` |
 | `match:pending` | `{ matchId, roomId, serverNow }` (to each player directly; join the room now) |
-| `match:started` | `{ quiz: { id, title, format, itemCount }, mode: { id, slug, name }, rules, players: Standing[], itemTimeMs, hostUserId, finale }` (official mode `name` in the room `lang`; in a party match with `hostPlays` off the host referees and is not in `players`; `finale` says whether a finale question will be played) |
+| `match:started` | `{ quiz: { id, title, format, itemCount }, mode: { id, slug, name }, rules, difficulty, players: Standing[], itemTimeMs, hostUserId, finale }` (`difficulty` is the resolved level, `EASY \| MEDIUM \| HARD`; `rules` and `itemTimeMs` are the effective ones with the level applied; official mode `name` in the room `lang`; in a party match with `hostPlays` off the host referees and is not in `players`; `finale` says whether a finale question will be played) |
 | `match:phase` | `{ phase, phaseSeq, startedAt, endsAt, itemIdx, roundIdx, itemCount }` |
 | `match:item` | `{ itemIdx, item: SanitizedItem, timeLimitMs, preload: PreloadEntry[], pool?, buckets?, regions?, image?, mapAssetId?, finale?, difficulty? }` (sent in ROUND_INTRO; the party finale item is sent with its QUESTION phase instead, with `itemIdx = itemCount`, `finale: true` and the voted `difficulty`) |
 | `match:answer_count` | `{ itemIdx, answered, total }` |
 | `match:buzz_winner` | `{ itemIdx, userId, serverMs }` |
 | `match:player_eliminated` | `{ userId, itemIdx }` (minefield, sudden death) |
 | `match:bingo_card` | `{ matchId, size, cells: poolOptionId[], marked, lines, serverNow }` (to each player directly at start, on late join and on promotion; Trivia Bingo only; also in the snapshot as `bingo`) |
-| `match:bingo` | `{ userId, itemIdx, lines, marked }` (a player completed a line; the match goes to PODIUM after this item's reveal) |
+| `match:bingo` | `{ userId, itemIdx, lines, marked }` (`marked` is a count here; a player completed a line; the match goes to PODIUM after this item's reveal) |
 | `match:player_joined` | `{ userId, name, avatarUrl, role, joinedAtItem }` (late joiner) |
 | `match:role_changed` | `{ userId, role, joinedAtItem }` (host promoted a spectator or demoted a player mid-match; a promoted player scores from `joinedAtItem` on) |
 | `match:reveal` | `{ itemIdx, correct: Reveal, explanation, perPlayer: [{ userId, payload, isCorrect, ms, points, streak, wager? }] }` (`correct` carries `mediaId` when the item has a picture: the PICTURE_BOX box to uncover; `explanation` is only sent here, never in `match:item`; `wager` is the stake in party matches) |
@@ -132,8 +134,8 @@ format and language): last REVEAL → PODIUM.
   lowest unused value. Streaks stay 0. In FINALE_WAGER the bet is `0..max(score, itemCount)`;
   the finale answer scores `±bet`. Scores may be negative.
 - `MatchSnapshot` (from `room:join`, `match:resync`, `GET /api/matches/:id`) carries
-  `phase, phaseSeq, questionSeq, endsAt, itemIdx, item, reveal, myAnswer, standings, players,
-  rules, itemTimeMs, hostUserId` plus the format extras (`pool, buckets, regions, image,
-  mapAssetId`) and, for party matches, `picksUsed` (the values the caller has spent), `myWager`,
+  `seq, phase, phaseSeq, questionSeq, startedAt, endsAt, itemIdx, roundIdx, itemCount, kind,
+  quizId, modeId, difficulty, item, reveal, myAnswer, answered, standings, teams, players, rules,
+  itemTimeMs, hostUserId, bingo` plus the format extras (`pool, buckets, regions, image, mapAssetId`) and, for party matches, `picksUsed` (the values the caller has spent), `myWager`,
   `myVote` and `finale: { tally, voted, total, difficulty } | null`; when `itemIdx === itemCount`
   the snapshot `item` is the finale item.

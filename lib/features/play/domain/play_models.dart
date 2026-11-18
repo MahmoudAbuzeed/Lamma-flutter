@@ -20,6 +20,7 @@ class PlayRequest {
     this.gaveUp = false,
     this.packId,
     this.cardSeed,
+    this.difficulty,
   });
 
   final int version;
@@ -30,6 +31,9 @@ class PlayRequest {
   final PlayContext context;
   final String? packId;
   final String? cardSeed;
+
+  /// The resolved level (`EASY | MEDIUM | HARD`); absent means MEDIUM.
+  final String? difficulty;
   final List<PlayAnswer> answers;
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +45,7 @@ class PlayRequest {
     'context': context.name.toUpperCase(),
     if (packId != null) 'packId': packId,
     if (cardSeed != null) 'cardSeed': cardSeed,
+    if (difficulty != null) 'difficulty': difficulty,
     'answers': answers.map((a) => a.toJson()).toList(),
   };
 }
@@ -87,6 +92,14 @@ abstract class Reveal with _$Reveal {
 
   double? get lat => (point?['lat'] as num?)?.toDouble();
   double? get lng => (point?['lng'] as num?)?.toDouble();
+
+  /// `📍 30.04, 31.24` for a point reveal, else null.
+  String? get pointText {
+    final la = lat;
+    final ln = lng;
+    if (la == null || ln == null) return null;
+    return '📍 ${la.toStringAsFixed(2)}, ${ln.toStringAsFixed(2)}';
+  }
 }
 
 @freezed

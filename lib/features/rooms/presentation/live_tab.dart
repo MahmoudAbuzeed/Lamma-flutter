@@ -74,7 +74,7 @@ class _LiveTabState extends ConsumerState<LiveTab> {
         await ref.read(myRoomsProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.only(bottom: LammaSpace.xxl),
+        padding: EdgeInsets.only(bottom: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
         children: [
           PageHeader(title: l10n.tabLive),
           if (partyOn)

@@ -18,6 +18,9 @@ abstract class RoomSettings with _$RoomSettings {
     /// The host's pick, shown to everyone in the lobby before the start.
     String? nextQuizId,
     String? nextModeId,
+
+    /// `EASY | MEDIUM | HARD | RANDOM`; drawn at start when random.
+    String? nextDifficulty,
   }) = _RoomSettings;
 
   factory RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);

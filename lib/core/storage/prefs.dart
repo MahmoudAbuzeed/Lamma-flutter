@@ -25,6 +25,7 @@ class Prefs {
   static const _unsyncedDrafts = 'unsynced_drafts';
   static const _historyCache = 'history_cache';
   static const _dailySeenDate = 'daily_seen_date';
+  static const _playDifficulty = 'play_difficulty';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
@@ -54,6 +55,10 @@ class Prefs {
   /// UTC day (`yyyy-mm-dd`) whose Daily Dose was already opened on this device.
   String? get dailySeenDate => _prefs.getString(_dailySeenDate);
   Future<void> setDailySeenDate(String v) => _prefs.setString(_dailySeenDate, v);
+
+  /// Wire value of the level last picked for solo play and new rooms.
+  String? get playDifficulty => _prefs.getString(_playDifficulty);
+  Future<void> setPlayDifficulty(String v) => _prefs.setString(_playDifficulty, v);
 
   String? get numerals => _prefs.getString(_numerals);
   Future<void> setNumerals(String? v) =>

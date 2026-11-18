@@ -158,22 +158,6 @@ ThemeData buildLammaTheme(Brightness brightness) {
       contentTextStyle: LammaType.bodyLg.copyWith(color: c.textSecondary),
     ),
     dividerTheme: DividerThemeData(color: c.outline, thickness: 1, space: 1),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.surface,
-      indicatorColor: c.saffron.withValues(alpha: 0.18),
-      height: 68,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => LammaType.labelMd.copyWith(
-          color: states.contains(WidgetState.selected) ? c.saffronText : c.textMuted,
-        ),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? c.saffron : c.textMuted,
-          size: 24,
-        ),
-      ),
-    ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.saffron,
       linearTrackColor: c.outline,

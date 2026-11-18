@@ -51,14 +51,17 @@ class PlaySession extends _$PlaySession {
       final doc = detail.doc;
       if (doc == null) throw StateError('quiz has no published document');
       _checker = AnswerChecker(detail);
-      final rules = mode.parsed;
+      final level = args.difficulty.resolve(math.Random());
+      final rules = applyDifficulty(mode.parsed, level);
       final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
       var items = List<QuizItem>.of(doc.items);
       if (rules.order == OrderKind.random || doc.settings.shuffleItems) {
         items.shuffle(math.Random(seed));
       }
       BingoCard? bingo;
-      if (rules.bingo.enabled) bingo = await _repo.bingoCard(args.quizId, mode.ref);
+      if (rules.bingo.enabled) {
+        bingo = await _repo.bingoCard(args.quizId, mode.ref, difficulty: level.wire);
+      }
       state = state.copyWith(
         status: PlayStatus.ready,
         detail: detail,
@@ -67,6 +70,8 @@ class PlaySession extends _$PlaySession {
         seed: seed,
         livesLeft: rules.minefield.enabled ? rules.minefield.lives : null,
         bingo: bingo,
+        difficulty: level,
+        effectiveRules: rules,
       );
     } catch (e) {
       state = state.copyWith(status: PlayStatus.error, error: e);
@@ -78,9 +83,15 @@ class PlaySession extends _$PlaySession {
     if (state.status != PlayStatus.ready) return;
     final now = DateTime.now();
     final rules = state.rules;
+    // The quiz's own limit wins over the mode timer; the level scales it the same way.
+    final docLimit = state.doc?.settings.timeLimitSec;
     final DateTime? deadline = switch (rules.timer.kind) {
       TimerKind.quiz => now.add(
-        Duration(seconds: state.doc?.settings.timeLimitSec ?? rules.timer.seconds),
+        Duration(
+          seconds: docLimit == null
+              ? rules.timer.seconds
+              : scaleSeconds(docLimit, state.difficulty ?? DifficultyLevel.medium),
+        ),
       ),
       TimerKind.perItem => now.add(Duration(seconds: rules.timer.seconds)),
       TimerKind.none => null,
@@ -186,6 +197,14 @@ class PlaySession extends _$PlaySession {
     final open = state.openItemIds;
     if (open.isEmpty) return null;
     return answer(open.first, RegionAnswer(regionId));
+  }
+
+  /// MAP pin drop: a point answers the current open prompt. Always server-checked,
+  /// so the verdict arrives later (null now).
+  bool? answerPoint(double lat, double lng) {
+    final open = state.openItemIds;
+    if (open.isEmpty) return null;
+    return answer(open.first, PointAnswer(lat, lng));
   }
 
   /// Whole-document submit (ORDER_UP, SORTABLE): one payload for every item.
@@ -546,6 +565,7 @@ class PlaySession extends _$PlaySession {
       context: args.context,
       packId: args.packId,
       cardSeed: s.bingo?.cardSeed,
+      difficulty: s.difficulty?.wire,
       answers: answers,
     );
   }

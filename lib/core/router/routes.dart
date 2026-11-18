@@ -42,14 +42,36 @@ abstract final class Routes {
     return Uri(path: '/quiz/$id', queryParameters: q.isEmpty ? null : q).toString();
   }
 
-  static String play(String id, String modeId, {String context = 'SOLO', String? packId}) => Uri(
+  static String play(
+    String id,
+    String modeId, {
+    String context = 'SOLO',
+    String? packId,
+    String? difficulty,
+  }) => Uri(
     path: '/quiz/$id/play',
-    queryParameters: {'mode': modeId, 'context': context, 'pack': ?packId},
+    queryParameters: {
+      'mode': modeId,
+      'context': context,
+      'pack': ?packId,
+      'difficulty': ?difficulty,
+    },
   ).toString();
 
-  static String results(String id, String modeId, {String context = 'SOLO', String? packId}) => Uri(
+  static String results(
+    String id,
+    String modeId, {
+    String context = 'SOLO',
+    String? packId,
+    String? difficulty,
+  }) => Uri(
     path: '/quiz/$id/results',
-    queryParameters: {'mode': modeId, 'context': context, 'pack': ?packId},
+    queryParameters: {
+      'mode': modeId,
+      'context': context,
+      'pack': ?packId,
+      'difficulty': ?difficulty,
+    },
   ).toString();
 
   static String pack(String id) => '/packs/$id';
@@ -58,8 +80,8 @@ abstract final class Routes {
   static String room(String id) => '/room/$id';
 
   /// New room, optionally with the host's quiz and mode already picked.
-  static String createRoom({String? quizId, String? modeRef}) {
-    final q = <String, String>{'quiz': ?quizId, 'mode': ?modeRef};
+  static String createRoom({String? quizId, String? modeRef, String? difficulty}) {
+    final q = <String, String>{'quiz': ?quizId, 'mode': ?modeRef, 'difficulty': ?difficulty};
     return Uri(path: '/room/new', queryParameters: q.isEmpty ? null : q).toString();
   }
 

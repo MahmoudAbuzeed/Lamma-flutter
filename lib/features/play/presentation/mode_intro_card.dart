@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
@@ -12,10 +13,21 @@ import 'countdown_big.dart';
 /// "Get ready": the cover flies in from the quiz page, the mode shows its emblem and rules,
 /// Nour wears the costume, and the countdown runs once the preload is done.
 class ModeIntroCard extends StatelessWidget {
-  const ModeIntroCard({required this.card, required this.mode, required this.countdown, super.key});
+  const ModeIntroCard({
+    required this.card,
+    required this.mode,
+    required this.countdown,
+    super.key,
+    this.rules,
+    this.difficulty,
+  });
 
   final QuizCard card;
   final Mode? mode;
+
+  /// The rules as played (the level applied); the mode's own when null.
+  final ModeRules? rules;
+  final DifficultyLevel? difficulty;
 
   /// Null while loading; 3, 2, 1, then 0 for the go line.
   final int? countdown;
@@ -26,7 +38,8 @@ class ModeIntroCard extends StatelessWidget {
     final l10n = context.l10n;
     final style = mode == null ? null : modeStyleOf(context, mode!);
     final accent = style?.accent ?? c.saffron;
-    final tags = mode?.ruleTags().take(3).toList() ?? const <String>[];
+    final effective = rules ?? mode?.parsed;
+    final tags = effective == null ? const <String>[] : ruleTagsFor(effective).take(3).toList();
     final count = countdown;
     final mood = count == null
         ? MascotMood.thinking
@@ -74,11 +87,14 @@ class ModeIntroCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (tags.isNotEmpty)
+                          if (tags.isNotEmpty || difficulty != null)
                             Wrap(
                               spacing: 4,
                               runSpacing: 4,
-                              children: [for (final t in tags) RuleChip(t)],
+                              children: [
+                                if (difficulty != null) DifficultyBadge(level: difficulty),
+                                for (final t in tags) RuleChip(t),
+                              ],
                             ),
                         ],
                       ),

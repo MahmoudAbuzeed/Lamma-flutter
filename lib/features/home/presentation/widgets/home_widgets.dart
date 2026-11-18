@@ -395,6 +395,7 @@ Future<void> showMissionSheet(
   final l10n = context.l10n;
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     builder: (sheet) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

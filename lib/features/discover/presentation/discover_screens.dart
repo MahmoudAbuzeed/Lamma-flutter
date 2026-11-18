@@ -91,7 +91,9 @@ class DiscoverTab extends ConsumerWidget {
                   ),
                 ),
               ),
-          const SliverToBoxAdapter(child: SizedBox(height: LammaSpace.xxl)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
+          ),
         ],
       ),
     );
@@ -216,6 +218,7 @@ class CategoryScreen extends ConsumerStatefulWidget {
 
 class _CategoryScreenState extends ConsumerState<CategoryScreen> {
   String? _sub;
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +226,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final category = categories.where((x) => x.id == widget.categoryId).firstOrNull;
-    final list = ref.watch(categoryQuizzesProvider(widget.categoryId, subcategoryId: _sub));
+    final searching = _query.isNotEmpty;
+    final list = searching
+        ? ref.watch(searchQuizzesProvider(_query, categoryId: widget.categoryId))
+        : ref
+              .watch(categoryQuizzesProvider(widget.categoryId, subcategoryId: _sub))
+              .whenData((page) => page.items);
     final subs = category?.subcategories ?? const [];
     return LammaScaffold(
       appBar: LammaAppBar(
@@ -231,7 +239,11 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
       ),
       body: Column(
         children: [
-          if (subs.isNotEmpty)
+          ListSearchField(
+            hint: l10n.searchInCategoryHint,
+            onQuery: (q) => setState(() => _query = q),
+          ),
+          if (subs.isNotEmpty && !searching)
             FilterChipRail(
               items: subs,
               selected: subs.where((s) => s.id == _sub).firstOrNull,
@@ -241,8 +253,11 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
             ),
           Expanded(
             child: QuizResultList(
-              value: list.whenData((page) => page.items),
-              empty: EmptyState(mood: MascotMood.thinking, title: l10n.noQuizzesHere),
+              value: list,
+              empty: EmptyState(
+                mood: MascotMood.thinking,
+                title: searching ? l10n.noResults : l10n.noQuizzesHere,
+              ),
             ),
           ),
         ],

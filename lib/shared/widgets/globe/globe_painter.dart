@@ -1,0 +1,403 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/theme.dart';
+import 'globe_controller.dart';
+import 'globe_data.dart';
+import 'globe_projection.dart';
+
+/// A latitude/longitude in degrees.
+@immutable
+class GlobePoint {
+  const GlobePoint(this.lat, this.lng);
+
+  final double lat;
+  final double lng;
+
+  @override
+  bool operator ==(Object other) => other is GlobePoint && other.lat == lat && other.lng == lng;
+
+  @override
+  int get hashCode => Object.hash(lat, lng);
+}
+
+/// What the quiz layer wants highlighted on top of the base map.
+@immutable
+class GlobeMarks {
+  const GlobeMarks({
+    this.tappable = const {},
+    this.answered = const {},
+    this.selectedId,
+    this.pin,
+    this.revealPoint,
+  });
+
+  /// Regions the player may pick (drawn in the brand tint, hit-tested).
+  final Set<String> tappable;
+
+  /// Region id → verdict; null = waiting for the server (or picked, in a match).
+  final Map<String, bool?> answered;
+  final String? selectedId;
+  final GlobePoint? pin;
+  final GlobePoint? revealPoint;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlobeMarks &&
+      setEquals(other.tappable, tappable) &&
+      mapEquals(other.answered, answered) &&
+      other.selectedId == selectedId &&
+      other.pin == pin &&
+      other.revealPoint == revealPoint;
+
+  @override
+  int get hashCode => Object.hash(tappable.length, answered.length, selectedId, pin, revealPoint);
+}
+
+/// The shader-drawn sphere: a compiled program and the equirectangular texture.
+@immutable
+class GlobeSurface {
+  const GlobeSurface({required this.program, required this.texture, this.textureLow});
+
+  final ui.FragmentProgram program;
+  final ui.Image texture;
+
+  /// Half-size texture for small discs, where the full one would shimmer.
+  final ui.Image? textureLow;
+
+  /// The texture whose size suits a disc of [diameter] pixels.
+  ui.Image textureFor(double diameter) =>
+      textureLow != null && diameter < 500 ? textureLow! : texture;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlobeSurface &&
+      identical(other.program, program) &&
+      identical(other.texture, texture) &&
+      identical(other.textureLow, textureLow);
+
+  @override
+  int get hashCode => Object.hash(program, texture, textureLow);
+}
+
+/// Colours of the globe, all from the theme tokens.
+@immutable
+class GlobeStyle {
+  const GlobeStyle({
+    required this.ocean,
+    required this.oceanDeep,
+    required this.land,
+    required this.landStroke,
+    required this.overlayStroke,
+    required this.tappableFill,
+    required this.tappableStroke,
+    required this.correct,
+    required this.wrong,
+    required this.selected,
+    required this.selectedStroke,
+    required this.limb,
+    required this.atmosphere,
+    required this.graticule,
+    required this.pin,
+    required this.pinRing,
+    required this.reveal,
+    required this.textureTint,
+    required this.textureTintAmount,
+  });
+
+  factory GlobeStyle.of(BuildContext context) {
+    final c = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Color over(Color base, Color top, double a) =>
+        Color.alphaBlend(top.withValues(alpha: top.a * a), base);
+    return GlobeStyle(
+      ocean: over(c.surface, c.saffron, 0.22),
+      oceanDeep: over(c.surface, c.saffronDeep, 0.5),
+      land: c.surfaceRaised,
+      landStroke: c.outlineStrong,
+      overlayStroke: c.outlineStrong,
+      tappableFill: c.saffron.withValues(alpha: c.saffron.a * 0.35),
+      tappableStroke: c.saffronDeep,
+      correct: c.correct.withValues(alpha: c.correct.a * 0.7),
+      wrong: c.wrong.withValues(alpha: c.wrong.a * 0.6),
+      selected: c.saffron.withValues(alpha: c.saffron.a * 0.6),
+      selectedStroke: c.saffronDeep,
+      limb: c.outlineStrong,
+      atmosphere: c.saffron,
+      graticule: c.outline.withValues(alpha: c.outline.a * 0.5),
+      pin: c.coral,
+      pinRing: c.surface,
+      reveal: c.correct,
+      textureTint: c.canvas,
+      textureTintAmount: dark ? 0.45 : 0.25,
+    );
+  }
+
+  final Color ocean;
+  final Color oceanDeep;
+  final Color land;
+  final Color landStroke;
+  final Color overlayStroke;
+  final Color tappableFill;
+  final Color tappableStroke;
+  final Color correct;
+  final Color wrong;
+  final Color selected;
+  final Color selectedStroke;
+  final Color limb;
+  final Color atmosphere;
+  final Color graticule;
+  final Color pin;
+  final Color pinRing;
+  final Color reveal;
+  final Color textureTint;
+  final double textureTintAmount;
+
+  List<Object> get _fields => [
+    ocean,
+    oceanDeep,
+    land,
+    landStroke,
+    overlayStroke,
+    tappableFill,
+    tappableStroke,
+    correct,
+    wrong,
+    selected,
+    selectedStroke,
+    limb,
+    atmosphere,
+    graticule,
+    pin,
+    pinRing,
+    reveal,
+    textureTint,
+    textureTintAmount,
+  ];
+
+  @override
+  bool operator ==(Object other) => other is GlobeStyle && listEquals(other._fields, _fields);
+
+  @override
+  int get hashCode => Object.hashAll(_fields);
+}
+
+/// Paints the globe for the controller's camera: atmosphere, sphere (shader or
+/// vector), graticule, inert regions, overlay, the quiz marks, limb, pins.
+class GlobePainter extends CustomPainter {
+  GlobePainter({
+    required this.data,
+    required this.controller,
+    required this.marks,
+    required this.style,
+    this.overlay,
+    this.shader,
+    this.surface,
+    this.showGraticule = true,
+  }) : super(repaint: controller);
+
+  final GlobeData data;
+  final GlobeData? overlay;
+  final GlobeController controller;
+  final GlobeMarks marks;
+  final GlobeStyle style;
+  final ui.FragmentShader? shader;
+  final GlobeSurface? surface;
+  final bool showGraticule;
+
+  /// Vertices projected by the last paint (profiling aid).
+  static int debugLastVertexCount = 0;
+
+  static Paint _stroke(Color color, double width) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeJoin = StrokeJoin.round;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = GlobeProjection(camera: controller.camera, size: size);
+    final c = p.center;
+    final r = p.radius;
+    var vertices = 0;
+
+    final glowR = r + 12;
+    canvas.drawCircle(
+      c,
+      glowR,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          c,
+          glowR,
+          [
+            style.atmosphere.withValues(alpha: style.atmosphere.a * 0.35),
+            style.atmosphere.withValues(alpha: 0),
+          ],
+          [r / glowR, 1],
+        ),
+    );
+
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    final textured = shader != null && surface != null;
+    if (textured) {
+      _paintSphere(canvas, p);
+    } else {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = ui.Gradient.radial(Offset(c.dx - r * 0.3, c.dy - r * 0.3), r * 1.4, [
+            style.ocean,
+            style.oceanDeep,
+          ]),
+      );
+    }
+
+    if (showGraticule) {
+      final g = Path();
+      for (final line in GlobeGraticule.lines) {
+        p.appendPolyline(g, line);
+      }
+      canvas.drawPath(g, _stroke(style.graticule, 0.6));
+    }
+
+    final overlayIds = overlay?.byId;
+    final base = Path()..fillType = PathFillType.evenOdd;
+    for (final region in data.regions) {
+      final drawnAsMark = marks.tappable.contains(region.id) && overlayIds?[region.id] == null;
+      if (drawnAsMark || !p.mayShow(region)) continue;
+      for (final ring in region.rings) {
+        if (p.appendRing(base, ring.xyz)) vertices += ring.length;
+      }
+    }
+    if (!textured) canvas.drawPath(base, Paint()..color = style.land);
+    canvas.drawPath(base, _stroke(style.landStroke, 0.8));
+
+    final ov = overlay;
+    if (ov != null) {
+      final path = Path()..fillType = PathFillType.evenOdd;
+      for (final region in ov.regions) {
+        if (marks.tappable.contains(region.id) || !p.mayShow(region)) continue;
+        for (final ring in region.rings) {
+          if (p.appendRing(path, ring.xyz)) vertices += ring.length;
+        }
+      }
+      if (!textured) canvas.drawPath(path, Paint()..color = style.land);
+      canvas.drawPath(path, _stroke(style.overlayStroke, 0.8));
+    }
+
+    for (final id in marks.tappable) {
+      final region = ov?.byId[id] ?? data.byId[id];
+      if (region == null || !p.mayShow(region)) continue;
+      final path = Path()..fillType = PathFillType.evenOdd;
+      final b = [
+        double.infinity,
+        double.infinity,
+        double.negativeInfinity,
+        double.negativeInfinity,
+      ];
+      var any = false;
+      for (final ring in region.rings) {
+        if (p.appendRing(path, ring.xyz, b)) {
+          any = true;
+          vertices += ring.length;
+        }
+      }
+      if (!any) continue;
+      final Color fill;
+      final Color stroke;
+      final double width;
+      if (marks.answered.containsKey(id)) {
+        fill = switch (marks.answered[id]) {
+          true => style.correct,
+          false => style.wrong,
+          null => style.selected,
+        };
+        stroke = style.selectedStroke;
+        width = 1.5;
+      } else if (id == marks.selectedId) {
+        fill = style.selected;
+        stroke = style.selectedStroke;
+        width = 2.5;
+      } else {
+        fill = style.tappableFill;
+        stroke = style.tappableStroke;
+        width = 1.2;
+      }
+      canvas
+        ..drawPath(path, Paint()..color = fill)
+        ..drawPath(path, _stroke(stroke, width));
+      // Islands smaller than a few pixels still need to be seen (and tapped via the halo).
+      if (b[2] - b[0] < 4 && b[3] - b[1] < 4) {
+        canvas.drawCircle(Offset((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), 3, Paint()..color = stroke);
+      }
+    }
+    canvas
+      ..restore()
+      ..drawCircle(c, r, _stroke(style.limb, 1.5));
+
+    _dot(canvas, p, marks.revealPoint, style.reveal, style.pinRing, 7);
+    _dot(canvas, p, marks.pin, style.pin, style.pinRing, 6);
+    debugLastVertexCount = vertices;
+  }
+
+  void _dot(Canvas canvas, GlobeProjection p, GlobePoint? at, Color fill, Color ring, double r) {
+    if (at == null) return;
+    final (pos, depth) = p.projectLatLng(at.lat, at.lng);
+    if (depth <= 0) return;
+    canvas
+      ..drawCircle(pos, r + 2, Paint()..color = ring)
+      ..drawCircle(pos, r, Paint()..color = fill);
+  }
+
+  void _paintSphere(Canvas canvas, GlobeProjection p) {
+    final s = shader!;
+    s
+      ..setFloat(0, p.cx)
+      ..setFloat(1, p.cy)
+      ..setFloat(2, p.radius)
+      // Columns of the view matrix: the shader applies its transpose.
+      ..setFloat(3, p.m00)
+      ..setFloat(4, p.m10)
+      ..setFloat(5, p.m20)
+      ..setFloat(6, p.m01)
+      ..setFloat(7, p.m11)
+      ..setFloat(8, p.m21)
+      ..setFloat(9, p.m02)
+      ..setFloat(10, p.m12)
+      ..setFloat(11, p.m22)
+      // Light from the upper left, toward the viewer, in (depth, right, up).
+      ..setFloat(12, 0.72)
+      ..setFloat(13, -0.42)
+      ..setFloat(14, 0.55)
+      ..setFloat(15, style.atmosphere.r)
+      ..setFloat(16, style.atmosphere.g)
+      ..setFloat(17, style.atmosphere.b)
+      ..setFloat(18, 0.35)
+      ..setFloat(19, style.textureTint.r)
+      ..setFloat(20, style.textureTint.g)
+      ..setFloat(21, style.textureTint.b)
+      ..setFloat(22, style.textureTintAmount);
+    final tex = surface!.textureFor(p.radius * 2);
+    s
+      ..setFloat(23, tex.width.toDouble())
+      ..setFloat(24, tex.height.toDouble())
+      ..setImageSampler(0, tex);
+    canvas.drawCircle(p.center, p.radius + 1, Paint()..shader = s);
+  }
+
+  @override
+  bool shouldRepaint(GlobePainter old) =>
+      old.data != data ||
+      old.overlay != overlay ||
+      old.controller != controller ||
+      old.marks != marks ||
+      old.style != style ||
+      old.shader != shader ||
+      old.surface != surface ||
+      old.showGraticule != showGraticule;
+}

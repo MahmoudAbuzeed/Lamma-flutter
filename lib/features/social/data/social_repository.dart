@@ -13,8 +13,11 @@ class SocialRepository {
 
   final ApiClient _api;
 
-  Future<List<Friend>> friends() =>
-      _api.get('/social/friends', parse: (j) => asJsonList(j).map(Friend.fromJson).toList());
+  Future<List<Friend>> friends({String? q}) => _api.get(
+    '/social/friends',
+    query: {'q': q},
+    parse: (j) => asJsonList(j).map(Friend.fromJson).toList(),
+  );
 
   Future<FriendRequests> requests() =>
       _api.get('/social/requests', parse: (j) => FriendRequests.fromJson(asJson(j)));
@@ -82,6 +85,15 @@ Future<List<Friend>> friends(Ref ref) {
     ..cacheFor(const Duration(seconds: 30))
     ..watch(socialVersionProvider);
   return ref.watch(socialRepositoryProvider).friends();
+}
+
+/// Friends filtered by name or @username on the server (`GET /social/friends?q=`).
+@riverpod
+Future<List<Friend>> friendsSearch(Ref ref, String q) {
+  ref
+    ..cacheFor(const Duration(seconds: 30))
+    ..watch(socialVersionProvider);
+  return ref.watch(socialRepositoryProvider).friends(q: q);
 }
 
 @riverpod

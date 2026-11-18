@@ -267,77 +267,100 @@ class LeagueScreen extends ConsumerWidget {
   }
 }
 
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final history = ref.watch(playHistoryProvider);
+    final l10n = context.l10n;
+    final searching = _query.isNotEmpty;
+    final history = searching
+        ? ref.watch(historySearchProvider(_query))
+        : ref.watch(playHistoryProvider);
     return LammaScaffold(
-      appBar: LammaAppBar(title: context.l10n.history),
-      body: history.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(describeError(context, e))),
-        data: (history) => history.page.items.isEmpty
-            ? Center(child: EmptyState(title: context.l10n.noHistory))
-            : ListView.separated(
-                padding: const EdgeInsets.all(LammaSpace.gutter),
-                itemCount: history.page.items.length + (history.fromCache ? 1 : 0),
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  if (history.fromCache && index == 0) {
-                    return Text(
-                      '📴 ${context.l10n.offlineCached}',
-                      textAlign: TextAlign.center,
-                      style: LammaType.labelMd.copyWith(color: c.textMuted),
-                    );
-                  }
-                  final i = history.fromCache ? index - 1 : index;
-                  final e = history.page.items[i];
-                  final quiz = e.quiz;
-                  return StaggerIn(
-                    index: i,
-                    child: GlowCard(
-                      padding: const EdgeInsets.all(10),
-                      onTap: quiz == null ? null : () => context.push(Routes.quiz(quiz.id)),
-                      child: Row(
-                        children: [
-                          if (quiz != null)
-                            SizedBox(
-                              width: 56,
-                              height: 56,
-                              child: QuizCover(card: quiz, emojiSize: 24),
-                            ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: LammaAppBar(title: l10n.history),
+      body: Column(
+        children: [
+          ListSearchField(hint: l10n.searchPlaysHint, onQuery: (q) => setState(() => _query = q)),
+          Expanded(
+            child: history.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text(describeError(context, e))),
+              data: (history) => history.page.items.isEmpty
+                  ? Center(
+                      child: EmptyState(
+                        mood: searching ? MascotMood.thinking : MascotMood.idle,
+                        title: searching ? l10n.noResults : l10n.noHistory,
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(LammaSpace.gutter),
+                      itemCount: history.page.items.length + (history.fromCache ? 1 : 0),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        if (history.fromCache && index == 0) {
+                          return Text(
+                            '📴 ${l10n.offlineCached}',
+                            textAlign: TextAlign.center,
+                            style: LammaType.labelMd.copyWith(color: c.textMuted),
+                          );
+                        }
+                        final i = history.fromCache ? index - 1 : index;
+                        final e = history.page.items[i];
+                        final quiz = e.quiz;
+                        return StaggerIn(
+                          index: i,
+                          child: GlowCard(
+                            padding: const EdgeInsets.all(10),
+                            onTap: quiz == null ? null : () => context.push(Routes.quiz(quiz.id)),
+                            child: Row(
                               children: [
-                                Text(
-                                  quiz?.title ?? '',
-                                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                if (quiz != null)
+                                  SizedBox(
+                                    width: 56,
+                                    height: 56,
+                                    child: QuizCover(card: quiz, emojiSize: 24),
+                                  ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        quiz?.title ?? '',
+                                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        '${e.correct} / ${e.total}',
+                                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                                        textDirection: TextDirection.ltr,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 Text(
-                                  '${e.correct} / ${e.total}',
-                                  style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                                  textDirection: TextDirection.ltr,
+                                  '${e.score}',
+                                  style: LammaType.displaySm.copyWith(color: c.saffronText),
                                 ),
                               ],
                             ),
                           ),
-                          Text(
-                            '${e.score}',
-                            style: LammaType.displaySm.copyWith(color: c.saffronText),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+            ),
+          ),
+        ],
       ),
     );
   }

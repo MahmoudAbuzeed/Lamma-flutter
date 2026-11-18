@@ -1,12 +1,15 @@
 export 'category_grid.dart';
+export 'difficulty_picker.dart';
 export 'empty_state.dart';
 export 'feature_card.dart';
 export 'filter_chip_rail.dart';
 export 'flip_button.dart';
+export 'globe/globe.dart';
 export 'glow_card.dart';
 export 'lamma_app_bar.dart';
 export 'lamma_button.dart';
 export 'lamma_list_row.dart';
+export 'lamma_nav_bar.dart';
 export 'lamma_scaffold.dart';
 export 'lamma_text_field.dart';
 export 'mascot.dart';

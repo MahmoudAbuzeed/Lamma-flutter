@@ -196,7 +196,9 @@ class HomeTab extends ConsumerWidget {
                 onTap: () => context.push(Routes.packs),
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: LammaSpace.xxl)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
+          ),
         ],
       ),
     );

@@ -159,6 +159,7 @@ class SettingsScreen extends ConsumerWidget {
                     ? null
                     : l10n.version('${version.version} (${version.buildNumber})'),
               ),
+              LammaListRow(icon: Icons.public_rounded, title: l10n.naturalEarthCredit),
               if (Env.isDev)
                 LammaListRow(
                   icon: Icons.bug_report_rounded,

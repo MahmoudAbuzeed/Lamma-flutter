@@ -54,6 +54,9 @@ abstract class LiveMatchState with _$LiveMatchState {
     @Default(false) bool finaleBetAccepted,
     @Default(0) int correctionSeq,
     String? lastCorrectedUserId,
+
+    /// The resolved level of the match (`match:started` / snapshot).
+    String? difficulty,
   }) = _LiveMatchState;
 
   const LiveMatchState._();
@@ -159,6 +162,7 @@ class MatchController extends _$MatchController {
       picksUsed: snap.picksUsed.isNotEmpty ? snap.picksUsed : state.picksUsed,
       finale: snap.finale ?? state.finale,
       myVote: snap.myVote ?? state.myVote,
+      difficulty: snap.difficulty ?? state.difficulty,
       started:
           state.started ??
           (snap.quiz == null
@@ -171,6 +175,7 @@ class MatchController extends _$MatchController {
                   players: snap.players,
                   itemTimeMs: snap.itemTimeMs,
                   hostUserId: snap.hostUserId,
+                  difficulty: snap.difficulty,
                 )),
     );
     final wager = snap.myWager;
@@ -195,6 +200,7 @@ class MatchController extends _$MatchController {
           total: started.players.length,
           rules: started.rules,
           hostUserId: started.hostUserId ?? state.hostUserId,
+          difficulty: started.difficulty ?? state.difficulty,
           picksUsed: const [],
           finale: null,
           myVote: null,
