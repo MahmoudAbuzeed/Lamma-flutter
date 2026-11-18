@@ -25,6 +25,7 @@ class Squishy extends StatefulWidget {
   final String? semanticLabel;
 
   /// Lets a parent draw a pressed state (the button lip) without a second controller.
+  /// `pressed` runs 0..1 whatever the curve does, so it is safe to size insets from.
   final Widget Function(BuildContext context, double pressed, Widget child)? pressedBuilder;
 
   @override
@@ -72,7 +73,8 @@ class _SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
           child: AnimatedBuilder(
             animation: curved,
             builder: (context, child) {
-              final pressed = curved.value;
+              // The release curve overshoots; a value past 1 would turn the lip inset negative.
+              final pressed = curved.value.clamp(0.0, 1.0);
               final inner = widget.pressedBuilder?.call(context, pressed, child!) ?? child!;
               if (reduced) {
                 return Opacity(opacity: 1 - 0.15 * pressed, child: inner);

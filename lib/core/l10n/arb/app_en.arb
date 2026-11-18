@@ -53,6 +53,7 @@
   "errorGeneric": "Something went wrong, try again.",
   "errorNetwork": "You're offline. Check your connection and try again.",
   "errorTimeout": "The server took too long. Try again.",
+  "pageNotFound": "That page doesn't exist.",
   "retry": "Try again",
   "cancel": "Cancel",
   "ok": "OK",

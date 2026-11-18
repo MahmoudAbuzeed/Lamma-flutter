@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/env.dart';
+import 'routes.dart';
 
 /// Maps `lamma://…` and `<APP_LINK_BASE>/…` links onto router paths.
 ///
@@ -32,7 +33,25 @@ class DeepLinks {
     final path = pathFor(uri);
     if (path == null) return;
     if (kDebugMode) debugPrint('deep link → $path');
-    _router.go(path);
+    final current = _router.state.uri.toString();
+    if (current == path) return;
+    if (opensOverCurrent(current: current, target: path)) {
+      _router.push(path);
+    } else {
+      _router.go(path);
+    }
+  }
+
+  static const _tabRoots = {Routes.home, Routes.discover, Routes.live, Routes.studio, Routes.me};
+
+  /// Whether a link should open above what the player is doing, so back returns there.
+  /// Tab roots replace the stack (pushing one would stack a second shell), and so does
+  /// anything that arrives before the app is past the splash, onboarding and sign-in.
+  static bool opensOverCurrent({required String current, required String target}) {
+    if (_tabRoots.contains(Uri.parse(target).path)) return false;
+    final at = Uri.parse(current).path;
+    if (at == Routes.splash || at == Routes.onboarding || at.startsWith(Routes.auth)) return false;
+    return true;
   }
 
   /// Router path for a link, or null when it is not ours.

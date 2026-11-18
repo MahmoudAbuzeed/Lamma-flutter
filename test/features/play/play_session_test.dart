@@ -7,6 +7,7 @@ import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
 import 'package:lamma/features/play/engine/play_session_state.dart';
 import 'package:lamma/features/play/engine/reveal_hold.dart';
+import 'package:lamma/features/play/renderers/map_board.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
@@ -187,6 +188,25 @@ void main() {
         reason: 'one shared payload',
       );
     }
+  });
+
+  test('map-1: a wrong tap reveals the country the prompt wanted; the marks follow', () async {
+    final detail = fixtureDetail('map-1');
+    final c = containerFor(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    expect(n.answerRegion('SA'), isFalse);
+    var s = c.read(playSessionProvider(args));
+    expect(s.answers['m0']?.reveal?.regionId, 'EG');
+    expect(s.openItemIds.first, 'm1');
+    // Only through the hold do the wrong tap and the right country show.
+    expect(regionMarksOf(s), isEmpty);
+    expect(regionMarksOf(s.copyWith(phase: PlayPhase.reveal)), {'SA': false, 'EG': true});
+    // The country stays available for its own prompt.
+    expect(n.answerRegion('SA'), isTrue);
+    s = c.read(playSessionProvider(args));
+    expect(regionMarksOf(s), {'SA': true});
   });
 
   test('map-5: a pin answer waits for the server, then takes its verdict and reveal', () async {

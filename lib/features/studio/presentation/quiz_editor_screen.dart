@@ -406,9 +406,8 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
       onPopInvokedWithResult: (_, _) => _save(),
       child: LammaScaffold(
         accent: c.lilac,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        appBar: LammaAppBar(
+          titleWidget: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [
             if (_saving)
               const Padding(

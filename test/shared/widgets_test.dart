@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
 import '../helpers/pump_screen.dart';
@@ -29,6 +30,25 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(LammaButton)).width, 390);
+    });
+
+    testWidgets('a release never throws while the lip springs back', (tester) async {
+      await pumpScreen(
+        tester,
+        Center(
+          child: LammaButton(label: 'Go', expand: false, onPressed: () {}),
+        ),
+        motion: MotionScale.full,
+      );
+      final gesture = await tester.press(find.byType(LammaButton));
+      // A ticker's first frame is its start; the second one carries the elapsed time.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      for (var i = 0; i < 16; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 
@@ -134,6 +154,27 @@ void main() {
         const Scaffold(
           appBar: LammaAppBar(title: 'Friends'),
           body: SizedBox(),
+        ),
+      );
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      expect(nav, ['/home']);
+    });
+
+    testWidgets('the shared back button does the same inside a sliver app bar', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                automaticallyImplyLeading: false,
+                leading: LammaBackButton(),
+                title: Text('Quiz'),
+              ),
+            ],
+          ),
         ),
       );
       await tester.tap(find.byType(BackButton));

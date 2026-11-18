@@ -38,8 +38,10 @@ import '../../features/social/presentation/friends_screen.dart';
 import '../../features/studio/presentation/quiz_analytics_screen.dart';
 import '../../features/studio/presentation/quiz_editor_screen.dart';
 import '../../features/studio/presentation/studio_tab.dart';
+import '../../shared/widgets/widgets.dart';
 import '../analytics/screen_view_observer.dart';
 import '../auth/auth_state.dart';
+import '../l10n/l10n.dart';
 import '../providers/core_providers.dart';
 import 'auth_redirect.dart';
 import 'deep_links.dart';
@@ -308,8 +310,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [GoRoute(path: 'debug', builder: (_, _) => const DebugScreen())],
       ),
     ],
-    errorBuilder: (context, state) =>
-        Scaffold(body: Center(child: Text(state.error?.toString() ?? 'not found'))),
+    errorBuilder: (context, state) => const NotFoundScreen(),
   );
   deepLinks = DeepLinks(router);
   unawaited(deepLinks.start());
@@ -341,5 +342,27 @@ class _AuthRefresh extends ChangeNotifier {
     _sub.close();
     _gate.close();
     super.dispose();
+  }
+}
+
+/// What an unknown path lands on: a way back, and a way Home.
+class NotFoundScreen extends StatelessWidget {
+  const NotFoundScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return LammaScaffold(
+      appBar: const LammaAppBar(),
+      body: Center(
+        child: EmptyState(
+          title: l10n.pageNotFound,
+          mood: MascotMood.thinking,
+          actionLabel: l10n.tabHome,
+          actionIcon: Icons.home_rounded,
+          onAction: () => context.go(Routes.home),
+        ),
+      ),
+    );
   }
 }

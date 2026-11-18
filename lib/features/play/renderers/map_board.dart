@@ -27,14 +27,9 @@ class MapBoard extends ConsumerWidget {
     final items = ref.watch(session.select((s) => s.items));
     final openIds = ref.watch(session.select((s) => s.openItemIds));
     final canAnswer = ref.watch(session.select((s) => s.canAnswer));
-    final answered = ref.watch(
-      session.select(
-        (s) => <String, bool?>{
-          for (final a in s.answers.values)
-            if (a.payload case RegionAnswer(:final regionId)) regionId: a.correct,
-        },
-      ),
-    );
+    final revealing = ref.watch(session.select((s) => s.isRevealing));
+    final lastId = ref.watch(session.select((s) => s.lastAnsweredId));
+    final answered = ref.watch(session.select(regionMarksOf));
     final revealPoint = ref.watch(
       session.select((s) {
         final r = s.isRevealing ? s.lastAnswer?.reveal : null;
@@ -43,11 +38,23 @@ class MapBoard extends ConsumerWidget {
         return lat == null || lng == null ? null : GlobePoint(lat, lng);
       }),
     );
-    final current = openIds.isEmpty ? null : items.firstWhere((i) => i.id == openIds.first);
+    QuizItem? byId(String? id) {
+      if (id == null) return null;
+      for (final i in items) {
+        if (i.id == id) return i;
+      }
+      return null;
+    }
+
+    // Through the reveal hold the banner keeps the prompt that was just answered.
+    final current =
+        (revealing ? byId(lastId) : null) ?? byId(openIds.isEmpty ? null : openIds.first);
+    final done = items.length - openIds.length;
+    final index = revealing && done > 0 ? done - 1 : done;
     final notifier = ref.read(session.notifier);
     return Column(
       children: [
-        PromptBanner(item: current, index: items.length - openIds.length, total: items.length),
+        PromptBanner(item: current, index: index, total: items.length),
         Expanded(
           child: mapId == null
               ? FlatMapBoard(args: args)
@@ -67,4 +74,23 @@ class MapBoard extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Verdict tint per region. Countries answered right stay green for the rest of the quiz; the
+/// country just tapped wrong (rose) and the one the prompt wanted (green) show only through the
+/// reveal hold, so a wrong tap never locks a country that a later prompt asks for.
+Map<String, bool?> regionMarksOf(PlaySessionState s) {
+  final marks = <String, bool?>{};
+  for (final a in s.answers.values) {
+    if (a.payload case RegionAnswer(:final regionId) when a.correct == true) {
+      marks[regionId] = true;
+    }
+  }
+  final last = s.isRevealing ? s.lastAnswer : null;
+  if (last != null && last.correct == false) {
+    if (last.payload case RegionAnswer(:final regionId)) marks[regionId] = false;
+    final right = last.reveal?.regionId;
+    if (right != null) marks[right] = true;
+  }
+  return marks;
 }

@@ -465,7 +465,8 @@ class _ReviewRow extends StatelessWidget {
               ),
               if (server != null)
                 Text(
-                  '+${server!.points}',
+                  // A HARD wrong penalty is negative; never "+-250".
+                  server!.points < 0 ? '${server!.points}' : '+${server!.points}',
                   style: LammaType.labelLg.copyWith(
                     color: server!.points > 0 ? c.saffronText : c.textMuted,
                   ),

@@ -130,6 +130,61 @@ void main() {
     );
   }
 
+  testWidgets('a wrong tap shows the right country through the hold, then frees it', (
+    tester,
+  ) async {
+    final detail = fixtureDetail('map-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      locale: arEG,
+      motion: MotionScale.off,
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+        ..._globeOverrides(),
+      ],
+    );
+    await _pumpFor(tester, 40);
+    GlobeMarks marks() {
+      final paint = find
+          .descendant(of: find.byType(GlobeView), matching: find.byType(CustomPaint))
+          .first;
+      return (tester.widget<CustomPaint>(paint).painter! as GlobePainter).marks;
+    }
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+    final session = playSessionProvider(PlayArgs(quizId: detail.id, modeRef: 'classic'));
+    expect(marks().answered, isEmpty);
+
+    // Saudi Arabia for "مصر": wrong. The tap shows rose, Egypt green, and the prompt stays.
+    await tester.tapAt(_screenPointOf(tester, 24, 45));
+    await tester.pump();
+    expect(marks().answered, {'SA': false, 'EG': true});
+    expect(find.textContaining('مصر'), findsWidgets);
+    // Nothing answers during the hold.
+    await tester.tapAt(_screenPointOf(tester, 32, -6));
+    await tester.pump();
+    expect(container.read(session).answers.length, 1);
+
+    // After the hold the next prompt is up and Saudi Arabia is free for it.
+    await _pumpFor(tester, 8);
+    expect(marks().answered, isEmpty);
+    expect(find.textContaining('السعودية'), findsWidgets);
+    await tester.tapAt(_screenPointOf(tester, 24, 45));
+    await tester.pump();
+    expect(marks().answered, {'SA': true});
+    expect(container.read(session).answers['m1']?.correct, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('confirm tap mode selects first, then the button answers', (tester) async {
     String? answered;
     await pumpScreen(

@@ -34,7 +34,8 @@ class GlobeMarks {
     this.revealPoint,
   });
 
-  /// Regions the player may pick (drawn in the brand tint, hit-tested).
+  /// Regions the player may pick. Hit-tested only: they look like the rest of the map until
+  /// answered or selected, so nothing on the globe hints at the answer.
   final Set<String> tappable;
 
   /// Region id → verdict; null = waiting for the server (or picked, in a match).
@@ -91,8 +92,6 @@ class GlobeStyle {
     required this.land,
     required this.landStroke,
     required this.overlayStroke,
-    required this.tappableFill,
-    required this.tappableStroke,
     required this.correct,
     required this.wrong,
     required this.selected,
@@ -118,12 +117,10 @@ class GlobeStyle {
       land: c.surfaceRaised,
       landStroke: c.outlineStrong,
       overlayStroke: c.outlineStrong,
-      tappableFill: c.saffron.withValues(alpha: c.saffron.a * 0.35),
-      tappableStroke: c.saffronDeep,
       correct: c.correct.withValues(alpha: c.correct.a * 0.7),
       wrong: c.wrong.withValues(alpha: c.wrong.a * 0.6),
-      selected: c.saffron.withValues(alpha: c.saffron.a * 0.6),
-      selectedStroke: c.saffronDeep,
+      selected: c.coin.withValues(alpha: c.coin.a * 0.6),
+      selectedStroke: c.coinShade,
       limb: c.outlineStrong,
       atmosphere: c.saffron,
       graticule: c.outline.withValues(alpha: c.outline.a * 0.5),
@@ -140,8 +137,6 @@ class GlobeStyle {
   final Color land;
   final Color landStroke;
   final Color overlayStroke;
-  final Color tappableFill;
-  final Color tappableStroke;
   final Color correct;
   final Color wrong;
   final Color selected;
@@ -161,8 +156,6 @@ class GlobeStyle {
     land,
     landStroke,
     overlayStroke,
-    tappableFill,
-    tappableStroke,
     correct,
     wrong,
     selected,
@@ -266,9 +259,11 @@ class GlobePainter extends CustomPainter {
     }
 
     final overlayIds = overlay?.byId;
+    bool marked(String id) =>
+        marks.tappable.contains(id) && (marks.answered.containsKey(id) || id == marks.selectedId);
     final base = Path()..fillType = PathFillType.evenOdd;
     for (final region in data.regions) {
-      final drawnAsMark = marks.tappable.contains(region.id) && overlayIds?[region.id] == null;
+      final drawnAsMark = marked(region.id) && overlayIds?[region.id] == null;
       if (drawnAsMark || !p.mayShow(region)) continue;
       for (final ring in region.rings) {
         if (p.appendRing(base, ring.xyz)) vertices += ring.length;
@@ -281,7 +276,7 @@ class GlobePainter extends CustomPainter {
     if (ov != null) {
       final path = Path()..fillType = PathFillType.evenOdd;
       for (final region in ov.regions) {
-        if (marks.tappable.contains(region.id) || !p.mayShow(region)) continue;
+        if (marked(region.id) || !p.mayShow(region)) continue;
         for (final ring in region.rings) {
           if (p.appendRing(path, ring.xyz)) vertices += ring.length;
         }
@@ -290,7 +285,7 @@ class GlobePainter extends CustomPainter {
       canvas.drawPath(path, _stroke(style.overlayStroke, 0.8));
     }
 
-    for (final id in marks.tappable) {
+    for (final id in marks.tappable.where(marked)) {
       final region = ov?.byId[id] ?? data.byId[id];
       if (region == null || !p.mayShow(region)) continue;
       final path = Path()..fillType = PathFillType.evenOdd;
@@ -308,32 +303,19 @@ class GlobePainter extends CustomPainter {
         }
       }
       if (!any) continue;
-      final Color fill;
-      final Color stroke;
-      final double width;
-      if (marks.answered.containsKey(id)) {
-        fill = switch (marks.answered[id]) {
-          true => style.correct,
-          false => style.wrong,
-          null => style.selected,
-        };
-        stroke = style.selectedStroke;
-        width = 1.5;
-      } else if (id == marks.selectedId) {
-        fill = style.selected;
-        stroke = style.selectedStroke;
-        width = 2.5;
-      } else {
-        fill = style.tappableFill;
-        stroke = style.tappableStroke;
-        width = 1.2;
-      }
+      final fill = switch (marks.answered[id]) {
+        true => style.correct,
+        false => style.wrong,
+        null => style.selected,
+      };
+      final width = marks.answered.containsKey(id) ? 1.5 : 2.5;
       canvas
         ..drawPath(path, Paint()..color = fill)
-        ..drawPath(path, _stroke(stroke, width));
-      // Islands smaller than a few pixels still need to be seen (and tapped via the halo).
+        ..drawPath(path, _stroke(style.selectedStroke, width));
+      // A verdict on an island smaller than a few pixels still needs to be seen.
       if (b[2] - b[0] < 4 && b[3] - b[1] < 4) {
-        canvas.drawCircle(Offset((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), 3, Paint()..color = stroke);
+        final at = Offset((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+        canvas.drawCircle(at, 3, Paint()..color = style.selectedStroke);
       }
     }
     canvas

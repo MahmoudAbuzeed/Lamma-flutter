@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -60,10 +61,8 @@ ThemeData buildLammaTheme(Brightness brightness) {
     visualDensity: VisualDensity.standard,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.iOS: SharedAxisPageTransitionsBuilder(
-          transitionType: SharedAxisTransitionType.horizontal,
-          fillColor: Colors.transparent,
-        ),
+        // Cupertino is the only builder with the edge-swipe back gesture iOS users expect.
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.android: SharedAxisPageTransitionsBuilder(
           transitionType: SharedAxisTransitionType.horizontal,
           fillColor: Colors.transparent,

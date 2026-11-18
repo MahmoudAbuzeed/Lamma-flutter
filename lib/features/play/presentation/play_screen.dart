@@ -218,7 +218,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     if (status == PlayStatus.error) {
       final error = ref.read(playSessionProvider(args)).error;
       return LammaScaffold(
-        appBar: AppBar(backgroundColor: Colors.transparent),
+        appBar: const LammaAppBar(),
         body: Center(
           child: Text(error == null ? context.l10n.errorGeneric : describeError(context, error)),
         ),

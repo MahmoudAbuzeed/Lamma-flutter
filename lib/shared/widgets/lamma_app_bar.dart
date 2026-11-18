@@ -42,10 +42,23 @@ class LammaAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      leading: showBack ? BackButton(onPressed: onBack ?? () => back(context)) : null,
+      leading: showBack ? LammaBackButton(onPressed: onBack) : null,
       title: titleWidget ?? (title == null ? null : Text(title!)),
       actions: actions,
       bottom: bottom,
     );
+  }
+}
+
+/// The back control for any app bar, [LammaAppBar] or a `SliverAppBar` alike:
+/// [LammaAppBar.back] behind the platform's back icon.
+class LammaBackButton extends StatelessWidget {
+  const LammaBackButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return BackButton(onPressed: onPressed ?? () => LammaAppBar.back(context));
   }
 }

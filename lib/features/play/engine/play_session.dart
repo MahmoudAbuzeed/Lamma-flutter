@@ -273,7 +273,9 @@ class PlaySession extends _$PlaySession {
       }
       return;
     }
-    final paged = state.detail?.card.format.isPaged ?? false;
+    final format = state.detail?.card.format;
+    // A MAP prompt changes on answer like a paged item, so its verdict gets the same hold.
+    final paged = (format?.isPaged ?? false) || format == QuizFormat.map;
     final hold = policy.holdFor(rules, paged: paged);
     if (hold == Duration.zero) {
       _advance();
@@ -286,8 +288,8 @@ class PlaySession extends _$PlaySession {
     });
   }
 
-  /// The right answer, worked out from the salted keys so MCQ, true/false and emoji items can
-  /// show it at once; the server's reveal still wins for everything else.
+  /// The right answer, worked out from the salted keys so MCQ, true/false, emoji and map
+  /// items can show it at once; the server's reveal still wins for everything else.
   Reveal? _localReveal(String itemId, AnswerPayload payload, bool? correct) {
     final checker = _checker;
     final item = state.doc?.itemById(itemId);
@@ -307,6 +309,13 @@ class PlaySession extends _$PlaySession {
         for (final e in item.input.emojiOptions ?? const <String>[]) {
           if (checker.check(itemId, InputKind.emoji, EmojiAnswer(e)) is Hit) {
             return Reveal(emoji: e);
+          }
+        }
+        return null;
+      case InputKind.tapRegion:
+        for (final r in state.doc?.regions ?? const <Region>[]) {
+          if (checker.check(itemId, InputKind.tapRegion, RegionAnswer(r.id)) is Hit) {
+            return Reveal(regionId: r.id);
           }
         }
         return null;

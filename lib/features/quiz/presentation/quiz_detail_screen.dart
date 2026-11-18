@@ -114,6 +114,8 @@ class _Body extends ConsumerWidget {
               surfaceTintColor: Colors.transparent,
               expandedHeight: 240,
               pinned: true,
+              automaticallyImplyLeading: false,
+              leading: const LammaBackButton(),
               actions: [
                 FavoriteButton(quizId: card.id),
                 _QuizMenu(quizId: card.id, title: card.title, isGuest: isGuest),

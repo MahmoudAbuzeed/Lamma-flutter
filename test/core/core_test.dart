@@ -135,5 +135,19 @@ void main() {
       expect(DeepLinks.pathFor(Uri.parse('https://app.example.com/')), '/home');
       expect(DeepLinks.pathFor(Uri.parse('https://elsewhere.com/x')), isNull);
     });
+
+    test('a link opens above the current screen, except tab roots and before sign-in', () {
+      bool over(String current, String target) =>
+          DeepLinks.opensOverCurrent(current: current, target: target);
+      expect(over('/home', '/quiz/abc'), isTrue);
+      expect(over('/quiz/abc', '/r/ABC123?i=INV'), isTrue);
+      expect(over('/me/history', '/friends?invite=CODE'), isTrue);
+      expect(over('/quiz/abc', '/discover'), isFalse);
+      expect(over('/quiz/abc', '/home'), isFalse);
+      expect(over('/splash', '/quiz/abc'), isFalse);
+      expect(over('/onboarding', '/quiz/abc'), isFalse);
+      expect(over('/auth/login', '/r/ABC123'), isFalse);
+      expect(over('/auth?upgrade=1', '/quiz/abc'), isFalse);
+    });
   });
 }
