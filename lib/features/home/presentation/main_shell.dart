@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/app_mode/app_mode_controller.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
@@ -18,10 +19,9 @@ import '../../rooms/data/rooms_repository.dart';
 import '../../social/data/social_repository.dart';
 import '../../studio/data/studio_repository.dart';
 
-/// Bottom tabs, one job each: Home (play now) · Discover (browse) · Together
-/// (play with people) · Studio (create) · Me (progress, library, account).
-/// Together and Studio hide with their flags. Together wears the count of
-/// fresh room invites, Me the count of incoming friend requests.
+/// Bottom tabs, one job each: Home (play, alone or with people) · Discover (browse) ·
+/// Studio (create) · Me (progress, library, account). Studio hides with its flag. Home
+/// wears the count of fresh room invites, Me the count of incoming friend requests.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({required this.shell, super.key});
 
@@ -32,7 +32,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
-  static const _tabScreens = [Routes.home, Routes.discover, Routes.live, Routes.studio, Routes.me];
+  static const _tabScreens = [Routes.home, Routes.discover, Routes.studio, Routes.me];
 
   StatefulNavigationShell get shell => widget.shell;
 
@@ -73,18 +73,22 @@ class _MainShellState extends ConsumerState<MainShell> {
       }
     });
     final studioOn = ref.watch(flagProvider(FlagKeys.studio));
-    final roomsOn =
-        ref.watch(flagProvider(FlagKeys.rooms)) || ref.watch(flagProvider(FlagKeys.showdown));
+    final partyAvailable = ref.watch(partyAvailableProvider);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
     ref.watch(pendingInvitesProvider);
-    final invites = roomsOn ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
+    final invites = partyAvailable ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
     final requests = isGuest
         ? 0
         : ref.watch(friendRequestsProvider.select((r) => r.value?.incoming.length ?? 0));
     final tabs = <(int, LammaNavItem)>[
       (
         0,
-        LammaNavItem(label: l10n.tabHome, icon: LammaIcons.home, activeIcon: LammaIcons.homeActive),
+        LammaNavItem(
+          label: l10n.tabHome,
+          icon: LammaIcons.home,
+          activeIcon: LammaIcons.homeActive,
+          badge: invites,
+        ),
       ),
       (
         1,
@@ -94,19 +98,9 @@ class _MainShellState extends ConsumerState<MainShell> {
           activeIcon: LammaIcons.discoverActive,
         ),
       ),
-      if (roomsOn)
-        (
-          2,
-          LammaNavItem(
-            label: l10n.tabLive,
-            icon: LammaIcons.together,
-            activeIcon: LammaIcons.togetherActive,
-            badge: invites,
-          ),
-        ),
       if (studioOn)
         (
-          3,
+          2,
           LammaNavItem(
             label: l10n.tabStudio,
             icon: LammaIcons.studio,
@@ -114,7 +108,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
         ),
       (
-        4,
+        3,
         LammaNavItem(
           label: l10n.tabMe,
           icon: LammaIcons.me,

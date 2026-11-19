@@ -154,7 +154,9 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
     }
 
     final arabic = ref.watch(localeControllerProvider).isArabic;
-    String nameOf(String svgId) {
+    // The globe files carry no names: land outside the quiz and the asset's
+    // name table has none.
+    String? knownName(String svgId) {
       final meta = asset?.regions?[svgId];
       if (meta is Map) {
         final n = (arabic ? meta['nameAr'] : meta['nameEn'])?.toString();
@@ -163,14 +165,18 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
       for (final r in widget.regions) {
         if ((r.svgId ?? r.id) == svgId) return r.label ?? svgId;
       }
-      return svgId;
+      return null;
     }
+
+    String nameOf(String svgId) => knownName(svgId) ?? svgId;
 
     final marks = GlobeMarks(
       tappable: svgIds,
       answered: {
         for (final e in widget.answered.entries)
-          if (svgOf[e.key] case final String svg) svg: e.value,
+          // A wrong pick outside the quiz arrives under its globe id.
+          if (svgOf[e.key] ?? (resolve(e.key) != null ? e.key : null) case final String svg)
+            svg: e.value,
       },
       selectedId: _selectedId,
       pin: _pin,
@@ -183,7 +189,7 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
       if (widget.answered.containsKey(regionId)) return;
       if (widget.tapMode == GlobeTapMode.immediate) {
         widget.onRegionTap?.call(regionId);
-        _showFlash(nameOf(svgId));
+        if (knownName(svgId) case final String name) _showFlash(name);
       } else {
         setState(() => _selectedId = svgId);
       }
@@ -230,6 +236,7 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
             marks: marks,
             surface: surface,
             onRegionTap: widget.pointMode ? null : onRegionTap,
+            tapAnyRegion: true,
             onPointTap: widget.pointMode ? onPointTap : null,
           ),
         ),

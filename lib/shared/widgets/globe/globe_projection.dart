@@ -219,6 +219,10 @@ class GlobeProjection {
 /// Tap resolution over tappable regions, in lat/lng space.
 abstract final class GlobeHit {
   /// The tappable region under a point, else the nearest one within [haloDeg].
+  ///
+  /// With [anyRegion], land that is not tappable answers too (a wrong pick must
+  /// register), so the halo only reaches out from the sea: it never pulls a tap
+  /// on a neighbouring country onto a tappable one.
   static String? regionAt({
     required GlobeData base,
     required Iterable<String> tappable,
@@ -226,12 +230,18 @@ abstract final class GlobeHit {
     required double lng,
     GlobeData? overlay,
     double haloDeg = 0,
+    bool anyRegion = false,
   }) {
     final ids = tappable.toList();
     GlobeRegion? resolve(String id) => overlay?.byId[id] ?? base.byId[id];
     for (final id in ids) {
       final r = resolve(id);
       if (r != null && r.contains(lng, lat)) return id;
+    }
+    if (anyRegion) {
+      for (final r in [...?overlay?.regions, ...base.regions]) {
+        if (r.contains(lng, lat)) return r.id;
+      }
     }
     if (haloDeg <= 0) return null;
     final c = math.cos(lat * _deg);

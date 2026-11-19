@@ -17,6 +17,7 @@ import '../../features/home/presentation/main_shell.dart';
 import '../../features/match/presentation/live_match_screen.dart';
 import '../../features/modes/presentation/mode_builder_screen.dart';
 import '../../features/monetization/presentation/plans_screen.dart';
+import '../../features/onboarding/presentation/app_mode_chooser_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/packs/presentation/packs_screens.dart';
@@ -30,7 +31,6 @@ import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/progress/presentation/progress_screens.dart';
 import '../../features/quiz/presentation/quiz_detail_screen.dart';
 import '../../features/rooms/presentation/create_room_screen.dart';
-import '../../features/rooms/presentation/live_tab.dart';
 import '../../features/rooms/presentation/quiz_picker_screen.dart';
 import '../../features/rooms/presentation/room_lobby_screen.dart';
 import '../../features/showdown/presentation/showdown_screen.dart';
@@ -40,6 +40,7 @@ import '../../features/studio/presentation/quiz_editor_screen.dart';
 import '../../features/studio/presentation/studio_tab.dart';
 import '../../shared/widgets/widgets.dart';
 import '../analytics/screen_view_observer.dart';
+import '../app_mode/app_mode_controller.dart';
 import '../auth/auth_state.dart';
 import '../l10n/l10n.dart';
 import '../providers/core_providers.dart';
@@ -71,15 +72,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         splashOpen: ref.read(splashGateProvider),
         onboarded: ref.read(prefsProvider).onboardingDone,
         pending: ref.read(pendingDeepLinkProvider),
+        chooseAppMode: ref.read(appModeChoiceNeededProvider),
       );
       final pending = ref.read(pendingDeepLinkProvider.notifier);
       if (decision.rememberPending != null) pending.set(decision.rememberPending);
       if (decision.consumePending) pending.set(null);
+      if (decision.enterParty) {
+        unawaited(ref.read(appModeControllerProvider.notifier).set(AppMode.party));
+      }
       return decision.location;
     },
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: Routes.chooseAppMode, builder: (_, _) => const AppModeChooserScreen()),
+      // Only ever redirected: the global redirect sends it to Home in party mode.
+      GoRoute(path: Routes.live, redirect: (_, _) => Routes.home),
       GoRoute(
         path: Routes.auth,
         builder: (_, _) => const AuthScreen(),
@@ -105,9 +113,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: Routes.discover, builder: (_, _) => const DiscoverTab())],
-          ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: Routes.live, builder: (_, _) => const LiveTab())],
           ),
           StatefulShellBranch(
             routes: [GoRoute(path: Routes.studio, builder: (_, _) => const StudioTab())],

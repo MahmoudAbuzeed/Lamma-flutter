@@ -5,13 +5,13 @@ import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/presentation/discover_screens.dart';
 import 'package:lamma/features/home/presentation/home_tab.dart';
+import 'package:lamma/features/home/presentation/widgets/app_mode_switch.dart';
 import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/profile/presentation/settings_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/rooms/data/pending_invites.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
-import 'package:lamma/features/rooms/presentation/live_tab.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/features/studio/data/studio_repository.dart';
 import 'package:lamma/features/studio/presentation/studio_tab.dart';
@@ -34,7 +34,11 @@ final _discoverData = [
   categoriesProvider.overrideWith((ref) async => categoriesFixture),
 ];
 
-final _togetherData = [
+/// Home's party side. The header still loads progress.
+const _party = {'app_mode': 'party'};
+
+final _partyData = [
+  progressProvider.overrideWith((ref) async => progressFixture),
   myRoomsProvider.overrideWith((ref) async => roomsFixture),
   publicRoomsProvider.overrideWith((ref) async => const Paged(items: [])),
   friendsProvider.overrideWith((ref) async => friendsFixture),
@@ -86,7 +90,9 @@ void main() {
       // Two plays of one quiz show once.
       expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Recently played'), findsOneWidget);
-      expect(find.text('Host a party'), findsOneWidget);
+      // Playing with people is the other side of the switch.
+      expect(find.byType(AppModeSwitch), findsOneWidget);
+      expect(find.text('Host a party'), findsNothing);
       // Browsing lives in Discover.
       expect(find.text('Categories'), findsNothing);
       expect(find.text('Most played'), findsNothing);
@@ -157,10 +163,13 @@ void main() {
     });
   });
 
-  group('Together', () {
+  group('Home, party side', () {
     testWidgets('Showdown, rooms and friends in one place', (tester) async {
-      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
-      expect(find.text('Together'), findsOneWidget);
+      final nav = await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: _partyData);
+      expect(find.text('Hi Mona'), findsOneWidget);
+      expect(find.byType(AppModeSwitch), findsOneWidget);
+      // The solo side is not built underneath.
+      expect(find.text('Today in history'), findsNothing);
       expect(find.text('Showdown'), findsOneWidget);
       expect(find.text('Host a party'), findsOneWidget);
       expect(find.text('Join'), findsOneWidget);
@@ -184,14 +193,14 @@ void main() {
     });
 
     testWidgets('hosting a party opens the create screen', (tester) async {
-      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
+      final nav = await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: _partyData);
       await tester.tap(find.text('Host a party'));
       await settle(tester);
       expect(nav, contains('/room/new'));
     });
 
     testWidgets('a pasted invite link keeps its invite code', (tester) async {
-      final nav = await pumpScreen(tester, const LiveTab(), overrides: _togetherData);
+      final nav = await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: _partyData);
       await tester.enterText(find.byType(TextField), 'https://app.example.com/r/ABCD?i=INV');
       await tester.tap(find.text('Join'));
       await settle(tester);
@@ -212,7 +221,12 @@ void main() {
     );
 
     testWidgets('an invitation joins its room with the invite code', (tester) async {
-      final nav = await pumpScreen(tester, const LiveTab(), overrides: [..._togetherData, seeded]);
+      final nav = await pumpScreen(
+        tester,
+        const HomeTab(),
+        prefs: _party,
+        overrides: [..._partyData, seeded],
+      );
       await scrollTo(tester, find.text('Omar invited you to play'));
       expect(find.text('Invitations'), findsOneWidget);
       final tile = find.ancestor(
@@ -225,7 +239,7 @@ void main() {
     });
 
     testWidgets('a dismissed invitation leaves the list', (tester) async {
-      await pumpScreen(tester, const LiveTab(), overrides: [..._togetherData, seeded]);
+      await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: [..._partyData, seeded]);
       await scrollTo(tester, find.byTooltip('Dismiss'));
       await tester.tap(find.byTooltip('Dismiss'));
       await settle(tester);
@@ -234,13 +248,19 @@ void main() {
     });
 
     testWidgets('a guest is asked to sign in instead of seeing friends', (tester) async {
-      await pumpScreen(tester, const LiveTab(), auth: guestAuth(), overrides: _togetherData);
+      await pumpScreen(
+        tester,
+        const HomeTab(),
+        auth: guestAuth(),
+        prefs: _party,
+        overrides: _partyData,
+      );
       expect(find.text('Omar'), findsNothing);
       expect(find.text('Save your progress'), findsOneWidget);
     });
 
     testWidgets('renders in Egyptian Arabic', (tester) async {
-      await pumpScreen(tester, const LiveTab(), locale: arEG, overrides: _togetherData);
+      await pumpScreen(tester, const HomeTab(), locale: arEG, prefs: _party, overrides: _partyData);
       expect(tester.takeException(), isNull);
       expect(find.text('لمّة'), findsOneWidget);
     });

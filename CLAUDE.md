@@ -63,6 +63,14 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   the new pair before retrying. A refresh failure signs the user out.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
   `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+- **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
+  choice at the entry: it decides which side of Home shows (`SoloHome` / `PartyHome`, flipped by
+  `AppModeSwitch`) and which button a quiz page leads with. A `Mode` is a ruleset and `PlayContext`
+  is a play's origin; name anything derived from the app mode `appMode…`, and never call it "mode"
+  in UI copy. The party side exists when `rooms` or `showdown` is on (`partyAvailableProvider`);
+  hosting a party needs `rooms` and `party`. The two doors (`/start`) show once, before the first
+  visit to Home; an invite link opens its room first. There is no Together tab: `/live` redirects
+  to Home on the party side.
 - **AI, speech, LiveKit and push being unavailable (503 / flag off) are normal states**, not errors.
 - **RTL**: `MaterialApp.locale` drives direction; quiz content wraps its own `Directionality` by `lang`;
   mirror chevrons/arrows/progress sweeps, never media controls, clocks, ✓/✗ or numbers. `letterSpacing: 0`
@@ -77,7 +85,8 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Two materials** ("Fanous glass"). *Paper* is `GlowCard`: white, hairline, contact shadow; lists,
   rows, forms, anything read. *Glass* is `GlassPane(hue: PaneHue.…)`: a jewel-toned pane lit from inside
   with the eight-point lattice, cream text (`LammaPanes.of(hue).on`); for what asks to be tapped (the
-  Daily dose, quiz covers, a feature entry). One large pane per screen, the rest paper. The primary
+  Daily dose, quiz covers, a feature entry). One large pane per screen, the rest paper; the one
+  exception is the two doors of `AppModeChooserScreen`, a choice between equals. The primary
   action on a pane is `LammaButtonKind.accent` (amber). Radius follows nesting: 28 hero, 20 card,
   `LammaRadius.inner(outer, padding)` inside a card, pill for chips.
 - **Art is an image, chrome is an icon, emoji text is neither.** A standalone emoji is

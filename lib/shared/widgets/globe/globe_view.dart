@@ -31,6 +31,7 @@ class GlobeView extends StatefulWidget {
     this.showGraticule = true,
     this.zoomButtons = true,
     this.haloPx = 22,
+    this.tapAnyRegion = false,
   });
 
   final GlobeData data;
@@ -46,6 +47,10 @@ class GlobeView extends StatefulWidget {
 
   /// Taps this close (in pixels) to a tappable region still count for it.
   final double haloPx;
+
+  /// A tap on land outside [GlobeMarks.tappable] still reports its region, so a
+  /// quiz can score it as wrong; the halo then applies to taps on the sea only.
+  final bool tapAnyRegion;
 
   @override
   State<GlobeView> createState() => _GlobeViewState();
@@ -192,6 +197,7 @@ class _GlobeViewState extends State<GlobeView>
         lat: hit.lat,
         lng: hit.lng,
         haloDeg: widget.haloPx / p.radius / _deg,
+        anyRegion: widget.tapAnyRegion,
       );
       if (id != null) {
         widget.onRegionTap!(id);

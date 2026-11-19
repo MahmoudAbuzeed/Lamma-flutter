@@ -434,7 +434,6 @@
   "signInEmailNote": "الدخول بالإيميل بيبدأ حساب جديد؛ جوجل وأبل بيحتفظوا بتقدّمك كضيف.",
   "done": "تمام",
   "continuePlaying": "كمّل",
-  "playTogether": "العب مع صحابك",
   "playTogetherBody": "رومات وصوت وتحدّي واحد ضد واحد",
   "missionsHint": "خلّص المهام وخد XP وعملات",
   "streakAtRiskCta": "العب دلوقتي",
@@ -590,6 +589,16 @@
     "placeholders": {
       "name": {
         "type": "String"
+      }
+    }
+  },
+  "answerTrue": "صح",
+  "answerFalse": "غلط",
+  "orderPosition": "المركز {n}",
+  "@orderPosition": {
+    "placeholders": {
+      "n": {
+        "type": "int"
       }
     }
   },
@@ -761,5 +770,19 @@
       }
     }
   },
-  "levelUp": "مستوى جديد!"
+  "levelUp": "مستوى جديد!",
+  "appModeChooserTitle": "تحب تلعب إزاي؟",
+  "appModeChooserHint": "تقدر تغيّر في أي وقت من الرئيسية",
+  "appModeSolo": "لوحدك",
+  "appModeSoloBody": "جرعة النهارده، سلسلتك، وكويزات على مزاجك",
+  "appModeParty": "لمّة",
+  "appModePartyInvites": "{n, plural, =1{عزومة واحدة} =2{عزومتين} few{{n} عزومات} other{{n} عزومة}}",
+  "@appModePartyInvites": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playSolo": "العب لوحدك"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/app_mode/app_mode_controller.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
@@ -76,6 +77,10 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
                 _append('rtt: $rtt ms');
               }),
               _Btn('confetti', () => ConfettiBurst.show(context)),
+              _Btn('forget app mode', () async {
+                await ref.read(appModeControllerProvider.notifier).clear();
+                _append('app mode cleared; Home asks again');
+              }),
               _Btn('spam 429', () async {
                 final api = ref.read(apiClientProvider);
                 var errors = 0;

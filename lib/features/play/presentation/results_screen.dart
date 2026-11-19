@@ -22,6 +22,7 @@ import '../domain/play_models.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
 import 'play_screen.dart';
+import 'review_answer_text.dart';
 
 class ResultsScreen extends ConsumerStatefulWidget {
   const ResultsScreen({
@@ -213,6 +214,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       child: _ReviewRow(
                         index: i,
                         prompt: item.prompt.text ?? item.prompt.kind.wire,
+                        answerText: ReviewAnswerText(
+                          item: item,
+                          doc: s.doc,
+                          trueLabel: l10n.answerTrue,
+                          falseLabel: l10n.answerFalse,
+                          position: l10n.orderPosition,
+                        ),
                         answer: s.answers[item.id],
                         server: result?.forItem(item.id),
                         onDispute:
@@ -681,6 +689,7 @@ class _ReviewRow extends StatelessWidget {
   const _ReviewRow({
     required this.index,
     required this.prompt,
+    required this.answerText,
     required this.answer,
     required this.server,
     this.onDispute,
@@ -688,6 +697,7 @@ class _ReviewRow extends StatelessWidget {
 
   final int index;
   final String prompt;
+  final ReviewAnswerText answerText;
   final ItemAnswer? answer;
   final PerItemResult? server;
   final VoidCallback? onDispute;
@@ -697,15 +707,8 @@ class _ReviewRow extends StatelessWidget {
     final c = context.colors;
     final correct = server?.isCorrect ?? answer?.correct;
     final reveal = server?.reveal ?? answer?.reveal;
-    final yours = answer?.payload.toJson().values.map((v) => v.toString()).join(', ');
-    final revealText =
-        reveal?.text ??
-        reveal?.optionId ??
-        reveal?.value?.toString() ??
-        reveal?.regionId ??
-        reveal?.emoji ??
-        reveal?.pointText ??
-        '';
+    final yours = answerText.given(answer?.payload);
+    final revealText = answerText.right(reveal);
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
@@ -734,13 +737,13 @@ class _ReviewRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (correct != true && revealText.isNotEmpty)
+                    if (correct != true && revealText != null)
                       _AnswerLine(
                         icon: LammaIcons.target,
                         text: revealText,
                         style: LammaType.labelLg.copyWith(color: c.correct),
                       ),
-                    if (correct == false && yours != null && yours.isNotEmpty)
+                    if (correct == false && yours != null)
                       _AnswerLine(
                         icon: LammaIcons.edit,
                         text: yours,

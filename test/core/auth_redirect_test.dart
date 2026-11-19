@@ -18,6 +18,7 @@ RedirectDecision _decide(
   bool splashOpen = true,
   bool onboarded = true,
   String? pending,
+  bool chooseAppMode = false,
 }) {
   final uri = Uri.parse(location);
   return authRedirect(
@@ -27,6 +28,7 @@ RedirectDecision _decide(
     splashOpen: splashOpen,
     onboarded: onboarded,
     pending: pending,
+    chooseAppMode: chooseAppMode,
   );
 }
 
@@ -35,6 +37,17 @@ void main() {
     test('holds everything on the splash while auth is unknown', () {
       expect(_decide(const AuthUnknown(), Routes.home).location, Routes.splash);
       expect(_decide(const AuthUnknown(), Routes.splash).location, isNull);
+    });
+
+    test('a link that launched the app is remembered until the session is known', () {
+      final d = _decide(const AuthUnknown(), '/r/ABCD?i=xyz');
+      expect(d.location, Routes.splash);
+      expect(d.rememberPending, '/r/ABCD?i=xyz');
+      expect(_decide(const AuthUnknown(), Routes.splash).rememberPending, isNull);
+      // The session resolves on the splash; the link opens instead of Home.
+      final next = _decide(_signedIn(), Routes.splash, pending: d.rememberPending);
+      expect(next.location, '/r/ABCD?i=xyz');
+      expect(next.consumePending, isTrue);
     });
 
     test('keeps the splash up until its animation opens the gate', () {
@@ -80,6 +93,75 @@ void main() {
     test('ordinary screens pass through', () {
       expect(_decide(_signedIn(guest: true), Routes.discover).location, isNull);
       expect(_decide(_signedIn(), '/quiz/q1').location, isNull);
+    });
+  });
+
+  group('the two doors', () {
+    test('the first way into the app leads to them', () {
+      expect(
+        _decide(_signedIn(), Routes.splash, chooseAppMode: true).location,
+        Routes.chooseAppMode,
+      );
+      expect(
+        _decide(_signedIn(guest: true), Routes.auth, chooseAppMode: true).location,
+        Routes.chooseAppMode,
+      );
+    });
+
+    test('an invite reaches its room before the doors', () {
+      final d = _decide(_signedIn(), Routes.auth, pending: '/r/ABCD?i=xyz', chooseAppMode: true);
+      expect(d.location, '/r/ABCD?i=xyz');
+      expect(d.consumePending, isTrue);
+      expect(_decide(_signedIn(), '/r/ABCD', chooseAppMode: true).location, isNull);
+    });
+
+    test('Home waits behind them, and only Home', () {
+      expect(_decide(_signedIn(), Routes.home, chooseAppMode: true).location, Routes.chooseAppMode);
+      expect(_decide(_signedIn(), Routes.chooseAppMode, chooseAppMode: true).location, isNull);
+      expect(_decide(_signedIn(), Routes.discover, chooseAppMode: true).location, isNull);
+      expect(_decide(_signedIn(), '/quiz/q1', chooseAppMode: true).location, isNull);
+    });
+
+    test('a guest signing in is not interrupted by them', () {
+      expect(
+        _decide(_signedIn(guest: true), Routes.authUpgrade, chooseAppMode: true).location,
+        isNull,
+      );
+    });
+
+    test('once chosen they do not come back', () {
+      expect(_decide(_signedIn(), Routes.home).location, isNull);
+      expect(_decide(_signedIn(), Routes.chooseAppMode).location, Routes.home);
+      expect(_decide(_signedIn(), Routes.splash).location, Routes.home);
+    });
+
+    test('signed out, they wait for the sign-in like any other screen', () {
+      final d = _decide(const SignedOut(), Routes.chooseAppMode);
+      expect(d.location, Routes.auth);
+      expect(d.rememberPending, Routes.chooseAppMode);
+    });
+  });
+
+  group('the old Together path', () {
+    test('opens Home on the party side', () {
+      final d = _decide(_signedIn(), Routes.live);
+      expect(d.location, Routes.home);
+      expect(d.enterParty, isTrue);
+      // Entering party is itself the choice: Home no longer asks.
+      expect(_decide(_signedIn(), Routes.home).location, isNull);
+    });
+
+    test('never picks a side for someone who is not signed in', () {
+      final d = _decide(const SignedOut(), Routes.live);
+      expect(d.location, Routes.auth);
+      expect(d.enterParty, isFalse);
+      expect(d.rememberPending, Routes.live);
+    });
+
+    test('no other screen picks a side', () {
+      for (final loc in [Routes.home, Routes.discover, Routes.chooseAppMode, '/r/ABCD']) {
+        expect(_decide(_signedIn(), loc, chooseAppMode: true).enterParty, isFalse, reason: loc);
+      }
     });
   });
 

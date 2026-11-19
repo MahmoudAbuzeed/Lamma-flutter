@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/app_mode/app_mode.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
@@ -166,5 +167,116 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  group('which button leads', () {
+    bool leads({
+      AppMode appMode = AppMode.party,
+      bool hostPartyOn = true,
+      String playContext = 'SOLO',
+      bool partyRules = false,
+    }) => friendsLead(
+      appMode: appMode,
+      hostPartyOn: hostPartyOn,
+      playContext: playContext,
+      partyRules: partyRules,
+    );
+
+    test('friends lead only on the party side, for a quiz opened on its own', () {
+      expect(leads(), isTrue);
+      expect(leads(appMode: AppMode.solo), isFalse);
+      // No hosted party to offer.
+      expect(leads(hostPartyOn: false), isFalse);
+      // The Daily Dose and packs are solo by nature.
+      expect(leads(playContext: 'DAILY'), isFalse);
+      expect(leads(playContext: 'PACK'), isFalse);
+      // A party ruleset already shows the one button it can.
+      expect(leads(partyRules: true), isFalse);
+    });
+
+    // The party side with hosted parties on, which the other tests turn off.
+    List<Object> partySide() => [
+      quizDetailProvider('q1').overrideWith((ref) async => _detail),
+      favoriteIdsProvider.overrideWith(_NoFavorites.new),
+      leaderboardProvider(quizId: 'q1', modeId: 'mode-classic').overrideWith((ref) async => _board),
+    ];
+    const party = {'app_mode': 'party'};
+
+    LammaButton button(WidgetTester tester, String label) =>
+        tester.widget(find.widgetWithText(LammaButton, label));
+
+    testWidgets('on the party side, friends lead and solo is the second button', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        prefs: party,
+        overrides: partySide(),
+      );
+      expect(tester.takeException(), isNull);
+      expect(button(tester, 'Play with friends').kind, LammaButtonKind.primary);
+      expect(button(tester, 'Solo').kind, LammaButtonKind.secondary);
+      expect(find.text("Let's play!"), findsNothing);
+      // Friends first in reading order.
+      expect(
+        tester.getCenter(find.text('Play with friends')).dx,
+        lessThan(tester.getCenter(find.text('Solo')).dx),
+      );
+
+      await tester.tap(find.text('Play with friends'));
+      await settle(tester);
+      expect(nav.single, startsWith('/room/new?quiz=q1&mode=party'));
+    });
+
+    testWidgets('the second button still plays the picked mode alone', (tester) async {
+      final handle = tester.ensureSemantics();
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        prefs: party,
+        overrides: partySide(),
+      );
+      // Short on screen, whole when read out.
+      expect(find.bySemanticsLabel('Play solo'), findsOneWidget);
+      await tester.tap(find.text('Solo'));
+      await settle(tester);
+      expect(nav.single, startsWith('/quiz/q1/play?mode=classic'));
+      handle.dispose();
+    });
+
+    testWidgets('on the party side without hosted parties, Play leads as before', (tester) async {
+      await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        prefs: party,
+        overrides: _overrides(),
+      );
+      expect(button(tester, "Let's play!").kind, LammaButtonKind.primary);
+      expect(find.text('Play with friends'), findsNothing);
+      expect(find.text('Solo'), findsNothing);
+    });
+
+    for (final locale in [en, arEG]) {
+      testWidgets('both buttons fit a narrow phone at a large text size '
+          '(${locale.languageCode})', (tester) async {
+        await pumpScreen(
+          tester,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(size: const Size(360, 780), textScaler: const TextScaler.linear(1.3)),
+              child: const Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(width: 360, height: 780, child: QuizDetailScreen(quizId: 'q1')),
+              ),
+            ),
+          ),
+          locale: locale,
+          prefs: party,
+          overrides: partySide(),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LammaButton), findsNWidgets(2));
+      });
+    }
   });
 }

@@ -58,6 +58,42 @@ void main() {
       );
     });
 
+    test(
+      'anyRegion reports land outside the tappable set; the halo still reaches from the sea',
+      () {
+        final world = loadGlobe('world');
+        const tappable = ['EG', 'SA', 'TN'];
+        expect(GlobeHit.regionAt(base: world, tappable: tappable, lat: 27, lng: 18), isNull);
+        expect(
+          GlobeHit.regionAt(base: world, tappable: tappable, lat: 27, lng: 18, anyRegion: true),
+          'LY',
+        );
+        expect(
+          GlobeHit.regionAt(
+            base: world,
+            tappable: const ['BH'],
+            lat: 26.1,
+            lng: 50.72,
+            haloDeg: 0.5,
+            anyRegion: true,
+          ),
+          'BH',
+        );
+        // A tap inside Saudi Arabia next to Bahrain is Saudi Arabia, not a halo hit on Bahrain.
+        expect(
+          GlobeHit.regionAt(
+            base: world,
+            tappable: const ['BH'],
+            lat: 26.0,
+            lng: 49.95,
+            haloDeg: 0.5,
+            anyRegion: true,
+          ),
+          'SA',
+        );
+      },
+    );
+
     test('the overlay wins over the base for the same id', () {
       final world = loadGlobe('world');
       final egypt = loadGlobe('egypt-governorates');

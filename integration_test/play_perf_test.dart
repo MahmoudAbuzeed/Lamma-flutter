@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lamma/app/bootstrap.dart' as app;
+import 'package:lamma/core/app_mode/app_mode.dart';
 import 'package:lamma/core/config/env.dart';
 import 'package:lamma/core/router/routes.dart';
+import 'package:lamma/core/storage/prefs.dart';
 import 'package:lamma/core/storage/token_store.dart';
 import 'package:lamma/features/home/presentation/main_shell.dart';
 import 'package:lamma/features/play/inputs/typed_answer_field.dart';
@@ -56,6 +58,8 @@ void main() {
             )['id']
             as String;
 
+    // A device with no stored choice opens on the two doors, not on Home.
+    await (await Prefs.load()).setAppMode(AppMode.solo.name);
     await app.bootstrap();
     await pumpUntil(tester, find.byType(MainShell));
     unawaited(

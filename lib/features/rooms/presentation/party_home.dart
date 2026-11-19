@@ -16,16 +16,25 @@ import '../data/pending_invites.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 
-/// The Together tab (لمّة): everything played with other people — Showdown,
-/// rooms and friends.
-class LiveTab extends ConsumerStatefulWidget {
-  const LiveTab({super.key});
+/// Home in party mode (لمّة): everything played with other people — hosting a party, joining
+/// by code, Showdown, friends and rooms. A sliver, so it sits under Home's header and switch.
+class PartyHome extends ConsumerStatefulWidget {
+  const PartyHome({super.key});
+
+  /// Pull-to-refresh for this side of Home.
+  static Future<void> refresh(WidgetRef ref) async {
+    ref
+      ..invalidate(myRoomsProvider)
+      ..invalidate(publicRoomsProvider)
+      ..read(socialVersionProvider.notifier).bump();
+    if (ref.read(flagProvider(FlagKeys.rooms))) await ref.read(myRoomsProvider.future);
+  }
 
   @override
-  ConsumerState<LiveTab> createState() => _LiveTabState();
+  ConsumerState<PartyHome> createState() => _PartyHomeState();
 }
 
-class _LiveTabState extends ConsumerState<LiveTab> {
+class _PartyHomeState extends ConsumerState<PartyHome> {
   final _code = TextEditingController();
   final _codeFocus = FocusNode();
 
@@ -65,7 +74,7 @@ class _LiveTabState extends ConsumerState<LiveTab> {
     final c = context.colors;
     final showdownOn = ref.watch(flagProvider(FlagKeys.showdown));
     final roomsOn = ref.watch(flagProvider(FlagKeys.rooms));
-    final partyOn = roomsOn && ref.watch(flagProvider(FlagKeys.party));
+    final hostPartyOn = roomsOn && ref.watch(flagProvider(FlagKeys.party));
     ref.watch(pendingInvitesProvider);
     final invites = roomsOn
         ? ref.read(pendingInvitesProvider.notifier).fresh
@@ -75,159 +84,141 @@ class _LiveTabState extends ConsumerState<LiveTab> {
     final public = roomsOn && publicOn
         ? (ref.watch(publicRoomsProvider).value?.items ?? const [])
         : const <RoomSummary>[];
-    return RefreshIndicator(
-      color: c.saffron,
-      backgroundColor: c.surface,
-      onRefresh: () async {
-        ref
-          ..invalidate(myRoomsProvider)
-          ..invalidate(publicRoomsProvider)
-          ..read(socialVersionProvider.notifier).bump();
-        await ref.read(myRoomsProvider.future);
-      },
-      child: ListView(
-        padding: EdgeInsets.only(bottom: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
-        children: [
-          PageHeader(title: l10n.tabLive),
-          if (partyOn)
-            _Gutter(
-              child: StaggerIn(
-                index: 0,
-                child: FeatureCard(
-                  emoji: '🎉',
-                  hero: true,
-                  hue: PaneHue.ruby,
-                  title: l10n.hostParty,
-                  subtitle: l10n.hostPartyBody,
-                  onTap: () => context.push(Routes.createRoom()),
-                ),
-              ),
-            )
-          else if (roomsOn)
-            _Gutter(
-              child: StaggerIn(
-                index: 0,
-                child: LammaButton(
-                  label: l10n.createRoom,
-                  icon: const Icon(LammaIcons.add),
-                  onPressed: () => context.push(Routes.createRoom()),
-                ),
+    return SliverList.list(
+      children: [
+        if (hostPartyOn)
+          _Gutter(
+            child: StaggerIn(
+              index: 0,
+              child: FeatureCard(
+                emoji: '🎉',
+                hero: true,
+                hue: PaneHue.ruby,
+                title: l10n.hostParty,
+                subtitle: l10n.hostPartyBody,
+                onTap: () => context.push(Routes.createRoom()),
               ),
             ),
-          if (roomsOn) ...[
-            const SizedBox(height: LammaSpace.md),
-            _Gutter(
-              child: StaggerIn(
-                index: 1,
-                child: GlowCard(
-                  // One point less under the 2 pt focus ring, so the field does not shift.
-                  padding: EdgeInsets.all(_codeFocus.hasFocus ? LammaSpace.xs - 1 : LammaSpace.xs),
-                  borderSide: _codeFocus.hasFocus
-                      ? BorderSide(color: c.saffronText, width: 2)
-                      : null,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _code,
-                          focusNode: _codeFocus,
-                          textCapitalization: TextCapitalization.characters,
-                          textDirection: TextDirection.ltr,
-                          textInputAction: TextInputAction.go,
-                          autocorrect: false,
-                          // The card is the field's box and shows the focus ring.
-                          decoration: InputDecoration(
-                            hintText: l10n.roomCodeOrLink,
-                            isDense: true,
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(vertical: LammaSpace.sm),
-                            prefixIcon: Icon(
-                              LammaIcons.hash,
-                              size: LammaIconSize.md,
-                              color: c.textMuted,
-                            ),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
+          )
+        else if (roomsOn)
+          _Gutter(
+            child: StaggerIn(
+              index: 0,
+              child: LammaButton(
+                label: l10n.createRoom,
+                icon: const Icon(LammaIcons.add),
+                onPressed: () => context.push(Routes.createRoom()),
+              ),
+            ),
+          ),
+        if (roomsOn) ...[
+          const SizedBox(height: LammaSpace.md),
+          _Gutter(
+            child: StaggerIn(
+              index: 1,
+              child: GlowCard(
+                // One point less under the 2 pt focus ring, so the field does not shift.
+                padding: EdgeInsets.all(_codeFocus.hasFocus ? LammaSpace.xs - 1 : LammaSpace.xs),
+                borderSide: _codeFocus.hasFocus ? BorderSide(color: c.saffronText, width: 2) : null,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _code,
+                        focusNode: _codeFocus,
+                        textCapitalization: TextCapitalization.characters,
+                        textDirection: TextDirection.ltr,
+                        textInputAction: TextInputAction.go,
+                        autocorrect: false,
+                        // The card is the field's box and shows the focus ring.
+                        decoration: InputDecoration(
+                          hintText: l10n.roomCodeOrLink,
+                          isDense: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: LammaSpace.sm),
+                          prefixIcon: Icon(
+                            LammaIcons.hash,
+                            size: LammaIconSize.md,
+                            color: c.textMuted,
                           ),
-                          onSubmitted: _join,
+                          prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                         ),
+                        onSubmitted: _join,
                       ),
-                      const SizedBox(width: LammaSpace.sm),
-                      LammaButton(
-                        label: l10n.join,
-                        kind: LammaButtonKind.secondary,
-                        size: LammaButtonSize.md,
-                        expand: false,
-                        onPressed: () => _join(_code.text),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: LammaSpace.sm),
+                    LammaButton(
+                      label: l10n.join,
+                      kind: LammaButtonKind.secondary,
+                      size: LammaButtonSize.md,
+                      expand: false,
+                      onPressed: () => _join(_code.text),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-          if (showdownOn) ...[
-            const SizedBox(height: LammaSpace.lg),
+          ),
+        ],
+        if (showdownOn) ...[
+          const SizedBox(height: LammaSpace.lg),
+          _Gutter(
+            child: StaggerIn(
+              index: 2,
+              child: FeatureCard(
+                emoji: '⚔️',
+                hue: PaneHue.ember,
+                title: l10n.showdownTitle,
+                subtitle: l10n.showdownSubtitle,
+                onTap: () => context.push(Routes.showdown),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: LammaSpace.xl),
+        const FriendsStrip(),
+        if (invites.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.xl),
+          SectionHeader(title: l10n.invitations, badge: invites.length),
+          const SizedBox(height: LammaSpace.sm),
+          for (final (i, inv) in invites.indexed)
             _Gutter(
               child: StaggerIn(
-                index: 2,
-                child: FeatureCard(
-                  emoji: '⚔️',
-                  hue: PaneHue.ember,
-                  title: l10n.showdownTitle,
-                  subtitle: l10n.showdownSubtitle,
-                  onTap: () => context.push(Routes.showdown),
-                ),
+                index: i,
+                child: _InviteTile(invite: inv),
               ),
             ),
-          ],
-          const SizedBox(height: LammaSpace.xl),
-          const FriendsStrip(),
-          if (invites.isNotEmpty) ...[
-            const SizedBox(height: LammaSpace.xl),
-            SectionHeader(title: l10n.invitations, badge: invites.length),
-            const SizedBox(height: LammaSpace.sm),
-            for (final (i, inv) in invites.indexed)
-              _Gutter(
-                child: StaggerIn(
-                  index: i,
-                  child: _InviteTile(invite: inv),
-                ),
-              ),
-          ],
-          if (mine.isNotEmpty) ...[
-            const SizedBox(height: LammaSpace.xl),
-            SectionHeader(title: l10n.myRooms),
-            const SizedBox(height: LammaSpace.sm),
-            for (final (i, r) in mine.indexed)
-              _Gutter(
-                child: StaggerIn(
-                  index: i,
-                  child: _RoomTile(room: r),
-                ),
-              ),
-          ],
-          if (public.isNotEmpty) ...[
-            const SizedBox(height: LammaSpace.lg),
-            SectionHeader(title: l10n.publicRooms),
-            const SizedBox(height: LammaSpace.sm),
-            for (final (i, r) in public.indexed)
-              _Gutter(
-                child: StaggerIn(
-                  index: i,
-                  child: _RoomTile(room: r),
-                ),
-              ),
-          ],
-          if (roomsOn && mine.isEmpty && public.isEmpty && invites.isEmpty)
-            EmptyState(mascotSize: 80, title: l10n.emptyRooms),
         ],
-      ),
+        if (mine.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.xl),
+          SectionHeader(title: l10n.myRooms),
+          const SizedBox(height: LammaSpace.sm),
+          for (final (i, r) in mine.indexed)
+            _Gutter(
+              child: StaggerIn(
+                index: i,
+                child: _RoomTile(room: r),
+              ),
+            ),
+        ],
+        if (public.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.lg),
+          SectionHeader(title: l10n.publicRooms),
+          const SizedBox(height: LammaSpace.sm),
+          for (final (i, r) in public.indexed)
+            _Gutter(
+              child: StaggerIn(
+                index: i,
+                child: _RoomTile(room: r),
+              ),
+            ),
+        ],
+        if (roomsOn && mine.isEmpty && public.isEmpty && invites.isEmpty)
+          EmptyState(mascotSize: 80, title: l10n.emptyRooms),
+      ],
     );
   }
 }

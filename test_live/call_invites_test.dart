@@ -10,7 +10,7 @@ import 'live.dart';
 
 /// Party-room calls and invitations against the local server: the LiveKit
 /// grant per room type, the `media:state` mirror, and an in-app invitation
-/// kept in the Together tab until the invitee joins.
+/// kept on Home's party side until the invitee joins.
 void main() {
   allowRealHttp();
 
@@ -73,7 +73,7 @@ void main() {
     }
   });
 
-  test('an in-app invitation waits in the Together tab until the room is joined', () async {
+  test("an in-app invitation waits on Home's party side until the room is joined", () async {
     final t1 = await LiveUser.signIn('tester1@dev.local');
     final t2 = await LiveUser.signIn('tester2@dev.local');
     final guest = await liveContainer(t2, socket: true);

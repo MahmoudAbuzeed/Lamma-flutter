@@ -120,36 +120,30 @@ class ZoomableImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (url == null) {
-      return Container(
-        height: height,
-        decoration: ShapeDecoration(
-          color: c.surfaceRaised,
-          shape: LammaShape.squircle(LammaRadius.md),
-        ),
-        alignment: Alignment.center,
-        child: LammaEmoji('🖼️', size: iconSize),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(LammaRadius.md),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 4,
-          child: CachedNetworkImage(
-            imageUrl: url!,
-            fit: BoxFit.contain,
-            placeholder: (_, _) => ColoredBox(color: c.surfaceRaised),
-            errorWidget: (_, _, _) => ColoredBox(
-              color: c.surfaceRaised,
-              child: const Center(child: LammaEmoji('🖼️')),
-            ),
-          ),
-        ),
+    final placeholder = Center(child: LammaEmoji('🖼️', size: iconSize));
+    // The image is letterboxed (contain) inside the panel, so the panel carries the
+    // rounded shape: clipping the image alone would leave square corners whenever
+    // its aspect ratio differs from the box.
+    return Container(
+      height: height,
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(
+        color: c.surfaceRaised,
+        shape: LammaShape.squircle(LammaRadius.md),
       ),
+      child: url == null
+          ? placeholder
+          : InteractiveViewer(
+              minScale: 1,
+              maxScale: 4,
+              child: CachedNetworkImage(
+                imageUrl: url!,
+                fit: BoxFit.contain,
+                placeholder: (_, _) => const SizedBox.expand(),
+                errorWidget: (_, _, _) => placeholder,
+              ),
+            ),
     );
   }
 }

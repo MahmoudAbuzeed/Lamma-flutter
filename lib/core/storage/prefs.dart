@@ -26,6 +26,7 @@ class Prefs {
   static const _historyCache = 'history_cache';
   static const _dailySeenDate = 'daily_seen_date';
   static const _playDifficulty = 'play_difficulty';
+  static const _appMode = 'app_mode';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
@@ -59,6 +60,11 @@ class Prefs {
   /// Wire value of the level last picked for solo play and new rooms.
   String? get playDifficulty => _prefs.getString(_playDifficulty);
   Future<void> setPlayDifficulty(String v) => _prefs.setString(_playDifficulty, v);
+
+  /// `AppMode` name the player chose at the entry (solo or party); null until they choose.
+  String? get appMode => _prefs.getString(_appMode);
+  Future<void> setAppMode(String? v) =>
+      v == null ? _prefs.remove(_appMode) : _prefs.setString(_appMode, v);
 
   String? get numerals => _prefs.getString(_numerals);
   Future<void> setNumerals(String? v) =>

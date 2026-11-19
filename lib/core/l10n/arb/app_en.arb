@@ -421,7 +421,6 @@
   "signInEmailNote": "Email sign-in starts a new account; Google and Apple keep your guest progress.",
   "done": "Done",
   "continuePlaying": "Continue",
-  "playTogether": "Play together",
   "playTogetherBody": "Rooms, voice and 1v1 showdowns",
   "missionsHint": "Finish missions to earn XP and coins",
   "streakAtRiskCta": "Play now",
@@ -577,6 +576,16 @@
     "placeholders": {
       "name": {
         "type": "String"
+      }
+    }
+  },
+  "answerTrue": "True",
+  "answerFalse": "False",
+  "orderPosition": "Position {n}",
+  "@orderPosition": {
+    "placeholders": {
+      "n": {
+        "type": "int"
       }
     }
   },
@@ -748,5 +757,19 @@
       }
     }
   },
-  "levelUp": "Level up!"
+  "levelUp": "Level up!",
+  "appModeChooserTitle": "How do you want to play?",
+  "appModeChooserHint": "You can switch any time from Home",
+  "appModeSolo": "Solo",
+  "appModeSoloBody": "Today's dose, your streak and quizzes at your own pace",
+  "appModeParty": "Party",
+  "appModePartyInvites": "{n, plural, =1{1 invitation} other{{n} invitations}}",
+  "@appModePartyInvites": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "playSolo": "Play solo"
 }

@@ -11,7 +11,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../data/social_repository.dart';
 import 'friend_widgets.dart';
 
-/// Friends section of the Together tab: who is around, pending requests and
+/// Friends section of Home's party side: who is around, pending requests and
 /// the invite link. Guests get the sign-in pitch instead.
 class FriendsStrip extends ConsumerWidget {
   const FriendsStrip({super.key});

@@ -6,6 +6,7 @@ import 'package:lamma/features/discover/domain/discover.dart';
 import 'package:lamma/features/discover/presentation/discover_screens.dart';
 import 'package:lamma/features/home/presentation/home_tab.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
+import 'package:lamma/features/onboarding/presentation/app_mode_chooser_screen.dart';
 import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
@@ -13,7 +14,6 @@ import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/presentation/create_room_screen.dart';
-import 'package:lamma/features/rooms/presentation/live_tab.dart';
 import 'package:lamma/features/rooms/presentation/quiz_picker_screen.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/features/studio/data/studio_repository.dart';
@@ -76,19 +76,27 @@ Widget _stressed(Widget screen) => Builder(
 );
 
 void main() {
-  final screens = <String, Widget>{
-    'Home': const HomeTab(),
-    'Discover': const DiscoverTab(),
-    'Together': const LiveTab(),
-    'Studio': const StudioTab(),
-    'Me': const MeTab(),
-    'Create room': const CreateRoomScreen(),
-    'Quiz picker': const QuizPickerScreen(),
+  // Each screen with the stored prefs it is pumped under.
+  final screens = <String, (Widget, Map<String, Object>)>{
+    'Home': (const HomeTab(), const {}),
+    'Home, party side': (const HomeTab(), const {'app_mode': 'party'}),
+    'The two doors': (const AppModeChooserScreen(), const {}),
+    'Discover': (const DiscoverTab(), const {}),
+    'Studio': (const StudioTab(), const {}),
+    'Me': (const MeTab(), const {}),
+    'Create room': (const CreateRoomScreen(), const {}),
+    'Quiz picker': (const QuizPickerScreen(), const {}),
   };
   for (final locale in [arEG, en]) {
-    for (final MapEntry(key: name, value: screen) in screens.entries) {
+    for (final MapEntry(key: name, value: (screen, prefs)) in screens.entries) {
       testWidgets('$name lays out without overflow (${locale.toLanguageTag()})', (tester) async {
-        await pumpScreen(tester, _stressed(screen), locale: locale, overrides: _overrides);
+        await pumpScreen(
+          tester,
+          _stressed(screen),
+          locale: locale,
+          prefs: prefs,
+          overrides: _overrides,
+        );
         // A RenderFlex overflow is reported as an exception; the test fails on any.
         expect(tester.takeException(), isNull);
         expectNoEmojiText(tester);

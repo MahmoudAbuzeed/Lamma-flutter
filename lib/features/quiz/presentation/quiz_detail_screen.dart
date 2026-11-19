@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/app_mode/app_mode_controller.dart';
 import '../../../core/config/env.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -27,6 +28,19 @@ import 'format_label.dart';
 import 'leaderboard_view.dart';
 import 'mode_card.dart';
 import 'mode_style.dart';
+
+/// Whether the quiz page leads with "Play with friends" and keeps solo play as the second
+/// button: on the party side of the app, for a quiz opened on its own.
+///
+/// [playContext] `SOLO` means "not a Daily Dose or a pack", which are solo by nature; it is
+/// not the app mode. A party ruleset ([partyRules]) has no solo play to offer either way.
+@visibleForTesting
+bool friendsLead({
+  required AppMode appMode,
+  required bool hostPartyOn,
+  required String playContext,
+  required bool partyRules,
+}) => appMode == AppMode.party && hostPartyOn && playContext == 'SOLO' && !partyRules;
 
 class QuizDetailScreen extends ConsumerStatefulWidget {
   const QuizDetailScreen({
@@ -98,11 +112,36 @@ class _Body extends ConsumerWidget {
     final mode = modeRef == null ? null : detail.modeByRef(modeRef!);
     final best = mode == null ? null : detail.bestFor(mode.id);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
-    final partyOn =
+    final hostPartyOn =
         ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.party));
     final difficulty = ref.watch(playDifficultyControllerProvider);
+    final partyRules = mode?.isParty ?? false;
     // The Daily Dose and party matches run at their own level.
-    final showLevel = playContext != 'DAILY' && !(mode?.isParty ?? false);
+    final showLevel = playContext != 'DAILY' && !partyRules;
+    final friendsFirst = friendsLead(
+      appMode: ref.watch(effectiveAppModeProvider),
+      hostPartyOn: hostPartyOn,
+      playContext: playContext,
+      partyRules: partyRules,
+    );
+    final VoidCallback? playAlone = mode == null
+        ? null
+        : () => context.push(
+            Routes.play(
+              card.id,
+              mode.ref,
+              context: playContext,
+              packId: packId,
+              difficulty: difficulty.wire,
+            ),
+          );
+    void playWithFriends() => context.push(
+      Routes.createRoom(
+        quizId: card.id,
+        modeRef: partyRules ? mode!.ref : 'party',
+        difficulty: difficulty.wire,
+      ),
+    );
     return DefaultTabController(
       length: 3,
       child: LammaScaffold(
@@ -312,44 +351,55 @@ class _Body extends ConsumerWidget {
                 ],
                 Row(
                   children: [
-                    if (!(mode?.isParty ?? false))
+                    if (friendsFirst) ...[
                       Expanded(
-                        child: LammaButton(
-                          label: l10n.playCta,
-                          icon: const Icon(LammaIcons.play),
-                          onPressed: mode == null
-                              ? null
-                              : () => context.push(
-                                  Routes.play(
-                                    card.id,
-                                    mode.ref,
-                                    context: playContext,
-                                    packId: packId,
-                                    difficulty: difficulty.wire,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    if (partyOn) ...[
-                      if (!(mode?.isParty ?? false)) const SizedBox(width: LammaSpace.sm),
-                      Flexible(
-                        flex: (mode?.isParty ?? false) ? 1 : 0,
                         child: LammaButton(
                           label: l10n.playWithFriends,
                           icon: const Icon(LammaIcons.togetherActive),
-                          kind: (mode?.isParty ?? false)
-                              ? LammaButtonKind.primary
-                              : LammaButtonKind.secondary,
-                          expand: mode?.isParty ?? false,
-                          onPressed: () => context.push(
-                            Routes.createRoom(
-                              quizId: card.id,
-                              modeRef: (mode?.isParty ?? false) ? mode!.ref : 'party',
-                              difficulty: difficulty.wire,
-                            ),
+                          onPressed: playWithFriends,
+                        ),
+                      ),
+                      const SizedBox(width: LammaSpace.sm),
+                      // Short on screen so the primary keeps its label; read out in full.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.36,
+                        ),
+                        child: Semantics(
+                          button: true,
+                          label: l10n.playSolo,
+                          onTap: playAlone,
+                          excludeSemantics: true,
+                          child: LammaButton(
+                            label: l10n.appModeSolo,
+                            kind: LammaButtonKind.secondary,
+                            expand: false,
+                            onPressed: playAlone,
                           ),
                         ),
                       ),
+                    ] else ...[
+                      if (!partyRules)
+                        Expanded(
+                          child: LammaButton(
+                            label: l10n.playCta,
+                            icon: const Icon(LammaIcons.play),
+                            onPressed: playAlone,
+                          ),
+                        ),
+                      if (hostPartyOn) ...[
+                        if (!partyRules) const SizedBox(width: LammaSpace.sm),
+                        Flexible(
+                          flex: partyRules ? 1 : 0,
+                          child: LammaButton(
+                            label: l10n.playWithFriends,
+                            icon: const Icon(LammaIcons.togetherActive),
+                            kind: partyRules ? LammaButtonKind.primary : LammaButtonKind.secondary,
+                            expand: partyRules,
+                            onPressed: playWithFriends,
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),

@@ -25,7 +25,7 @@ import '../../../quiz/presentation/mode_card.dart';
 class ModeRail extends ConsumerStatefulWidget {
   const ModeRail({super.key});
 
-  /// Room-only modes are left to the Together tab.
+  /// Room-only modes are left to the party side of Home.
   static const priority = [
     'speed-run',
     'minefield',

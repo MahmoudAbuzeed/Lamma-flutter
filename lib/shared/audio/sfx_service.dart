@@ -41,7 +41,10 @@ class SfxService {
 
   final bool Function() enabled;
   final Map<Sfx, AudioPool> _pools = {};
-  final AudioPlayer _long = AudioPlayer();
+
+  /// Plays the fanfares, which run for seconds. Nobody reads their position, and a player's
+  /// default updater would ask the platform for it on every frame until the sound ends.
+  final AudioPlayer _long = AudioPlayer()..positionUpdater = null;
   bool _warmed = false;
 
   Future<void> warmUp() async {

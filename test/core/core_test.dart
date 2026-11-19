@@ -144,6 +144,9 @@ void main() {
       expect(over('/me/history', '/friends?invite=CODE'), isTrue);
       expect(over('/quiz/abc', '/discover'), isFalse);
       expect(over('/quiz/abc', '/home'), isFalse);
+      // The old Together path redirects to Home, so it replaces the stack as well.
+      expect(over('/quiz/abc', '/live'), isFalse);
+      expect(over('/start', '/r/ABC123'), isTrue);
       expect(over('/splash', '/quiz/abc'), isFalse);
       expect(over('/onboarding', '/quiz/abc'), isFalse);
       expect(over('/auth/login', '/r/ABC123'), isFalse);

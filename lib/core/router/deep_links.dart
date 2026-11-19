@@ -42,6 +42,7 @@ class DeepLinks {
     }
   }
 
+  // `/live` is not a tab but redirects to Home, so it replaces the stack like one.
   static const _tabRoots = {Routes.home, Routes.discover, Routes.live, Routes.studio, Routes.me};
 
   /// Whether a link should open above what the player is doing, so back returns there.

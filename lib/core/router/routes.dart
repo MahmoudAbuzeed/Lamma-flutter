@@ -13,8 +13,13 @@ abstract final class Routes {
   static const forgot = '/auth/forgot';
   static const reset = '/auth/reset';
 
+  /// The two doors (solo, party), shown once before Home.
+  static const chooseAppMode = '/start';
+
   static const home = '/home';
   static const discover = '/discover';
+
+  /// A legacy link path with no screen of its own: it opens Home on the party side.
   static const live = '/live';
   static const studio = '/studio';
   static const me = '/me';

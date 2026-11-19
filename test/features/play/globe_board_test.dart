@@ -185,6 +185,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a tap on a country outside the quiz answers wrong and shows rose', (tester) async {
+    final detail = fixtureDetail('map-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      locale: arEG,
+      motion: MotionScale.off,
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+        ..._globeOverrides(),
+      ],
+    );
+    await _pumpFor(tester, 40);
+    final paint = find
+        .descendant(of: find.byType(GlobeView), matching: find.byType(CustomPaint))
+        .first;
+
+    // Libya for "مصر": not one of the quiz's regions, still a wrong answer.
+    await tester.tapAt(_screenPointOf(tester, 27, 18));
+    await tester.pump();
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+    final a = container
+        .read(playSessionProvider(PlayArgs(quizId: detail.id, modeRef: 'classic')))
+        .answers['m0'];
+    expect(a?.payload, isA<RegionAnswer>().having((p) => p.regionId, 'regionId', 'LY'));
+    expect(a?.correct, isFalse);
+    expect((tester.widget<CustomPaint>(paint).painter! as GlobePainter).marks.answered, {
+      'LY': false,
+      'EG': true,
+    });
+    await _pumpFor(tester, 8);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('confirm tap mode selects first, then the button answers', (tester) async {
     String? answered;
     await pumpScreen(

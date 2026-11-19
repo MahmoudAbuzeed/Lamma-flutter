@@ -39,6 +39,7 @@ class GlobeMarks {
   final Set<String> tappable;
 
   /// Region id → verdict; null = waiting for the server (or picked, in a match).
+  /// May name a region outside [tappable]: a wrong pick on any land is painted too.
   final Map<String, bool?> answered;
   final String? selectedId;
   final GlobePoint? pin;
@@ -259,8 +260,7 @@ class GlobePainter extends CustomPainter {
     }
 
     final overlayIds = overlay?.byId;
-    bool marked(String id) =>
-        marks.tappable.contains(id) && (marks.answered.containsKey(id) || id == marks.selectedId);
+    bool marked(String id) => marks.answered.containsKey(id) || id == marks.selectedId;
     final base = Path()..fillType = PathFillType.evenOdd;
     for (final region in data.regions) {
       final drawnAsMark = marked(region.id) && overlayIds?[region.id] == null;
@@ -285,7 +285,7 @@ class GlobePainter extends CustomPainter {
       canvas.drawPath(path, _stroke(style.overlayStroke, 0.8));
     }
 
-    for (final id in marks.tappable.where(marked)) {
+    for (final id in {...marks.answered.keys, ?marks.selectedId}.where(marked)) {
       final region = ov?.byId[id] ?? data.byId[id];
       if (region == null || !p.mayShow(region)) continue;
       final path = Path()..fillType = PathFillType.evenOdd;
