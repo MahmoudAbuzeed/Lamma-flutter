@@ -20,10 +20,11 @@ void main() {
         locale: locale,
       );
       expect(find.byType(SegmentedButton<PlayDifficulty>), findsOneWidget);
-      expect(find.textContaining('🙂'), findsOneWidget);
-      expect(find.textContaining('🎲'), findsOneWidget);
+      // One picture per level, and none of them written as text.
+      expect(find.byType(LammaEmoji), findsNWidgets(4));
+      expectNoEmojiText(tester);
       expect(find.text(locale == en ? 'Level' : 'المستوى'), findsOneWidget);
-      await tester.tap(find.textContaining('🔥'));
+      await tester.tap(find.text(locale == en ? 'Hard' : 'صعب'));
       await tester.pump();
       expect(picked, PlayDifficulty.hard);
       expect(tester.takeException(), isNull);
@@ -45,15 +46,21 @@ void main() {
       ),
     );
     expect(find.text('Drawn when the game starts'), findsOneWidget);
-    expect(find.text('🙂'), findsOneWidget);
+    // The compact picker keeps its pictures and drops the names.
+    expect(find.text('Easy'), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(DifficultyBadge), matching: find.text('🔥 Hard')),
+      find.descendant(of: find.byType(DifficultyBadge), matching: find.text('Hard')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byType(DifficultyBadge), matching: find.text('🎲 Random')),
+      find.descendant(of: find.byType(DifficultyBadge), matching: find.text('Random')),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: find.byType(DifficultyBadge), matching: find.byType(LammaEmoji)),
+      findsNWidgets(2),
+    );
+    expectNoEmojiText(tester);
     expect(tester.takeException(), isNull);
   });
 }

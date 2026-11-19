@@ -47,11 +47,12 @@ class SearchField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
             decoration: ShapeDecoration(
               color: c.surface,
-              shape: LammaShape.squircle(LammaRadius.md, side: BorderSide(color: c.outline)),
+              shape: LammaShape.squircle(LammaRadius.md, side: BorderSide(color: c.hairline)),
+              shadows: LammaGlow.paper(context),
             ),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, color: c.textMuted),
+                Icon(LammaIcons.search, size: LammaIconSize.md, color: c.textMuted),
                 const SizedBox(width: LammaSpace.sm),
                 Expanded(
                   child: Text(
@@ -77,7 +78,7 @@ class SearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: text,
         isDense: true,
-        prefixIcon: const Icon(Icons.search_rounded),
+        prefixIcon: const Icon(LammaIcons.search),
         suffixIcon: ctrl == null
             ? null
             : ValueListenableBuilder<TextEditingValue>(
@@ -86,7 +87,7 @@ class SearchField extends StatelessWidget {
                     ? const SizedBox.shrink()
                     : IconButton(
                         tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const Icon(LammaIcons.close),
                         onPressed: () {
                           ctrl.clear();
                           onChanged?.call('');

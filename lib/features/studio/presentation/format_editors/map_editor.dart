@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../core/errors/error_presenter.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/widgets/widgets.dart';
 import '../../../discover/data/discover_repository.dart';
 
 /// MAP builder: choose a map, then tick the regions players must find. Each
@@ -67,15 +68,24 @@ class _MapEditorState extends ConsumerState<MapEditor> {
     final mapId = _mapId;
     final chosen = _chosen;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 24),
+      padding: const EdgeInsets.fromLTRB(
+        LammaSpace.gutter,
+        LammaSpace.sm,
+        LammaSpace.gutter,
+        LammaSpace.xl,
+      ),
       children: [
         maps.when(
-          loading: () => const LinearProgressIndicator(),
+          loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Text(describeError(context, e)),
           data: (list) => DropdownMenu<String>(
             expandedInsets: EdgeInsets.zero,
             initialSelection: mapId,
-            label: const Text('🗺️'),
+            leadingIcon: const Padding(
+              padding: EdgeInsets.all(LammaSpace.md),
+              child: LammaEmoji('🗺', size: LammaIconSize.lg),
+            ),
+            label: Text(l10n.formatMap),
             dropdownMenuEntries: [
               for (final m in list)
                 DropdownMenuEntry(value: m.id, label: arabic ? m.nameAr : m.nameEn),
@@ -83,7 +93,7 @@ class _MapEditorState extends ConsumerState<MapEditor> {
             onSelected: _setMap,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: LammaSpace.md),
         if (mapId != null)
           ref
               .watch(mapAssetProvider(mapId))
@@ -99,16 +109,23 @@ class _MapEditorState extends ConsumerState<MapEditor> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '✅ ${chosen.length} / ${regions.length}',
-                        style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                      Row(
+                        children: [
+                          Icon(LammaIcons.checkCircle, size: LammaIconSize.sm, color: c.correct),
+                          const SizedBox(width: LammaSpace.xs),
+                          Text(
+                            '${chosen.length} / ${regions.length}',
+                            style: LammaType.statMd.copyWith(color: c.textSecondary),
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: LammaSpace.sm),
                       if (regions.isEmpty)
                         Text(l10n.noData, style: LammaType.bodyMd.copyWith(color: c.textMuted)),
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: LammaSpace.sm,
+                        runSpacing: LammaSpace.sm,
                         children: [
                           for (final r in regions)
                             FilterChip(

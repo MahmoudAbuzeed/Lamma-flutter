@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'lamma_colors.dart';
+import 'lamma_icons.dart';
 import 'lamma_shapes.dart';
 import 'lamma_typography.dart';
 
@@ -59,6 +60,10 @@ ThemeData buildLammaTheme(Brightness brightness) {
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     visualDensity: VisualDensity.standard,
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(LammaIcons.back),
+      closeButtonIconBuilder: (_) => const Icon(LammaIcons.close),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         // Cupertino is the only builder with the edge-swipe back gesture iOS users expect.

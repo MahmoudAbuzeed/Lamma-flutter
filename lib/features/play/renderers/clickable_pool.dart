@@ -166,7 +166,7 @@ class _PromptRow extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: LammaSpace.sm),
           AnswerSlot(text: text, state: pickStateOf(answer), compact: true),
         ],
       ),
@@ -198,7 +198,7 @@ class _BingoCell extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(LammaSpace.xs),
         child: Text(
           marked ? '✓' : text,
           style: LammaType.labelMd.copyWith(color: marked ? c.onCorrect : c.textPrimary),

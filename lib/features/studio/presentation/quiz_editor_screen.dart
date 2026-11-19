@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
@@ -16,12 +17,15 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/recorder_sheet.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../media/data/media_repository.dart';
+import '../../quiz/domain/quiz_enums.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../data/draft_cache.dart';
 import '../data/studio_repository.dart';
 import 'format_editors/grid_editor.dart';
 import 'format_editors/map_editor.dart';
 import 'format_editors/picture_click_editor.dart';
 import 'studio_sheets.dart';
+import 'studio_tab.dart' show quizStatusStyle;
 
 /// Generic document editor: items with prompt, input and answer, per-format
 /// extras (pool, buckets, order), autosave, imports, AI draft and publish.
@@ -144,7 +148,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
       final res = await ref.read(studioRepositoryProvider).publish(widget.quizId);
       ref.invalidate(myDraftsProvider);
       if (mounted) {
-        showToast(context, '✅ ${res['status'] ?? ''}');
+        showToast(context, quizStatusStyle(context, '${res['status'] ?? 'PUBLISHED'}').$2);
         await _load();
       }
     } on ApiHttpError catch (e) {
@@ -162,7 +166,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
   }
 
   Future<void> _aiDraft() async {
-    final topic = await _prompt(context, '🤖', hint: 'topic');
+    final topic = await _prompt(context, emoji: '🤖', title: context.l10n.aiDraft, hint: 'topic');
     if (topic == null || topic.isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -188,7 +192,13 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
   }
 
   Future<void> _import() async {
-    final text = await _prompt(context, '📋', hint: 'question, answer\n…', multiline: true);
+    final text = await _prompt(
+      context,
+      emoji: '📋',
+      title: context.l10n.importText,
+      hint: 'question, answer\n…',
+      multiline: true,
+    );
     if (text == null || text.trim().isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -310,7 +320,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('🗑️'),
+        title: Text(ctx.l10n.deleteQuiz),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.cancel)),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.ok)),
@@ -432,18 +442,18 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                 _ => null,
               },
               itemBuilder: (_) => [
-                _menuItem('title', Icons.edit_rounded, l10n.rename),
-                _menuItem('ai', Icons.auto_awesome_rounded, l10n.aiDraft),
-                _menuItem('import', Icons.content_paste_rounded, l10n.importText),
-                _menuItem('photo', Icons.photo_camera_rounded, l10n.importPhoto),
-                _menuItem('voice', Icons.mic_rounded, l10n.importVoice),
+                _menuItem('title', LammaIcons.edit, l10n.rename),
+                _menuItem('ai', LammaIcons.sparkle, l10n.aiDraft),
+                _menuItem('import', LammaIcons.paste, l10n.importText),
+                _menuItem('photo', LammaIcons.camera, l10n.importPhoto),
+                _menuItem('voice', LammaIcons.mic, l10n.importVoice),
                 const PopupMenuDivider(),
-                _menuItem('versions', Icons.history_rounded, l10n.versions),
-                _menuItem('collaborators', Icons.group_add_rounded, l10n.collaborators),
+                _menuItem('versions', LammaIcons.history, l10n.versions),
+                _menuItem('collaborators', LammaIcons.userAdd, l10n.collaborators),
                 if (draft.card.publishedVersion != null)
-                  _menuItem('analytics', Icons.insights_rounded, l10n.analytics),
+                  _menuItem('analytics', LammaIcons.insights, l10n.analytics),
                 const PopupMenuDivider(),
-                _menuItem('delete', Icons.delete_outline_rounded, l10n.deleteQuiz, color: c.wrong),
+                _menuItem('delete', LammaIcons.delete, l10n.deleteQuiz, color: c.wrong),
               ],
             ),
           ],
@@ -452,23 +462,41 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
           children: [
             if (draft.reviewNotes != null && draft.reviewNotes!.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 4, LammaSpace.gutter, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  LammaSpace.xs,
+                  LammaSpace.gutter,
+                  0,
+                ),
                 child: GlowCard(
-                  glow: GlowLevel.soft,
-                  accent: c.saffron,
-                  padding: const EdgeInsets.all(10),
-                  child: Text(
-                    '📝 ${draft.reviewNotes}',
-                    style: LammaType.bodySm.copyWith(color: c.textPrimary),
+                  padding: const EdgeInsets.all(LammaSpace.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const LammaEmoji('📝', size: LammaIconSize.md),
+                      const SizedBox(width: LammaSpace.sm),
+                      Expanded(
+                        child: Text(
+                          draft.reviewNotes!,
+                          style: LammaType.bodySm.copyWith(color: c.textPrimary),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             if (draft.problems.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 6, LammaSpace.gutter, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  LammaSpace.sm,
+                  LammaSpace.gutter,
+                  0,
+                ),
                 child: GlowCard(
-                  padding: const EdgeInsets.all(10),
-                  color: c.wrongSoft,
+                  padding: const EdgeInsets.all(LammaSpace.md),
+                  // Blended onto paper: the soft red is translucent and would show the shadow.
+                  color: Color.alphaBlend(c.wrongSoft, c.surface),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -524,45 +552,62 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                     final prompt = (it['prompt'] as Map?)?['text']?.toString() ?? '';
                     final answer =
                         (it['answer'] as Map?)?['canonical']?.toString() ??
-                        _optionText(it, (it['input'] as Map?)?['correctOptionId']?.toString()) ??
-                        ((it['input'] as Map?)?['correct'] == null
-                            ? ''
-                            : ((it['input'] as Map)['correct'] == true ? '✅' : '❌'));
+                        _optionText(it, (it['input'] as Map?)?['correctOptionId']?.toString());
+                    final verdict = (it['input'] as Map?)?['correct'] as bool?;
                     return Padding(
                       key: ValueKey(it['id']),
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                       child: StaggerIn(
                         index: i,
                         child: GlowCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: LammaSpace.md,
+                            vertical: LammaSpace.sm + 2,
+                          ),
                           onTap: () => _editItem(i),
                           child: Row(
                             children: [
-                              Text(
-                                '${i + 1}',
-                                style: LammaType.labelLg.copyWith(color: c.textMuted),
+                              SizedBox(
+                                width: 24,
+                                child: Text(
+                                  '${i + 1}',
+                                  style: LammaType.statMd.copyWith(color: c.textMuted),
+                                  textDirection: TextDirection.ltr,
+                                ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: LammaSpace.sm),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    EmojiText(
                                       prompt.isEmpty ? '…' : prompt,
                                       style: LammaType.titleMd.copyWith(color: c.textPrimary),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    Text(
-                                      answer,
-                                      style: LammaType.labelMd.copyWith(color: c.correct),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    if (answer != null)
+                                      EmojiText(
+                                        answer,
+                                        style: LammaType.labelMd.copyWith(color: c.correct),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      )
+                                    else if (verdict != null)
+                                      Icon(
+                                        verdict ? LammaIcons.checkCircle : LammaIcons.cancelCircle,
+                                        size: LammaIconSize.sm,
+                                        color: verdict ? c.correct : c.wrong,
+                                      ),
                                   ],
                                 ),
                               ),
-                              Icon(Icons.drag_handle_rounded, color: c.textMuted),
+                              const SizedBox(width: LammaSpace.sm),
+                              Icon(
+                                LammaIcons.dragHandle,
+                                size: LammaIconSize.md,
+                                color: c.textMuted,
+                              ),
                             ],
                           ),
                         ),
@@ -573,35 +618,38 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
               ),
             if (editable || builtByEditor)
               Padding(
-                padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 4, LammaSpace.gutter, 12),
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  LammaSpace.xs,
+                  LammaSpace.gutter,
+                  LammaSpace.md,
+                ),
                 child: Row(
                   children: [
                     if (editable) ...[
                       Expanded(
-                        child: LammaButton(
-                          label: '+',
+                        child: _FaceButton(
+                          face: const Icon(LammaIcons.add),
+                          semanticLabel: '+',
                           kind: LammaButtonKind.secondary,
-                          size: LammaButtonSize.md,
                           onPressed: _addItem,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: LammaSpace.sm),
                     ],
                     if (_format == 'CLICKABLE' || _format == 'SORTABLE')
                       Expanded(
-                        child: LammaButton(
-                          label: _format == 'CLICKABLE' ? '🏷️' : '🗂️',
+                        child: _FaceButton.art(
+                          emoji: _format == 'CLICKABLE' ? '🏷' : '🗂',
                           kind: LammaButtonKind.secondary,
-                          size: LammaButtonSize.md,
                           onPressed: _editOptionsList,
                         ),
                       ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: LammaSpace.sm),
                     Expanded(
                       flex: 2,
-                      child: LammaButton(
-                        label: '🚀',
-                        size: LammaButtonSize.md,
+                      child: _FaceButton.art(
+                        emoji: '🚀',
                         loading: _busy,
                         onPressed: _busy || _items.isEmpty ? null : _publish,
                       ),
@@ -624,7 +672,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
   }
 
   Future<void> _renameTitle() async {
-    final t = await _prompt(context, '✏️', initial: _title);
+    final t = await _prompt(context, emoji: '✏', title: context.l10n.rename, initial: _title);
     if (t == null || t.trim().isEmpty) return;
     setState(() => _title = t.trim());
     _markDirty();
@@ -638,7 +686,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
         .join('\n');
     final text = await _prompt(
       context,
-      key == 'pool' ? '🏷️' : '🗂️',
+      emoji: key == 'pool' ? '🏷' : '🗂',
       initial: current,
       multiline: true,
     );
@@ -653,9 +701,11 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
   }
 }
 
+/// A one-field dialog. [emoji] heads it; [title] names it where the wording exists.
 Future<String?> _prompt(
-  BuildContext context,
-  String title, {
+  BuildContext context, {
+  required String emoji,
+  String? title,
   String? hint,
   String? initial,
   bool multiline = false,
@@ -664,7 +714,15 @@ Future<String?> _prompt(
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: Row(
+        children: [
+          LammaEmoji(emoji, size: LammaIconSize.xl),
+          if (title != null) ...[
+            const SizedBox(width: LammaSpace.sm),
+            Expanded(child: Text(title)),
+          ],
+        ],
+      ),
       content: TextField(
         controller: ctrl,
         autofocus: true,
@@ -676,6 +734,82 @@ Future<String?> _prompt(
         TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(ctx.l10n.ok)),
       ],
     ),
+  );
+}
+
+/// A button whose face is an icon or a picture, for the actions that have no wording yet.
+class _FaceButton extends StatelessWidget {
+  const _FaceButton({
+    required this.face,
+    required this.semanticLabel,
+    required this.onPressed,
+    this.kind = LammaButtonKind.primary,
+  }) : loading = false;
+
+  _FaceButton.art({
+    required String emoji,
+    required this.onPressed,
+    this.kind = LammaButtonKind.primary,
+    this.loading = false,
+  }) : face = LammaEmoji(emoji, size: LammaIconSize.lg),
+       semanticLabel = emoji;
+
+  final Widget face;
+  final String semanticLabel;
+  final VoidCallback? onPressed;
+  final LammaButtonKind kind;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: semanticLabel,
+    child: LammaButton(
+      label: '',
+      // LammaButton keeps a gap between icon and label; the same inset before the face
+      // centres it.
+      icon: Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: face),
+      kind: kind,
+      size: LammaButtonSize.md,
+      loading: loading,
+      onPressed: onPressed,
+    ),
+  );
+}
+
+/// A field labelled by a picture, for the labels that have no wording yet.
+class _ArtField extends StatelessWidget {
+  const _ArtField({
+    required this.emoji,
+    required this.controller,
+    this.autofocus = false,
+    this.onSubmitted,
+  });
+
+  final String emoji;
+  final TextEditingController controller;
+  final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: controller,
+    autofocus: autofocus,
+    onFieldSubmitted: onSubmitted,
+    style: LammaType.bodyLg.copyWith(color: context.colors.textPrimary),
+    decoration: InputDecoration(prefixIcon: _FieldArt(emoji)),
+  );
+}
+
+/// The picture at the start of a field.
+class _FieldArt extends StatelessWidget {
+  const _FieldArt(this.emoji);
+
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(LammaSpace.md),
+    child: LammaEmoji(emoji, size: LammaIconSize.lg),
   );
 }
 
@@ -875,14 +1009,19 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       initialChildSize: 0.9,
       builder: (context, controller) => ListView(
         controller: controller,
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.sm,
+          LammaSpace.gutter,
+          LammaSpace.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         children: [
           Row(
             children: [
               Expanded(
-                child: LammaTextField(label: '❓', controller: _prompt, autofocus: true),
+                child: _ArtField(emoji: '❓', controller: _prompt, autofocus: true),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: LammaSpace.sm),
               IconButton.filledTonal(
                 onPressed: _uploading ? null : _pickImage,
                 icon: _uploading
@@ -891,34 +1030,46 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.image_rounded),
+                    : const Icon(LammaIcons.image),
               ),
             ],
           ),
           if ((_item['prompt'] as Map)['mediaId'] != null || _item['mediaId'] != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '🖼️ ${(_item['prompt'] as Map)['mediaId'] ?? _item['mediaId']}',
-                style: LammaType.labelSm.copyWith(color: c.textMuted),
+              padding: const EdgeInsets.only(top: LammaSpace.xs),
+              child: Row(
+                children: [
+                  Icon(LammaIcons.image, size: LammaIconSize.xs, color: c.textMuted),
+                  const SizedBox(width: LammaSpace.xs),
+                  Expanded(
+                    child: Text(
+                      '${(_item['prompt'] as Map)['mediaId'] ?? _item['mediaId']}',
+                      style: LammaType.labelSm.copyWith(color: c.textMuted),
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           if (kinds.length > 1)
             Wrap(
-              spacing: 6,
+              spacing: LammaSpace.sm,
+              runSpacing: LammaSpace.sm,
               children: [
                 for (final k in kinds)
                   ChoiceChip(label: Text(k), selected: _kind == k, onSelected: (_) => _setKind(k)),
               ],
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           if (_kind == 'typed') ...[
-            LammaTextField(label: '✅', controller: _answer, onSubmitted: (_) => _suggestAliases()),
-            const SizedBox(height: 6),
+            _ArtField(emoji: '✅', controller: _answer, onSubmitted: (_) => _suggestAliases()),
+            const SizedBox(height: LammaSpace.sm),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: LammaSpace.sm,
+              runSpacing: LammaSpace.sm,
               children: [
                 for (final a in _aliases)
                   InputChip(
@@ -932,7 +1083,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 for (final s in _suggestions)
                   if (!_aliases.contains(s['alias'] ?? s['text']))
                     ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      avatar: const Icon(LammaIcons.add, size: LammaIconSize.sm),
                       label: Text((s['alias'] ?? s['text']).toString()),
                       onPressed: () => setState(
                         () => (_item['answer'] as Map<String, dynamic>)['aliases'] = [
@@ -942,7 +1093,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                       ),
                     ),
                 ActionChip(
-                  avatar: const Icon(Icons.auto_awesome_rounded, size: 16),
+                  avatar: const Icon(LammaIcons.sparkle, size: LammaIconSize.sm),
                   label: const Text('aliases'),
                   onPressed: _suggestAliases,
                 ),
@@ -957,7 +1108,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 children: [
                   for (final o in (_input['options'] as List<dynamic>).cast<Map<String, dynamic>>())
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                       child: Row(
                         children: [
                           Radio<String>(value: o['id'] as String),
@@ -977,9 +1128,10 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           if (_kind == 'true_false')
             SegmentedButton<bool>(
               segments: const [
-                ButtonSegment(value: true, label: Text('✅')),
-                ButtonSegment(value: false, label: Text('❌')),
+                ButtonSegment(value: true, label: LammaEmoji('✅', size: LammaIconSize.md)),
+                ButtonSegment(value: false, label: LammaEmoji('❌', size: LammaIconSize.md)),
               ],
+              showSelectedIcon: false,
               selected: {_input['correct'] == true},
               onSelectionChanged: (s) => setState(() => _input['correct'] = s.first),
             ),
@@ -994,7 +1146,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                     onChanged: (v) => (_input['range'] as Map)['min'] = num.tryParse(v) ?? 0,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: LammaSpace.sm),
                 Expanded(
                   child: TextFormField(
                     initialValue: '${(_input['range'] as Map)['max']}',
@@ -1003,11 +1155,14 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                     onChanged: (v) => (_input['range'] as Map)['max'] = num.tryParse(v) ?? 100,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: LammaSpace.sm),
                 Expanded(
                   child: TextFormField(
                     initialValue: '${_input['correctValue']}',
-                    decoration: const InputDecoration(labelText: '✅', isDense: true),
+                    decoration: const InputDecoration(
+                      label: LammaEmoji('✅', size: LammaIconSize.md),
+                      isDense: true,
+                    ),
                     keyboardType: TextInputType.number,
                     onChanged: (v) => _input['correctValue'] = num.tryParse(v) ?? 0,
                   ),
@@ -1016,11 +1171,13 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             ),
           if (_kind == 'emoji')
             Wrap(
-              spacing: 6,
+              spacing: LammaSpace.sm,
+              runSpacing: LammaSpace.sm,
               children: [
                 for (final e in (_input['emojiOptions'] as List<dynamic>).cast<String>())
                   ChoiceChip(
-                    label: Text(e),
+                    label: LammaEmoji(e, size: LammaIconSize.lg),
+                    showCheckmark: false,
                     selected: _input['correctEmoji'] == e,
                     onSelected: (_) => setState(() => _input['correctEmoji'] = e),
                   ),
@@ -1029,7 +1186,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           if (_format == 'CLICKABLE')
             DropdownButtonFormField<String>(
               initialValue: _item['poolOptionId'] as String?,
-              decoration: const InputDecoration(labelText: '🏷️'),
+              decoration: const InputDecoration(prefixIcon: _FieldArt('🏷')),
               items: [
                 for (final o in (widget.doc['pool'] as List<dynamic>? ?? const []))
                   DropdownMenuItem(
@@ -1042,7 +1199,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           if (_format == 'SORTABLE')
             DropdownButtonFormField<String>(
               initialValue: _item['bucketId'] as String?,
-              decoration: const InputDecoration(labelText: '🗂️'),
+              decoration: const InputDecoration(prefixIcon: _FieldArt('🗂')),
               items: [
                 for (final o in (widget.doc['buckets'] as List<dynamic>? ?? const []))
                   DropdownMenuItem(
@@ -1052,35 +1209,39 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
               ],
               onChanged: (v) => setState(() => _item['bucketId'] = v),
             ),
-          const SizedBox(height: 12),
-          LammaTextField(label: '💡', controller: _hint),
-          const SizedBox(height: 8),
-          LammaTextField(label: '📖', controller: _explanation),
-          const SizedBox(height: 8),
-          SegmentedButton<String?>(
-            segments: const [
-              ButtonSegment(value: 'EASY', label: Text('🙂')),
-              ButtonSegment(value: 'MEDIUM', label: Text('😎')),
-              ButtonSegment(value: 'HARD', label: Text('🔥')),
-              ButtonSegment(value: 'EXPERT', label: Text('🧠')),
+          const SizedBox(height: LammaSpace.md),
+          _ArtField(emoji: '💡', controller: _hint),
+          const SizedBox(height: LammaSpace.sm),
+          _ArtField(emoji: '📖', controller: _explanation),
+          const SizedBox(height: LammaSpace.md),
+          Wrap(
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
+            children: [
+              for (final d in Difficulty.values)
+                ChoiceChip(
+                  avatar: LammaEmoji(d.emoji, size: LammaIconSize.md),
+                  label: Text(d.label(l10n)),
+                  showCheckmark: false,
+                  selected: _item['difficulty'] == d.wire,
+                  onSelected: (on) => setState(
+                    () => on ? _item['difficulty'] = d.wire : _item.remove('difficulty'),
+                  ),
+                ),
             ],
-            selected: {_item['difficulty'] as String?},
-            emptySelectionAllowed: true,
-            onSelectionChanged: (s) => setState(
-              () => s.isEmpty ? _item.remove('difficulty') : _item['difficulty'] = s.first,
-            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: LammaSpace.lg),
           Row(
             children: [
               LammaButton(
-                label: '🗑️',
+                label: MaterialLocalizations.of(context).deleteButtonTooltip,
+                icon: const Icon(LammaIcons.delete),
                 kind: LammaButtonKind.danger,
                 expand: false,
                 size: LammaButtonSize.md,
                 onPressed: () => Navigator.pop(context, {'__delete': true}),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: LammaSpace.sm),
               Expanded(
                 child: LammaButton(
                   label: l10n.save,

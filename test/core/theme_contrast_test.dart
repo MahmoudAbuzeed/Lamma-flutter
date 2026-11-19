@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/theme/lamma_colors.dart';
+import 'package:lamma/core/theme/lamma_panes.dart';
 
 /// WCAG 2.x contrast ratio; a translucent [fg] is composited onto [bg] first.
 double _ratio(Color fg, Color bg) {
@@ -10,6 +11,21 @@ double _ratio(Color fg, Color bg) {
 }
 
 void main() {
+  test('text on every glass pane reaches 4.5:1 at both ends of its gradient', () {
+    for (final hue in PaneHue.values) {
+      final pane = LammaPanes.of(hue);
+      expect(_ratio(pane.on, pane.top), greaterThanOrEqualTo(4.5), reason: '${hue.name} top');
+      expect(_ratio(pane.on, pane.bottom), greaterThanOrEqualTo(4.5), reason: '${hue.name} bottom');
+      expect(_ratio(pane.onMuted, pane.top), greaterThanOrEqualTo(3), reason: '${hue.name} muted');
+    }
+  });
+
+  test('the accent button label reaches 4.5:1 on amber', () {
+    for (final c in [LammaColors.light, LammaColors.dark]) {
+      expect(_ratio(LammaPanes.ink, c.coin), greaterThanOrEqualTo(4.5));
+    }
+  });
+
   for (final (name, c) in [('light', LammaColors.light), ('dark', LammaColors.dark)]) {
     group('$name theme', () {
       final backgrounds = {

@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/theme/lamma_icons.dart';
+import 'package:lamma/features/play/domain/answer_payload.dart';
+import 'package:lamma/features/play/domain/play_models.dart';
+import 'package:lamma/features/play/engine/play_session.dart';
+import 'package:lamma/features/play/engine/play_session_state.dart';
+import 'package:lamma/features/play/presentation/results_screen.dart';
+import 'package:lamma/features/progress/data/progress_repository.dart';
+import 'package:lamma/shared/audio/sfx_service.dart';
+import 'package:lamma/shared/motion/motion.dart';
+import 'package:lamma/shared/widgets/widgets.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
+
+import '../../helpers/fixtures.dart';
+import '../../helpers/pump_screen.dart';
+
+class _Session extends PlaySession {
+  _Session(this.preset);
+
+  final PlaySessionState preset;
+
+  @override
+  PlaySessionState build(PlayArgs args) => preset;
+}
+
+class _SoundOff extends SoundEnabled {
+  @override
+  bool build() => false;
+}
+
+class _Queue extends BadgeUnlockQueue {
+  _Queue(this.badges);
+
+  final List<Map<String, dynamic>> badges;
+
+  @override
+  List<Map<String, dynamic>> build() => badges;
+}
+
+const _badge = <String, dynamic>{
+  'slug': 'first-play',
+  'name': 'First play',
+  'description': 'Finish your first quiz',
+  'icon': '🏅',
+  'level': 1,
+  'maxLevel': 3,
+  'xpReward': 50,
+};
+
+/// A scored play of the mcq fixture: one right, one wrong at a HARD penalty, three skipped.
+PlaySessionState _played({ProgressDelta? progress, int? rank = 12}) {
+  final detail = fixtureDetail('mcq-1');
+  return PlaySessionState(
+    status: PlayStatus.submitted,
+    detail: detail,
+    mode: detail.modes.first,
+    items: detail.doc!.items,
+    difficulty: DifficultyLevel.hard,
+    answers: const {
+      'm1': ItemAnswer(payload: OptionAnswer('a'), latencyMs: 900, correct: true, points: 500),
+      'm2': ItemAnswer(payload: OptionAnswer('b'), latencyMs: 900, correct: false),
+    },
+    result: PlayResult(
+      playId: 'p1',
+      score: 750,
+      maxScore: 2500,
+      correct: 3,
+      total: 5,
+      bestStreak: 2,
+      xpAwarded: 30,
+      rank: rank,
+      perItem: const [
+        PerItemResult(itemId: 'm1', points: 500, isCorrect: true),
+        PerItemResult(
+          itemId: 'm2',
+          points: -250,
+          reveal: Reveal(text: '11'),
+          explanation: 'Eleven a side.',
+        ),
+      ],
+      progress: progress,
+    ),
+  );
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  PlaySessionState state, {
+  Locale locale = en,
+  MotionScale motion = MotionScale.off,
+  List<Map<String, dynamic>> badges = const [],
+}) async {
+  await pumpScreen(
+    tester,
+    ResultsScreen(quizId: state.detail!.id, modeRef: 'classic'),
+    locale: locale,
+    motion: motion,
+    overrides: [
+      playSessionProvider(PlayArgs(quizId: state.detail!.id, modeRef: 'classic'))
+          .overrideWith(() => _Session(state)),
+      soundEnabledProvider.overrideWith(_SoundOff.new),
+      badgeUnlockQueueProvider.overrideWith(() => _Queue(badges)),
+    ],
+  );
+  // Past the beat the screen waits before it shows unlocked badges.
+  await tester.pump(const Duration(milliseconds: 1600));
+  await settle(tester);
+}
+
+void main() {
+  testWidgets('one pane holds the stars, the score and what the play earned', (tester) async {
+    await _pump(tester, _played());
+    expect(tester.takeException(), isNull);
+    expect(find.byType(GlassPane), findsOneWidget);
+    final pane = find.byType(GlassPane);
+    Finder onPane(Finder f) => find.descendant(of: pane, matching: f);
+    expect(tester.widget<CountUp>(onPane(find.byType(CountUp))).value, 750);
+    expect(onPane(find.text('3 of 5 correct')), findsOneWidget);
+    expect(onPane(find.byIcon(LammaIcons.starFilled)), findsOneWidget);
+    expect(onPane(find.byIcon(LammaIcons.star)), findsNWidgets(2));
+    expect(onPane(find.text('Hard')), findsOneWidget);
+    expect(onPane(find.text('New best!')), findsOneWidget);
+    expect(onPane(find.byType(StatChip)), findsNWidgets(3));
+    expect(onPane(find.text('2')), findsOneWidget);
+    expect(onPane(find.text('+30')), findsOneWidget);
+    expect(onPane(find.text('#12')), findsOneWidget);
+    expect(find.text('Level up!'), findsNothing);
+    expectNoEmojiText(tester);
+  });
+
+  testWidgets('a wrong answer at a penalty reads -250 and shows the right one', (tester) async {
+    await _pump(tester, _played());
+    expect(find.text('+500'), findsOneWidget);
+    expect(find.text('-250'), findsOneWidget);
+    expect(find.textContaining('+-'), findsNothing);
+    expect(find.text('11'), findsOneWidget);
+    expect(find.text('Eleven a side.'), findsOneWidget);
+    expect(find.byIcon(LammaIcons.checkCircle), findsOneWidget);
+    expect(find.byIcon(LammaIcons.cancelCircle), findsOneWidget);
+    expect(find.byIcon(LammaIcons.radioOff), findsNWidgets(3));
+  });
+
+  testWidgets('a level-up and the missions the play completed are listed', (tester) async {
+    await _pump(
+      tester,
+      _played(
+        progress: const ProgressDelta(
+          level: {'level': 4, 'previousLevel': 3},
+          missions: [
+            {'slug': 'play-3', 'rewardXp': 20, 'rewardCoins': 10},
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final pane = find.byType(GlassPane);
+    expect(find.descendant(of: pane, matching: find.text('Level up!')), findsOneWidget);
+    expect(find.descendant(of: pane, matching: find.text('Level 4')), findsOneWidget);
+    expect(find.text('play-3'), findsOneWidget);
+    expect(find.text('+20'), findsOneWidget);
+    expect(find.text('+10'), findsOneWidget);
+    expectNoEmojiText(tester);
+  });
+
+  testWidgets('a play that does not rank shows a dash; Arabic at full motion lays out', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _played(rank: null, progress: const ProgressDelta(level: {'level': 2, 'previousLevel': 1})),
+      locale: arEG,
+      motion: MotionScale.full,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('—'), findsOneWidget);
+    expectNoEmojiText(tester);
+  });
+
+  testWidgets('an unlocked badge turns over in a dialog, then stays as a row', (tester) async {
+    await _pump(tester, _played(), badges: const [_badge]);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('First play'), findsNWidgets(2));
+    expect(find.text('+50'), findsNWidgets(2));
+    expectNoEmojiText(tester);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('First play'), findsOneWidget);
+    expect(find.text('Finish your first quiz'), findsOneWidget);
+  });
+}

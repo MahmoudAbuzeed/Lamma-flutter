@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/theme.dart';
+import 'glass_pane.dart';
 import 'glow_card.dart';
+import 'lamma_emoji.dart';
 
-/// Entry card for a feature (Showdown, play together, packs): artwork, title,
-/// one line of explanation and a chevron.
+/// Entry card for a feature (Showdown, play together, packs): artwork, title, one line of
+/// explanation and a chevron. On paper by default; [hero] makes it the screen's lit pane.
 class FeatureCard extends StatelessWidget {
   const FeatureCard({
     required this.title,
@@ -12,7 +14,7 @@ class FeatureCard extends StatelessWidget {
     this.subtitle,
     this.emoji,
     this.icon,
-    this.accent,
+    this.hue = PaneHue.teal,
     this.onTap,
     this.hero = false,
   }) : assert(emoji != null || icon != null, 'Give the card an emoji or an icon');
@@ -23,51 +25,80 @@ class FeatureCard extends StatelessWidget {
   /// Content artwork (⚔️, 🎁). Use [icon] for plain chrome.
   final String? emoji;
   final IconData? icon;
-  final Color? accent;
+  final PaneHue hue;
   final VoidCallback? onTap;
 
-  /// The one card per screen that gets the hero glow.
+  /// The one card per screen drawn as glass.
   final bool hero;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tint = accent ?? c.saffron;
-    return GlowCard(
-      glow: hero ? GlowLevel.hero : GlowLevel.card,
-      accent: tint,
-      onTap: onTap,
-      gradient: LinearGradient(
-        begin: AlignmentDirectional.topStart,
-        end: AlignmentDirectional.bottomEnd,
-        colors: [tint.withValues(alpha: 0.22), c.surface],
+    final pane = LammaPanes.of(hue);
+    final texts = Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: LammaType.displaySm.copyWith(color: hero ? pane.on : c.textPrimary),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              style: LammaType.labelLg.copyWith(color: hero ? pane.onMuted : c.textSecondary),
+            ),
+        ],
       ),
+    );
+    if (hero) {
+      return GlassPane(
+        hue: hue,
+        hero: true,
+        onTap: onTap,
+        glowAt: AlignmentDirectional.centerStart,
+        child: Row(
+          children: [
+            if (emoji != null)
+              LammaEmoji(emoji!, size: 52)
+            else
+              Icon(icon, size: 36, color: pane.on),
+            const SizedBox(width: LammaSpace.md),
+            texts,
+            if (onTap != null)
+              Icon(LammaIcons.chevronEnd, size: LammaIconSize.md, color: pane.onMuted),
+          ],
+        ),
+      );
+    }
+    final tile = Color.alphaBlend(pane.top.withValues(alpha: 0.12), c.surface);
+    return GlowCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(LammaSpace.md),
       child: Row(
         children: [
-          if (emoji != null)
-            Text(emoji!, style: const TextStyle(fontSize: 36))
-          else
-            Container(
-              width: 48,
-              height: 48,
-              decoration: ShapeDecoration(
-                color: tint.withValues(alpha: 0.18),
-                shape: LammaShape.squircle(LammaRadius.md),
-              ),
-              child: Icon(icon, color: tint, size: 26),
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: tile,
+              shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
             ),
-          const SizedBox(width: LammaSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-                if (subtitle != null)
-                  Text(subtitle!, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-              ],
-            ),
+            child: emoji != null
+                ? LammaEmoji(emoji!, size: 34)
+                : Icon(
+                    icon,
+                    size: LammaIconSize.xl,
+                    color: Theme.of(context).brightness == Brightness.dark ? pane.glow : pane.top,
+                  ),
           ),
-          if (onTap != null) Icon(Icons.chevron_right_rounded, color: c.textMuted),
+          const SizedBox(width: LammaSpace.md),
+          texts,
+          if (onTap != null)
+            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
         ],
       ),
     );

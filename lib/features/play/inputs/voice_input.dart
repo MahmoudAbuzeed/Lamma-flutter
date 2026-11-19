@@ -197,13 +197,13 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
     final listening = _phase == _Phase.listening;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, LammaSpace.md, LammaSpace.gutter, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(child: _MicPulse(active: listening)),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             Text(
               switch (_phase) {
                 _Phase.starting => l10n.loading,
@@ -220,11 +220,11 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(_heard, style: LammaType.bodyLg.copyWith(color: c.textSecondary)),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: LammaSpace.lg),
             if (_phase == _Phase.heard)
               LammaButton(
                 label: l10n.retry,
-                icon: const Icon(Icons.mic_rounded),
+                icon: const Icon(LammaIcons.mic),
                 onPressed: () => unawaited(_start()),
               )
             else if (listening && _stopTimer != null)
@@ -301,11 +301,7 @@ class _MicPulseState extends State<_MicPulse> with SingleTickerProviderStateMixi
           shape: BoxShape.circle,
           color: widget.active ? c.coral : c.surfaceRaised,
         ),
-        child: Icon(
-          Icons.mic_rounded,
-          size: 40,
-          color: widget.active ? c.onCoral : c.textSecondary,
-        ),
+        child: Icon(LammaIcons.mic, size: 40, color: widget.active ? c.onCoral : c.textSecondary),
       ),
     );
   }

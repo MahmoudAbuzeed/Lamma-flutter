@@ -32,7 +32,7 @@ class RowGroup extends StatelessWidget {
               child: Column(
                 children: [
                   for (final (i, row) in children.indexed) ...[
-                    if (i > 0) Divider(height: 1, thickness: 1, indent: 64, color: c.outline),
+                    if (i > 0) Divider(height: 1, thickness: 1, indent: 64, color: c.hairline),
                     row,
                   ],
                 ],

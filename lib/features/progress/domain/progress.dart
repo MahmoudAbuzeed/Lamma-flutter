@@ -114,6 +114,9 @@ abstract class Progress with _$Progress {
   const factory Progress({
     @Default(0) int xp,
     @Default(0) int coins,
+    @Default(1) int level,
+    @Default(0) int xpIntoLevel,
+    @Default(0) int xpForNextLevel,
     Streak? streak,
     LeagueStatus? league,
     @Default(<Badge>[]) List<Badge> badges,
@@ -121,7 +124,15 @@ abstract class Progress with _$Progress {
     @Default(0) int badgeTotal,
   }) = _Progress;
 
+  const Progress._();
+
   factory Progress.fromJson(Map<String, dynamic> json) => _$ProgressFromJson(json);
+
+  /// 0..1 through the current level; 0 when the server sent no level.
+  double get levelFraction =>
+      xpForNextLevel <= 0 ? 0 : (xpIntoLevel / xpForNextLevel).clamp(0, 1).toDouble();
+
+  bool get hasLevel => xpForNextLevel > 0;
 }
 
 @freezed

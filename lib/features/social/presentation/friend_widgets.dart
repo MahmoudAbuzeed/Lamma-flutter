@@ -49,7 +49,7 @@ class FriendAvatar extends StatelessWidget {
       height: size,
       child: Stack(
         children: [
-          UserAvatar(name: friend.name, size: size),
+          UserAvatar(name: friend.name, imageUrl: friend.avatarUrl, size: size),
           PositionedDirectional(
             end: 0,
             bottom: 0,
@@ -95,13 +95,24 @@ class FriendRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(friend.name, style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+                  Text(
+                    friend.name,
+                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   if (subtitle.isNotEmpty)
-                    Text(subtitle, style: LammaType.labelMd.copyWith(color: c.textSecondary)),
+                    Text(
+                      subtitle,
+                      style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),
-            Text('✨ ${friend.xp}', style: LammaType.labelMd.copyWith(color: c.xp)),
+            const SizedBox(width: LammaSpace.sm),
+            StatChip(StatKind.xp, '${friend.xp}', small: true),
             ?trailing,
           ],
         ),

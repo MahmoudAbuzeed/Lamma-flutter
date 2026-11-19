@@ -117,8 +117,15 @@ void main() {
       await pumpScreen(tester, const HomeTab(), overrides: _homeData);
       await tester.tap(find.text('Play 3 quizzes'));
       await settle(tester);
-      expect(find.text('1 / 3'), findsOneWidget);
-      expect(find.text("Let's play!"), findsOneWidget);
+      // The count shows on the row and again in the sheet that explains the mission.
+      expect(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text('1 / 3')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(BottomSheet), matching: find.text("Let's play!")),
+        findsOneWidget,
+      );
     });
 
     testWidgets('renders in Egyptian Arabic', (tester) async {
@@ -266,7 +273,7 @@ void main() {
       await tester.pump();
       expect(go().onPressed, isNotNull);
       // Formats are named, not shown as wire values.
-      expect(find.text('🔘 Multiple choice'), findsOneWidget);
+      expect(find.text('Multiple choice'), findsOneWidget);
     });
   });
 

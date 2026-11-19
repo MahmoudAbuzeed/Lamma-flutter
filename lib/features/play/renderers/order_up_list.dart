@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -65,9 +66,10 @@ class _OrderUpListState extends ConsumerState<OrderUpList> {
               final state = pickStateOf(a);
               return Padding(
                 key: ValueKey(item.id),
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                 child: GlowCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  glow: GlowLevel.none,
+                  padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: 10),
                   border: true,
                   color: switch (state) {
                     _ when a?.correct == true => c.correctSoft,
@@ -102,7 +104,7 @@ class _OrderUpListState extends ConsumerState<OrderUpList> {
                           '→ ${a!.reveal!.orderIndex! + 1}',
                           style: LammaType.labelLg.copyWith(color: c.correct),
                         ),
-                      if (!submitted) Icon(Icons.drag_handle_rounded, color: c.textMuted),
+                      if (!submitted) Icon(LammaIcons.dragHandle, color: c.textMuted),
                     ],
                   ),
                 ),
@@ -114,7 +116,8 @@ class _OrderUpListState extends ConsumerState<OrderUpList> {
           Padding(
             padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 12),
             child: LammaButton(
-              label: '✔',
+              label: context.l10n.confirmAnswer,
+              icon: const Icon(LammaIcons.check),
               onPressed: () => ref
                   .read(playSessionProvider(widget.args).notifier)
                   .answerAll(OrderAnswer(order.map((i) => i.id).toList())),

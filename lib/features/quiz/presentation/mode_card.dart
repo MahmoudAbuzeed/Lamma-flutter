@@ -121,14 +121,9 @@ class _Front extends StatelessWidget {
       pressedScale: 0.97,
       child: GlowCard(
         padding: EdgeInsets.zero,
-        glow: selected ? GlowLevel.soft : GlowLevel.none,
+        glow: selected ? GlowLevel.soft : GlowLevel.paper,
         accent: style.accent,
         borderSide: selected ? BorderSide(color: style.accent, width: 2) : null,
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [style.accent.withValues(alpha: 0.22), c.surface],
-        ),
         child: ClipPath(
           clipper: ShapeBorderClipper(shape: LammaShape.squircle(LammaRadius.lg)),
           child: Stack(
@@ -142,15 +137,35 @@ class _Front extends StatelessWidget {
                       height: 32,
                       child: Row(
                         children: [
-                          Text(style.emblem, style: const TextStyle(fontSize: 26)),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            alignment: Alignment.center,
+                            decoration: ShapeDecoration(
+                              color: Color.alphaBlend(
+                                style.accent.withValues(alpha: 0.14),
+                                c.surface,
+                              ),
+                              shape: LammaShape.squircle(LammaRadius.xs),
+                            ),
+                            child: LammaEmoji(style.emblem, size: 22),
+                          ),
                           if (selected) ...[
                             const SizedBox(width: 6),
                             PopIn(
-                              child: Icon(Icons.check_circle_rounded, size: 18, color: c.saffron),
+                              child: Icon(
+                                LammaIcons.checkCircle,
+                                size: LammaIconSize.md,
+                                color: c.saffron,
+                              ),
                             ),
                           ],
                           const Spacer(),
-                          FlipButton(tooltip: l10n.flipForDetails, onTap: onFlip),
+                          FlipButton(
+                            tooltip: l10n.flipForDetails,
+                            icon: LammaIcons.info,
+                            onTap: onFlip,
+                          ),
                         ],
                       ),
                     ),
@@ -244,18 +259,39 @@ class _Back extends StatelessWidget {
             ),
           ),
           if (best != null)
-            Text(
-              '🏅 ${l10n.yourBest} ${best!.bestScore}',
-              style: LammaType.labelSm.copyWith(color: c.saffronText),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                const LammaEmoji('🏅', size: LammaIconSize.xs),
+                const SizedBox(width: LammaSpace.xs),
+                Expanded(
+                  child: Text(
+                    l10n.yourBest,
+                    style: LammaType.labelSm.copyWith(color: c.saffronText),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  '${best!.bestScore}',
+                  textDirection: TextDirection.ltr,
+                  style: LammaType.statSm.copyWith(color: c.saffronText),
+                ),
+              ],
             ),
           if (roomy)
-            Text(
-              l10n.plays(mode.plays),
-              style: LammaType.labelSm.copyWith(color: c.textMuted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                Icon(LammaIcons.playCircle, size: LammaIconSize.xs, color: c.textMuted),
+                const SizedBox(width: LammaSpace.xs),
+                Expanded(
+                  child: Text(
+                    l10n.plays(mode.plays),
+                    style: LammaType.labelSm.copyWith(color: c.textMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
           const SizedBox(height: 6),
           // No icon: the card is 150 pt wide and the label must stay whole.

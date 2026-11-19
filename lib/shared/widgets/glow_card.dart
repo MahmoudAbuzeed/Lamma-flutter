@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 
-enum GlowLevel { none, soft, card, hero }
+/// How a card sits on the page. [paper] is the resting state: a hairline and a contact
+/// shadow. [none] is flat (rows on the play screen). [soft], [card] and [hero] add the accent
+/// glow; [hero] is for one card per screen.
+enum GlowLevel { none, paper, soft, card, hero }
 
-/// Surface card with the lantern glow. [hero] is for one card per screen.
+/// The paper surface: lists, rows and anything read rather than tapped as a destination.
 class GlowCard extends StatelessWidget {
   const GlowCard({
     required this.child,
     super.key,
-    this.glow = GlowLevel.none,
+    this.glow = GlowLevel.paper,
     this.accent,
     this.padding = const EdgeInsets.all(LammaSpace.lg),
     this.color,
@@ -38,17 +41,23 @@ class GlowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lowEnd = context.motion != MotionScale.full;
-    final shadows = lowEnd
+    // The paper shadow is small and static, so it stays on reduced-motion and low-end devices;
+    // the wide accent glows do not.
+    final shadows = glow == GlowLevel.paper
+        ? LammaGlow.paper(context)
+        : lowEnd
         ? LammaGlow.none()
         : switch (glow) {
-            GlowLevel.none => LammaGlow.none(),
+            GlowLevel.none || GlowLevel.paper => LammaGlow.none(),
             GlowLevel.soft => LammaGlow.soft(context, accent: accent),
             GlowLevel.card => LammaGlow.card(context, accent: accent),
             GlowLevel.hero => LammaGlow.hero(context, accent: accent),
           };
-    final borderColor = glow == GlowLevel.hero
-        ? (accent ?? c.saffron).withValues(alpha: 0.4)
-        : c.outline;
+    final borderColor = switch (glow) {
+      GlowLevel.hero => (accent ?? c.saffron).withValues(alpha: 0.4),
+      GlowLevel.paper => c.hairline,
+      _ => c.outline,
+    };
     final box = Container(
       decoration: ShapeDecoration(
         color: gradient == null ? (color ?? c.surface) : null,

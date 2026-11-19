@@ -89,9 +89,9 @@ class _StarRatingState extends State<StarRating> {
             child: i < earned
                 ? PopIn(
                     delay: _lead + widget.step * i,
-                    child: Icon(Icons.star_rounded, size: widget.size, color: c.coin),
+                    child: Icon(LammaIcons.starFilled, size: widget.size, color: c.coin),
                   )
-                : Icon(Icons.star_outline_rounded, size: widget.size, color: c.outlineStrong),
+                : Icon(LammaIcons.star, size: widget.size, color: c.outlineStrong),
           ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/theme.dart';
+import 'lamma_emoji.dart';
 
 extension PlayDifficultyLabel on PlayDifficulty {
   String get emoji => switch (this) {
@@ -66,10 +67,17 @@ class DifficultyPicker extends StatelessWidget {
               ButtonSegment(
                 value: d,
                 tooltip: compact ? d.label(l10n) : null,
-                label: Text(
-                  compact ? d.emoji : '${d.emoji} ${d.label(l10n)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LammaEmoji(d.emoji, size: LammaIconSize.md),
+                    if (!compact) ...[
+                      const SizedBox(width: LammaSpace.xs),
+                      Flexible(
+                        child: Text(d.label(l10n), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],
@@ -115,10 +123,13 @@ class DifficultyBadge extends StatelessWidget {
           side: BorderSide(color: color.withValues(alpha: color.a * 0.6)),
         ),
       ),
-      child: Text(
-        '${d.emoji} ${d.label(l10n)}',
-        style: LammaType.labelMd.copyWith(color: c.textPrimary),
-        maxLines: 1,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LammaEmoji(d.emoji, size: LammaIconSize.sm),
+          const SizedBox(width: LammaSpace.xs),
+          Text(d.label(l10n), style: LammaType.labelMd.copyWith(color: c.textPrimary), maxLines: 1),
+        ],
       ),
     );
   }

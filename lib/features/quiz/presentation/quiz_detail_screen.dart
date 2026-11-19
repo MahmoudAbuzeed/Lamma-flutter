@@ -26,6 +26,7 @@ import '../domain/quiz_enums.dart';
 import 'format_label.dart';
 import 'leaderboard_view.dart';
 import 'mode_card.dart';
+import 'mode_style.dart';
 
 class QuizDetailScreen extends ConsumerStatefulWidget {
   const QuizDetailScreen({
@@ -131,7 +132,7 @@ class _Body extends ConsumerWidget {
                   ),
                   child: Hero(
                     tag: 'cover-${card.id}',
-                    child: QuizCover(card: card, radius: LammaRadius.lg, emojiSize: 56),
+                    child: QuizCover(card: card, radius: LammaRadius.xl, emojiSize: 64),
                   ),
                 ),
               ),
@@ -153,7 +154,7 @@ class _Body extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: LammaSpace.sm),
                     StaggerIn(
                       index: 1,
                       child: Wrap(
@@ -161,30 +162,33 @@ class _Body extends ConsumerWidget {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          _Pill(card.format.chip(l10n)),
+                          _Pill(card.format.label(l10n), emoji: card.format.emoji),
                           if (card.category != null)
                             _Pill(
-                              '${card.category!.icon ?? '🗂️'} ${card.category!.localized(arabic)}',
+                              card.category!.localized(arabic),
+                              emoji: card.category!.icon ?? '🗂️',
                             ),
                           if (card.difficulty != null)
                             _Pill(
-                              '${card.difficulty!.emoji} ${card.difficulty!.label(l10n)}',
-                              color: c.difficulty(card.difficulty!.wire),
+                              card.difficulty!.label(l10n),
+                              emoji: card.difficulty!.emoji,
+                              tint: c.difficulty(card.difficulty!.wire),
                             ),
-                          _Pill('❓ ${l10n.items(card.itemCount)}'),
-                          _Pill('⏱️ ${card.minutes}′'),
-                          _Pill('▶️ ${l10n.plays(card.plays)}'),
-                          if (card.ratingCount > 0) _Pill('⭐ ${card.rating.toStringAsFixed(1)}'),
+                          _Pill(l10n.items(card.itemCount), icon: LammaIcons.question),
+                          _Pill(l10n.minutesLong(card.minutes), icon: LammaIcons.timer),
+                          _Pill(l10n.plays(card.plays), icon: LammaIcons.playCircle),
+                          if (card.ratingCount > 0)
+                            _Pill(card.rating.toStringAsFixed(1), emoji: '⭐', numeric: true),
                         ],
                       ),
                     ),
                     if (card.author != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: LammaSpace.sm),
                       _AuthorChip(author: card.author!, isAi: card.isAiGenerated),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: LammaSpace.lg),
                     Text(l10n.modes, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: LammaSpace.sm),
                   ],
                 ),
               ),
@@ -215,26 +219,39 @@ class _Body extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 12, LammaSpace.gutter, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  LammaSpace.md,
+                  LammaSpace.gutter,
+                  LammaSpace.sm,
+                ),
                 child: Column(
                   children: [
                     if (best != null)
                       SizedBox(
                         width: double.infinity,
                         child: GlowCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: LammaSpace.md,
+                            vertical: LammaSpace.sm,
+                          ),
                           child: Row(
                             children: [
-                              const Text('🏅', style: TextStyle(fontSize: 18)),
-                              const SizedBox(width: 8),
-                              Text(
-                                l10n.yourBest,
-                                style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                              const LammaEmoji('🏅', size: LammaIconSize.lg),
+                              const SizedBox(width: LammaSpace.sm),
+                              Expanded(
+                                child: Text(
+                                  l10n.yourBest,
+                                  style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: LammaSpace.sm),
                               Text(
                                 '${best.bestScore}',
-                                style: LammaType.displaySm.copyWith(color: c.saffronText),
+                                textDirection: TextDirection.ltr,
+                                style: LammaType.statLg.copyWith(color: c.saffronText),
                               ),
                             ],
                           ),
@@ -275,7 +292,12 @@ class _Body extends ConsumerWidget {
         bottom: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 12),
+            padding: const EdgeInsets.fromLTRB(
+              LammaSpace.gutter,
+              LammaSpace.sm,
+              LammaSpace.gutter,
+              LammaSpace.md,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -294,7 +316,7 @@ class _Body extends ConsumerWidget {
                       Expanded(
                         child: LammaButton(
                           label: l10n.playCta,
-                          icon: const Icon(Icons.play_arrow_rounded),
+                          icon: const Icon(LammaIcons.play),
                           onPressed: mode == null
                               ? null
                               : () => context.push(
@@ -314,7 +336,7 @@ class _Body extends ConsumerWidget {
                         flex: (mode?.isParty ?? false) ? 1 : 0,
                         child: LammaButton(
                           label: l10n.playWithFriends,
-                          icon: const Icon(Icons.groups_rounded),
+                          icon: const Icon(LammaIcons.togetherActive),
                           kind: (mode?.isParty ?? false)
                               ? LammaButtonKind.primary
                               : LammaButtonKind.secondary,
@@ -423,6 +445,7 @@ class ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final accent = modeStyleOf(context, mode).accent;
     return Squishy(
       onTap: onTap,
       child: AnimatedContainer(
@@ -430,12 +453,12 @@ class ModeChip extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 128, maxWidth: 184),
         padding: const EdgeInsets.all(10),
         decoration: ShapeDecoration(
-          color: selected ? c.saffron.withValues(alpha: 0.16) : c.surface,
+          color: c.surface,
           shape: LammaShape.squircle(
             LammaRadius.md,
-            side: BorderSide(color: selected ? c.saffron : c.outline, width: selected ? 2 : 1),
+            side: BorderSide(color: selected ? accent : c.hairline, width: selected ? 2 : 1),
           ),
-          shadows: selected ? LammaGlow.soft(context) : const [],
+          shadows: LammaGlow.paper(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,7 +467,7 @@ class ModeChip extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(mode.emoji, style: const TextStyle(fontSize: 18)),
+                LammaEmoji(mode.emoji, size: LammaIconSize.md),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -456,8 +479,8 @@ class ModeChip extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
+            const SizedBox(height: LammaSpace.xs),
+            EmojiText(
               mode.ruleTagLine,
               style: LammaType.labelSm.copyWith(color: c.textSecondary),
               maxLines: 2,
@@ -470,22 +493,49 @@ class ModeChip extends StatelessWidget {
   }
 }
 
+/// One fact about the quiz as a quiet paper chip: its picture or icon, then the words.
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, {this.color});
+  const _Pill(this.label, {this.emoji, this.icon, this.tint, this.numeric = false});
 
-  final String text;
-  final Color? color;
+  final String label;
+  final String? emoji;
+  final IconData? icon;
+
+  /// Colours the edge (the quiz's own difficulty).
+  final Color? tint;
+
+  /// A bare number: tabular and left to right.
+  final bool numeric;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final leading = emoji != null || icon != null;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: EdgeInsetsDirectional.fromSTEB(leading ? LammaSpace.sm : 10, 5, 10, 5),
       decoration: ShapeDecoration(
         color: c.surface,
-        shape: StadiumBorder(side: BorderSide(color: color?.withValues(alpha: 0.6) ?? c.outline)),
+        shape: StadiumBorder(side: BorderSide(color: tint?.withValues(alpha: 0.6) ?? c.hairline)),
       ),
-      child: Text(text, style: LammaType.labelMd.copyWith(color: color ?? c.textSecondary)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (emoji != null) LammaEmoji(emoji!, size: LammaIconSize.sm),
+          if (icon != null) Icon(icon, size: LammaIconSize.xs, color: c.textMuted),
+          if (leading) const SizedBox(width: LammaSpace.xs),
+          Flexible(
+            child: Text(
+              label,
+              textDirection: numeric ? TextDirection.ltr : null,
+              style: (numeric ? LammaType.statSm : LammaType.labelMd).copyWith(
+                color: c.textSecondary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -532,13 +582,14 @@ class _AboutTab extends StatelessWidget {
               style: LammaType.bodyLg.copyWith(color: c.textSecondary),
             ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: LammaSpace.lg),
         if (card.tags.where((t) => !t.startsWith('fixture:')).isNotEmpty)
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final t in card.tags.where((t) => !t.startsWith('fixture:'))) _Pill('# $t'),
+              for (final t in card.tags.where((t) => !t.startsWith('fixture:')))
+                _Pill(t, icon: LammaIcons.hash),
             ],
           ),
       ],
@@ -592,13 +643,13 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
           children: [
             if (mine)
               ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
+                leading: const Icon(LammaIcons.delete),
                 title: Text(l10n.deleteComment),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               )
             else
               ListTile(
-                leading: const Icon(Icons.flag_outlined),
+                leading: const Icon(LammaIcons.flag),
                 title: Text(l10n.report),
                 onTap: () => Navigator.pop(ctx, 'report'),
               ),
@@ -635,7 +686,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
                     padding: const EdgeInsets.all(LammaSpace.gutter),
                     children: [
                       const Center(child: Mascot(size: 72, mood: MascotMood.idle)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: LammaSpace.sm),
                       Text(
                         context.l10n.noComments,
                         textAlign: TextAlign.center,
@@ -646,12 +697,12 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(LammaSpace.gutter),
                     itemCount: page.items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: LammaSpace.sm),
                     itemBuilder: (context, i) {
                       final cm = page.items[i];
                       return GlowCard(
                         onTap: () => _commentActions(cm),
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(LammaSpace.md),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -659,7 +710,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
                               cm.author?.name ?? '',
                               style: LammaType.labelLg.copyWith(color: c.saffronText),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: LammaSpace.xs),
                             Text(cm.body, style: LammaType.bodyMd.copyWith(color: c.textPrimary)),
                           ],
                         ),
@@ -669,7 +720,12 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 8),
+          padding: const EdgeInsets.fromLTRB(
+            LammaSpace.gutter,
+            0,
+            LammaSpace.gutter,
+            LammaSpace.sm,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -679,10 +735,10 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
                   onSubmitted: (_) => _send(),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: LammaSpace.sm),
               IconButton.filled(
                 onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send_rounded),
+                icon: const Icon(LammaIcons.send),
               ),
             ],
           ),
@@ -692,7 +748,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
   }
 }
 
-/// "✍️ name", tappable to the creator page when they have a username.
+/// The byline, tappable to the creator page when they have a username.
 class _AuthorChip extends StatelessWidget {
   const _AuthorChip({required this.author, required this.isAi});
 
@@ -703,18 +759,33 @@ class _AuthorChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final username = author.username;
-    final text = Text(
-      isAi ? '🤖 ${context.l10n.writtenByAi}' : '✍️ ${author.name}',
-      style: LammaType.labelMd.copyWith(
-        color: username == null ? c.textSecondary : c.lagoon,
-        decoration: username == null ? null : TextDecoration.underline,
-        decorationColor: c.lagoon,
-      ),
+    final color = username == null ? c.textSecondary : c.lagoon;
+    final byline = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(isAi ? LammaIcons.sparkle : LammaIcons.edit, size: LammaIconSize.xs, color: color),
+        const SizedBox(width: LammaSpace.xs),
+        Flexible(
+          child: Text(
+            isAi ? context.l10n.writtenByAi : author.name,
+            style: LammaType.labelMd.copyWith(
+              color: color,
+              decoration: username == null ? null : TextDecoration.underline,
+              decorationColor: c.lagoon,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
-    if (username == null || isAi) return text;
+    if (username == null || isAi) return byline;
     return Squishy(
       onTap: () => context.push(Routes.creator(username)),
-      child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: text),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LammaSpace.xs),
+        child: byline,
+      ),
     );
   }
 }
@@ -746,14 +817,25 @@ class _QuizMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert_rounded),
+      icon: const Icon(LammaIcons.more),
       onSelected: (v) => _on(context, v),
       itemBuilder: (_) => [
-        PopupMenuItem(value: 'rate', child: Text('⭐  ${l10n.rateQuiz}')),
-        if (!isGuest) PopupMenuItem(value: 'playlist', child: Text('📚  ${l10n.addToPlaylist}')),
-        PopupMenuItem(value: 'share', child: Text('🔗  ${l10n.shareQuiz}')),
-        PopupMenuItem(value: 'report', child: Text('🚩  ${l10n.report}')),
+        _item('rate', LammaIcons.star, l10n.rateQuiz),
+        if (!isGuest) _item('playlist', LammaIcons.playlist, l10n.addToPlaylist),
+        _item('share', LammaIcons.share, l10n.shareQuiz),
+        _item('report', LammaIcons.flag, l10n.report),
       ],
     );
   }
+
+  static PopupMenuItem<String> _item(String value, IconData icon, String label) => PopupMenuItem(
+    value: value,
+    child: Row(
+      children: [
+        Icon(icon, size: LammaIconSize.md),
+        const SizedBox(width: LammaSpace.md),
+        Flexible(child: Text(label)),
+      ],
+    ),
+  );
 }

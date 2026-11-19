@@ -122,12 +122,12 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  icon: const Icon(Icons.lock_rounded),
+                  icon: const Icon(LammaIcons.lock),
                   label: Text(l10n.roomPrivate),
                 ),
                 ButtonSegment(
                   value: true,
-                  icon: const Icon(Icons.public_rounded),
+                  icon: const Icon(LammaIcons.globe),
                   label: Text(l10n.roomPublic),
                 ),
               ],
@@ -152,10 +152,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           RowGroup(
             children: [
               LammaListRow(
-                icon: Icons.group_rounded,
+                icon: LammaIcons.users,
                 title: l10n.maxPlayers,
                 subtitle: cap < 12 ? l10n.roomSizeCap(cap) : null,
-                trailing: Text('$players', style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+                trailing: Text(
+                  '$players',
+                  style: LammaType.statMd.copyWith(color: c.textPrimary),
+                  textDirection: TextDirection.ltr,
+                ),
               ),
               Slider(
                 value: players.toDouble(),
@@ -166,7 +170,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                 onChanged: cap > 2 ? (v) => setState(() => _maxPlayers = v.round()) : null,
               ),
               LammaSwitchRow(
-                icon: Icons.login_rounded,
+                icon: LammaIcons.signIn,
                 title: l10n.lateJoin,
                 value: _lateJoin,
                 onChanged: (v) => setState(() => _lateJoin = v),
@@ -174,13 +178,13 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
               if (videoOn)
                 _public
                     ? LammaListRow(
-                        icon: Icons.videocam_off_rounded,
+                        icon: LammaIcons.videoOff,
                         title: l10n.videoCalls,
                         subtitle: l10n.videoPublicHint,
                         trailing: const Switch(value: false, onChanged: null),
                       )
                     : LammaSwitchRow(
-                        icon: Icons.videocam_rounded,
+                        icon: LammaIcons.video,
                         title: l10n.videoCalls,
                         value: _video,
                         onChanged: (v) => setState(() => _video = v),
@@ -199,7 +203,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           ),
           child: LammaButton(
             label: l10n.createParty,
-            icon: const Icon(Icons.celebration_rounded),
+            icon: const Icon(LammaIcons.confetti),
             loading: _creating,
             onPressed: _creating ? null : () => _create(cap),
           ),

@@ -1,26 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
 import '../helpers/pump_screen.dart';
 
-const _home = LammaNavItem(
-  label: 'Home',
-  icon: Icons.home_outlined,
-  activeIcon: Icons.home_rounded,
-);
+const _home = LammaNavItem(label: 'Home', icon: LammaIcons.home, activeIcon: LammaIcons.homeActive);
 const _discover = LammaNavItem(
   label: 'Discover',
-  icon: Icons.explore_outlined,
-  activeIcon: Icons.explore_rounded,
+  icon: LammaIcons.discover,
+  activeIcon: LammaIcons.discoverActive,
 );
-LammaNavItem _me({int badge = 0}) => LammaNavItem(
-  label: 'Me',
-  icon: Icons.account_circle_outlined,
-  activeIcon: Icons.account_circle_rounded,
-  badge: badge,
-);
+LammaNavItem _me({int badge = 0}) =>
+    LammaNavItem(label: 'Me', icon: LammaIcons.me, activeIcon: LammaIcons.meActive, badge: badge);
 
 /// Pumps the bar at the bottom of a page. [move] re-selects a tab from outside,
 /// the way a router does; taps only land in [taps].
@@ -76,7 +69,7 @@ void main() {
     ) async {
       await _pumpBar(tester);
       expect(
-        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(Icons.home_rounded))),
+        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(LammaIcons.homeActive))),
         isTrue,
       );
       expect(_labelWidthFactor(tester, 'Home'), 1);
@@ -96,7 +89,7 @@ void main() {
     testWidgets('a tap reports its index and the chip glides over to it', (tester) async {
       final bar = await _pumpBar(tester, motion: MotionScale.full);
       final startX = tester.getCenter(_chip).dx;
-      await tester.tap(_slotOf(Icons.account_circle_outlined));
+      await tester.tap(_slotOf(LammaIcons.me));
       expect(bar.taps, [2]);
 
       bar.move(2);
@@ -108,14 +101,14 @@ void main() {
       expect(startX, lessThan(midX), reason: 'the chip is on its way');
       expect(midX, lessThan(endX), reason: 'and has not landed yet');
       expect(
-        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(Icons.account_circle_rounded))),
+        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(LammaIcons.meActive))),
         isTrue,
       );
       expect(_labelWidthFactor(tester, 'Me'), 1);
       expect(_labelWidthFactor(tester, 'Home'), 0);
 
       // Re-tapping the selected tab still reports, so the shell can pop to the root.
-      await tester.tap(_slotOf(Icons.account_circle_rounded));
+      await tester.tap(_slotOf(LammaIcons.meActive));
       expect(bar.taps, [2, 2]);
       await tester.pump(const Duration(milliseconds: 600));
     });
@@ -125,15 +118,15 @@ void main() {
       bar.move(1);
       await tester.pump();
       expect(
-        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(Icons.explore_rounded))),
+        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(LammaIcons.discoverActive))),
         isTrue,
       );
     });
 
     testWidgets('slots and the chip follow RTL', (tester) async {
       await _pumpBar(tester, locale: arEG);
-      final homeX = tester.getCenter(find.byIcon(Icons.home_rounded)).dx;
-      final meX = tester.getCenter(find.byIcon(Icons.account_circle_outlined)).dx;
+      final homeX = tester.getCenter(find.byIcon(LammaIcons.homeActive)).dx;
+      final meX = tester.getCenter(find.byIcon(LammaIcons.me)).dx;
       expect(homeX, greaterThan(meX));
       expect(tester.getRect(_chip).contains(Offset(homeX, tester.getCenter(_chip).dy)), isTrue);
     });

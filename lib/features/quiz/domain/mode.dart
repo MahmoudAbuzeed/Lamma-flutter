@@ -45,7 +45,7 @@ abstract class Mode with _$Mode {
     if (r.bingo.enabled) return '🎱';
     if (r.buzzer.enabled) return '🔔';
     if (r.wager.enabled) return '🎰';
-    if (r.team.enabled) return '🧑‍🤝‍🧑';
+    if (r.team.enabled) return '👥';
     if (r.suddenDeath) return '💀';
     if (r.minefield.enabled) return '💣';
     if (slug == 'speed-run') return '⚡';
@@ -73,7 +73,7 @@ List<String> ruleTagsFor(ModeRules r) {
     if (r.wager.enabled) '🎰',
     if (r.party.enabled) '🎉',
     if (r.buzzer.enabled) '🔔',
-    if (r.team.enabled) '🧑‍🤝‍🧑 ${r.team.size}',
+    if (r.team.enabled) '👥 ${r.team.size}',
     if (r.bingo.enabled) '🎱 ${r.bingo.size}×${r.bingo.size}',
     if (r.hints == HintsKind.never) '🙈',
   ];

@@ -43,6 +43,7 @@ import '../analytics/screen_view_observer.dart';
 import '../auth/auth_state.dart';
 import '../l10n/l10n.dart';
 import '../providers/core_providers.dart';
+import '../theme/theme.dart';
 import 'auth_redirect.dart';
 import 'deep_links.dart';
 import 'routes.dart';
@@ -359,7 +360,7 @@ class NotFoundScreen extends StatelessWidget {
           title: l10n.pageNotFound,
           mood: MascotMood.thinking,
           actionLabel: l10n.tabHome,
-          actionIcon: Icons.home_rounded,
+          actionIcon: LammaIcons.homeActive,
           onAction: () => context.go(Routes.home),
         ),
       ),

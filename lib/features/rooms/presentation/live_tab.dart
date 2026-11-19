@@ -27,9 +27,21 @@ class LiveTab extends ConsumerStatefulWidget {
 
 class _LiveTabState extends ConsumerState<LiveTab> {
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _codeFocus.addListener(_onCodeFocus);
+  }
+
+  void _onCodeFocus() => setState(() {});
 
   @override
   void dispose() {
+    _codeFocus
+      ..removeListener(_onCodeFocus)
+      ..dispose();
     _code.dispose();
     super.dispose();
   }
@@ -84,7 +96,7 @@ class _LiveTabState extends ConsumerState<LiveTab> {
                 child: FeatureCard(
                   emoji: '🎉',
                   hero: true,
-                  accent: c.coral,
+                  hue: PaneHue.ruby,
                   title: l10n.hostParty,
                   subtitle: l10n.hostPartyBody,
                   onTap: () => context.push(Routes.createRoom()),
@@ -97,7 +109,7 @@ class _LiveTabState extends ConsumerState<LiveTab> {
                 index: 0,
                 child: LammaButton(
                   label: l10n.createRoom,
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(LammaIcons.add),
                   onPressed: () => context.push(Routes.createRoom()),
                 ),
               ),
@@ -107,33 +119,54 @@ class _LiveTabState extends ConsumerState<LiveTab> {
             _Gutter(
               child: StaggerIn(
                 index: 1,
-                child: Row(
-                  // Top-aligned so the button's face lines up with the field; its lip hangs below.
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _code,
-                        textCapitalization: TextCapitalization.characters,
-                        textDirection: TextDirection.ltr,
-                        textInputAction: TextInputAction.go,
-                        autocorrect: false,
-                        decoration: InputDecoration(
-                          hintText: l10n.roomCodeOrLink,
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.tag_rounded),
+                child: GlowCard(
+                  // One point less under the 2 pt focus ring, so the field does not shift.
+                  padding: EdgeInsets.all(_codeFocus.hasFocus ? LammaSpace.xs - 1 : LammaSpace.xs),
+                  borderSide: _codeFocus.hasFocus
+                      ? BorderSide(color: c.saffronText, width: 2)
+                      : null,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _code,
+                          focusNode: _codeFocus,
+                          textCapitalization: TextCapitalization.characters,
+                          textDirection: TextDirection.ltr,
+                          textInputAction: TextInputAction.go,
+                          autocorrect: false,
+                          // The card is the field's box and shows the focus ring.
+                          decoration: InputDecoration(
+                            hintText: l10n.roomCodeOrLink,
+                            isDense: true,
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(vertical: LammaSpace.sm),
+                            prefixIcon: Icon(
+                              LammaIcons.hash,
+                              size: LammaIconSize.md,
+                              color: c.textMuted,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                          ),
+                          onSubmitted: _join,
                         ),
-                        onSubmitted: _join,
                       ),
-                    ),
-                    const SizedBox(width: LammaSpace.sm),
-                    LammaButton(
-                      label: l10n.join,
-                      kind: LammaButtonKind.secondary,
-                      expand: false,
-                      onPressed: () => _join(_code.text),
-                    ),
-                  ],
+                      const SizedBox(width: LammaSpace.sm),
+                      LammaButton(
+                        label: l10n.join,
+                        kind: LammaButtonKind.secondary,
+                        size: LammaButtonSize.md,
+                        expand: false,
+                        onPressed: () => _join(_code.text),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -145,7 +178,7 @@ class _LiveTabState extends ConsumerState<LiveTab> {
                 index: 2,
                 child: FeatureCard(
                   emoji: '⚔️',
-                  accent: c.coral,
+                  hue: PaneHue.ember,
                   title: l10n.showdownTitle,
                   subtitle: l10n.showdownSubtitle,
                   onTap: () => context.push(Routes.showdown),
@@ -220,17 +253,28 @@ class _RoomTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final live = room.status == 'IN_MATCH';
+    final tone = live ? c.coral : c.correct;
+    final meta = LammaType.statSm.copyWith(color: c.textSecondary);
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
+        padding: const EdgeInsets.all(LammaSpace.md),
         onTap: () => context.push(Routes.room(room.id)),
         child: Row(
           children: [
             Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: live ? c.coral : c.correct),
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: tone.withValues(alpha: 0.14),
+                shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
+              ),
+              child: Icon(
+                live ? LammaIcons.live : LammaIcons.users,
+                size: LammaIconSize.md,
+                color: tone,
+              ),
             ),
             const SizedBox(width: LammaSpace.md),
             Expanded(
@@ -245,25 +289,22 @@ class _RoomTile extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      Text(
-                        room.code,
-                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                        textDirection: TextDirection.ltr,
-                      ),
-                      const SizedBox(width: LammaSpace.sm),
-                      Icon(Icons.group_rounded, size: 14, color: c.textSecondary),
+                      Text(room.code, style: meta, textDirection: TextDirection.ltr),
+                      const SizedBox(width: LammaSpace.md),
+                      Icon(LammaIcons.users, size: LammaIconSize.xs, color: c.textMuted),
                       const SizedBox(width: LammaSpace.xs),
-                      Text(
-                        '${room.members}',
-                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                      ),
+                      Text('${room.members}', style: meta, textDirection: TextDirection.ltr),
                     ],
                   ),
                 ],
               ),
             ),
-            if (room.myRole == 'HOST') const Text('👑'),
-            Icon(Icons.chevron_right_rounded, color: c.textMuted),
+            if (room.myRole == 'HOST') ...[
+              const SizedBox(width: LammaSpace.sm),
+              const LammaEmoji('👑', size: LammaIconSize.md),
+            ],
+            const SizedBox(width: LammaSpace.sm),
+            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
           ],
         ),
       ),
@@ -290,15 +331,15 @@ class _InviteTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
-        glow: GlowLevel.soft,
-        accent: c.coral,
-        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          LammaSpace.md,
+          LammaSpace.sm,
+          LammaSpace.xs,
+          LammaSpace.sm,
+        ),
         child: Row(
           children: [
-            Text(
-              invite.kind == 'match_starting' ? '⏱️' : '🎉',
-              style: const TextStyle(fontSize: 24),
-            ),
+            LammaEmoji(invite.kind == 'match_starting' ? '⏱' : '🎉', size: 32),
             const SizedBox(width: LammaSpace.md),
             Expanded(
               child: Column(
@@ -330,8 +371,9 @@ class _InviteTile extends ConsumerWidget {
             ),
             IconButton(
               tooltip: l10n.dismiss,
+              visualDensity: VisualDensity.compact,
               onPressed: () => ref.read(pendingInvitesProvider.notifier).dismiss(invite.roomCode),
-              icon: Icon(Icons.close_rounded, color: c.textMuted),
+              icon: Icon(LammaIcons.close, size: LammaIconSize.md, color: c.textMuted),
             ),
           ],
         ),

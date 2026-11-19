@@ -124,11 +124,11 @@ class _InviteFriendsBodyState extends ConsumerState<InviteFriendsBody> {
           children: [
             if (code != null)
               LammaListRow(
-                icon: Icons.copy_rounded,
+                icon: LammaIcons.copy,
                 title: l10n.copyCode,
                 trailing: Text(
                   code,
-                  style: LammaType.titleMd.copyWith(color: c.textSecondary, letterSpacing: 2),
+                  style: LammaType.statMd.copyWith(color: c.textSecondary, letterSpacing: 2),
                   textDirection: TextDirection.ltr,
                 ),
                 onTap: () {
@@ -137,12 +137,12 @@ class _InviteFriendsBodyState extends ConsumerState<InviteFriendsBody> {
                 },
               ),
             LammaListRow(
-              icon: Icons.chat_rounded,
+              icon: LammaIcons.chat,
               title: l10n.whatsapp,
               onTap: () => shareRoomInvite(ref, widget.roomId, whatsapp: true),
             ),
             LammaListRow(
-              icon: Icons.share_rounded,
+              icon: LammaIcons.share,
               title: l10n.shareLink,
               onTap: () => shareRoomInvite(ref, widget.roomId),
             ),
@@ -164,7 +164,7 @@ class _InviteFriendsBodyState extends ConsumerState<InviteFriendsBody> {
               mascotSize: 72,
               title: l10n.noFriendsYet,
               actionLabel: l10n.addFriend,
-              actionIcon: Icons.person_add_alt_1_rounded,
+              actionIcon: LammaIcons.userAdd,
               onAction: () => shareFriendInvite(context, ref),
             )
           else
@@ -210,7 +210,7 @@ class _InviteButton extends StatelessWidget {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_rounded, color: c.correct, size: 20),
+            Icon(LammaIcons.checkCircle, color: c.correct, size: LammaIconSize.md),
             const SizedBox(width: LammaSpace.xs),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 110),
@@ -233,7 +233,7 @@ class _InviteButton extends StatelessWidget {
       case null:
         return LammaButton(
           label: l10n.invite,
-          icon: const Icon(Icons.send_rounded, size: 18),
+          icon: const Icon(LammaIcons.send, size: LammaIconSize.md),
           kind: LammaButtonKind.secondary,
           size: LammaButtonSize.md,
           expand: false,

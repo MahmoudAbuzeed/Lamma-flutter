@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
@@ -66,7 +67,7 @@ void main() {
         RowGroup(
           children: [
             LammaSwitchRow(
-              icon: Icons.volume_up_rounded,
+              icon: LammaIcons.volume,
               title: 'Sound',
               value: false,
               onChanged: (v) => got = v,
@@ -81,9 +82,9 @@ void main() {
     testWidgets('a row with a destination shows a chevron and a badge', (tester) async {
       await pumpScreen(
         tester,
-        LammaListRow(icon: Icons.group_rounded, title: 'Friends', badge: 3, onTap: () {}),
+        LammaListRow(icon: LammaIcons.users, title: 'Friends', badge: 3, onTap: () {}),
       );
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      expect(find.byIcon(LammaIcons.chevronEnd), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
     });
   });

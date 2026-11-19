@@ -39,9 +39,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final l10n = context.l10n;
     final c = context.colors;
     final slides = [
-      (l10n.onboardTitle1, l10n.onboardBody1, MascotMood.happy, '⌨️ 🔘 👆 🗺️ 🔡'),
-      (l10n.onboardTitle2, l10n.onboardBody2, MascotMood.celebrate, '🎙️ 🎥 💬'),
-      (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, '🔥 🏆 🎖️'),
+      (
+        l10n.onboardTitle1,
+        l10n.onboardBody1,
+        MascotMood.happy,
+        const ['⌨️', '🔘', '👆', '🗺️', '🔡'],
+      ),
+      (l10n.onboardTitle2, l10n.onboardBody2, MascotMood.celebrate, const ['🎙️', '🎥', '💬']),
+      (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, const ['🔥', '🏆', '🎖️']),
     ];
     final isLast = _index == slides.length;
     return LammaScaffold(
@@ -86,7 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              padding: const EdgeInsets.fromLTRB(LammaSpace.xl, 0, LammaSpace.xl, LammaSpace.xl),
               child: Column(
                 children: [
                   Row(
@@ -97,22 +102,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           duration: Motion.base,
                           curve: Motion.emphasized,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: i == _index ? 22 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
+                          width: i == _index ? LammaSpace.xl : LammaSpace.sm,
+                          height: LammaSpace.sm,
+                          decoration: ShapeDecoration(
                             color: i == _index ? c.saffron : c.outlineStrong,
-                            borderRadius: BorderRadius.circular(4),
+                            shape: const StadiumBorder(),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: LammaSpace.xl),
                   LammaButton(
                     label: isLast ? l10n.getStarted : l10n.next,
                     onPressed: isLast
                         ? (_ageConfirmed ? _finish : null)
                         : () => _page.nextPage(duration: Motion.enter, curve: Motion.emphasized),
-                    trailing: const Icon(Icons.arrow_forward_rounded),
+                    trailing: const Icon(LammaIcons.arrowForward),
                   ),
                 ],
               ),
@@ -138,37 +143,82 @@ class _Slide extends StatelessWidget {
   final String title;
   final String body;
   final MascotMood mood;
-  final String emojis;
+  final List<String> emojis;
   final bool active;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Hero(
-            tag: 'mascot',
-            child: Mascot(size: 150, mood: active ? mood : MascotMood.idle),
-          ),
-          const SizedBox(height: 12),
-          Text(emojis, style: const TextStyle(fontSize: 28)),
-          const SizedBox(height: 24),
-          Text(
-            title,
-            style: LammaType.displayLg.copyWith(color: c.textPrimary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            body,
-            style: LammaType.bodyLg.copyWith(color: c.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
+    // Scrolls only when a short phone at a large text size cannot hold the slide.
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Hero(
+              tag: 'mascot',
+              child: Mascot(size: 150, mood: active ? mood : MascotMood.idle),
+            ),
+            const SizedBox(height: LammaSpace.lg),
+            _ArtStrip(emojis: emojis),
+            const SizedBox(height: LammaSpace.xl),
+            Text(
+              title,
+              style: LammaType.displayLg.copyWith(color: c.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.md),
+            Text(
+              body,
+              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// What a slide is about, as art on a row of paper tiles. The tiles share the width, so five
+/// fit a narrow phone and three stay a comfortable size.
+class _ArtStrip extends StatelessWidget {
+  const _ArtStrip({required this.emojis});
+
+  final List<String> emojis;
+
+  static const double _gap = LammaSpace.sm;
+  static const double _maxTile = 72;
+  static const double _minArt = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final n = emojis.length;
+        final tile = ((box.maxWidth - (n - 1) * _gap) / n).clamp(_minArt + 2, _maxTile);
+        final art = (tile * 0.62).clamp(_minArt, tile - 2);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (i, emoji) in emojis.indexed) ...[
+              if (i > 0) const SizedBox(width: _gap),
+              StaggerIn(
+                index: i,
+                child: SizedBox.square(
+                  dimension: tile,
+                  child: GlowCard(
+                    padding: EdgeInsets.zero,
+                    radius: LammaRadius.md,
+                    child: Center(child: LammaEmoji(emoji, size: art)),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -184,7 +234,7 @@ class _AgeGate extends StatelessWidget {
     final l10n = context.l10n;
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -192,24 +242,23 @@ class _AgeGate extends StatelessWidget {
             tag: 'mascot',
             child: Mascot(size: 130, mood: MascotMood.thinking),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: LammaSpace.xl),
           Text(
             l10n.ageGateTitle,
             style: LammaType.displayLg.copyWith(color: c.textPrimary),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           Text(
             l10n.ageGateBody,
             style: LammaType.bodyLg.copyWith(color: c.textSecondary),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: LammaSpace.xl),
           GlowCard(
-            glow: confirmed ? GlowLevel.soft : GlowLevel.none,
-            accent: c.correct,
+            borderSide: confirmed ? BorderSide(color: c.correct, width: 2) : null,
             onTap: () => onChanged(!confirmed),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.md),
             child: Row(
               children: [
                 AnimatedContainer(
@@ -217,13 +266,15 @@ class _AgeGate extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: confirmed ? c.correct : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
+                    color: confirmed ? c.correct : c.correct.withValues(alpha: 0),
+                    borderRadius: BorderRadius.circular(LammaRadius.xs),
                     border: Border.all(color: confirmed ? c.correct : c.outlineStrong, width: 2),
                   ),
-                  child: confirmed ? Icon(Icons.check_rounded, size: 20, color: c.onCorrect) : null,
+                  child: confirmed
+                      ? Icon(LammaIcons.check, size: LammaIconSize.sm, color: c.onCorrect)
+                      : null,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: LammaSpace.md),
                 Expanded(
                   child: Text(
                     l10n.ageGateConfirm,

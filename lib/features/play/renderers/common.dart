@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/media/media_url.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/widgets/lamma_emoji.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -52,8 +53,8 @@ class PromptBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Text('👆', style: TextStyle(fontSize: 18)),
-          const SizedBox(width: 8),
+          const LammaEmoji('👆', size: 22),
+          const SizedBox(width: LammaSpace.sm),
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),

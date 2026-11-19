@@ -12,6 +12,7 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
+import '../../discover/domain/discover.dart';
 import '../../play/data/play_difficulty_controller.dart';
 import '../data/packs_repository.dart';
 
@@ -66,59 +67,31 @@ class _PacksScreenState extends ConsumerState<PacksScreen> {
           await ref.read(myPacksProvider.future);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
+          padding: const EdgeInsets.fromLTRB(
+            LammaSpace.gutter,
+            0,
+            LammaSpace.gutter,
+            LammaSpace.xxl,
+          ),
           children: [
-            GlowCard(
-              glow: GlowLevel.hero,
-              accent: c.lilac,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Mascot(size: 64, mood: MascotMood.happy),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l10n.packsSubtitle,
-                          style: LammaType.titleLg.copyWith(color: c.textPrimary),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 40,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final cat in categories)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 6),
-                            child: ChoiceChip(
-                              label: Text('${cat.icon ?? ''} ${cat.localized(arabic)}'),
-                              selected: _categoryId == cat.id,
-                              onSelected: (v) => setState(() => _categoryId = v ? cat.id : null),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  LammaButton(
-                    label: l10n.newPack,
-                    icon: const Text('✨'),
-                    loading: _requesting,
-                    onPressed: _requesting ? null : _request,
-                  ),
-                ],
-              ),
+            _SurpriseHero(
+              categories: categories,
+              arabic: arabic,
+              selectedId: _categoryId,
+              requesting: _requesting,
+              onPick: (id) => setState(() => _categoryId = id),
+              onRequest: _request,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: LammaSpace.xl),
             ...packs.when(
               loading: () => [const Center(child: CircularProgressIndicator())],
-              error: (e, _) => [Text(describeError(context, e))],
+              error: (e, _) => [
+                Text(
+                  describeError(context, e),
+                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               data: (page) => [
                 for (final (i, p) in page.items.indexed)
                   StaggerIn(
@@ -134,6 +107,145 @@ class _PacksScreenState extends ConsumerState<PacksScreen> {
   }
 }
 
+const PaneHue _hue = PaneHue.amethyst;
+const double _heroPad = LammaSpace.lg + LammaSpace.xs;
+
+/// The screen's lit pane: what a pack is, an optional theme for it, and the way to ask.
+class _SurpriseHero extends StatelessWidget {
+  const _SurpriseHero({
+    required this.categories,
+    required this.arabic,
+    required this.selectedId,
+    required this.requesting,
+    required this.onPick,
+    required this.onRequest,
+  });
+
+  final List<Category> categories;
+  final bool arabic;
+  final String? selectedId;
+  final bool requesting;
+  final ValueChanged<String?> onPick;
+  final VoidCallback onRequest;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pane = LammaPanes.of(_hue);
+    return GlassPane(
+      hue: _hue,
+      hero: true,
+      radius: LammaRadius.xl,
+      // Zero so the theme rail scrolls out to the pane's edge.
+      padding: EdgeInsets.zero,
+      glowAt: const AlignmentDirectional(0.78, -0.55),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_heroPad, _heroPad, _heroPad, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.packsSubtitle,
+                    style: LammaType.displaySm.copyWith(color: pane.on),
+                  ),
+                ),
+                const SizedBox(width: LammaSpace.md),
+                const LammaEmoji('🎁', size: 72),
+              ],
+            ),
+          ),
+          if (categories.isNotEmpty) ...[
+            const SizedBox(height: LammaSpace.md),
+            SizedBox(
+              height: _ThemeChip.height(MediaQuery.textScalerOf(context)),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: _heroPad),
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
+                itemBuilder: (context, i) {
+                  final cat = categories[i];
+                  final selected = selectedId == cat.id;
+                  return _ThemeChip(
+                    emoji: cat.icon,
+                    label: cat.localized(arabic),
+                    selected: selected,
+                    onTap: () => onPick(selected ? null : cat.id),
+                  );
+                },
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_heroPad, LammaSpace.lg, _heroPad, _heroPad),
+            child: LammaButton(
+              label: l10n.newPack,
+              kind: LammaButtonKind.accent,
+              icon: const Icon(LammaIcons.sparkle),
+              loading: requesting,
+              onPressed: requesting ? null : onRequest,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A category to theme the pack by, drawn for the glass it sits on.
+class _ThemeChip extends StatelessWidget {
+  const _ThemeChip({required this.label, required this.selected, required this.onTap, this.emoji});
+
+  final String label;
+  final String? emoji;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static double height(TextScaler scaler) =>
+      scaler.scale(LammaType.labelLg.fontSize!) * LammaType.labelLg.height! + 2 * LammaSpace.sm;
+
+  @override
+  Widget build(BuildContext context) {
+    final pane = LammaPanes.of(_hue);
+    final emoji = this.emoji;
+    final hasArt = emoji != null && emoji.isNotEmpty;
+    return Semantics(
+      selected: selected,
+      child: Squishy(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: selected ? pane.on : pane.onFaint,
+            shape: const StadiumBorder(),
+          ),
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: hasArt ? LammaSpace.sm + 2 : LammaSpace.md,
+              end: LammaSpace.md,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasArt) ...[
+                  LammaEmoji(emoji, size: LammaIconSize.md),
+                  const SizedBox(width: LammaSpace.xs + 2),
+                ],
+                Text(
+                  label,
+                  style: LammaType.labelLg.copyWith(color: selected ? pane.bottom : pane.on),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PackRow extends StatelessWidget {
   const _PackRow({required this.pack});
 
@@ -143,38 +255,73 @@ class _PackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
-    final (emoji, color) = switch (pack.status) {
-      PackStatus.ready => ('🎁', c.correct),
-      PackStatus.pending => ('⏳', c.saffron),
-      PackStatus.failed => ('😕', c.wrong),
-      PackStatus.expired => ('📦', c.textMuted),
+    final (emoji, color, status) = switch (pack.status) {
+      PackStatus.ready => ('🎁', pack.played >= pack.total ? c.correct : c.saffron, null),
+      PackStatus.pending => ('⏳', c.saffronText, l10n.packBuilding),
+      PackStatus.failed => ('😕', c.wrong, l10n.packFailed),
+      PackStatus.expired => ('📦', c.textMuted, l10n.packExpired),
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: LammaSpace.md),
       child: GlowCard(
         onTap: () => context.push(Routes.pack(pack.id)),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.all(LammaSpace.md),
         child: Row(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 26)),
-            const SizedBox(width: 12),
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: c.surfaceGlass,
+                shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
+              ),
+              child: LammaEmoji(emoji, size: 28),
+            ),
+            const SizedBox(width: LammaSpace.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  EmojiText(
                     pack.title.isEmpty ? l10n.packs : pack.title,
                     style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (pack.total > 0)
+                  if (status != null)
                     Text(
-                      l10n.packProgress(pack.played, pack.total),
+                      status,
                       style: LammaType.labelSm.copyWith(color: color),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                  if (pack.total > 0) ...[
+                    const SizedBox(height: LammaSpace.xs),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: LammaProgressBar(
+                            value: pack.played / pack.total,
+                            height: 6,
+                            color: color,
+                          ),
+                        ),
+                        const SizedBox(width: LammaSpace.sm),
+                        Text(
+                          '${pack.played} / ${pack.total}',
+                          textDirection: TextDirection.ltr,
+                          style: LammaType.statSm.copyWith(color: c.textMuted),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.textMuted),
+            const SizedBox(width: LammaSpace.sm),
+            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
           ],
         ),
       ),
@@ -199,7 +346,14 @@ class PackScreen extends ConsumerWidget {
       body: switch (pack) {
         AsyncData(:final value) => _PackBody(pack: value),
         AsyncError(:final error) when !pack.isLoading => Center(
-          child: Text(describeError(context, error)),
+          child: Padding(
+            padding: const EdgeInsets.all(LammaSpace.xl),
+            child: Text(
+              describeError(context, error),
+              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
         _ when pack.value != null => _PackBody(pack: pack.value!),
         _ => const Center(child: CircularProgressIndicator()),
@@ -262,13 +416,20 @@ class _PackBody extends ConsumerWidget {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     if (pack.status == PackStatus.pending) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Mascot(size: 130, mood: MascotMood.thinking),
-            const SizedBox(height: 16),
-            Text(l10n.packBuilding, style: LammaType.titleLg.copyWith(color: c.textPrimary)),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(LammaSpace.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Mascot(size: 130, mood: MascotMood.thinking),
+              const SizedBox(height: LammaSpace.lg),
+              Text(
+                l10n.packBuilding,
+                style: LammaType.titleLg.copyWith(color: c.textPrimary),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -280,7 +441,7 @@ class _PackBody extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Mascot(size: 110, mood: MascotMood.sad),
-              const SizedBox(height: 12),
+              const SizedBox(height: LammaSpace.md),
               Text(
                 pack.status == PackStatus.expired ? l10n.packExpired : l10n.packFailed,
                 style: LammaType.titleLg.copyWith(color: c.textPrimary),
@@ -302,42 +463,42 @@ class _PackBody extends ConsumerWidget {
     String? name(Map<String, dynamic>? m) =>
         m == null ? null : (arabic ? m['nameAr'] : m['nameEn'])?.toString();
     final themeText = [name(category), name(sub)].whereType<String>().join(' › ');
+    final themeIcon = category?['icon']?.toString() ?? '';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
+      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, LammaSpace.xxl),
       children: [
         PopIn(
-          child: Text(pack.title, style: LammaType.displayMd.copyWith(color: c.textPrimary)),
+          child: EmojiText(pack.title, style: LammaType.displayMd.copyWith(color: c.textPrimary)),
         ),
-        if (themeText.isNotEmpty)
-          Text(
-            '${category?['icon'] ?? '🗂️'} $themeText',
-            style: LammaType.labelLg.copyWith(color: c.saffronText),
+        if (themeText.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.xs),
+          Row(
+            children: [
+              LammaEmoji(themeIcon.isEmpty ? '🗂️' : themeIcon, size: LammaIconSize.md),
+              const SizedBox(width: LammaSpace.xs + 2),
+              Expanded(
+                child: Text(themeText, style: LammaType.labelLg.copyWith(color: c.saffronText)),
+              ),
+            ],
           ),
-        if (pack.description.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(pack.description, style: LammaType.bodyMd.copyWith(color: c.textSecondary)),
         ],
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(LammaRadius.pill),
-          child: LinearProgressIndicator(
-            value: pack.total == 0 ? 0 : pack.played / pack.total,
-            minHeight: 8,
-            backgroundColor: c.surfaceRaised,
-            color: c.correct,
-          ),
-        ),
-        const SizedBox(height: 4),
+        if (pack.description.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.sm),
+          EmojiText(pack.description, style: LammaType.bodyMd.copyWith(color: c.textSecondary)),
+        ],
+        const SizedBox(height: LammaSpace.lg),
+        LammaProgressBar(value: pack.total == 0 ? 0 : pack.played / pack.total, color: c.correct),
+        const SizedBox(height: LammaSpace.xs),
         Text(
           l10n.packProgress(pack.played, pack.total),
           style: LammaType.labelSm.copyWith(color: c.textMuted),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: LammaSpace.xl),
         for (final (i, item) in pack.items.indexed)
           StaggerIn(
             index: i,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: LammaSpace.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -352,39 +513,58 @@ class _PackBody extends ConsumerWidget {
                       ),
                       if (item.played)
                         PositionedDirectional(
-                          top: 8,
-                          end: 10,
-                          child: Text('✅', style: LammaType.titleMd),
+                          top: LammaSpace.sm,
+                          end: LammaSpace.sm,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: c.surface,
+                              shape: const CircleBorder(),
+                            ),
+                            child: Icon(
+                              LammaIcons.checkCircle,
+                              size: LammaIconSize.md,
+                              color: c.correct,
+                              semanticLabel: l10n.done,
+                            ),
+                          ),
                         ),
                     ],
                   ),
                   if (item.isAiWritten)
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 8, top: 4),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: LammaSpace.sm,
+                        top: LammaSpace.xs,
+                      ),
                       child: Row(
                         children: [
-                          Text(
-                            '🤖 ${l10n.writtenByAi}',
-                            style: LammaType.labelSm.copyWith(color: c.lilac),
+                          const LammaEmoji('🤖', size: LammaIconSize.sm),
+                          const SizedBox(width: LammaSpace.xs),
+                          Expanded(
+                            child: Text(
+                              l10n.writtenByAi,
+                              style: LammaType.labelSm.copyWith(color: c.textSecondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const Spacer(),
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            color: item.reaction == 'up' ? c.correct : c.textMuted,
                             icon: Icon(
-                              item.reaction == 'up'
-                                  ? Icons.thumb_up_rounded
-                                  : Icons.thumb_up_outlined,
-                              size: 18,
+                              item.reaction == 'up' ? LammaIcons.thumbUpFilled : LammaIcons.thumbUp,
+                              size: LammaIconSize.md,
                             ),
                             onPressed: () => _react(context, ref, 'up', quizId: item.quiz.id),
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
+                            color: item.reaction == 'down' ? c.wrong : c.textMuted,
                             icon: Icon(
                               item.reaction == 'down'
-                                  ? Icons.thumb_down_rounded
-                                  : Icons.thumb_down_outlined,
-                              size: 18,
+                                  ? LammaIcons.thumbDownFilled
+                                  : LammaIcons.thumbDown,
+                              size: LammaIconSize.md,
                             ),
                             onPressed: () => _thumbsDown(context, ref, item),
                           ),
@@ -395,20 +575,20 @@ class _PackBody extends ConsumerWidget {
               ),
             ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton.filledTonal(
-              iconSize: 28,
-              icon: Icon(pack.reaction == 'up' ? Icons.thumb_up_rounded : Icons.thumb_up_outlined),
+              iconSize: LammaIconSize.xl,
+              icon: Icon(pack.reaction == 'up' ? LammaIcons.thumbUpFilled : LammaIcons.thumbUp),
               onPressed: () => _react(context, ref, 'up'),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: LammaSpace.lg),
             IconButton.filledTonal(
-              iconSize: 28,
+              iconSize: LammaIconSize.xl,
               icon: Icon(
-                pack.reaction == 'down' ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
+                pack.reaction == 'down' ? LammaIcons.thumbDownFilled : LammaIcons.thumbDown,
               ),
               onPressed: () => _react(context, ref, 'down'),
             ),

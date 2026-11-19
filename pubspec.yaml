@@ -52,6 +52,7 @@ dependencies:
   speech_to_text: ^7.5.0
   record: ^7.1.2
   path_provider: ^2.1.6
+  phosphor_flutter: ^2.1.0
 
 dev_dependencies:
   flutter_test:
@@ -84,6 +85,7 @@ flutter:
     - assets/maps/globe/
     - assets/rive/
     - assets/lottie/
+    - assets/emoji/
 
   shaders:
     - shaders/globe.frag

@@ -4,14 +4,17 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
+import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../../quiz/presentation/mode_style.dart';
 import 'countdown_big.dart';
 
-/// "Get ready": the cover flies in from the quiz page, the mode shows its emblem and rules,
-/// Nour wears the costume, and the countdown runs once the preload is done.
+/// "Get ready": a pane in the quiz's colour. The cover flies in from the quiz page, the mode
+/// shows its emblem and rules, Nour wears the costume, and the countdown runs once the
+/// preload is done.
 class ModeIntroCard extends StatelessWidget {
   const ModeIntroCard({
     required this.card,
@@ -32,14 +35,19 @@ class ModeIntroCard extends StatelessWidget {
   /// Null while loading; 3, 2, 1, then 0 for the go line.
   final int? countdown;
 
+  static const double _pad = LammaSpace.lg + LammaSpace.xs;
+  static const double _cover = 56;
+  static const double _emblem = 64;
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l10n = context.l10n;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final pane = LammaPanes.of(card.hue);
     final style = mode == null ? null : modeStyleOf(context, mode!);
-    final accent = style?.accent ?? c.saffron;
     final effective = rules ?? mode?.parsed;
     final tags = effective == null ? const <String>[] : ruleTagsFor(effective).take(3).toList();
+    final level = difficulty;
     final count = countdown;
     final mood = count == null
         ? MascotMood.thinking
@@ -49,56 +57,93 @@ class ModeIntroCard extends StatelessWidget {
         padding: const EdgeInsets.all(LammaSpace.gutter),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: GlowCard(
-            glow: GlowLevel.hero,
-            accent: accent,
-            padding: const EdgeInsets.all(LammaSpace.lg),
+          child: GlassPane(
+            hue: card.hue,
+            hero: true,
+            radius: LammaRadius.xl,
+            padding: const EdgeInsets.all(_pad),
+            // Behind the emblem.
+            glowAt: const AlignmentDirectional(0.7, -0.28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Hero(
-                  tag: 'cover-${card.id}',
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: QuizCover(card: card, radius: LammaRadius.lg, emojiSize: 56),
-                  ),
-                ),
-                const SizedBox(height: LammaSpace.md),
                 Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: ShapeDecoration(
-                        color: accent.withValues(alpha: 0.22),
-                        shape: LammaShape.squircle(LammaRadius.md),
+                    Hero(
+                      tag: 'cover-${card.id}',
+                      child: SizedBox.square(
+                        dimension: _cover,
+                        child: QuizCover(
+                          card: card,
+                          radius: LammaRadius.inner(LammaRadius.xl, _pad),
+                          lattice: false,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: Text(style?.emblem ?? '🎯', style: const TextStyle(fontSize: 22)),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: LammaSpace.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            mode?.name ?? l10n.getReady,
-                            style: LammaType.titleLg.copyWith(color: c.textPrimary),
+                            card.category?.localized(arabic) ?? card.format.label(l10n),
+                            style: LammaType.labelMd.copyWith(color: pane.onMuted),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (tags.isNotEmpty || difficulty != null)
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: [
-                                if (difficulty != null) DifficultyBadge(level: difficulty),
-                                for (final t in tags) RuleChip(t),
-                              ],
+                          SizedBox(
+                            width: double.infinity,
+                            child: Text(
+                              card.title,
+                              textDirection: AppLocale.directionFor(card.lang),
+                              style: LammaType.titleMd.copyWith(color: pane.on),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
                         ],
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: LammaSpace.lg),
+                Divider(height: 1, thickness: 1, color: pane.onFaint),
+                const SizedBox(height: LammaSpace.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            mode?.name ?? l10n.getReady,
+                            style: LammaType.displaySm.copyWith(color: pane.on),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (tags.isNotEmpty || level != null) ...[
+                            const SizedBox(height: LammaSpace.sm),
+                            Wrap(
+                              spacing: LammaSpace.xs,
+                              runSpacing: LammaSpace.xs,
+                              children: [
+                                if (level != null)
+                                  _PaneChip(
+                                    pane: pane,
+                                    emoji: level.emoji,
+                                    label: level.label(l10n),
+                                  ),
+                                for (final t in tags) RuleChip(t, pane: pane),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: LammaSpace.md),
+                    LammaEmoji(style?.emblem ?? '🎯', size: _emblem),
                   ],
                 ),
                 const SizedBox(height: LammaSpace.md),
@@ -108,16 +153,45 @@ class ModeIntroCard extends StatelessWidget {
                   height: 84,
                   child: Center(
                     child: count == null
-                        ? Text(
-                            l10n.loading,
-                            style: LammaType.titleMd.copyWith(color: c.textSecondary),
-                          )
-                        : CountdownBig(value: count, goLabel: l10n.go),
+                        ? Text(l10n.loading, style: LammaType.titleMd.copyWith(color: pane.onMuted))
+                        : CountdownBig(
+                            value: count,
+                            goLabel: l10n.go,
+                            color: pane.on,
+                            accent: pane.on,
+                          ),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The level as a frosted capsule, sized to sit in a row of [RuleChip]s.
+class _PaneChip extends StatelessWidget {
+  const _PaneChip({required this.pane, required this.emoji, required this.label});
+
+  final PanePalette pane;
+  final String emoji;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(color: pane.onFaint, shape: const StadiumBorder()),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(6, 2, LammaSpace.sm, 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LammaEmoji(emoji, size: LammaIconSize.xs),
+            const SizedBox(width: LammaSpace.xs),
+            Text(label, style: LammaType.labelSm.copyWith(color: pane.on), maxLines: 1),
+          ],
         ),
       ),
     );

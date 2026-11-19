@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/router/routes.dart';
@@ -11,66 +12,124 @@ import '../../features/quiz/domain/quiz_enums.dart';
 import '../../features/quiz/presentation/format_label.dart';
 import '../motion/motion.dart';
 import 'flip_button.dart';
+import 'glass_pane.dart';
 import 'glow_card.dart';
 import 'lamma_button.dart';
+import 'lamma_emoji.dart';
+import 'quiz_style.dart';
 
-/// Gradient per format, used when a quiz has no cover.
+/// The two stops of a format's pane, for surfaces that tint themselves by format.
 List<Color> formatGradient(BuildContext context, QuizFormat f) {
-  final c = context.colors;
-  // The pale end stays a tint of the format colour so the cover's edge reads against a white
-  // card; fading to surfaceRaised made the corner disappear into it.
-  List<Color> fade(Color base) => [base, Color.alphaBlend(base.withValues(alpha: 0.35), c.surface)];
-  return switch (f) {
-    QuizFormat.classic => fade(c.lilac),
-    QuizFormat.multipleChoice => fade(c.lagoon),
-    QuizFormat.clickable => fade(c.coin),
-    QuizFormat.pictureClick => fade(c.coral),
-    QuizFormat.map => fade(c.correct),
-    QuizFormat.grid => [c.lilac, c.lagoon],
-    QuizFormat.orderUp => [c.saffron, c.coral],
-    QuizFormat.sortable => [c.lagoon, c.lilac],
-    QuizFormat.slideshow => [c.coral, c.lilac],
-    QuizFormat.pictureBox => [c.saffron, c.lagoon],
-    QuizFormat.unknown => [c.surfaceRaised, c.outlineStrong],
-  };
+  final pane = LammaPanes.of(formatHue(f));
+  return [pane.top, pane.bottom];
 }
 
-/// Cover art: the cover image when there is one, else the format emoji on a
-/// gradient.
+/// Cover art: the quiz's own cover image when it has one, otherwise a glass pane in its
+/// category's colour holding the category's picture.
 class QuizCover extends StatelessWidget {
   const QuizCover({
     required this.card,
     super.key,
     this.radius = LammaRadius.md,
-    this.emojiSize = 36,
+    this.emojiSize,
+    this.lattice = true,
   });
 
   final QuizCard card;
   final double radius;
-  final double emojiSize;
+
+  /// Size of the picture; by default it scales with the cover.
+  final double? emojiSize;
+  final bool lattice;
 
   @override
   Widget build(BuildContext context) {
-    final colors = formatGradient(context, card.format);
     final url = card.coverUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
+    if (url != null) {
+      return ClipPath(
+        clipper: ShapeBorderClipper(shape: LammaShape.squircle(radius)),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.center,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: 0.28)],
+            ),
+          ),
+          child: CachedNetworkImage(
+            imageUrl: url,
+            // Signed URLs change on every response; the media id does not.
+            cacheKey: card.coverMediaId == null ? null : 'cover:${card.coverMediaId}',
+            fit: BoxFit.cover,
+            errorWidget: (_, _, _) => _pane(),
           ),
         ),
-        child: url != null
-            ? CachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
-            : Center(
-                child: Text(card.format.emoji, style: TextStyle(fontSize: emojiSize)),
-              ),
-      ),
-    );
+      );
+    }
+    return _pane();
   }
+
+  /// Covers of one category share its picture, so each quiz gets one of three compositions
+  /// (and the format in a corner) to keep a rail from looking stamped. Thumbnails are too
+  /// small for either and stay centred.
+  Widget _pane() => LayoutBuilder(
+    builder: (context, box) {
+      final side = box.biggest.shortestSide;
+      final roomy = side >= _roomyFrom;
+      // Where the picture's centre sits (as an alignment), its size against the cover's
+      // short side, and its tilt.
+      final (at, scale, tilt) = switch (roomy ? card.coverVariant : 0) {
+        1 => (const AlignmentDirectional(0.52, 0.42), 0.95, -0.14),
+        2 => (const AlignmentDirectional(-0.42, 0.38), 0.78, 0.12),
+        _ => (AlignmentDirectional.center, 0.62, 0.0),
+      };
+      final size = emojiSize ?? (side * scale).clamp(24.0, 128.0);
+      final badge = (side * 0.26).clamp(20.0, 30.0);
+      final shift = at.resolve(Directionality.of(context));
+      return Skeleton.leaf(
+        child: GlassPane(
+          hue: card.hue,
+          radius: radius,
+          padding: EdgeInsets.zero,
+          lattice: lattice,
+          shadow: false,
+          glowAt: at,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Transform.translate(
+                  offset: Offset(shift.x * box.biggest.width / 2, shift.y * box.biggest.height / 2),
+                  child: Transform.rotate(
+                    angle: tilt,
+                    child: LammaEmoji(card.art, size: size),
+                  ),
+                ),
+              ),
+              if (roomy && card.showsFormatBadge)
+                PositionedDirectional(
+                  start: LammaSpace.sm - 2,
+                  top: LammaSpace.sm - 2,
+                  child: Container(
+                    width: badge,
+                    height: badge,
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: LammaPanes.of(card.hue).onFaint,
+                      shape: const CircleBorder(),
+                    ),
+                    child: LammaEmoji(card.format.emoji, size: badge * 0.62),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  static const double _roomyFrom = 88;
 }
 
 /// Card for rails (fixed width) and lists (full width, horizontal layout). Rail cards turn
@@ -94,8 +153,8 @@ class QuizCardTile extends StatefulWidget {
   /// Rail cards only; the horizontal list row never turns.
   final bool flippable;
 
-  static const double railWidth = 180;
-  static const double _pad = 10;
+  static const double railWidth = 184;
+  static const double _pad = 8;
   static const double _coverAspect = 16 / 10;
 
   static double _titleBox(TextScaler scaler) =>
@@ -136,7 +195,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final stats = Row(
       children: [
-        Icon(Icons.play_circle_outline_rounded, size: 14, color: c.textMuted),
+        Icon(LammaIcons.playCircle, size: LammaIconSize.xs, color: c.textMuted),
         const SizedBox(width: 3),
         Flexible(
           child: Text(
@@ -147,7 +206,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
           ),
         ),
         const SizedBox(width: 10),
-        Icon(Icons.timer_outlined, size: 14, color: c.textMuted),
+        Icon(LammaIcons.timer, size: LammaIconSize.xs, color: c.textMuted),
         const SizedBox(width: 3),
         Text('${card.minutes}′', style: LammaType.labelSm.copyWith(color: c.textMuted)),
         if (card.difficulty != null) ...[
@@ -167,7 +226,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
     // still starts at the right in the English UI.
     final title = SizedBox(
       width: double.infinity,
-      child: Text(
+      child: EmojiText(
         card.title,
         textDirection: AppLocale.directionFor(card.lang),
         style: LammaType.titleMd.copyWith(color: c.textPrimary),
@@ -175,21 +234,28 @@ class _QuizCardTileState extends State<QuizCardTile> {
         overflow: TextOverflow.ellipsis,
       ),
     );
-    final category = card.category == null
-        ? const SizedBox.shrink()
-        : Text(
-            card.category!.localized(arabic),
-            style: LammaType.labelSm.copyWith(color: c.saffronText),
-            maxLines: 1,
-          );
+    final category = Text(
+      card.category?.localized(arabic) ?? card.format.label(l10n),
+      style: LammaType.labelSm.copyWith(color: c.saffronText),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     final tap = widget.onTap ?? () => context.push(Routes.quiz(card.id));
     if (widget.horizontal) {
       return GlowCard(
         onTap: tap,
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(QuizCardTile._pad),
         child: Row(
           children: [
-            SizedBox(width: 72, height: 72, child: QuizCover(card: card, emojiSize: 30)),
+            SizedBox(
+              width: 72,
+              height: 72,
+              child: QuizCover(
+                card: card,
+                radius: LammaRadius.inner(LammaRadius.lg, QuizCardTile._pad),
+                lattice: false,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -214,14 +280,19 @@ class _QuizCardTileState extends State<QuizCardTile> {
             children: [
               AspectRatio(
                 aspectRatio: QuizCardTile._coverAspect,
-                child: QuizCover(card: card),
+                child: QuizCover(
+                  card: card,
+                  radius: LammaRadius.inner(LammaRadius.lg, QuizCardTile._pad),
+                ),
               ),
               if (widget.flippable)
                 PositionedDirectional(
-                  top: 4,
-                  end: 4,
+                  top: 2,
+                  end: 2,
                   child: FlipButton(
                     tooltip: l10n.flipForDetails,
+                    icon: LammaIcons.info,
+                    onGlass: true,
                     onTap: () => setState(() => _flipped = true),
                   ),
                 ),
@@ -284,7 +355,7 @@ class _Back extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  card.category?.localized(arabic) ?? card.format.chip(l10n),
+                  card.category?.localized(arabic) ?? card.format.label(l10n),
                   style: LammaType.labelSm.copyWith(color: c.saffronText),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -295,7 +366,7 @@ class _Back extends StatelessWidget {
           ),
           SizedBox(
             width: double.infinity,
-            child: Text(
+            child: EmojiText(
               card.title,
               textDirection: AppLocale.directionFor(card.lang),
               style: LammaType.titleMd.copyWith(color: c.textPrimary),
@@ -330,7 +401,7 @@ class _Back extends StatelessWidget {
           const SizedBox(height: 6),
           LammaButton(
             label: l10n.playCta,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: const Icon(LammaIcons.play),
             size: LammaButtonSize.md,
             onPressed: () => context.push(Routes.quiz(card.id, modeId: card.defaultModeId)),
           ),

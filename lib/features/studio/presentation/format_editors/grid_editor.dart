@@ -94,23 +94,30 @@ class _GridEditorState extends ConsumerState<GridEditor> {
     final layout = _layout.slots();
     final dir = _arabic ? TextDirection.rtl : TextDirection.ltr;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 24),
+      padding: const EdgeInsets.fromLTRB(
+        LammaSpace.gutter,
+        LammaSpace.sm,
+        LammaSpace.gutter,
+        LammaSpace.xl,
+      ),
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: LammaSpace.md,
+          runSpacing: LammaSpace.sm,
           children: [
             Text(l10n.gridSize, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-            const Spacer(),
             _Stepper(
-              icon: '↕',
+              axis: Axis.vertical,
               value: _layout.rows,
               onChanged: (v) {
                 _layout.resize(v, _layout.cols);
                 _commit();
               },
             ),
-            const SizedBox(width: 12),
             _Stepper(
-              icon: '↔',
+              axis: Axis.horizontal,
               value: _layout.cols,
               onChanged: (v) {
                 _layout.resize(_layout.rows, v);
@@ -119,9 +126,9 @@ class _GridEditorState extends ConsumerState<GridEditor> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: LammaSpace.sm),
         Text(l10n.gridHint, style: LammaType.bodySm.copyWith(color: c.textMuted)),
-        const SizedBox(height: 10),
+        const SizedBox(height: LammaSpace.md),
         Directionality(
           textDirection: dir,
           child: AspectRatio(
@@ -152,33 +159,40 @@ class _GridEditorState extends ConsumerState<GridEditor> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: LammaSpace.lg),
         Row(
           children: [
-            Expanded(
-              child: Text(
-                '🔡 ${layout.slots.length}',
-                style: LammaType.titleMd.copyWith(color: c.textPrimary),
-              ),
+            const LammaEmoji('🔡', size: LammaIconSize.lg),
+            const SizedBox(width: LammaSpace.sm),
+            Text(
+              '${layout.slots.length}',
+              style: LammaType.statLg.copyWith(color: c.textPrimary),
+              textDirection: TextDirection.ltr,
             ),
-            TextButton.icon(
-              onPressed: _suggesting ? null : () => _suggestClues(layout.slots),
-              icon: _suggesting
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: Text(l10n.suggestClues),
+            const SizedBox(width: LammaSpace.sm),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: _suggesting ? null : () => _suggestClues(layout.slots),
+                  icon: _suggesting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LammaIcons.sparkle, size: LammaIconSize.sm),
+                  label: Text(l10n.suggestClues, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
             ),
           ],
         ),
         for (final s in layout.slots)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: LammaSpace.sm),
             child: GlowCard(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(LammaSpace.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -187,7 +201,7 @@ class _GridEditorState extends ConsumerState<GridEditor> {
                     ' (${s.length})',
                     style: LammaType.labelLg.copyWith(color: c.saffronText),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: LammaSpace.sm),
                   TextField(
                     controller: _answerFor(s),
                     maxLength: s.length,
@@ -197,14 +211,18 @@ class _GridEditorState extends ConsumerState<GridEditor> {
                     decoration: const InputDecoration(
                       isDense: true,
                       counterText: '',
-                      prefixText: '✅ ',
+                      prefixIcon: Padding(
+                        padding: EdgeInsets.all(LammaSpace.md),
+                        child: LammaEmoji('✅', size: LammaIconSize.md),
+                      ),
+                      prefixIconConstraints: BoxConstraints(),
                     ),
                     onChanged: (v) {
                       _layout.writeWord(s, v);
                       _commit();
                     },
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: LammaSpace.sm),
                   TextField(
                     controller: _clueFor(s),
                     maxLength: 300,
@@ -286,9 +304,10 @@ class _CellView extends StatelessWidget {
 }
 
 class _Stepper extends StatelessWidget {
-  const _Stepper({required this.icon, required this.value, required this.onChanged});
+  const _Stepper({required this.axis, required this.value, required this.onChanged});
 
-  final String icon;
+  /// The dimension being sized: vertical counts rows, horizontal columns.
+  final Axis axis;
   final int value;
   final ValueChanged<int> onChanged;
 
@@ -301,17 +320,22 @@ class _Stepper extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           onPressed: value > GridLayout.minSize ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove_rounded),
+          icon: const Icon(LammaIcons.remove),
         ),
+        RotatedBox(
+          quarterTurns: axis == Axis.vertical ? 1 : 0,
+          child: Icon(LammaIcons.swap, size: LammaIconSize.sm, color: c.textSecondary),
+        ),
+        const SizedBox(width: LammaSpace.xs),
         Text(
-          '$icon $value',
-          style: LammaType.titleMd.copyWith(color: c.textPrimary),
+          '$value',
+          style: LammaType.statMd.copyWith(color: c.textPrimary),
           textDirection: TextDirection.ltr,
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
           onPressed: value < GridLayout.maxSize ? () => onChanged(value + 1) : null,
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(LammaIcons.add),
         ),
       ],
     );

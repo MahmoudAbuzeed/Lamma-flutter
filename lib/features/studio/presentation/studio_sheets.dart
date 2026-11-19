@@ -65,7 +65,8 @@ class _VersionsSheetState extends ConsumerState<_VersionsSheet> {
     final versions = ref.watch(quizVersionsProvider(widget.quizId));
     final dateFmt = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
     return _SheetFrame(
-      title: '🕰️ ${l10n.versions}',
+      emoji: '🕰',
+      title: l10n.versions,
       child: versions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Text(describeError(context, e)),
@@ -73,29 +74,45 @@ class _VersionsSheetState extends ConsumerState<_VersionsSheet> {
           children: [
             for (final v in list)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                 child: GlowCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LammaSpace.md,
+                    vertical: LammaSpace.sm + 2,
+                  ),
                   child: Row(
                     children: [
                       Text(
                         'v${v['version']}',
-                        style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                        style: LammaType.statLg.copyWith(color: c.textPrimary),
                         textDirection: TextDirection.ltr,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: LammaSpace.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Wrap(
-                              spacing: 6,
+                              spacing: LammaSpace.sm - 2,
+                              runSpacing: LammaSpace.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 if (v['isLive'] == true) _Tag(l10n.versionLive, c.correct),
-                                if (v['isDraft'] == true) _Tag(l10n.versionDraft, c.saffron),
-                                Text(
-                                  '❓ ${l10n.items((v['itemCount'] as num?)?.toInt() ?? 0)}',
-                                  style: LammaType.labelSm.copyWith(color: c.textMuted),
+                                if (v['isDraft'] == true) _Tag(l10n.versionDraft, c.saffronText),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LammaIcons.question,
+                                      size: LammaIconSize.xs,
+                                      color: c.textMuted,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      l10n.items((v['itemCount'] as num?)?.toInt() ?? 0),
+                                      style: LammaType.labelSm.copyWith(color: c.textMuted),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -198,7 +215,8 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
     final myId = ref.watch(authControllerProvider.select((s) => s.user?.id));
     final people = ref.watch(quizCollaboratorsProvider(widget.quizId));
     return _SheetFrame(
-      title: '🤝 ${l10n.collaborators}',
+      emoji: '🤝',
+      title: l10n.collaborators,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -208,20 +226,22 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
             data: (list) => [
               for (final p in list)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                   child: GlowCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      LammaSpace.md,
+                      LammaSpace.sm,
+                      LammaSpace.xs,
+                      LammaSpace.sm,
+                    ),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: c.surfaceRaised,
-                          child: Text(
-                            (p['name'] as String? ?? '?').characters.firstOrNull ?? '?',
-                            style: LammaType.labelLg.copyWith(color: c.textPrimary),
-                          ),
+                        UserAvatar(
+                          name: p['name'] as String? ?? '',
+                          imageUrl: p['avatarUrl'] as String?,
+                          size: 36,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: LammaSpace.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,7 +259,11 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
                         ),
                         IconButton(
                           tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                          icon: Icon(p['id'] == myId ? Icons.logout_rounded : Icons.close_rounded),
+                          icon: Icon(
+                            p['id'] == myId ? LammaIcons.signOut : LammaIcons.close,
+                            size: LammaIconSize.md,
+                            color: c.textMuted,
+                          ),
                           onPressed: _busy
                               ? null
                               : () => _run(
@@ -254,7 +278,7 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: LammaSpace.sm),
           LammaTextField(
             label: l10n.addCollaborator,
             controller: _username,
@@ -262,7 +286,7 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
             prefix: const Text('@'),
             onSubmitted: (_) => _add(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: LammaSpace.sm),
           SegmentedButton<String>(
             segments: [
               ButtonSegment(value: 'CO_AUTHOR', label: Text(l10n.roleCoAuthor)),
@@ -271,10 +295,10 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
             selected: {_role},
             onSelectionChanged: (s) => setState(() => _role = s.first),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: LammaSpace.md),
           LammaButton(
             label: l10n.addCollaborator,
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(LammaIcons.userAdd),
             loading: _busy,
             onPressed: _busy ? null : _add,
           ),
@@ -285,8 +309,9 @@ class _CollaboratorsSheetState extends ConsumerState<_CollaboratorsSheet> {
 }
 
 class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({required this.title, required this.child});
+  const _SheetFrame({required this.emoji, required this.title, required this.child});
 
+  final String emoji;
   final String title;
   final Widget child;
 
@@ -297,13 +322,26 @@ class _SheetFrame extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(
+            LammaSpace.gutter,
+            LammaSpace.sm,
+            LammaSpace.gutter,
+            LammaSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-              const SizedBox(height: 12),
+              Row(
+                children: [
+                  LammaEmoji(emoji, size: LammaIconSize.xl),
+                  const SizedBox(width: LammaSpace.sm),
+                  Expanded(
+                    child: Text(title, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: LammaSpace.md),
               child,
             ],
           ),
@@ -322,7 +360,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
       decoration: ShapeDecoration(
         color: color.withValues(alpha: 0.18),
         shape: StadiumBorder(side: BorderSide(color: color)),

@@ -64,7 +64,8 @@ class SectionHeader extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(context.l10n.seeAll, style: LammaType.labelLg),
-                  const Icon(Icons.chevron_right_rounded, size: 18),
+                  const SizedBox(width: 2),
+                  const Icon(LammaIcons.chevronEnd, size: LammaIconSize.xs),
                 ],
               ),
             ),

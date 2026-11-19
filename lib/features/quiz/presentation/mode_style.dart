@@ -3,6 +3,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/widgets/lamma_emoji.dart';
 import '../../../shared/widgets/mascot.dart';
 import '../domain/mode.dart';
 import 'format_label.dart';
@@ -79,23 +80,31 @@ Color _derivedAccent(LammaColors c, ModeRules r) {
   return c.saffron;
 }
 
-/// One rule tag ("⏱️ 10s/❓") as a small outlined pill.
+/// One rule tag ("⏱️ 10s/❓") as a small pill: outlined on paper, frosted on a glass pane.
 class RuleChip extends StatelessWidget {
-  const RuleChip(this.text, {super.key});
+  const RuleChip(this.text, {super.key, this.pane});
 
   final String text;
+
+  /// The pane the chip sits on; null on paper.
+  final PanePalette? pane;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final pane = this.pane;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: ShapeDecoration(
-        color: c.surfaceRaised,
-        shape: StadiumBorder(side: BorderSide(color: c.outline)),
+        color: pane?.onFaint ?? c.surfaceRaised,
+        shape: StadiumBorder(side: pane == null ? BorderSide(color: c.hairline) : BorderSide.none),
       ),
-      // Isolated so "10s/❓" keeps its order inside Arabic text.
-      child: Text('\u2066$text\u2069', style: LammaType.labelSm.copyWith(color: c.textSecondary)),
+      // Left to right so "10s/❓" keeps its order inside Arabic text.
+      child: EmojiText(
+        text,
+        textDirection: TextDirection.ltr,
+        style: LammaType.labelSm.copyWith(color: pane?.on ?? c.textSecondary),
+      ),
     );
   }
 }

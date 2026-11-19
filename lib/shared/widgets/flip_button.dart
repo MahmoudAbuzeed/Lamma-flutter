@@ -9,12 +9,16 @@ class FlipButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     super.key,
-    this.icon = Icons.flip_rounded,
+    this.icon = LammaIcons.flip,
+    this.onGlass = false,
   });
 
   final String tooltip;
   final VoidCallback onTap;
   final IconData icon;
+
+  /// Sits on a cover or pane: frosted disc, cream icon.
+  final bool onGlass;
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +36,16 @@ class FlipButton extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: ShapeDecoration(
-                color: c.surface,
-                shape: CircleBorder(side: BorderSide(color: c.outline)),
+                color: onGlass ? LammaPanes.cream.withValues(alpha: 0.22) : c.surface,
+                shape: CircleBorder(
+                  side: onGlass ? BorderSide.none : BorderSide(color: c.hairline),
+                ),
               ),
-              child: Icon(icon, size: 16, color: c.textSecondary),
+              child: Icon(
+                icon,
+                size: LammaIconSize.sm,
+                color: onGlass ? LammaPanes.cream : c.textSecondary,
+              ),
             ),
           ),
         ),

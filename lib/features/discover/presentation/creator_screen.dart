@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -29,7 +28,7 @@ class CreatorScreen extends ConsumerWidget {
           if (page.value != null)
             IconButton(
               tooltip: context.l10n.report,
-              icon: const Icon(Icons.flag_outlined),
+              icon: const Icon(LammaIcons.flag),
               onPressed: () =>
                   showReportSheet(context, target: ReportTarget.user, targetId: page.value!.id),
             ),
@@ -37,7 +36,16 @@ class CreatorScreen extends ConsumerWidget {
       ),
       body: page.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(describeError(context, e))),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(LammaSpace.xl),
+            child: Text(
+              describeError(context, e),
+              style: LammaType.bodyMd.copyWith(color: context.colors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
         data: (p) => _Body(page: p),
       ),
     );
@@ -55,105 +63,71 @@ class _Body extends StatelessWidget {
     final l10n = context.l10n;
     final totals = page.totals ?? const {};
     int total(String key) => (totals[key] as num?)?.toInt() ?? 0;
+    final bio = page.bio;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
+      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, LammaSpace.xxl),
       children: [
-        PopIn(
-          child: Center(
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: c.surfaceRaised,
-              foregroundImage: page.avatarUrl == null
-                  ? null
-                  : CachedNetworkImageProvider(page.avatarUrl!),
-              child: Text(
-                page.name.isEmpty ? '?' : page.name.characters.first,
-                style: LammaType.displayLg.copyWith(color: c.textPrimary),
+        GlowCard(
+          padding: const EdgeInsets.all(LammaSpace.xl),
+          child: Column(
+            children: [
+              PopIn(
+                child: UserAvatar(name: page.name, imageUrl: page.avatarUrl, size: 88),
               ),
-            ),
+              const SizedBox(height: LammaSpace.md),
+              Text(
+                page.name,
+                textAlign: TextAlign.center,
+                style: LammaType.displayMd.copyWith(color: c.textPrimary),
+              ),
+              if (page.username != null)
+                Text(
+                  '@${page.username}',
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  style: LammaType.labelLg.copyWith(color: c.textMuted),
+                ),
+              if (bio != null && bio.isNotEmpty) ...[
+                const SizedBox(height: LammaSpace.sm),
+                EmojiText(
+                  bio,
+                  textAlign: TextAlign.center,
+                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ],
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          page.name,
-          textAlign: TextAlign.center,
-          style: LammaType.displayMd.copyWith(color: c.textPrimary),
-        ),
-        if (page.username != null)
-          Text(
-            '@${page.username}',
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.ltr,
-            style: LammaType.labelLg.copyWith(color: c.textMuted),
-          ),
-        if (page.bio != null && page.bio!.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            page.bio!,
-            textAlign: TextAlign.center,
-            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-          ),
-        ],
-        const SizedBox(height: 16),
+        const SizedBox(height: LammaSpace.md),
         Row(
           children: [
-            _Total(emoji: '🧩', label: l10n.creatorQuizzes, value: total('quizzes')),
-            const SizedBox(width: 8),
-            _Total(emoji: '▶️', label: l10n.totalPlays, value: total('plays')),
-            const SizedBox(width: 8),
-            _Total(emoji: '❤️', label: l10n.favorites, value: total('favorites')),
+            Expanded(
+              child: StatTile(emoji: '🧩', label: l10n.creatorQuizzes, value: total('quizzes')),
+            ),
+            const SizedBox(width: LammaSpace.sm),
+            Expanded(
+              child: StatTile(emoji: '🎮', label: l10n.totalPlays, value: total('plays')),
+            ),
+            const SizedBox(width: LammaSpace.sm),
+            Expanded(
+              child: StatTile(emoji: '❤️', label: l10n.favorites, value: total('favorites')),
+            ),
           ],
         ),
-        const SizedBox(height: 20),
-        Text(
-          '🧩 ${l10n.creatorQuizzes}',
-          style: LammaType.displaySm.copyWith(color: c.textPrimary),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.xxl),
+        SectionHeader(title: l10n.creatorQuizzes, padding: EdgeInsets.zero),
+        const SizedBox(height: LammaSpace.md),
         if (page.quizzes.isEmpty)
-          EmptyState(mood: MascotMood.sleepy, mascotSize: 90, title: context.l10n.noQuizzesHere),
+          EmptyState(mood: MascotMood.sleepy, mascotSize: 90, title: l10n.noQuizzesHere),
         for (final (i, q) in page.quizzes.indexed)
           StaggerIn(
             index: i,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: LammaSpace.md),
               child: QuizCardTile(card: q, horizontal: true),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _Total extends StatelessWidget {
-  const _Total({required this.emoji, required this.label, required this.value});
-
-  final String emoji;
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Expanded(
-      child: GlowCard(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        child: Column(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 18)),
-            CountUp(
-              value: value,
-              style: LammaType.displaySm.copyWith(color: c.textPrimary),
-            ),
-            Text(
-              label,
-              style: LammaType.labelSm.copyWith(color: c.textSecondary),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

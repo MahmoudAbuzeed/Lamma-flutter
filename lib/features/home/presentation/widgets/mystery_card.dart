@@ -97,82 +97,62 @@ class _FaceDown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final pane = LammaPanes.of(PaneHue.amethyst);
     final l10n = context.l10n;
     return _Wobble(
       active: loading,
-      child: GlowCard(
-        glow: GlowLevel.card,
-        accent: c.lilac,
-        padding: EdgeInsets.zero,
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [c.lilac.withValues(alpha: 0.22), c.surface],
-        ),
+      child: GlassPane(
+        hue: PaneHue.amethyst,
+        padding: const EdgeInsets.all(MysteryCard._pad),
+        glowAt: AlignmentDirectional.centerStart,
         onTap: loading ? null : onTap,
-        child: ClipPath(
-          clipper: ShapeBorderClipper(shape: LammaShape.squircle(LammaRadius.lg)),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: _LuckyPatternPainter(color: c.lilac)),
-                ),
+        child: Row(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: ShapeDecoration(
+                color: pane.onFaint,
+                shape: LammaShape.squircle(LammaRadius.md),
               ),
-              Padding(
-                padding: const EdgeInsets.all(MysteryCard._pad),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: ShapeDecoration(
-                        color: c.surfaceRaised,
-                        shape: LammaShape.squircle(LammaRadius.md),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '?',
-                        style: LammaType.displayLg.copyWith(color: c.saffronText),
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-                    const SizedBox(width: MysteryCard._pad),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.luckyCard,
-                            style: LammaType.titleLg.copyWith(color: c.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            l10n.luckyCardHint,
-                            style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: LammaSpace.sm),
-                    if (loading)
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: c.saffron),
-                      )
-                    else
-                      Icon(Icons.casino_rounded, color: c.textMuted),
-                  ],
-                ),
+              alignment: Alignment.center,
+              child: Text(
+                '?',
+                style: LammaType.displayLg.copyWith(color: pane.on),
+                textDirection: TextDirection.ltr,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: MysteryCard._pad),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.luckyCard,
+                    style: LammaType.titleLg.copyWith(color: pane.on),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    l10n.luckyCardHint,
+                    style: LammaType.labelMd.copyWith(color: pane.onMuted),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: LammaSpace.sm),
+            if (loading)
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: pane.on),
+              )
+            else
+              Icon(LammaIcons.dice, color: pane.onMuted),
+          ],
         ),
       ),
     );
@@ -191,8 +171,6 @@ class _Revealed extends StatelessWidget {
     final c = context.colors;
     final l10n = context.l10n;
     return GlowCard(
-      glow: GlowLevel.card,
-      accent: formatGradient(context, card.format).first,
       padding: const EdgeInsets.all(MysteryCard._pad),
       onTap: onPlay,
       child: Row(
@@ -234,7 +212,7 @@ class _Revealed extends StatelessWidget {
                     Expanded(
                       child: LammaButton(
                         label: l10n.playCta,
-                        icon: const Icon(Icons.play_arrow_rounded),
+                        icon: const Icon(LammaIcons.play),
                         size: LammaButtonSize.md,
                         onPressed: onPlay,
                       ),
@@ -254,7 +232,7 @@ class _Revealed extends StatelessWidget {
                               side: BorderSide(color: c.outlineStrong),
                             ),
                           ),
-                          child: Icon(Icons.shuffle_rounded, color: c.textPrimary),
+                          child: Icon(LammaIcons.shuffle, color: c.textPrimary),
                         ),
                       ),
                     ),
@@ -325,47 +303,4 @@ class _WobbleState extends State<_Wobble> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
   }
-}
-
-/// Faint lattice of lantern silhouettes and stars on the face-down card.
-class _LuckyPatternPainter extends CustomPainter {
-  const _LuckyPatternPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color.withValues(alpha: 0.08);
-    const step = 28.0;
-    var row = 0;
-    for (var y = 6.0; y < size.height + step; y += step, row++) {
-      final shift = row.isOdd ? step / 2 : 0.0;
-      var col = 0;
-      for (var x = shift - step; x < size.width + step; x += step, col++) {
-        if ((row + col).isEven) {
-          canvas
-            ..drawRRect(
-              RRect.fromRectAndRadius(Rect.fromLTWH(x - 3, y, 6, 8), const Radius.circular(2)),
-              paint,
-            )
-            ..drawRect(Rect.fromLTWH(x - 2, y - 2, 4, 2), paint);
-        } else {
-          final star = Path()
-            ..moveTo(x, y - 4)
-            ..lineTo(x + 1.2, y - 1.2)
-            ..lineTo(x + 4, y)
-            ..lineTo(x + 1.2, y + 1.2)
-            ..lineTo(x, y + 4)
-            ..lineTo(x - 1.2, y + 1.2)
-            ..lineTo(x - 4, y)
-            ..lineTo(x - 1.2, y - 1.2)
-            ..close();
-          canvas.drawPath(star, paint);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LuckyPatternPainter old) => old.color != color;
 }

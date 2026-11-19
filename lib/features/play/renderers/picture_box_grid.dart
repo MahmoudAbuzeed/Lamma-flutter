@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/lamma_emoji.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -86,8 +87,8 @@ class _BoxState extends ConsumerState<_Box> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(answer?.correct == true ? '🎉' : '❓', style: const TextStyle(fontSize: 40)),
-                const SizedBox(height: 8),
+                LammaEmoji(answer?.correct == true ? '🎉' : '❓', size: 44),
+                const SizedBox(height: LammaSpace.sm),
                 Text(
                   widget.item.prompt.text ?? '',
                   style: LammaType.labelLg.copyWith(color: c.textPrimary),
@@ -103,7 +104,10 @@ class _BoxState extends ConsumerState<_Box> {
             child: _url == null
                 ? ColoredBox(
                     color: c.correctSoft,
-                    child: const Center(child: Text('✅', style: TextStyle(fontSize: 36))),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: c.correct),
+                      child: const Center(child: Icon(LammaIcons.checkCircle, size: 44)),
+                    ),
                   )
                 : CachedNetworkImage(imageUrl: _url!, fit: BoxFit.cover),
           ),

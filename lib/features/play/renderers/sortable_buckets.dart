@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/motion/motion.dart';
@@ -46,7 +47,7 @@ class _SortableBucketsState extends ConsumerState<SortableBuckets> {
       final a = answers[item.id];
       final color = a?.correct == true ? c.correct : (a?.correct == false ? c.wrong : null);
       final body = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
         decoration: ShapeDecoration(
           color:
               color?.withValues(alpha: 0.18) ??
@@ -97,7 +98,7 @@ class _SortableBucketsState extends ConsumerState<SortableBuckets> {
                       onTap: _selected == null ? null : () => _assign(_selected!, b.id),
                       child: AnimatedContainer(
                         duration: Motion.fast,
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(LammaSpace.sm),
                         decoration: ShapeDecoration(
                           color: hover ? c.saffron.withValues(alpha: 0.15) : c.surfaceRaised,
                           shape: LammaShape.squircle(
@@ -156,7 +157,8 @@ class _SortableBucketsState extends ConsumerState<SortableBuckets> {
           Padding(
             padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 12),
             child: LammaButton(
-              label: '✔',
+              label: context.l10n.confirmAnswer,
+              icon: const Icon(LammaIcons.check),
               onPressed: pool.isEmpty
                   ? () => ref
                         .read(playSessionProvider(widget.args).notifier)

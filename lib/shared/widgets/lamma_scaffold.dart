@@ -73,6 +73,44 @@ class StatusBarScrim extends StatelessWidget {
   }
 }
 
+/// Fades scrolled content into the page under a floating bottom bar, so nothing shows through
+/// around the dock. Expects a body that extends under the bar, where the bottom padding is
+/// the bar's height.
+class BottomBarScrim extends StatelessWidget {
+  const BottomBarScrim({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = MediaQuery.paddingOf(context).bottom;
+    final color = context.colors.canvas;
+    return Stack(
+      children: [
+        child,
+        PositionedDirectional(
+          bottom: 0,
+          start: 0,
+          end: 0,
+          height: bar + LammaSpace.xl,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, 0.5, 1],
+                  colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.92), color],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Scaffold with the background and sane defaults for this app.
 class LammaScaffold extends StatelessWidget {
   const LammaScaffold({

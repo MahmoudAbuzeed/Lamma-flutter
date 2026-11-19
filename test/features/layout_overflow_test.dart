@@ -91,6 +91,7 @@ void main() {
         await pumpScreen(tester, _stressed(screen), locale: locale, overrides: _overrides);
         // A RenderFlex overflow is reported as an exception; the test fails on any.
         expect(tester.takeException(), isNull);
+        expectNoEmojiText(tester);
       });
     }
   }

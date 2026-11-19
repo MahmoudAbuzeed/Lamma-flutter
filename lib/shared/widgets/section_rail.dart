@@ -46,11 +46,12 @@ class SectionRail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeader(title: title, subtitle: subtitle, onSeeAll: loading ? null : onSeeAll),
-          const SizedBox(height: LammaSpace.sm),
+          const SizedBox(height: LammaSpace.md),
           SizedBox(
             height: QuizCardTile.railHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
               itemCount: list.length,
               separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.md),

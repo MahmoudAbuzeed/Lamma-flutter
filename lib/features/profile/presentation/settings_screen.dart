@@ -50,13 +50,13 @@ class SettingsScreen extends ConsumerWidget {
               title: l10n.account,
               children: [
                 LammaListRow(
-                  icon: Icons.person_rounded,
+                  icon: LammaIcons.user,
                   title: l10n.editProfile,
                   onTap: () => context.push(Routes.editProfile),
                 ),
                 if (pushOn)
                   LammaSwitchRow(
-                    icon: Icons.notifications_rounded,
+                    icon: LammaIcons.bell,
                     title: l10n.notifications,
                     value: auth.user?.pushEnabled ?? true,
                     onChanged: (v) async {
@@ -69,7 +69,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 if (plansOn)
                   LammaListRow(
-                    icon: Icons.workspace_premium_rounded,
+                    icon: LammaIcons.crown,
                     accent: context.colors.coinText,
                     title: l10n.plans,
                     onTap: () => context.push(Routes.plans),
@@ -82,7 +82,7 @@ class SettingsScreen extends ConsumerWidget {
             title: l10n.preferences,
             children: [
               _ChoiceRow(
-                icon: Icons.translate_rounded,
+                icon: LammaIcons.translate,
                 title: l10n.language,
                 child: SegmentedButton<AppLocale>(
                   showSelectedIcon: false,
@@ -102,7 +102,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               _ChoiceRow(
-                icon: Icons.palette_rounded,
+                icon: LammaIcons.palette,
                 title: l10n.theme,
                 child: SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
@@ -123,25 +123,25 @@ class SettingsScreen extends ConsumerWidget {
             title: l10n.playSettings,
             children: [
               LammaSwitchRow(
-                icon: Icons.volume_up_rounded,
+                icon: LammaIcons.volume,
                 title: l10n.sound,
                 value: sound,
                 onChanged: (v) => ref.read(soundEnabledProvider.notifier).set(v),
               ),
               LammaSwitchRow(
-                icon: Icons.vibration_rounded,
+                icon: LammaIcons.vibrate,
                 title: l10n.haptics,
                 value: haptics,
                 onChanged: (v) => ref.read(hapticsEnabledProvider.notifier).set(v),
               ),
               LammaSwitchRow(
-                icon: Icons.monitor_heart_rounded,
+                icon: LammaIcons.pulse,
                 title: l10n.timerHeartbeat,
                 value: heartbeat,
                 onChanged: (v) => ref.read(timerHeartbeatProvider.notifier).set(v),
               ),
               LammaSwitchRow(
-                icon: Icons.motion_photos_off_rounded,
+                icon: LammaIcons.motionOff,
                 title: l10n.reduceMotion,
                 value: reduceMotion,
                 onChanged: (v) => ref.read(reduceMotionSettingProvider.notifier).set(v),
@@ -153,16 +153,16 @@ class SettingsScreen extends ConsumerWidget {
             title: l10n.aboutApp,
             children: [
               LammaListRow(
-                icon: Icons.info_outline_rounded,
+                icon: LammaIcons.info,
                 title: l10n.appName,
                 subtitle: version == null
                     ? null
                     : l10n.version('${version.version} (${version.buildNumber})'),
               ),
-              LammaListRow(icon: Icons.public_rounded, title: l10n.naturalEarthCredit),
+              LammaListRow(icon: LammaIcons.globe, title: l10n.naturalEarthCredit),
               if (Env.isDev)
                 LammaListRow(
-                  icon: Icons.bug_report_rounded,
+                  icon: LammaIcons.bug,
                   title: l10n.debugMenu,
                   subtitle: l10n.developer,
                   onTap: () => context.push(Routes.debug),
@@ -173,7 +173,7 @@ class SettingsScreen extends ConsumerWidget {
             gap,
             LammaButton(
               label: l10n.logout,
-              icon: const Icon(Icons.logout_rounded),
+              icon: const Icon(LammaIcons.signOut),
               kind: LammaButtonKind.secondary,
               size: LammaButtonSize.md,
               onPressed: () => notifier.signOut(),
@@ -212,7 +212,7 @@ class SettingsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.deleteAccountBody(phrase)),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             TextField(controller: ctrl, textDirection: TextDirection.ltr),
           ],
         ),

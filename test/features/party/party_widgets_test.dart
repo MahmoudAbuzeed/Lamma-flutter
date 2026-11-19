@@ -12,6 +12,7 @@ import 'package:lamma/features/rooms/presentation/create_room_screen.dart';
 import 'package:lamma/features/rooms/presentation/invite_friends_sheet.dart';
 import 'package:lamma/features/rooms/presentation/quiz_picker_screen.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
+import 'package:lamma/shared/widgets/lamma_progress_bar.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/pump_screen.dart';
@@ -150,7 +151,7 @@ void main() {
         locale: arEG,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
+      expect(find.byType(LammaProgressBar), findsNWidgets(3));
       await pumpScreen(
         tester,
         _page(

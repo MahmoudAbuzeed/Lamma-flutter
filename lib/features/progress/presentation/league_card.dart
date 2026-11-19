@@ -5,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../home/presentation/widgets/home_widgets.dart';
 import '../domain/progress.dart';
+import 'badge_tile.dart';
 
 String tierEmoji(String tier) => switch (tier) {
   'SILVER' => '🥈',
@@ -22,7 +23,30 @@ String tierName(L10n l10n, String tier) => switch (tier) {
   _ => l10n.tierBronze,
 };
 
-/// Tier emblem on a gradient.
+/// Where a rank sits in the weekly table: moving up, moving down, or staying.
+enum LeagueZone {
+  promote(LammaIcons.arrowUp),
+  hold(LammaIcons.remove),
+  demote(LammaIcons.arrowDown);
+
+  const LeagueZone(this.icon);
+
+  final IconData icon;
+
+  static LeagueZone of(League league, int rank) => league.promotes(rank)
+      ? LeagueZone.promote
+      : league.demotes(rank)
+      ? LeagueZone.demote
+      : LeagueZone.hold;
+
+  Color color(LammaColors c) => switch (this) {
+    LeagueZone.promote => c.correct,
+    LeagueZone.demote => c.wrong,
+    LeagueZone.hold => c.textMuted,
+  };
+}
+
+/// The tier's art in a medallion ringed with the tier's metal.
 class TierEmblem extends StatelessWidget {
   const TierEmblem({required this.tier, super.key, this.size = 56});
 
@@ -32,22 +56,13 @@ class TierEmblem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = LammaColors.tier(tier);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: tier == 'DIAMOND'
-            ? const SweepGradient(colors: [...LammaColors.diamondPrism, Color(0xFF8EC5FF)])
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [p.hi, p.base, p.lo],
-              ),
-        boxShadow: [BoxShadow(color: p.base.withValues(alpha: 0.5), blurRadius: 16)],
-      ),
-      alignment: Alignment.center,
-      child: Text(tierEmoji(tier), style: TextStyle(fontSize: size * 0.5)),
+    return Medallion(
+      emoji: tierEmoji(tier),
+      size: size,
+      ring: tier == 'DIAMOND'
+          ? [...LammaColors.diamondPrism, LammaColors.diamondPrism.first]
+          : [p.hi, p.base, p.lo, p.hi],
+      tint: p.base,
     );
   }
 }
@@ -64,64 +79,61 @@ class LeagueCard extends StatelessWidget {
     final l10n = context.l10n;
     final league = status?.league;
     final tier = league?.tier ?? 'BRONZE';
-    final p = LammaColors.tier(tier);
     final rank = league?.myRank;
-    final zone = league == null || rank == null
-        ? null
-        : league.promotes(rank)
-        ? ('⬆️', c.correct)
-        : league.demotes(rank)
-        ? ('⬇️', c.wrong)
-        : ('➖', c.textMuted);
+    final zone = league == null || rank == null ? null : LeagueZone.of(league, rank);
     return GlowCard(
-      glow: GlowLevel.soft,
-      accent: p.base,
       onTap: onTap,
       child: Row(
         children: [
           TierEmblem(tier: tier),
-          const SizedBox(width: 14),
+          const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '🏆 ${l10n.league} · ${tierName(l10n, tier)}',
+                  '${l10n.league} · ${tierName(l10n, tier)}',
                   style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: LammaSpace.xs),
                 if (status?.enabled == false)
                   Text(l10n.comingSoon, style: LammaType.titleMd.copyWith(color: c.textMuted))
                 else if (league == null)
-                  Text('—', style: LammaType.displaySm.copyWith(color: c.textPrimary))
+                  Text('—', style: LammaType.statLg.copyWith(color: c.textPrimary))
                 else
                   Row(
                     children: [
                       Text(
                         '#${rank ?? '-'} / ${league.size}',
-                        style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                        style: LammaType.statLg.copyWith(color: c.textPrimary),
                         textDirection: TextDirection.ltr,
                       ),
-                      const SizedBox(width: 8),
-                      if (zone != null)
-                        Text(zone.$1, style: TextStyle(fontSize: 16, color: zone.$2)),
+                      if (zone != null) ...[
+                        const SizedBox(width: LammaSpace.sm),
+                        Icon(zone.icon, size: LammaIconSize.sm, color: zone.color(c)),
+                      ],
                     ],
                   ),
-                if (league != null)
+                if (league != null) ...[
+                  const SizedBox(height: LammaSpace.xs),
                   Row(
                     children: [
-                      Icon(Icons.schedule_rounded, size: 14, color: c.textMuted),
-                      const SizedBox(width: 4),
+                      Icon(LammaIcons.clock, size: LammaIconSize.xs, color: c.textMuted),
+                      const SizedBox(width: LammaSpace.xs),
                       Countdown(
                         until: league.finalizesAt,
-                        style: LammaType.labelMd.copyWith(color: c.textMuted),
+                        style: LammaType.statSm.copyWith(color: c.textMuted),
                       ),
                     ],
                   ),
+                ],
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: c.textMuted),
+          if (onTap != null)
+            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
         ],
       ),
     );

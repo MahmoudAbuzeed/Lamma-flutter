@@ -10,6 +10,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../progress/data/progress_repository.dart';
+import '../../progress/domain/progress.dart';
 import '../../progress/presentation/badge_tile.dart';
 import '../../progress/presentation/league_card.dart';
 import '../../social/data/social_repository.dart';
@@ -48,53 +49,28 @@ class MeTab extends ConsumerWidget {
               IconButton(
                 tooltip: l10n.settings,
                 onPressed: () => context.push(Routes.settings),
-                icon: Icon(Icons.settings_rounded, color: c.textSecondary),
+                icon: Icon(LammaIcons.settings, size: LammaIconSize.lg, color: c.textSecondary),
               ),
             ],
           ),
           _Gutter(
             child: StaggerIn(
               index: 0,
-              child: GlowCard(
-                glow: GlowLevel.card,
-                onTap: isGuest ? null : () => context.push(Routes.editProfile),
-                child: Row(
-                  children: [
-                    UserAvatar(name: isGuest ? '' : user!.displayName, size: 60),
-                    const SizedBox(width: LammaSpace.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isGuest ? l10n.guest : user!.displayName,
-                            style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                          ),
-                          if (user?.username != null)
-                            Text(
-                              '@${user!.username}',
-                              style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                              textDirection: TextDirection.ltr,
-                            ),
-                          if (!isGuest)
-                            Text(
-                              l10n.editProfile,
-                              style: LammaType.labelMd.copyWith(color: c.saffronText),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (!isGuest) Icon(Icons.chevron_right_rounded, color: c.textMuted),
-                  ],
-                ),
+              child: _IdentityPane(
+                name: isGuest ? '' : user!.displayName,
+                title: isGuest ? l10n.guest : user!.displayName,
+                username: user?.username,
+                avatarUrl: user?.avatarUrl,
+                progress: p,
+                onEdit: isGuest ? null : () => context.push(Routes.editProfile),
               ),
             ),
           ),
           if (isGuest) ...[
-            const SizedBox(height: LammaSpace.md),
+            const SizedBox(height: LammaSpace.lg),
             const _Gutter(child: SignInBanner()),
           ],
-          const SizedBox(height: LammaSpace.md),
+          const SizedBox(height: LammaSpace.lg),
           _Gutter(
             child: StaggerIn(
               index: 1,
@@ -153,9 +129,9 @@ class MeTab extends ConsumerWidget {
               onSeeAll: () => context.push(Routes.badges),
             ),
             SizedBox(
-              // 110 for the tiles plus room for their 12 pt glow, which the list would clip
-              // into a visible band.
-              height: 110 + 2 * LammaSpace.md,
+              // The tiles plus room for their paper shadow, which the list would clip into a
+              // visible band.
+              height: BadgeTile.height(context) + 2 * LammaSpace.md,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
@@ -177,19 +153,19 @@ class MeTab extends ConsumerWidget {
               title: l10n.library,
               children: [
                 LammaListRow(
-                  icon: Icons.history_rounded,
+                  icon: LammaIcons.history,
                   title: l10n.history,
                   onTap: () => context.push(Routes.history),
                 ),
                 LammaListRow(
-                  icon: Icons.favorite_rounded,
+                  icon: LammaIcons.heartFilled,
                   accent: c.coral,
                   title: l10n.favorites,
                   onTap: () => context.push(Routes.favorites),
                 ),
                 if (playlistsOn)
                   LammaListRow(
-                    icon: Icons.playlist_play_rounded,
+                    icon: LammaIcons.playlist,
                     accent: c.lilac,
                     title: l10n.playlists,
                     onTap: () => context.push(Routes.playlists),
@@ -204,14 +180,14 @@ class MeTab extends ConsumerWidget {
                 title: l10n.community,
                 children: [
                   LammaListRow(
-                    icon: Icons.group_rounded,
+                    icon: LammaIcons.users,
                     accent: c.lagoon,
                     title: l10n.friends,
                     badge: incoming,
                     onTap: () => context.push(Routes.friends),
                   ),
                   LammaListRow(
-                    icon: Icons.eco_rounded,
+                    icon: LammaIcons.leaf,
                     accent: c.correct,
                     title: l10n.curation,
                     onTap: () => context.push(Routes.curation),
@@ -219,6 +195,140 @@ class MeTab extends ConsumerWidget {
                 ],
               ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is playing, and the screen's one lit pane: the avatar in its level ring, the name and
+/// handle, and the way to the next level. Members tap it to edit their profile.
+class _IdentityPane extends StatelessWidget {
+  const _IdentityPane({
+    required this.name,
+    required this.title,
+    this.username,
+    this.avatarUrl,
+    this.progress,
+    this.onEdit,
+  });
+
+  /// Empty for a guest: the avatar shows an icon.
+  final String name;
+  final String title;
+  final String? username;
+  final String? avatarUrl;
+  final Progress? progress;
+  final VoidCallback? onEdit;
+
+  static const PaneHue _hue = PaneHue.teal;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pane = LammaPanes.of(_hue);
+    final p = progress;
+    final avatar = UserAvatar(name: name, imageUrl: avatarUrl, size: 64);
+    return GlassPane(
+      hue: _hue,
+      hero: true,
+      radius: LammaRadius.xl,
+      padding: const EdgeInsets.all(LammaSpace.lg + LammaSpace.xs),
+      glowAt: AlignmentDirectional.centerStart,
+      onTap: onEdit,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (p != null && p.hasLevel)
+                LevelRing(
+                  level: p.level,
+                  progress: p.levelFraction,
+                  trackColor: pane.onFaint,
+                  borderColor: pane.top,
+                  badgeColor: context.colors.coin,
+                  badgeTextColor: LammaPanes.ink,
+                  child: avatar,
+                )
+              else
+                avatar,
+              const SizedBox(width: LammaSpace.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: LammaType.displayMd.copyWith(color: pane.on),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (username != null)
+                      Text(
+                        '@$username',
+                        style: LammaType.labelLg.copyWith(color: pane.onMuted),
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (onEdit != null) ...[
+                      const SizedBox(height: LammaSpace.sm),
+                      DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: pane.onFaint,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: LammaSpace.sm + 2,
+                            vertical: LammaSpace.xs,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LammaIcons.edit, size: LammaIconSize.xs, color: pane.onMuted),
+                              const SizedBox(width: LammaSpace.xs),
+                              Flexible(
+                                child: Text(
+                                  l10n.editProfile,
+                                  style: LammaType.labelMd.copyWith(color: pane.on),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (p != null && p.hasLevel) ...[
+            const SizedBox(height: LammaSpace.lg),
+            Row(
+              children: [
+                Text(l10n.levelN(p.level), style: LammaType.titleMd.copyWith(color: pane.on)),
+                const SizedBox(width: LammaSpace.md),
+                Expanded(
+                  child: Text(
+                    l10n.xpToNext((p.xpForNextLevel - p.xpIntoLevel).clamp(0, p.xpForNextLevel)),
+                    style: LammaType.labelMd.copyWith(color: pane.onMuted),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: LammaSpace.sm),
+            LammaProgressBar(value: p.levelFraction, color: pane.glow, trackColor: pane.onFaint),
           ],
         ],
       ),

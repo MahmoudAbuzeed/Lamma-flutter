@@ -20,14 +20,18 @@ abstract final class StreakBanner {
   static void show(BuildContext context, {required int streak}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
+    // Read everything from the caller now: the entry rebuilds after the answered page, and
+    // with it this context, may have left the tree.
     final c = context.colors;
+    final text = context.l10n.streakCount(streak);
+    final animate = context.motion.structure;
     late OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (ctx) => _Banner(
+      builder: (_) => _Banner(
         streak: streak,
-        text: context.l10n.streakCount(streak),
+        text: text,
         colors: c,
-        animate: context.motion.structure,
+        animate: animate,
         onDone: () => entry.remove(),
       ),
     );
@@ -102,14 +106,15 @@ class _BannerState extends State<_Banner> with SingleTickerProviderStateMixin {
     final c = widget.colors;
     final card = Center(
       child: GlowCard(
+        glow: GlowLevel.none,
         accent: c.flameStart,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: 10),
         radius: LammaRadius.md,
         borderSide: BorderSide(color: c.flameStart, width: 1.5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
+            EmojiText(
               '🔥 ×${widget.streak}',
               style: LammaType.titleLg.copyWith(color: c.flameText),
               textDirection: TextDirection.ltr,

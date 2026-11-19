@@ -189,7 +189,7 @@ class ProgressPill extends StatelessWidget {
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: LammaSpace.xs),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: TweenAnimationBuilder<double>(
@@ -227,10 +227,7 @@ class StreakFlame extends StatelessWidget {
         children: [
           PopIn(
             key: ValueKey(milestone ? streak : -1),
-            child: Text(
-              lit ? '🔥' : '✨',
-              style: TextStyle(fontSize: lit ? 20 + math.min(streak, 10) * 0.8 : 16),
-            ),
+            child: LammaEmoji(lit ? '🔥' : '✨', size: lit ? 24.0 + math.min(streak, 10) : 20),
           ),
           const SizedBox(width: 2),
           Text(
@@ -263,7 +260,7 @@ class LivesHearts extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: i < lives ? 1 : 0.3,
               duration: Motion.base,
-              child: const Text('❤️', style: TextStyle(fontSize: 16)),
+              child: const LammaEmoji('❤️', size: LammaIconSize.md),
             ),
           ),
       ],
@@ -326,14 +323,14 @@ class _HintPillState extends State<HintPill> {
                 color: c.saffron.withValues(alpha: 0.15),
                 shape: const StadiumBorder(),
               ),
-              child: Text(
+              child: EmojiText(
                 '💡 ${widget.hint}',
                 style: LammaType.labelMd.copyWith(color: c.saffronText),
               ),
             )
           : TextButton.icon(
               onPressed: ready ? widget.onReveal : null,
-              icon: const Text('💡'),
+              icon: const LammaEmoji('💡', size: LammaIconSize.md),
               label: Text(
                 ready ? '' : '${_availableAt.difference(DateTime.now()).inSeconds + 1}s',
                 style: LammaType.labelSm,
@@ -368,7 +365,7 @@ class _WagerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.fromLTRB(20, LammaSpace.sm, 20, 20),
       child: WagerPicker(
         min: min,
         max: max,
@@ -414,14 +411,17 @@ class _WagerPickerState extends State<WagerPicker> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('🎰', style: TextStyle(fontSize: 36)),
+        const LammaEmoji('🎰', size: 44),
         const SizedBox(height: 6),
         Text(
           '${_value.round()}',
           style: LammaType.numberScore.copyWith(fontSize: 44, color: c.coinText),
           textDirection: TextDirection.ltr,
         ),
-        Text(List.filled(coins, '🪙').join(), style: const TextStyle(fontSize: 18)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [for (var i = 0; i < coins; i++) const LammaEmoji('🪙', size: 22)],
+        ),
         Slider(
           value: _value.clamp(widget.min.toDouble(), hi.toDouble()),
           min: widget.min.toDouble(),
@@ -445,13 +445,16 @@ class _WagerPickerState extends State<WagerPicker> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
         if (widget.confirmLabel == null)
-          FilledButton(onPressed: () => widget.onConfirm(_value.round()), child: const Text('🔒'))
+          FilledButton(
+            onPressed: () => widget.onConfirm(_value.round()),
+            child: const Icon(LammaIcons.lock),
+          )
         else
           LammaButton(
             label: widget.confirmLabel!,
-            icon: const Icon(Icons.lock_rounded),
+            icon: const Icon(LammaIcons.lock),
             onPressed: () => widget.onConfirm(_value.round()),
           ),
       ],

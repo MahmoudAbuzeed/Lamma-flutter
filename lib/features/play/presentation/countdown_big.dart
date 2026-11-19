@@ -6,12 +6,23 @@ import '../../../shared/motion/motion.dart';
 
 /// 3, 2, 1, then the go line: each value lands with a scale-down pop.
 class CountdownBig extends StatelessWidget {
-  const CountdownBig({required this.value, required this.goLabel, super.key, this.accent});
+  const CountdownBig({
+    required this.value,
+    required this.goLabel,
+    super.key,
+    this.accent,
+    this.color,
+  });
 
   /// 3, 2, 1 count down; 0 shows [goLabel].
   final int value;
   final String goLabel;
+
+  /// Colour of the go line.
   final Color? accent;
+
+  /// Colour of the digits, for a countdown drawn on a glass pane.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +33,7 @@ class CountdownBig extends StatelessWidget {
       key: ValueKey(value),
       style: go
           ? LammaType.displayMd.copyWith(color: accent ?? c.saffronText)
-          : LammaType.numberScore.copyWith(fontSize: 64, color: c.textPrimary),
+          : LammaType.numberScore.copyWith(fontSize: 64, color: color ?? c.textPrimary),
       textDirection: go ? null : TextDirection.ltr,
     );
     if (!context.motion.structure) return child;

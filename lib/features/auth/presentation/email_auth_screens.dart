@@ -38,7 +38,12 @@ class _AuthFormScaffold extends StatelessWidget {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          padding: const EdgeInsets.fromLTRB(
+            LammaSpace.xl,
+            LammaSpace.sm,
+            LammaSpace.xl,
+            LammaSpace.xxl,
+          ),
           children: [
             Center(
               child: Hero(
@@ -46,25 +51,28 @@ class _AuthFormScaffold extends StatelessWidget {
                 child: Mascot(size: 96, mood: mood),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             Text(
               title,
               style: LammaType.displayLg.copyWith(color: c.textPrimary),
               textAlign: TextAlign.center,
             ),
             if (subtitle != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: LammaSpace.sm),
               Text(
                 subtitle!,
                 style: LammaType.bodyMd.copyWith(color: c.textSecondary),
                 textAlign: TextAlign.center,
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: LammaSpace.xl),
             for (final (i, w) in children.indexed)
               StaggerIn(
                 index: i,
-                child: Padding(padding: const EdgeInsets.only(bottom: 14), child: w),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: LammaSpace.lg),
+                  child: w,
+                ),
               ),
           ],
         ),

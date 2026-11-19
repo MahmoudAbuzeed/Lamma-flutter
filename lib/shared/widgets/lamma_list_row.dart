@@ -47,7 +47,11 @@ class LammaListRow extends StatelessWidget {
                   color: tint.withValues(alpha: 0.14),
                   shape: LammaShape.squircle(LammaRadius.sm),
                 ),
-                child: Icon(icon, size: 20, color: danger ? c.wrong : (accent ?? c.saffronText)),
+                child: Icon(
+                  icon,
+                  size: LammaIconSize.md,
+                  color: danger ? c.wrong : (accent ?? c.saffronText),
+                ),
               ),
               const SizedBox(width: LammaSpace.md),
               Expanded(
@@ -75,7 +79,7 @@ class LammaListRow extends StatelessWidget {
               if (trailing != null) ...[const SizedBox(width: LammaSpace.sm), trailing!],
               if (showChevron) ...[
                 const SizedBox(width: LammaSpace.xs),
-                Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
               ],
             ],
           ),

@@ -12,12 +12,14 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
+import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/format_label.dart';
 import '../data/discover_repository.dart';
+import '../domain/discover.dart';
 
 /// Discover is for browsing: search, categories and the full feeds.
 class DiscoverTab extends ConsumerWidget {
@@ -53,14 +55,14 @@ class DiscoverTab extends ConsumerWidget {
                     label: l10n.random,
                     kind: LammaButtonKind.secondary,
                     size: LammaButtonSize.md,
-                    icon: const Icon(Icons.casino_rounded),
+                    icon: const Icon(LammaIcons.dice),
                     onPressed: () => _random(context, ref),
                   ),
                   if (packsOn) ...[
                     const SizedBox(height: LammaSpace.md),
                     FeatureCard(
                       emoji: '🎁',
-                      accent: c.lilac,
+                      hue: PaneHue.amethyst,
                       title: l10n.packs,
                       subtitle: l10n.packsSubtitle,
                       onTap: () => context.push(Routes.packs),
@@ -71,7 +73,7 @@ class DiscoverTab extends ConsumerWidget {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.only(top: LammaSpace.xl, bottom: LammaSpace.sm),
+            padding: const EdgeInsets.only(top: LammaSpace.xxl, bottom: LammaSpace.md),
             sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
           ),
           CategoryGrid(categories: categories.value),
@@ -82,7 +84,7 @@ class DiscoverTab extends ConsumerWidget {
           ])
             if (cards == null || cards.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsets.only(top: LammaSpace.xl),
+                padding: const EdgeInsets.only(top: LammaSpace.xxl),
                 sliver: SliverToBoxAdapter(
                   child: SectionRail(
                     title: title,
@@ -92,7 +94,7 @@ class DiscoverTab extends ConsumerWidget {
                 ),
               ),
           SliverToBoxAdapter(
-            child: SizedBox(height: LammaSpace.lg + MediaQuery.paddingOf(context).bottom),
+            child: SizedBox(height: LammaSpace.xl + MediaQuery.paddingOf(context).bottom),
           ),
         ],
       ),
@@ -187,7 +189,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           FilterChipRail<QuizFormat>(
             items: [...QuizFormat.values.where((f) => f != QuizFormat.unknown)],
             selected: _format,
-            label: (f) => f.chip(l10n),
+            label: (f) => f.label(l10n),
             allLabel: l10n.all,
             onSelected: (f) => setState(() => _format = f),
           ),
@@ -234,11 +236,10 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
               .whenData((page) => page.items);
     final subs = category?.subcategories ?? const [];
     return LammaScaffold(
-      appBar: LammaAppBar(
-        title: category == null ? null : '${category.icon ?? ''} ${category.localized(arabic)}',
-      ),
+      appBar: const LammaAppBar(),
       body: Column(
         children: [
+          if (category != null) _CategoryStrip(category: category, arabic: arabic),
           ListSearchField(
             hint: l10n.searchInCategoryHint,
             onQuery: (q) => setState(() => _query = q),
@@ -261,6 +262,45 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The category's name and picture on its own colour of glass, the same pane as its tile in
+/// the grid.
+class _CategoryStrip extends StatelessWidget {
+  const _CategoryStrip({required this.category, required this.arabic});
+
+  final Category category;
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = categoryHue(category.slug);
+    final icon = category.icon;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, LammaSpace.xs),
+      child: GlassPane(
+        hue: hue,
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.md),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  category.localized(arabic),
+                  style: LammaType.displaySm.copyWith(color: LammaPanes.of(hue).on),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: LammaSpace.md),
+            LammaEmoji(icon == null || icon.isEmpty ? '🎲' : icon, size: 40),
+          ],
+        ),
       ),
     );
   }

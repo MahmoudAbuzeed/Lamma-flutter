@@ -46,6 +46,23 @@ abstract final class LammaType {
     700,
     1,
   ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+  /// Counts beside their picture (streak, coins, XP): tabular so a changing number holds still.
+  static final TextStyle statLg = _display(
+    20,
+    700,
+    1.1,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  static final TextStyle statMd = _body(
+    14,
+    600,
+    1.2,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  static final TextStyle statSm = _body(
+    12,
+    600,
+    1.2,
+  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   static final TextStyle titleLg = _body(18, 600, 1.5);
   static final TextStyle titleMd = _body(16, 600, 1.5);
   static final TextStyle bodyLg = _body(16, 400, 1.6);

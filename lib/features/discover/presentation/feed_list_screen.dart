@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../data/discover_repository.dart';
@@ -26,6 +27,7 @@ class FeedListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final c = context.colors;
     final title = switch (feed) {
       'featured' => l10n.featured,
       'newest' => l10n.newest,
@@ -37,6 +39,8 @@ class FeedListScreen extends ConsumerWidget {
     return LammaScaffold(
       appBar: LammaAppBar(title: title),
       body: RefreshIndicator(
+        color: c.saffron,
+        backgroundColor: c.surface,
         onRefresh: () async {
           ref.invalidate(discoverFeedProvider);
           await ref.read(discoverFeedProvider.future);

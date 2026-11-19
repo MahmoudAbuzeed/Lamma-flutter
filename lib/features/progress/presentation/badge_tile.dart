@@ -1,15 +1,73 @@
 import 'package:flutter/material.dart' hide Badge;
 
 import '../../../core/theme/theme.dart';
-import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../domain/progress.dart';
 
-/// Emoji in a tier-colored ring, level pips, progress ring when locked.
+/// Round frame for badge and league art: a ring in the tier's metal around a disc tinted
+/// with it. Without a [ring] it is the unearned state: a flat disc and faded art.
+class Medallion extends StatelessWidget {
+  const Medallion({required this.emoji, super.key, this.size = 56, this.ring, this.tint});
+
+  final String emoji;
+  final double size;
+
+  /// Colours swept around the rim; the first and last should match so the seam is hidden.
+  final List<Color>? ring;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final rim = ring;
+    final earned = rim != null;
+    final stroke = (size * 0.06).clamp(2.5, 5.0);
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(earned ? stroke : 0),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: earned ? SweepGradient(colors: rim) : null,
+      ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: tint == null
+              ? c.surfaceGlass
+              : Color.alphaBlend(tint!.withValues(alpha: 0.16), c.surface),
+          shape: CircleBorder(side: earned ? BorderSide.none : BorderSide(color: c.hairline)),
+        ),
+        child: Center(
+          child: Opacity(
+            opacity: earned ? 1 : 0.45,
+            child: LammaEmoji(emoji, size: size * 0.58),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A badge on a paper tile: its art in a medallion, then level pips once it is earned or
+/// the progress toward it before that.
 class BadgeTile extends StatelessWidget {
   const BadgeTile({required this.badge, super.key, this.onTap});
 
   final Badge badge;
   final VoidCallback? onTap;
+
+  static const double _pad = LammaSpace.sm;
+  static const double _art = 56;
+  static const double _gap = LammaSpace.sm - 2;
+  static const double _footer = 6;
+
+  /// Height of a tile with a one-line name at the current text scale.
+  static double height(BuildContext context) {
+    final name =
+        MediaQuery.textScalerOf(context).scale(LammaType.labelSm.fontSize!) *
+        LammaType.labelSm.height!;
+    return 2 * _pad + 2 + _art + _gap + name + LammaSpace.xs + _footer;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,82 +79,55 @@ class BadgeTile extends StatelessWidget {
       _ => LammaColors.tiers[LeagueTier.bronze]!,
     };
     final unlocked = badge.unlocked;
-    return Squishy(
+    return GlowCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: ShapeDecoration(
-          color: c.surface,
-          shape: LammaShape.squircle(
-            LammaRadius.md,
-            side: BorderSide(color: unlocked ? tier.base.withValues(alpha: 0.6) : c.outline),
+      radius: LammaRadius.md,
+      padding: const EdgeInsets.all(_pad),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Medallion(
+            emoji: badge.icon,
+            size: _art,
+            ring: unlocked ? [tier.hi, tier.base, tier.lo, tier.hi] : null,
+            tint: unlocked ? tier.base : null,
           ),
-          shadows: unlocked
-              ? [BoxShadow(color: tier.base.withValues(alpha: 0.25), blurRadius: 12)]
-              : const [],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 46,
-              height: 46,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (!unlocked)
-                    CircularProgressIndicator(
-                      value: badge.progress,
-                      strokeWidth: 3,
-                      color: c.saffron,
-                      backgroundColor: c.outline,
-                    )
-                  else
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: SweepGradient(colors: [tier.hi, tier.base, tier.lo, tier.hi]),
-                      ),
+          const SizedBox(height: _gap),
+          Text(
+            badge.nameFor(arabic: Localizations.localeOf(context).languageCode == 'ar'),
+            style: LammaType.labelSm.copyWith(color: unlocked ? c.textPrimary : c.textMuted),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: LammaSpace.xs),
+          SizedBox(
+            height: _footer,
+            child: unlocked
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 1; i <= badge.maxLevel; i++)
+                          Container(
+                            width: _footer,
+                            height: _footer,
+                            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i <= badge.level ? tier.base : c.outline,
+                            ),
+                          ),
+                      ],
                     ),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(color: c.surfaceRaised, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: Opacity(
-                      opacity: unlocked ? 1 : 0.45,
-                      child: Text(badge.icon, style: const TextStyle(fontSize: 20)),
-                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm),
+                    child: Center(child: LammaProgressBar(value: badge.progress, height: 4)),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              badge.nameFor(arabic: Localizations.localeOf(context).languageCode == 'ar'),
-              style: LammaType.labelSm.copyWith(color: unlocked ? c.textPrimary : c.textMuted),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 3),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 1; i <= badge.maxLevel; i++)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i <= badge.level ? tier.base : c.outlineStrong,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

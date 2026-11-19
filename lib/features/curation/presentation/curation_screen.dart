@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../quiz/domain/quiz_enums.dart';
@@ -27,7 +28,7 @@ class CurationScreen extends ConsumerWidget {
       appBar: LammaAppBar(title: l10n.curation),
       body: roles.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(describeError(context, e))),
+        error: (e, _) => Center(child: _ErrorText(e)),
         data: (r) => RefreshIndicator(
           color: c.saffron,
           backgroundColor: c.surface,
@@ -38,18 +39,31 @@ class CurationScreen extends ConsumerWidget {
             await ref.read(curationRolesProvider.future);
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
+            padding: const EdgeInsets.fromLTRB(
+              LammaSpace.gutter,
+              0,
+              LammaSpace.gutter,
+              LammaSpace.xxl,
+            ),
             children: [
               if (r.hasRole) ...[
                 _Roles(roles: r),
-                const SizedBox(height: 16),
-                Text(
-                  '🧪 ${l10n.curationQueue}',
-                  style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                const SizedBox(height: LammaSpace.xxl),
+                Row(
+                  children: [
+                    const LammaEmoji('🧪', size: LammaIconSize.lg),
+                    const SizedBox(width: LammaSpace.sm),
+                    Expanded(
+                      child: Text(
+                        l10n.curationQueue,
+                        style: LammaType.displaySm.copyWith(color: c.textPrimary),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: LammaSpace.md),
                 _Queue(roles: r),
-                const SizedBox(height: 24),
+                const SizedBox(height: LammaSpace.xxl),
               ],
               const _ApplyCard(),
             ],
@@ -58,6 +72,42 @@ class CurationScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _ErrorText extends StatelessWidget {
+  const _ErrorText(this.error);
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(LammaSpace.xl),
+    child: Text(
+      describeError(context, error),
+      style: LammaType.bodyMd.copyWith(color: context.colors.textSecondary),
+      textAlign: TextAlign.center,
+    ),
+  );
+}
+
+/// A picture on a small tinted tile, the lead of a paper row.
+class _ArtTile extends StatelessWidget {
+  const _ArtTile(this.emoji, {this.color});
+
+  final String emoji;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
+      color: color ?? context.colors.surfaceGlass,
+      shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
+    ),
+    child: LammaEmoji(emoji, size: 28),
+  );
 }
 
 class _Roles extends StatelessWidget {
@@ -72,25 +122,81 @@ class _Roles extends StatelessWidget {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     String name(Map<String, dynamic>? m) =>
         m == null ? '' : '${arabic ? m['nameAr'] : m['nameEn']}';
+    final comma = arabic ? '، ' : ', ';
+    final rows = [
+      if (roles.isAdmin) const _RoleRow(emoji: '🛡️', title: 'Admin'),
+      if (roles.curatorOf.isNotEmpty)
+        _RoleRow(
+          emoji: '🌱',
+          title: l10n.curatorOf,
+          detail: roles.curatorOf
+              .map((x) => name(x['subcategory'] as Map<String, dynamic>?))
+              .join(comma),
+        ),
+      if (roles.editorOf.isNotEmpty)
+        _RoleRow(
+          emoji: '✍️',
+          title: l10n.editorOf,
+          detail: roles.editorOf
+              .map((x) => name(x['category'] as Map<String, dynamic>?))
+              .join(comma),
+        ),
+    ];
     return GlowCard(
-      glow: GlowLevel.soft,
-      accent: c.correct,
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (roles.isAdmin)
-            Text('🛡️ Admin', style: LammaType.titleMd.copyWith(color: c.textPrimary)),
-          if (roles.curatorOf.isNotEmpty)
-            Text(
-              '🌱 ${l10n.curatorOf}: ${roles.curatorOf.map((x) => name(x['subcategory'] as Map<String, dynamic>?)).join('، ')}',
-              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: c.hairline,
+                indent: LammaSpace.md,
+                endIndent: LammaSpace.md,
+              ),
+            row,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One role: what it is and, for curators and editors, the topics it covers.
+class _RoleRow extends StatelessWidget {
+  const _RoleRow({required this.emoji, required this.title, this.detail});
+
+  final String emoji;
+  final String title;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final detail = this.detail;
+    return Padding(
+      padding: const EdgeInsets.all(LammaSpace.md),
+      child: Row(
+        children: [
+          _ArtTile(emoji),
+          const SizedBox(width: LammaSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: detail == null
+                      ? LammaType.titleMd.copyWith(color: c.textPrimary)
+                      : LammaType.labelMd.copyWith(color: c.textSecondary),
+                ),
+                if (detail != null)
+                  Text(detail, style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+              ],
             ),
-          if (roles.editorOf.isNotEmpty)
-            Text(
-              '✍️ ${l10n.editorOf}: ${roles.editorOf.map((x) => name(x['category'] as Map<String, dynamic>?)).join('، ')}',
-              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-            ),
+          ),
         ],
       ),
     );
@@ -108,27 +214,30 @@ class _Queue extends ConsumerWidget {
     final queue = ref.watch(curationQueueProvider);
     return queue.when(
       loading: () => const Padding(
-        padding: EdgeInsets.all(24),
+        padding: EdgeInsets.all(LammaSpace.xl),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Text(describeError(context, e)),
+      error: (e, _) => _ErrorText(e),
       data: (page) => page.items.isEmpty
           ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
+              padding: const EdgeInsets.symmetric(vertical: LammaSpace.xl),
               child: Column(
                 children: [
                   const Mascot(size: 80, mood: MascotMood.sleepy),
+                  const SizedBox(height: LammaSpace.sm),
                   Text(context.l10n.noData, style: LammaType.labelMd.copyWith(color: c.textMuted)),
                 ],
               ),
             )
           : Column(
               children: [
-                for (final (i, q) in page.items.indexed)
+                for (final (i, q) in page.items.indexed) ...[
+                  if (i > 0) const SizedBox(height: LammaSpace.md),
                   StaggerIn(
                     index: i,
                     child: _QueueRow(quiz: q, pickTypes: roles.pickTypes),
                   ),
+                ],
               ],
             ),
     );
@@ -169,69 +278,136 @@ class _QueueRowState extends ConsumerState<_QueueRow> {
     final format = QuizFormat.fromWire(q['format'] as String?);
     final author = (q['author'] as Map<String, dynamic>?)?['name']?.toString() ?? '';
     final status = q['status']?.toString() ?? '';
-    String label(String type) => switch (type) {
-      'CURATOR' => '🌱 ${l10n.pickCurator}',
-      'EDITOR' => '✍️ ${l10n.pickEditor}',
-      _ => '⭐ ${l10n.pickFeatured}',
+    final plays = (q['plays'] as num?)?.toInt() ?? 0;
+    (String, String) pick(String type) => switch (type) {
+      'CURATOR' => ('🌱', l10n.pickCurator),
+      'EDITOR' => ('✍️', l10n.pickEditor),
+      _ => ('⭐', l10n.pickFeatured),
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlowCard(
-        onTap: () => context.push(Routes.quiz(q['id'] as String)),
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(format.emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        q['title']?.toString() ?? '',
-                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                      ),
-                      Text(
-                        '✍️ $author · ▶️ ${q['plays'] ?? 0} · $status',
-                        style: LammaType.labelSm.copyWith(color: c.textMuted),
-                      ),
-                    ],
-                  ),
+    final statusLabel = switch (status) {
+      'DRAFT' => l10n.versionDraft,
+      'REVIEW' => l10n.statusReview,
+      'LAB' => l10n.statusLab,
+      'CURATOR_PICK' => l10n.pickCurator,
+      'EDITOR_PICK' => l10n.pickEditor,
+      'FEATURED' => l10n.pickFeatured,
+      'UNLISTED' => l10n.statusUnlisted,
+      'REMOVED' => l10n.statusRemoved,
+      _ => status,
+    };
+    return GlowCard(
+      onTap: () => context.push(Routes.quiz(q['id'] as String)),
+      padding: const EdgeInsets.all(LammaSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _ArtTile(
+                format.emoji,
+                color: Color.alphaBlend(
+                  LammaPanes.of(formatHue(format)).top.withValues(alpha: 0.12),
+                  c.surface,
                 ),
-              ],
-            ),
-            if ((q['reviewNotes'] as String?)?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 6),
-              Text(
-                q['reviewNotes'] as String,
-                style: LammaType.bodySm.copyWith(color: c.saffronText),
+              ),
+              const SizedBox(width: LammaSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    EmojiText(
+                      q['title']?.toString() ?? '',
+                      style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: LammaSpace.md,
+                      runSpacing: LammaSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (author.isNotEmpty) _Meta(icon: LammaIcons.user, text: author),
+                        _Meta(icon: LammaIcons.playCircle, text: l10n.plays(plays)),
+                        if (statusLabel.isNotEmpty)
+                          DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: c.surfaceGlass,
+                              shape: StadiumBorder(side: BorderSide(color: c.hairline)),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: LammaSpace.sm,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                statusLabel,
+                                style: LammaType.labelSm.copyWith(color: c.textSecondary),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final t in widget.pickTypes)
-                  ActionChip(
-                    label: Text(label(t)),
-                    onPressed: _busy == null ? () => _pick(t) : null,
-                    avatar: _busy == t
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : null,
-                  ),
-              ],
+          ),
+          if ((q['reviewNotes'] as String?)?.isNotEmpty ?? false) ...[
+            const SizedBox(height: LammaSpace.sm),
+            Text(
+              q['reviewNotes'] as String,
+              style: LammaType.bodySm.copyWith(color: c.saffronText),
             ),
           ],
-        ),
+          const SizedBox(height: LammaSpace.md),
+          Wrap(
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
+            children: [
+              for (final t in widget.pickTypes)
+                ActionChip(
+                  label: Text(pick(t).$2),
+                  onPressed: _busy == null ? () => _pick(t) : null,
+                  avatar: _busy == t
+                      ? const SizedBox.square(
+                          dimension: LammaIconSize.xs,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : LammaEmoji(pick(t).$1, size: LammaIconSize.md),
+                ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A small fact under a queue title: who wrote it, how often it was played.
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: LammaIconSize.xs, color: c.textMuted),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(
+            text,
+            style: LammaType.labelSm.copyWith(color: c.textMuted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -280,16 +456,18 @@ class _ApplyCardState extends ConsumerState<_ApplyCard> {
         for (final s in cat.subcategories)
           DropdownMenuEntry(
             value: s.id,
-            label: '${cat.icon ?? ''} ${cat.localized(arabic)} › ${s.localized(arabic)}',
+            label: '${cat.localized(arabic)} › ${s.localized(arabic)}',
+            leadingIcon: cat.icon == null || cat.icon!.isEmpty
+                ? null
+                : LammaEmoji(cat.icon!, size: LammaIconSize.md),
           ),
     ];
     return GlowCard(
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l10n.applyCurator, style: LammaType.titleLg.copyWith(color: c.textPrimary)),
-          const SizedBox(height: 10),
+          const SizedBox(height: LammaSpace.md),
           DropdownMenu<String>(
             expandedInsets: EdgeInsets.zero,
             enableFilter: true,
@@ -298,9 +476,9 @@ class _ApplyCardState extends ConsumerState<_ApplyCard> {
             dropdownMenuEntries: options,
             onSelected: (v) => setState(() => _subcategoryId = v),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: LammaSpace.md),
           LammaTextField(label: l10n.applyNote, controller: _note, maxLength: 500),
-          const SizedBox(height: 10),
+          const SizedBox(height: LammaSpace.md),
           ListenableBuilder(
             listenable: _note,
             builder: (context, _) => LammaButton(

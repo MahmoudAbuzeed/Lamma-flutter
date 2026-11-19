@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
+import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/format_label.dart';
@@ -63,25 +65,24 @@ class _StudioTabState extends ConsumerState<StudioTab> {
                   const SizedBox(height: LammaSpace.md),
                 StaggerIn(
                   index: 0,
-                  child: LammaButton(
-                    label: l10n.newQuiz,
-                    icon: const Icon(Icons.add_rounded),
-                    onPressed: () => _newQuiz(context),
+                  child: FeatureCard(
+                    emoji: '📝',
+                    hero: true,
+                    hue: PaneHue.amethyst,
+                    title: l10n.newQuiz,
+                    onTap: () => _newQuiz(context),
                   ),
                 ),
                 if (modeBuilderOn) ...[
                   const SizedBox(height: LammaSpace.md),
                   StaggerIn(
                     index: 1,
-                    child: RowGroup(
-                      children: [
-                        LammaListRow(
-                          icon: Icons.tune_rounded,
-                          title: l10n.modes,
-                          subtitle: l10n.modesSubtitle,
-                          onTap: () => context.push(Routes.modes),
-                        ),
-                      ],
+                    child: FeatureCard(
+                      emoji: '🛠',
+                      hue: PaneHue.indigo,
+                      title: l10n.modes,
+                      subtitle: l10n.modesSubtitle,
+                      onTap: () => context.push(Routes.modes),
                     ),
                   ),
                 ],
@@ -133,7 +134,7 @@ class _StudioTabState extends ConsumerState<StudioTab> {
                         ? l10n.noQuizzesYet
                         : l10n.noQuizzesHere,
                     actionLabel: fresh ? l10n.newQuiz : null,
-                    actionIcon: Icons.add_rounded,
+                    actionIcon: LammaIcons.add,
                     onAction: () => _newQuiz(context),
                   ),
                 ];
@@ -197,6 +198,24 @@ class _StudioTabState extends ConsumerState<StudioTab> {
   }
 }
 
+/// A quiz's status in words, with the colour its chip takes.
+(Color, String) quizStatusStyle(BuildContext context, String status) {
+  final c = context.colors;
+  final l10n = context.l10n;
+  return switch (status) {
+    'DRAFT' => (c.textMuted, l10n.versionDraft),
+    'REVIEW' => (c.coinText, l10n.statusReview),
+    'LAB' => (c.lagoon, l10n.statusLab),
+    'PUBLISHED' => (c.correct, l10n.statusPublished),
+    'CURATOR_PICK' => (c.correct, l10n.pickCurator),
+    'EDITOR_PICK' => (c.correct, l10n.pickEditor),
+    'FEATURED' => (c.correct, l10n.pickFeatured),
+    'UNLISTED' => (c.lilac, l10n.statusUnlisted),
+    'REMOVED' => (c.wrong, l10n.statusRemoved),
+    _ => (c.lilac, status),
+  };
+}
+
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
 
@@ -204,26 +223,89 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final l10n = context.l10n;
-    final (color, label) = switch (status) {
-      'DRAFT' => (c.textMuted, l10n.versionDraft),
-      'REVIEW' => (c.coinText, l10n.statusReview),
-      'LAB' => (c.lagoon, l10n.statusLab),
-      'CURATOR_PICK' => (c.correct, l10n.pickCurator),
-      'EDITOR_PICK' => (c.correct, l10n.pickEditor),
-      'FEATURED' => (c.correct, l10n.pickFeatured),
-      'UNLISTED' => (c.lilac, l10n.statusUnlisted),
-      'REMOVED' => (c.wrong, l10n.statusRemoved),
-      _ => (c.lilac, status),
-    };
+    final (color, label) = quizStatusStyle(context, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
       decoration: ShapeDecoration(
-        color: color.withValues(alpha: 0.18),
+        // Opaque: the chip lies over the tile's text.
+        color: Color.alphaBlend(color.withValues(alpha: 0.18), context.colors.surface),
         shape: StadiumBorder(side: BorderSide(color: color)),
       ),
       child: Text(label, style: LammaType.labelSm.copyWith(color: color)),
+    );
+  }
+}
+
+/// The quiz formats as a two-column grid: each one's picture in a tinted tile, then its name.
+class FormatGrid extends StatelessWidget {
+  const FormatGrid({required this.isSelected, required this.onTap, super.key});
+
+  final bool Function(QuizFormat format) isSelected;
+  final ValueChanged<QuizFormat> onTap;
+
+  static const double _pad = LammaSpace.sm;
+  static const double _art = 36;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Room for a two-line name, so every tile in the grid is the same height.
+    final lines = 2 * scaler.scale(LammaType.labelLg.fontSize!) * LammaType.labelLg.height!;
+    final height = math.max(_art, lines) + 2 * _pad + 2;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = (box.maxWidth - LammaSpace.sm) / 2;
+        return Wrap(
+          spacing: LammaSpace.sm,
+          runSpacing: LammaSpace.sm,
+          children: [
+            for (final f in QuizFormat.values.where((f) => f != QuizFormat.unknown))
+              SizedBox(
+                width: width,
+                height: height,
+                child: Semantics(
+                  button: true,
+                  selected: isSelected(f),
+                  child: GlowCard(
+                    onTap: () => onTap(f),
+                    padding: const EdgeInsets.all(_pad),
+                    borderSide: isSelected(f) ? BorderSide(color: c.saffron, width: 2) : null,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: _art,
+                          height: _art,
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(
+                            color: Color.alphaBlend(
+                              LammaPanes.of(formatHue(f)).top.withValues(alpha: 0.12),
+                              c.surface,
+                            ),
+                            shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, _pad)),
+                          ),
+                          child: LammaEmoji(f.emoji, size: 22),
+                        ),
+                        const SizedBox(width: LammaSpace.sm),
+                        Expanded(
+                          child: Text(
+                            f.label(l10n),
+                            style: LammaType.labelLg.copyWith(
+                              color: isSelected(f) ? c.saffronText : c.textPrimary,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -249,7 +331,7 @@ class _NewQuizSheetState extends State<_NewQuizSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         LammaSpace.gutter,
         LammaSpace.sm,
@@ -273,19 +355,7 @@ class _NewQuizSheetState extends State<_NewQuizSheet> {
           const SizedBox(height: LammaSpace.lg),
           Text(l10n.chooseFormat, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
           const SizedBox(height: LammaSpace.sm),
-          Wrap(
-            spacing: LammaSpace.sm,
-            runSpacing: LammaSpace.sm,
-            children: [
-              for (final f in QuizFormat.values.where((f) => f != QuizFormat.unknown))
-                ChoiceChip(
-                  label: Text(f.chip(l10n)),
-                  selected: _format == f,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _format = f),
-                ),
-            ],
-          ),
+          FormatGrid(isSelected: (f) => _format == f, onTap: (f) => setState(() => _format = f)),
           const SizedBox(height: LammaSpace.xl),
           ListenableBuilder(
             listenable: _title,

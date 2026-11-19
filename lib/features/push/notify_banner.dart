@@ -145,6 +145,7 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
     if (e == null) return const SizedBox.shrink();
     final c = context.colors;
     final motion = context.motion;
+    final leadsSomewhere = notifyPath(e.kind, e.payload) != null;
     return Positioned(
       top: 0,
       left: 0,
@@ -156,7 +157,7 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
           duration: motion.structure ? Motion.enter : Duration.zero,
           curve: _shown ? Motion.back : Motion.exit,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(LammaSpace.md, LammaSpace.sm, LammaSpace.md, 0),
             child: Dismissible(
               key: ValueKey(e),
               direction: DismissDirection.up,
@@ -167,25 +168,36 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
                   glow: GlowLevel.card,
                   color: c.surfaceRaised,
                   onTap: () => _open(e),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.all(LammaSpace.md),
                   child: Row(
                     children: [
-                      Text(_emojiFor(e.kind), style: const TextStyle(fontSize: 26)),
-                      const SizedBox(width: 12),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: ShapeDecoration(
+                          color: c.surface,
+                          shape: LammaShape.squircle(
+                            LammaRadius.inner(LammaRadius.lg, LammaSpace.md),
+                          ),
+                        ),
+                        child: LammaEmoji(_emojiFor(e.kind), size: 28),
+                      ),
+                      const SizedBox(width: LammaSpace.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (e.title.isNotEmpty)
-                              Text(
+                              EmojiText(
                                 e.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: LammaType.titleMd.copyWith(color: c.textPrimary),
                               ),
                             if (e.body.isNotEmpty)
-                              Text(
+                              EmojiText(
                                 e.body,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -194,6 +206,10 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
                           ],
                         ),
                       ),
+                      if (leadsSomewhere) ...[
+                        const SizedBox(width: LammaSpace.sm),
+                        Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
+                      ],
                     ],
                   ),
                 ),

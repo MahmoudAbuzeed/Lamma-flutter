@@ -14,27 +14,40 @@ import '../data/playlists_repository.dart';
 class PlaylistsScreen extends ConsumerWidget {
   const PlaylistsScreen({super.key});
 
+  static const double _playSize = 36;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
     final lists = ref.watch(myPlaylistsProvider);
     return LammaScaffold(
-      appBar: LammaAppBar(title: context.l10n.playlists),
+      appBar: LammaAppBar(title: l10n.playlists),
       body: lists.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(describeError(context, e))),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(LammaSpace.xl),
+            child: Text(
+              describeError(context, e),
+              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
         data: (items) => ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
           children: [
             LammaButton(
-              label: '+',
+              label: l10n.newPlaylist,
+              icon: const Icon(LammaIcons.add),
+              size: LammaButtonSize.md,
               onPressed: () async {
                 final ctrl = TextEditingController();
                 final title = await showDialog<String>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('📚'),
+                    title: Text(l10n.newPlaylist),
                     content: TextField(controller: ctrl, autofocus: true),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
@@ -54,40 +67,83 @@ class PlaylistsScreen extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.lg),
             for (final (i, p) in items.indexed)
               StaggerIn(
                 index: i,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: LammaSpace.md),
                   child: GlowCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      LammaSpace.md,
+                      LammaSpace.md,
+                      LammaSpace.xs,
+                      LammaSpace.md,
+                    ),
                     child: Row(
                       children: [
-                        const Text('📚', style: TextStyle(fontSize: 20)),
-                        const SizedBox(width: 10),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(
+                            color: c.surfaceGlass,
+                            shape: LammaShape.squircle(
+                              LammaRadius.inner(LammaRadius.lg, LammaSpace.md),
+                            ),
+                          ),
+                          child: const LammaEmoji('📚', size: 28),
+                        ),
+                        const SizedBox(width: LammaSpace.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              EmojiText(
                                 p['title']?.toString() ?? '',
                                 style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              Text(
-                                '${(p['quizIds'] as List?)?.length ?? (p['quizzes'] as List?)?.length ?? 0}',
-                                style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const LammaEmoji('🧩', size: LammaIconSize.xs),
+                                  const SizedBox(width: LammaSpace.xs),
+                                  Text(
+                                    '${(p['quizIds'] as List?)?.length ?? (p['quizzes'] as List?)?.length ?? 0}',
+                                    textDirection: TextDirection.ltr,
+                                    style: LammaType.statSm.copyWith(color: c.textSecondary),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
                         for (final q in ((p['quizzes'] as List?) ?? const []).take(1))
-                          TextButton(
+                          IconButton(
+                            tooltip: l10n.play,
+                            iconSize: _playSize,
+                            padding: const EdgeInsets.all(6),
                             onPressed: () => context.push(Routes.quiz((q as Map)['id'] as String)),
-                            child: Text(l10n.play),
+                            icon: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                color: c.saffron,
+                                shape: const CircleBorder(),
+                              ),
+                              child: SizedBox.square(
+                                dimension: _playSize,
+                                child: Icon(
+                                  LammaIcons.play,
+                                  size: LammaIconSize.sm,
+                                  color: c.onSaffron,
+                                ),
+                              ),
+                            ),
                           ),
                         IconButton(
-                          icon: Icon(Icons.delete_outline_rounded, color: c.textMuted),
+                          tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                          icon: Icon(LammaIcons.delete, size: LammaIconSize.md, color: c.textMuted),
                           onPressed: () async {
                             await ref.read(playlistsRepositoryProvider).delete(p['id'] as String);
                             ref.invalidate(myPlaylistsProvider);
@@ -98,7 +154,7 @@ class PlaylistsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            if (items.isEmpty) EmptyState(title: context.l10n.noData),
+            if (items.isEmpty) EmptyState(title: l10n.noData),
           ],
         ),
       ),

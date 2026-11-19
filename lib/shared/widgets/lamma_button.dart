@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 
-enum LammaButtonKind { primary, secondary, ghost, danger }
+/// [accent] is the amber button for a primary action that sits on a glass pane, where the
+/// teal [primary] would vanish.
+enum LammaButtonKind { primary, accent, secondary, ghost, danger }
 
 /// The squishy 3D button: a darker lip under the face collapses on press.
 class LammaButton extends StatelessWidget {
@@ -35,6 +37,7 @@ class LammaButton extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final (face, lip, fg, border) = switch (kind) {
       LammaButtonKind.primary => (c.saffron, c.saffronDeep, c.onSaffron, null),
+      LammaButtonKind.accent => (c.coin, c.coinShade, LammaPanes.ink, null),
       LammaButtonKind.secondary => (
         c.surfaceRaised,
         // The lip must read darker than the face: surface does in dark but is white in light.
@@ -50,9 +53,10 @@ class LammaButton extends StatelessWidget {
         c.wrong.withValues(alpha: 0.5),
       ),
     };
-    final lipHeight = kind == LammaButtonKind.primary || kind == LammaButtonKind.secondary
-        ? 4.0
-        : 0.0;
+    final lipHeight = switch (kind) {
+      LammaButtonKind.primary || LammaButtonKind.accent || LammaButtonKind.secondary => 4.0,
+      _ => 0.0,
+    };
     final height = size.height;
     final textStyle = (size == LammaButtonSize.lg ? LammaType.displaySm : LammaType.titleMd)
         .copyWith(color: fg);

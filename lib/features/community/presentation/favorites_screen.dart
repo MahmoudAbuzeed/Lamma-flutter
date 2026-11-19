@@ -53,7 +53,14 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 error: (e, _) => ListView(
                   children: [
                     const SizedBox(height: 120),
-                    Center(child: Text(describeError(context, e))),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+                      child: Text(
+                        describeError(context, e),
+                        style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ],
                 ),
                 data: (page) => page.items.isEmpty
@@ -70,7 +77,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                     : ListView.separated(
                         padding: const EdgeInsets.all(LammaSpace.gutter),
                         itemCount: page.items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        separatorBuilder: (_, _) => const SizedBox(height: LammaSpace.md),
                         itemBuilder: (context, i) => StaggerIn(
                           index: i,
                           child: QuizCardTile(card: page.items[i], horizontal: true),

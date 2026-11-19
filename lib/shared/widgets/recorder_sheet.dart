@@ -96,7 +96,7 @@ class _RecorderSheetState extends State<_RecorderSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.mic_rounded, size: 48, color: _recording ? c.coral : c.textMuted),
+            Icon(LammaIcons.mic, size: 48, color: _recording ? c.coral : c.textMuted),
             const SizedBox(height: 8),
             if (widget.prompt != null)
               Text(

@@ -108,12 +108,11 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
     final label = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('📍'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: '❓'),
+        title: const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: LammaEmoji('📍', size: LammaIconSize.xl),
         ),
+        content: TextField(controller: ctrl, autofocus: true),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
           TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(l10n.ok)),
@@ -166,11 +165,11 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Mascot(size: 90, mood: MascotMood.thinking),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             LammaButton(
               label: l10n.uploadImage,
               expand: false,
-              icon: const Icon(Icons.add_photo_alternate_rounded),
+              icon: const Icon(LammaIcons.imageAdd),
               loading: _uploading || (image != null && _url == null),
               onPressed: _uploading ? null : _pick,
             ),
@@ -181,10 +180,15 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
     final w = (image['width'] as num).toDouble();
     final h = (image['height'] as num).toDouble();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 8, LammaSpace.gutter, 24),
+      padding: const EdgeInsets.fromLTRB(
+        LammaSpace.gutter,
+        LammaSpace.sm,
+        LammaSpace.gutter,
+        LammaSpace.xl,
+      ),
       children: [
         Text(l10n.hotspotHint, style: LammaType.bodySm.copyWith(color: c.textMuted)),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
         // Image space is left-to-right regardless of the UI direction.
         Directionality(
           textDirection: TextDirection.ltr,
@@ -233,16 +237,21 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
             },
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: LammaSpace.md),
         for (final r in _regions.cast<Map<String, dynamic>>())
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: LammaSpace.sm),
             child: GlowCard(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                LammaSpace.md,
+                LammaSpace.xs,
+                LammaSpace.xs,
+                LammaSpace.xs,
+              ),
               child: Row(
                 children: [
-                  Text('📍', style: LammaType.titleMd),
-                  const SizedBox(width: 8),
+                  const LammaEmoji('📍', size: LammaIconSize.md),
+                  const SizedBox(width: LammaSpace.sm),
                   Expanded(
                     child: Text(
                       _items
@@ -258,7 +267,7 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
                   ),
                   IconButton(
                     tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: Icon(LammaIcons.close, size: LammaIconSize.md, color: c.textMuted),
                     onPressed: () => _remove(r['id'] as String),
                   ),
                 ],
@@ -267,7 +276,7 @@ class _PictureClickEditorState extends ConsumerState<PictureClickEditor> {
           ),
         TextButton.icon(
           onPressed: _uploading ? null : _pick,
-          icon: const Icon(Icons.image_rounded),
+          icon: const Icon(LammaIcons.image),
           label: Text(l10n.uploadImage),
         ),
       ],

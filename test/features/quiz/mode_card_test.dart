@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/home/presentation/widgets/mode_rail.dart';
 import 'package:lamma/features/play/presentation/mode_intro_card.dart';
@@ -48,14 +49,14 @@ void main() {
       );
       await tester.tap(find.text('minefield'));
       expect(selected, isTrue);
-      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+      expect(find.byIcon(LammaIcons.checkCircle), findsNothing);
       await pumpScreen(
         tester,
         Center(
           child: ModeCard(mode: officialMode('minefield'), selected: true, onSelect: () {}),
         ),
       );
-      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(find.byIcon(LammaIcons.checkCircle), findsOneWidget);
       expect(find.text("1 life. Don't step on a mine."), findsOneWidget);
     });
 
@@ -139,6 +140,7 @@ void main() {
       expect(find.text('speed-run'), findsOneWidget);
       expect(find.textContaining('5s'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
+      expectNoEmojiText(tester);
       await pumpScreen(
         tester,
         ModeIntroCard(card: quiz('q'), mode: officialMode('classic'), countdown: 0),
@@ -148,8 +150,8 @@ void main() {
 
     testWidgets('the star rating fills the earned stars', (tester) async {
       await pumpScreen(tester, const Center(child: StarRating(stars: 2)));
-      expect(find.byIcon(Icons.star_rounded), findsNWidgets(2));
-      expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
+      expect(find.byIcon(LammaIcons.starFilled), findsNWidgets(2));
+      expect(find.byIcon(LammaIcons.star), findsOneWidget);
     });
   });
 }

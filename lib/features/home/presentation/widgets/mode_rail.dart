@@ -155,7 +155,7 @@ class _Bones extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('🎲', style: TextStyle(fontSize: 26), maxLines: 1),
+                const Skeleton.leaf(child: SizedBox.square(dimension: 32)),
                 const SizedBox(height: 8),
                 Text('Mode name', style: LammaType.titleLg, maxLines: 1),
                 Text(

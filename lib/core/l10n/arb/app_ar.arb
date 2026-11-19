@@ -688,5 +688,65 @@
   "modeHookBuzzer": "أول من يضغط يجيب.",
   "modeHookLive5": "٥ أسئلة سريعة مع لاعبين أونلاين.",
   "modeHookShowdown": "واحد ضد واحد. من الأقوى؟",
-  "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط."
+  "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط.",
+  "dailyDone": "أنهيت جرعة اليوم",
+  "scoreOf": "{correct} من {total} صحيحة",
+  "@scoreOf": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyNextIn": "الجرعة القادمة بعد",
+  "levelN": "المستوى {n}",
+  "@levelN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "countOf": "{done} من {total}",
+  "@countOf": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lastResult": "آخر مرة {correct} من {total}",
+  "@lastResult": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesLong": "{n, plural, =1{دقيقة} =2{دقيقتان} few{{n} دقائق} other{{n} دقيقة}}",
+  "@minutesLong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "xpToNext": "{n} XP للمستوى التالي",
+  "@xpToNext": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "levelUp": "مستوى جديد!"
 }

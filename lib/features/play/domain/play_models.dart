@@ -123,6 +123,7 @@ abstract class ProgressDelta with _$ProgressDelta {
   const factory ProgressDelta({
     Map<String, dynamic>? streak,
     @Default(<dynamic>[]) List<dynamic> missions,
+    Map<String, dynamic>? level,
   }) = _ProgressDelta;
 
   const ProgressDelta._();
@@ -130,6 +131,14 @@ abstract class ProgressDelta with _$ProgressDelta {
   factory ProgressDelta.fromJson(Map<String, dynamic> json) => _$ProgressDeltaFromJson(json);
 
   int get currentStreak => (streak?['currentStreak'] as num?)?.toInt() ?? 0;
+
+  /// The level reached by this play, when it crossed into a new one.
+  int? get levelGained {
+    final now = (level?['level'] as num?)?.toInt();
+    final before = (level?['previousLevel'] as num?)?.toInt();
+    return now != null && before != null && now > before ? now : null;
+  }
+
   bool get isNewDay => streak?['isNewDay'] == true;
   bool get freezeApplied => streak?['freezeApplied'] == true;
 

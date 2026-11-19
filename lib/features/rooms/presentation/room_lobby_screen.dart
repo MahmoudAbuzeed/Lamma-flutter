@@ -68,13 +68,20 @@ class _RoomJoinScreenState extends ConsumerState<RoomJoinScreen> {
       body: Center(
         child: _error == null
             ? const Mascot(size: 120, mood: MascotMood.thinking)
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Mascot(size: 110, mood: MascotMood.sad),
-                  const SizedBox(height: 12),
-                  Text(describeError(context, _error!), textAlign: TextAlign.center),
-                ],
+            : Padding(
+                padding: const EdgeInsets.all(LammaSpace.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Mascot(size: 110, mood: MascotMood.sad),
+                    const SizedBox(height: LammaSpace.md),
+                    Text(
+                      describeError(context, _error!),
+                      style: LammaType.bodyLg.copyWith(color: context.colors.textPrimary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
       ),
     );
@@ -159,7 +166,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
               IconButton(
                 tooltip: l10n.roomSettings,
                 onPressed: () => _settingsSheet(context, room),
-                icon: const Icon(Icons.tune_rounded),
+                icon: const Icon(LammaIcons.tune),
               ),
               PopupMenuButton<String>(
                 onSelected: (v) => v == 'close' ? _confirmClose() : _muteAll(),
@@ -168,14 +175,14 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     PopupMenuItem(
                       value: 'mute',
                       child: ListTile(
-                        leading: const Icon(Icons.mic_off_rounded),
+                        leading: const Icon(LammaIcons.micOff),
                         title: Text(l10n.muteAll),
                       ),
                     ),
                   PopupMenuItem(
                     value: 'close',
                     child: ListTile(
-                      leading: Icon(Icons.close_rounded, color: c.wrong),
+                      leading: Icon(LammaIcons.close, color: c.wrong),
                       title: Text(l10n.closeRoom),
                     ),
                   ),
@@ -202,7 +209,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                             const SizedBox(height: LammaSpace.lg),
                             LammaButton(
                               label: l10n.retry,
-                              icon: const Icon(Icons.refresh_rounded),
+                              icon: const Icon(LammaIcons.refresh),
                               expand: false,
                               onPressed: _rejoin,
                             ),
@@ -226,56 +233,67 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   CallBar(roomId: widget.roomId),
                   VideoStrip(roomId: widget.roomId),
                   const SizedBox(height: LammaSpace.md),
-                  Row(
-                    children: [
-                      Icon(Icons.group_rounded, size: 18, color: c.textSecondary),
-                      const SizedBox(width: LammaSpace.xs),
-                      Text(
-                        '${state.players.length} / ${room.settings.maxPlayers}',
-                        style: LammaType.titleMd.copyWith(color: c.textSecondary),
-                        textDirection: TextDirection.ltr,
-                      ),
-                      if (state.spectators.isNotEmpty) ...[
-                        const SizedBox(width: LammaSpace.md),
-                        Icon(Icons.visibility_rounded, size: 18, color: c.textMuted),
-                        const SizedBox(width: LammaSpace.xs),
-                        Text(
-                          '${state.spectators.length}',
-                          style: LammaType.labelLg.copyWith(color: c.textMuted),
+                  GlowCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(LammaIcons.users, size: LammaIconSize.sm, color: c.textSecondary),
+                            const SizedBox(width: LammaSpace.xs),
+                            Text(
+                              '${state.players.length} / ${room.settings.maxPlayers}',
+                              style: LammaType.statMd.copyWith(color: c.textSecondary),
+                              textDirection: TextDirection.ltr,
+                            ),
+                            if (state.spectators.isNotEmpty) ...[
+                              const SizedBox(width: LammaSpace.md),
+                              Icon(LammaIcons.eye, size: LammaIconSize.sm, color: c.textMuted),
+                              const SizedBox(width: LammaSpace.xs),
+                              Text(
+                                '${state.spectators.length}',
+                                style: LammaType.statMd.copyWith(color: c.textMuted),
+                                textDirection: TextDirection.ltr,
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: LammaSpace.md),
+                        Wrap(
+                          spacing: LammaSpace.sm,
+                          runSpacing: LammaSpace.md,
+                          children: [
+                            for (final (i, p) in state.players.indexed)
+                              StaggerIn(
+                                index: i,
+                                child: _PlayerAvatar(
+                                  roomId: widget.roomId,
+                                  player: p,
+                                  isMe: p.userId == myId,
+                                  onLongPress: session.iAmHost && p.userId != myId
+                                      ? () => _playerSheet(context, p, callOff: callOff)
+                                      : null,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: LammaSpace.sm),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final (i, p) in state.players.indexed)
-                        StaggerIn(
-                          index: i,
-                          child: _PlayerAvatar(
-                            roomId: widget.roomId,
-                            player: p,
-                            isMe: p.userId == myId,
-                            onLongPress: session.iAmHost && p.userId != myId
-                                ? () => _playerSheet(context, p, callOff: callOff)
-                                : null,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: LammaSpace.xl),
+                  const SizedBox(height: LammaSpace.lg),
                   if (session.rematchAt != null) ...[
                     GlowCard(
-                      glow: GlowLevel.soft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: LammaSpace.lg,
+                        vertical: LammaSpace.md,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Icons.replay_rounded, color: c.saffronText),
-                          const SizedBox(width: 10),
+                          Icon(LammaIcons.replay, size: LammaIconSize.md, color: c.saffronText),
+                          const SizedBox(width: LammaSpace.sm),
                           Countdown(
                             until: session.rematchAt!.toUtc(),
-                            style: LammaType.displaySm.copyWith(color: c.saffronText),
+                            style: LammaType.statLg.copyWith(color: c.saffronText),
                           ),
                         ],
                       ),
@@ -302,7 +320,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                       child: Column(
                         children: [
                           const Mascot(size: 90, mood: MascotMood.idle),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: LammaSpace.sm),
                           Text(
                             l10n.waitingForHost,
                             style: LammaType.bodyMd.copyWith(color: c.textSecondary),
@@ -407,7 +425,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
             children: [
               Row(
                 children: [
-                  UserAvatar(name: p.name, size: 40),
+                  UserAvatar(name: p.name, imageUrl: p.avatarUrl, size: 40),
                   const SizedBox(width: LammaSpace.md),
                   Expanded(
                     child: Text(
@@ -421,7 +439,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
               RowGroup(
                 children: [
                   LammaListRow(
-                    icon: p.isSpectator ? Icons.sports_esports_rounded : Icons.visibility_rounded,
+                    icon: p.isSpectator ? LammaIcons.gamepad : LammaIcons.eye,
                     title: p.isSpectator ? l10n.makePlayer : l10n.makeSpectator,
                     onTap: () => run(
                       ctx,
@@ -430,19 +448,19 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   ),
                   if (!callOff && inCall) ...[
                     LammaListRow(
-                      icon: Icons.mic_off_rounded,
+                      icon: LammaIcons.micOff,
                       title: l10n.muteMic,
                       onTap: () =>
                           run(ctx, () => repo.livekitMute(widget.roomId, userId: p.userId)),
                     ),
                     LammaListRow(
-                      icon: Icons.phone_disabled_rounded,
+                      icon: LammaIcons.phoneOff,
                       title: l10n.removeFromCall,
                       onTap: () => run(ctx, () => repo.livekitKick(widget.roomId, p.userId)),
                     ),
                   ],
                   LammaListRow(
-                    icon: Icons.person_remove_rounded,
+                    icon: LammaIcons.userRemove,
                     title: l10n.kick,
                     danger: true,
                     onTap: () => run(ctx, () => _room.kick(p.userId)),
@@ -483,12 +501,13 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   RowGroup(
                     children: [
                       LammaListRow(
-                        icon: Icons.group_rounded,
+                        icon: LammaIcons.users,
                         title: l10n.maxPlayers,
                         subtitle: cap < 12 ? l10n.roomSizeCap(cap) : null,
                         trailing: Text(
                           '${s.maxPlayers}',
-                          style: LammaType.titleMd.copyWith(color: ctx.colors.textPrimary),
+                          style: LammaType.statMd.copyWith(color: ctx.colors.textPrimary),
+                          textDirection: TextDirection.ltr,
                         ),
                       ),
                       Slider(
@@ -502,25 +521,25 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                       if (videoFlag)
                         room.isPublic
                             ? LammaListRow(
-                                icon: Icons.videocam_off_rounded,
+                                icon: LammaIcons.videoOff,
                                 title: l10n.videoCalls,
                                 subtitle: l10n.videoPublicHint,
                                 trailing: const Switch(value: false, onChanged: null),
                               )
                             : LammaSwitchRow(
-                                icon: Icons.videocam_rounded,
+                                icon: LammaIcons.video,
                                 title: l10n.videoCalls,
                                 value: s.videoEnabled,
                                 onChanged: (v) => setSheet(() => s = s.copyWith(videoEnabled: v)),
                               ),
                       LammaSwitchRow(
-                        icon: Icons.login_rounded,
+                        icon: LammaIcons.signIn,
                         title: l10n.lateJoin,
                         value: s.allowLateJoin,
                         onChanged: (v) => setSheet(() => s = s.copyWith(allowLateJoin: v)),
                       ),
                       LammaSwitchRow(
-                        icon: Icons.replay_rounded,
+                        icon: LammaIcons.replay,
                         title: l10n.autoRematch,
                         value: s.autoRematch,
                         onChanged: (v) => setSheet(() => s = s.copyWith(autoRematch: v)),
@@ -554,7 +573,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   }
 }
 
-/// The big room code with the ways to bring people in.
+/// The lobby's one lit pane: the room code and the ways to bring people in.
 class _CodeCard extends ConsumerWidget {
   const _CodeCard({required this.roomId, required this.code, required this.isPublic});
 
@@ -562,67 +581,164 @@ class _CodeCard extends ConsumerWidget {
   final String code;
   final bool isPublic;
 
+  static const PaneHue _hue = PaneHue.ruby;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final l10n = context.l10n;
-    return GlowCard(
-      glow: GlowLevel.card,
-      accent: c.coral,
+    final pane = LammaPanes.of(_hue);
+    return GlassPane(
+      hue: _hue,
+      hero: true,
+      radius: LammaRadius.xl,
+      padding: const EdgeInsets.all(LammaSpace.lg + LammaSpace.xs),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            code,
-            style: LammaType.displayXl.copyWith(color: c.textPrimary, letterSpacing: 4),
-            textDirection: TextDirection.ltr,
-          ),
-          Text(
-            isPublic ? l10n.roomPublic : l10n.roomPrivate,
-            style: LammaType.labelMd.copyWith(color: c.textSecondary),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.roomCode,
+                  style: LammaType.labelLg.copyWith(color: pane.onMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DecoratedBox(
+                decoration: ShapeDecoration(color: pane.onFaint, shape: const StadiumBorder()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LammaSpace.sm + 2,
+                    vertical: LammaSpace.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isPublic ? LammaIcons.globe : LammaIcons.lock,
+                        size: LammaIconSize.xs,
+                        color: pane.onMuted,
+                      ),
+                      const SizedBox(width: LammaSpace.xs),
+                      Text(
+                        isPublic ? l10n.roomPublic : l10n.roomPrivate,
+                        style: LammaType.labelMd.copyWith(color: pane.on),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: LammaSpace.sm),
           Row(
             children: [
               Expanded(
-                child: LammaButton(
-                  label: l10n.copyCode,
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  kind: LammaButtonKind.secondary,
-                  size: LammaButtonSize.md,
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: code));
-                    showToast(context, l10n.codeCopied);
-                  },
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    code,
+                    style: LammaType.displayLg.copyWith(color: pane.on, letterSpacing: 4),
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                  ),
                 ),
               ),
-              const SizedBox(width: LammaSpace.sm),
-              Expanded(
-                child: LammaButton(
-                  label: l10n.whatsapp,
-                  icon: const Icon(Icons.chat_rounded, size: 18),
-                  kind: LammaButtonKind.secondary,
-                  size: LammaButtonSize.md,
-                  onPressed: () => shareRoomInvite(ref, roomId, whatsapp: true),
-                ),
+              const SizedBox(width: LammaSpace.md),
+              const LammaEmoji('🎉', size: 56),
+            ],
+          ),
+          const SizedBox(height: LammaSpace.md),
+          Wrap(
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
+            children: [
+              _PaneAction(
+                pane: pane,
+                icon: LammaIcons.copy,
+                label: l10n.copyCode,
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: code));
+                  showToast(context, l10n.codeCopied);
+                },
               ),
-              const SizedBox(width: LammaSpace.sm),
-              IconButton.filledTonal(
+              _PaneAction(
+                pane: pane,
+                icon: LammaIcons.chat,
+                label: l10n.whatsapp,
+                onTap: () => shareRoomInvite(ref, roomId, whatsapp: true),
+              ),
+              _PaneAction(
+                pane: pane,
+                icon: LammaIcons.share,
                 tooltip: l10n.shareLink,
-                onPressed: () => shareRoomInvite(ref, roomId),
-                icon: const Icon(Icons.share_rounded),
+                onTap: () => shareRoomInvite(ref, roomId),
               ),
             ],
           ),
-          const SizedBox(height: LammaSpace.sm),
+          const SizedBox(height: LammaSpace.md),
           LammaButton(
             label: l10n.inviteFriends,
-            icon: const Icon(Icons.person_add_alt_1_rounded),
+            icon: const Icon(LammaIcons.userAdd),
+            kind: LammaButtonKind.accent,
             size: LammaButtonSize.md,
             onPressed: () => showInviteFriendsSheet(context, roomId: roomId),
           ),
         ],
       ),
     );
+  }
+}
+
+/// A secondary action on the code pane: a frosted capsule in the pane's own ink.
+class _PaneAction extends StatelessWidget {
+  const _PaneAction({
+    required this.pane,
+    required this.icon,
+    required this.onTap,
+    this.label,
+    this.tooltip,
+  }) : assert(label != null || tooltip != null, 'An action needs a label or a tooltip');
+
+  final PanePalette pane;
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? label;
+
+  /// Names an icon-only action.
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final capsule = Squishy(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
+        decoration: ShapeDecoration(color: pane.onFaint, shape: const StadiumBorder()),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: LammaIconSize.md, color: pane.on),
+            if (label != null) ...[
+              const SizedBox(width: LammaSpace.sm),
+              Flexible(
+                child: Text(
+                  label!,
+                  style: LammaType.labelLg.copyWith(color: pane.on),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    return tooltip == null ? capsule : Tooltip(message: tooltip, child: capsule);
   }
 }
 
@@ -651,7 +767,7 @@ class _PickedQuiz extends ConsumerWidget {
       return isHost
           ? LammaButton(
               label: l10n.pickQuiz,
-              icon: const Icon(Icons.category_rounded),
+              icon: const Icon(LammaIcons.category),
               kind: LammaButtonKind.secondary,
               onPressed: onPickQuiz,
             )
@@ -703,13 +819,11 @@ class _PickedQuiz extends ConsumerWidget {
         if (mode?.isParty ?? modeRef == 'party') ...[
           const SizedBox(height: LammaSpace.sm),
           GlowCard(
-            glow: GlowLevel.soft,
-            accent: c.saffron,
             padding: const EdgeInsets.all(LammaSpace.md),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.gavel_rounded, color: c.saffronText),
+                Icon(LammaIcons.gavel, size: LammaIconSize.md, color: c.saffronText),
                 const SizedBox(width: LammaSpace.sm),
                 Expanded(
                   child: Text(
@@ -751,7 +865,7 @@ class _StartButton extends StatelessWidget {
       children: [
         LammaButton(
           label: party ? l10n.startParty : l10n.play,
-          icon: const Icon(Icons.play_arrow_rounded),
+          icon: const Icon(LammaIcons.play),
           loading: starting,
           onPressed: picked && enough && !starting ? onStart : null,
         ),
@@ -788,7 +902,7 @@ class _PlayerAvatar extends ConsumerWidget {
     return Squishy(
       onLongPress: onLongPress,
       child: SizedBox(
-        width: 76,
+        width: 72,
         child: Column(
           children: [
             Stack(
@@ -797,29 +911,31 @@ class _PlayerAvatar extends ConsumerWidget {
                 SpeakingRing(
                   roomId: roomId,
                   userId: player.userId,
-                  child: CircleAvatar(
-                    radius: 28,
-                    backgroundColor: isMe ? c.saffron.withValues(alpha: 0.3) : c.surfaceRaised,
-                    child: Text(
-                      player.name.isEmpty ? '?' : player.name.characters.first,
-                      style: LammaType.displaySm.copyWith(color: c.textPrimary),
-                    ),
-                  ),
+                  child: UserAvatar(name: player.name, imageUrl: player.avatarUrl, size: 56),
                 ),
                 if (player.isHost)
-                  PositionedDirectional(
-                    top: -4,
-                    end: -4,
-                    child: Icon(Icons.gavel_rounded, size: 18, color: c.saffronText),
+                  const PositionedDirectional(
+                    top: -LammaSpace.sm,
+                    end: -LammaSpace.xs,
+                    child: LammaEmoji('👑', size: LammaIconSize.lg),
                   ),
                 if (media?.inCall ?? false)
                   PositionedDirectional(
-                    top: -4,
-                    start: -4,
-                    child: Icon(
-                      media!.mic ? Icons.headset_mic_rounded : Icons.mic_off_rounded,
-                      size: 16,
-                      color: media.mic ? c.textSecondary : c.wrong,
+                    top: -LammaSpace.xs,
+                    start: -LammaSpace.xs,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: c.surface,
+                        shape: CircleBorder(side: BorderSide(color: c.hairline)),
+                      ),
+                      child: Icon(
+                        media!.mic ? LammaIcons.headset : LammaIcons.micOff,
+                        size: LammaIconSize.xs,
+                        color: media.mic ? c.textSecondary : c.wrong,
+                      ),
                     ),
                   ),
                 PositionedDirectional(
@@ -831,16 +947,16 @@ class _PlayerAvatar extends ConsumerWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: player.connected ? c.correct : c.textMuted,
-                      border: Border.all(color: c.canvas, width: 2),
+                      border: Border.all(color: c.surface, width: 2),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: LammaSpace.xs),
             Text(
               player.name,
-              style: LammaType.labelMd.copyWith(color: c.textPrimary),
+              style: LammaType.labelMd.copyWith(color: isMe ? c.saffronText : c.textPrimary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -867,7 +983,7 @@ class _ModePicker extends ConsumerWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: modes.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
         itemBuilder: (context, i) => ModeChip(
           mode: modes[i],
           selected: selected == modes[i].ref || selected == modes[i].id,

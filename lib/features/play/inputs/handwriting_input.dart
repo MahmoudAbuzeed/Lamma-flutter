@@ -171,7 +171,12 @@ class _HandwritingSheetState extends ConsumerState<_HandwritingSheet> {
     final l10n = context.l10n;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.md,
+          LammaSpace.gutter,
+          LammaSpace.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -212,7 +217,7 @@ class _HandwritingSheetState extends ConsumerState<_HandwritingSheet> {
                 },
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             Row(
               children: [
                 IconButton.filledTonal(
@@ -223,7 +228,7 @@ class _HandwritingSheetState extends ConsumerState<_HandwritingSheet> {
                           _strokes.clear();
                           _read = null;
                         }),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(LammaIcons.delete),
                 ),
                 const SizedBox(width: 6),
                 IconButton.filledTonal(
@@ -231,7 +236,7 @@ class _HandwritingSheetState extends ConsumerState<_HandwritingSheet> {
                   onPressed: _strokes.isEmpty || _reading
                       ? null
                       : () => setState(() => _strokes.removeLast()),
-                  icon: const Icon(Icons.undo_rounded),
+                  icon: const Icon(LammaIcons.undo),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

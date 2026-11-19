@@ -123,3 +123,16 @@ Future<void> settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 200));
   }
 }
+
+/// Fails if any text on screen carries an emoji that has bundled art: those are drawn with
+/// LammaEmoji, StatChip or EmojiText, never as a glyph.
+void expectNoEmojiText(WidgetTester tester) {
+  final offenders = <String>[
+    for (final text in tester.widgetList<Text>(find.byType(Text)))
+      if (EmojiText.hasArtIn(
+        text.data ?? text.textSpan?.toPlainText(includePlaceholders: false) ?? '',
+      ))
+        text.data ?? text.textSpan!.toPlainText(includePlaceholders: false),
+  ];
+  expect(offenders, isEmpty, reason: 'emoji drawn as text');
+}

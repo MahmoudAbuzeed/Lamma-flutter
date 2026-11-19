@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 import 'glow_card.dart';
+import 'lamma_emoji.dart';
 
 /// One number with its label. Shows a chevron when it leads somewhere.
 class StatTile extends StatelessWidget {
@@ -32,9 +33,10 @@ class StatTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 18)),
+              LammaEmoji(emoji, size: LammaIconSize.xl),
               const Spacer(),
-              if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: c.textMuted),
+              if (onTap != null)
+                Icon(LammaIcons.chevronEnd, size: LammaIconSize.xs, color: c.textMuted),
             ],
           ),
           const SizedBox(height: LammaSpace.xs),

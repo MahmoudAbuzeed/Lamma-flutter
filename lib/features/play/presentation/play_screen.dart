@@ -240,7 +240,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Mascot(size: 120, mood: MascotMood.thinking),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: LammaSpace.lg),
                       Text(
                         context.l10n.loading,
                         style: LammaType.titleMd.copyWith(color: c.textSecondary),
@@ -347,7 +347,7 @@ class _Hud extends ConsumerWidget {
         children: [
           IconButton(
             onPressed: onClose,
-            icon: Icon(Icons.close_rounded, color: c.textSecondary),
+            icon: Icon(LammaIcons.close, color: c.textSecondary),
           ),
           TimerRing(
             deadline: deadline,
@@ -355,18 +355,18 @@ class _Hud extends ConsumerWidget {
             frozenAt: frozen,
             onExpired: () => ref.read(playSessionProvider(args).notifier).onTimeUp(),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: LammaSpace.md),
           Expanded(
             child: ProgressPill(done: done, total: total),
           ),
-          const SizedBox(width: 12),
-          if (roomy) ...[MascotPeek(args: args), const SizedBox(width: 8)],
+          const SizedBox(width: LammaSpace.md),
+          if (roomy) ...[MascotPeek(args: args), const SizedBox(width: LammaSpace.sm)],
           if (lives != null) ...[
             LivesHearts(lives: lives, max: maxLives),
             const SizedBox(width: 10),
           ],
           if (wager && pending != null) ...[
-            Text('🎰 $pending', style: LammaType.labelLg.copyWith(color: c.coinText)),
+            EmojiText('🎰 $pending', style: LammaType.labelLg.copyWith(color: c.coinText)),
             const SizedBox(width: 10),
           ],
           StreakFlame(streak: streak),
@@ -412,7 +412,7 @@ class _TypedDock extends ConsumerWidget {
       }),
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
       decoration: BoxDecoration(
         color: c.canvas,
         border: Border(top: BorderSide(color: c.outline)),
@@ -423,7 +423,7 @@ class _TypedDock extends ConsumerWidget {
           if (hint != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text('💡 $hint', style: LammaType.labelLg.copyWith(color: c.saffronText)),
+              child: EmojiText('💡 $hint', style: LammaType.labelLg.copyWith(color: c.saffronText)),
             ),
           Row(
             children: [
@@ -437,7 +437,7 @@ class _TypedDock extends ConsumerWidget {
               if (handwriting)
                 IconButton.filledTonal(
                   tooltip: context.l10n.answerByHand,
-                  icon: const Icon(Icons.draw_rounded),
+                  icon: const Icon(LammaIcons.draw),
                   onPressed: () => showHandwritingInput(
                     context,
                     lang: lang,
@@ -448,7 +448,7 @@ class _TypedDock extends ConsumerWidget {
               if (voice)
                 IconButton.filledTonal(
                   tooltip: context.l10n.answerByVoice,
-                  icon: const Icon(Icons.mic_rounded),
+                  icon: const Icon(LammaIcons.mic),
                   onPressed: () => showVoiceInput(
                     context,
                     lang: lang,

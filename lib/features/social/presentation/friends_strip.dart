@@ -44,7 +44,7 @@ class FriendsStrip extends ConsumerWidget {
             mascotSize: 72,
             title: l10n.noFriendsYet,
             actionLabel: l10n.inviteFriends,
-            actionIcon: Icons.share_rounded,
+            actionIcon: LammaIcons.share,
             onAction: () => shareFriendInvite(context, ref),
           )
         else ...[
@@ -85,7 +85,7 @@ class FriendsStrip extends ConsumerWidget {
               label: l10n.inviteFriends,
               kind: LammaButtonKind.ghost,
               size: LammaButtonSize.md,
-              icon: const Icon(Icons.person_add_alt_1_rounded),
+              icon: const Icon(LammaIcons.userAdd),
               onPressed: () => shareFriendInvite(context, ref),
             ),
           ),

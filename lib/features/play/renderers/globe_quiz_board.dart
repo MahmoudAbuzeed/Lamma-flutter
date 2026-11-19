@@ -250,7 +250,7 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
                 ),
               ),
               if (showConfirm) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: LammaSpace.sm),
                 LammaButton(
                   label: l10n.confirmAnswer,
                   size: LammaButtonSize.md,

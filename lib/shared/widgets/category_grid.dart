@@ -6,7 +6,9 @@ import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/discover/domain/discover.dart';
 import '../motion/motion.dart';
-import 'glow_card.dart';
+import 'glass_pane.dart';
+import 'lamma_emoji.dart';
+import 'quiz_style.dart';
 
 /// The category grid, as a sliver. Shows a skeleton while [categories] is null.
 class CategoryGrid extends StatelessWidget {
@@ -53,12 +55,12 @@ class CategoryGrid extends StatelessWidget {
 class CategoryTile extends StatelessWidget {
   const CategoryTile({required this.category, super.key, this.index = 0, this.onPick});
 
-  static const double emojiSize = 28;
+  static const double emojiSize = 36;
 
   // Fixed row heights: the emoji font's line box is taller than its size and Arabic labels
   // carry tall marks, so the tile's height is set from these rows rather than an aspect
   // ratio, which overflowed by a few pixels.
-  static double _emojiRow(TextScaler s) => s.scale(emojiSize) * 1.3;
+  static double _emojiRow(TextScaler s) => emojiSize + 4;
   static double _labelRow(TextScaler s) => s.scale(LammaType.labelMd.fontSize!) * 1.7;
 
   /// Tile height at the given text scale (padding, border, emoji row, gap, label row).
@@ -71,39 +73,42 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final pane = LammaPanes.of(categoryHue(category.slug));
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final scaler = MediaQuery.textScalerOf(context);
     return StaggerIn(
       index: index,
-      child: GlowCard(
-        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.md),
-        onTap: onPick == null
-            ? () => context.push(Routes.category(category.id))
-            : () => onPick!(category),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              height: _emojiRow(scaler),
-              child: Center(
-                child: Text(category.icon ?? '🎲', style: const TextStyle(fontSize: emojiSize)),
+      child: Skeleton.leaf(
+        child: GlassPane(
+          hue: categoryHue(category.slug),
+          lattice: false,
+          glowAt: const Alignment(0, -0.4),
+          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.md),
+          onTap: onPick == null
+              ? () => context.push(Routes.category(category.id))
+              : () => onPick!(category),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                height: _emojiRow(scaler),
+                child: Center(child: LammaEmoji(category.icon ?? '🎲', size: emojiSize)),
               ),
-            ),
-            const SizedBox(height: LammaSpace.sm),
-            SizedBox(
-              height: _labelRow(scaler),
-              child: Center(
-                child: Text(
-                  category.localized(arabic),
-                  style: LammaType.labelMd.copyWith(color: c.textPrimary),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              const SizedBox(height: LammaSpace.sm),
+              SizedBox(
+                height: _labelRow(scaler),
+                child: Center(
+                  child: Text(
+                    category.localized(arabic),
+                    style: LammaType.labelMd.copyWith(color: pane.on, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

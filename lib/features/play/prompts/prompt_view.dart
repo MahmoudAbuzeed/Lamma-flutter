@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/lamma_emoji.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 
@@ -43,7 +44,7 @@ class PromptView extends StatelessWidget {
           children: [
             ZoomableImage(url: mediaUrl, height: compact ? 140 : 220),
             if (text != null && text.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: LammaSpace.sm),
               Text(text, style: textStyle, textAlign: TextAlign.center, textDirection: direction),
             ],
           ],
@@ -54,7 +55,7 @@ class PromptView extends StatelessWidget {
           children: [
             AudioPrompt(url: mediaUrl, durationMs: prompt.durationMs),
             if (text != null && text.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: LammaSpace.sm),
               Text(text, style: textStyle, textAlign: TextAlign.center, textDirection: direction),
             ],
           ],
@@ -62,7 +63,7 @@ class PromptView extends StatelessWidget {
       case PromptKind.tts:
         return TtsPrompt(text: text ?? '', url: mediaUrl, style: textStyle, direction: direction);
       case PromptKind.emoji:
-        return Text(
+        return EmojiText(
           text ?? '',
           style: TextStyle(fontSize: compact ? 36 : 64),
           textAlign: TextAlign.center,
@@ -92,7 +93,7 @@ class PromptView extends StatelessWidget {
     Widget beside(Widget media) => Row(
       children: [
         Flexible(child: media),
-        if (hasText) ...[const SizedBox(width: 8), Expanded(child: label(2))],
+        if (hasText) ...[const SizedBox(width: LammaSpace.sm), Expanded(child: label(2))],
       ],
     );
     return switch (prompt.kind) {
@@ -103,7 +104,7 @@ class PromptView extends StatelessWidget {
         AudioPrompt(url: mediaUrl, durationMs: prompt.durationMs, dense: true),
       ),
       PromptKind.tts => beside(AudioPrompt(url: mediaUrl, dense: true)),
-      PromptKind.emoji => Text(text ?? '', style: const TextStyle(fontSize: 28), maxLines: 1),
+      PromptKind.emoji => EmojiText(text ?? '', style: const TextStyle(fontSize: 28), maxLines: 1),
       _ => label(2),
     };
   }
@@ -127,7 +128,7 @@ class ZoomableImage extends StatelessWidget {
           shape: LammaShape.squircle(LammaRadius.md),
         ),
         alignment: Alignment.center,
-        child: Text('🖼️', style: TextStyle(fontSize: iconSize)),
+        child: LammaEmoji('🖼️', size: iconSize),
       );
     }
     return ClipRRect(
@@ -144,7 +145,7 @@ class ZoomableImage extends StatelessWidget {
             placeholder: (_, _) => ColoredBox(color: c.surfaceRaised),
             errorWidget: (_, _, _) => ColoredBox(
               color: c.surfaceRaised,
-              child: const Center(child: Text('🖼️')),
+              child: const Center(child: LammaEmoji('🖼️')),
             ),
           ),
         ),
@@ -233,7 +234,7 @@ class _AudioPromptState extends State<AudioPrompt> {
                   shape: const CircleBorder(),
                 ),
                 child: Icon(
-                  playing ? Icons.graphic_eq_rounded : Icons.replay_rounded,
+                  playing ? LammaIcons.waveform : LammaIcons.replay,
                   color: c.onSaffron,
                   size: widget.dense ? 22 : 28,
                 ),
@@ -309,8 +310,8 @@ class _TtsPromptState extends State<TtsPrompt> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('🎙️', style: TextStyle(fontSize: 28)),
-            const SizedBox(width: 8),
+            const LammaEmoji('🎙️', size: 34),
+            const SizedBox(width: LammaSpace.sm),
             if (widget.url != null)
               Flexible(
                 child: AudioPrompt(

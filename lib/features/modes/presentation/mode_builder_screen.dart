@@ -11,9 +11,9 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
-import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/format_label.dart';
 import '../../quiz/presentation/quiz_detail_screen.dart';
+import '../../studio/presentation/studio_tab.dart' show FormatGrid;
 
 /// My modes: list, create, edit, publish.
 class ModesScreen extends ConsumerStatefulWidget {
@@ -44,28 +44,29 @@ class _ModesScreenState extends ConsumerState<ModesScreen> {
             padding: const EdgeInsets.all(LammaSpace.gutter),
             children: [
               LammaButton(
-                label: '+',
+                label: context.l10n.modesSubtitle,
+                icon: const Icon(LammaIcons.add),
                 onPressed: () async {
                   await context.push(Routes.modeBuilder());
                   _refresh();
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: LammaSpace.lg),
               for (final (i, m) in list.indexed)
                 StaggerIn(
                   index: i,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                     child: GlowCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.all(LammaSpace.md),
                       onTap: () async {
                         await context.push(Routes.modeBuilder(m.id));
                         _refresh();
                       },
                       child: Row(
                         children: [
-                          Text(m.emoji, style: const TextStyle(fontSize: 22)),
-                          const SizedBox(width: 10),
+                          _ArtTile(emoji: m.emoji, size: 44),
+                          const SizedBox(width: LammaSpace.md),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,20 +74,27 @@ class _ModesScreenState extends ConsumerState<ModesScreen> {
                                 Text(
                                   m.name,
                                   style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                Text(
+                                EmojiText(
                                   m.ruleTagLine,
                                   style: LammaType.labelSm.copyWith(color: c.textSecondary),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: LammaSpace.sm),
                           Text(switch (m.status) {
                             'DRAFT' => context.l10n.versionDraft,
                             'PUBLISHED' => context.l10n.statusPublished,
                             'REMOVED' => context.l10n.statusRemoved,
                             _ => '',
                           }, style: LammaType.labelSm.copyWith(color: c.textMuted)),
+                          const SizedBox(width: LammaSpace.xs),
+                          Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
                         ],
                       ),
                     ),
@@ -212,102 +220,160 @@ class _ModeBuilderScreenState extends ConsumerState<ModeBuilderScreen> {
           Center(
             child: ModeChip(mode: preview, selected: true, onTap: () {}),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           LammaTextField(label: l10n.name, controller: _name),
-          const SizedBox(height: 8),
+          const SizedBox(height: LammaSpace.sm),
           LammaTextField(label: l10n.bio, controller: _description),
-          const SizedBox(height: 16),
-          _Section('⏱️', [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'quiz', label: Text('quiz')),
-                ButtonSegment(value: 'perItem', label: Text('item')),
-                ButtonSegment(value: 'none', label: Text('∞')),
-              ],
-              selected: {r.timer.kind.name},
-              onSelectionChanged: (s) => _set('timer.kind', s.first),
-            ),
-            Slider(
-              value: r.timer.seconds.toDouble().clamp(3, 600),
-              min: 3,
-              max: 600,
-              divisions: 597,
-              label: '${r.timer.seconds}s',
-              onChanged: (v) => _set('timer.seconds', v.round()),
-            ),
-          ]),
-          _Section('🔢', [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'free', label: Text('free')),
-                ButtonSegment(value: 'forced', label: Text('🔢')),
-                ButtonSegment(value: 'random', label: Text('🔀')),
-              ],
-              selected: {r.order.name},
-              onSelectionChanged: (s) => _set('order', s.first),
-            ),
-          ]),
-          _Section('💡', [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'always', label: Text('always')),
-                ButtonSegment(value: 'afterSeconds', label: Text('after')),
-                ButtonSegment(value: 'never', label: Text('never')),
-              ],
-              selected: {r.hints.name},
-              onSelectionChanged: (s) => _set('hints', s.first),
-            ),
-            if (r.hints == HintsKind.afterSeconds)
-              Slider(
-                value: r.hintDelaySec.toDouble(),
-                min: 0,
-                max: 120,
-                divisions: 120,
-                label: '${r.hintDelaySec}s',
-                onChanged: (v) => _set('hintDelaySec', v.round()),
-              ),
-          ]),
-          _Toggle('💣 minefield', r.minefield.enabled, (v) => _set('minefield.enabled', v)),
-          if (r.minefield.enabled)
-            Slider(
-              value: r.minefield.lives.toDouble(),
-              min: 1,
-              max: 10,
-              divisions: 9,
-              label: '${r.minefield.lives}',
-              onChanged: (v) => _set('minefield.lives', v.round()),
-            ),
-          _Toggle('💀 sudden death', r.suddenDeath, (v) => _set('suddenDeath', v)),
-          _Toggle('🎰 wager', r.wager.enabled, (v) {
-            _set('wager.enabled', v);
-            if (v && r.wager.min < 1) _set('wager.min', 100);
-          }),
-          _Toggle('🔔 buzzer', r.buzzer.enabled, (v) => _set('buzzer.enabled', v)),
-          _Toggle('🧑‍🤝‍🧑 teams', r.team.enabled, (v) => _set('team.enabled', v)),
-          _Toggle('🎱 bingo', r.bingo.enabled, (v) => _set('bingo.enabled', v)),
-          _Toggle('🟥 show wrong in red', r.showWrongInRed, (v) => _set('showWrongInRed', v)),
-          _Toggle('🏳️ give up allowed', r.giveUpAllowed, (v) => _set('giveUpAllowed', v)),
-          _Toggle('🎯 reveal at end', r.revealAtEnd, (v) => _set('revealAtEnd', v)),
-          const SizedBox(height: 12),
-          Text('formats', style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          const SizedBox(height: LammaSpace.lg),
+          _Section(
+            emoji: '⏱',
             children: [
-              for (final f in QuizFormat.values.where((f) => f != QuizFormat.unknown))
-                FilterChip(
-                  label: Text(f.emoji),
-                  selected: _formats.contains(f.wire),
-                  onSelected: (v) =>
-                      setState(() => v ? _formats.add(f.wire) : _formats.remove(f.wire)),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'quiz', label: Text('quiz')),
+                  ButtonSegment(value: 'perItem', label: Text('item')),
+                  ButtonSegment(value: 'none', label: Text('∞')),
+                ],
+                selected: {r.timer.kind.name},
+                onSelectionChanged: (s) => _set('timer.kind', s.first),
+              ),
+              Slider(
+                value: r.timer.seconds.toDouble().clamp(3, 600),
+                min: 3,
+                max: 600,
+                divisions: 597,
+                label: '${r.timer.seconds}s',
+                onChanged: (v) => _set('timer.seconds', v.round()),
+              ),
+            ],
+          ),
+          _Section(
+            emoji: '🔢',
+            children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'free', label: Text('free')),
+                  ButtonSegment(
+                    value: 'forced',
+                    label: LammaEmoji('🔢', size: LammaIconSize.md),
+                  ),
+                  ButtonSegment(
+                    value: 'random',
+                    label: LammaEmoji('🔀', size: LammaIconSize.md),
+                  ),
+                ],
+                selected: {r.order.name},
+                onSelectionChanged: (s) => _set('order', s.first),
+              ),
+            ],
+          ),
+          _Section(
+            emoji: '💡',
+            children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'always', label: Text('always')),
+                  ButtonSegment(value: 'afterSeconds', label: Text('after')),
+                  ButtonSegment(value: 'never', label: Text('never')),
+                ],
+                selected: {r.hints.name},
+                onSelectionChanged: (s) => _set('hints', s.first),
+              ),
+              if (r.hints == HintsKind.afterSeconds)
+                Slider(
+                  value: r.hintDelaySec.toDouble(),
+                  min: 0,
+                  max: 120,
+                  divisions: 120,
+                  label: '${r.hintDelaySec}s',
+                  onChanged: (v) => _set('hintDelaySec', v.round()),
                 ),
             ],
           ),
+          RowGroup(
+            children: [
+              _Toggle(
+                emoji: '💣',
+                label: 'minefield',
+                value: r.minefield.enabled,
+                onChanged: (v) => _set('minefield.enabled', v),
+              ),
+              if (r.minefield.enabled)
+                Slider(
+                  value: r.minefield.lives.toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '${r.minefield.lives}',
+                  onChanged: (v) => _set('minefield.lives', v.round()),
+                ),
+              _Toggle(
+                emoji: '💀',
+                label: 'sudden death',
+                value: r.suddenDeath,
+                onChanged: (v) => _set('suddenDeath', v),
+              ),
+              _Toggle(
+                emoji: '🎰',
+                label: 'wager',
+                value: r.wager.enabled,
+                onChanged: (v) {
+                  _set('wager.enabled', v);
+                  if (v && r.wager.min < 1) _set('wager.min', 100);
+                },
+              ),
+              _Toggle(
+                emoji: '🔔',
+                label: 'buzzer',
+                value: r.buzzer.enabled,
+                onChanged: (v) => _set('buzzer.enabled', v),
+              ),
+              _Toggle(
+                emoji: '👥',
+                label: 'teams',
+                value: r.team.enabled,
+                onChanged: (v) => _set('team.enabled', v),
+              ),
+              _Toggle(
+                emoji: '🎱',
+                label: 'bingo',
+                value: r.bingo.enabled,
+                onChanged: (v) => _set('bingo.enabled', v),
+              ),
+              _Toggle(
+                emoji: '🟥',
+                label: 'show wrong in red',
+                value: r.showWrongInRed,
+                onChanged: (v) => _set('showWrongInRed', v),
+              ),
+              _Toggle(
+                emoji: '🏳',
+                label: 'give up allowed',
+                value: r.giveUpAllowed,
+                onChanged: (v) => _set('giveUpAllowed', v),
+              ),
+              _Toggle(
+                emoji: '🎯',
+                label: 'reveal at end',
+                value: r.revealAtEnd,
+                onChanged: (v) => _set('revealAtEnd', v),
+              ),
+            ],
+          ),
+          const SizedBox(height: LammaSpace.lg),
+          Text(l10n.chooseFormat, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+          const SizedBox(height: LammaSpace.sm),
+          FormatGrid(
+            isSelected: (f) => _formats.contains(f.wire),
+            onTap: (f) => setState(
+              () => _formats.contains(f.wire) ? _formats.remove(f.wire) : _formats.add(f.wire),
+            ),
+          ),
           if (errors.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             for (final e in errors) Text('• $e', style: LammaType.labelMd.copyWith(color: c.wrong)),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: LammaSpace.xl),
           Row(
             children: [
               Expanded(
@@ -320,10 +386,10 @@ class _ModeBuilderScreenState extends ConsumerState<ModeBuilderScreen> {
                       : () => _save(),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: LammaSpace.sm),
               Expanded(
-                child: LammaButton(
-                  label: '🚀',
+                child: _ArtButton(
+                  emoji: '🚀',
                   loading: _busy,
                   onPressed: _busy || errors.isNotEmpty || _name.text.trim().isEmpty
                       ? null
@@ -338,41 +404,118 @@ class _ModeBuilderScreenState extends ConsumerState<ModeBuilderScreen> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.children);
+/// A button whose face is a picture, for the actions that have no wording yet.
+class _ArtButton extends StatelessWidget {
+  const _ArtButton({required this.emoji, required this.onPressed, this.loading = false});
 
-  final String title;
+  final String emoji;
+  final VoidCallback? onPressed;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: emoji,
+    child: LammaButton(
+      label: '',
+      // LammaButton keeps a gap between icon and label; the same inset before the picture
+      // centres it on the face.
+      icon: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 10),
+        child: LammaEmoji(emoji, size: LammaIconSize.lg),
+      ),
+      loading: loading,
+      onPressed: onPressed,
+    ),
+  );
+}
+
+/// A picture in a tinted tile, the leading mark of a row.
+class _ArtTile extends StatelessWidget {
+  const _ArtTile({required this.emoji, this.size = 36});
+
+  final String emoji;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
+      color: context.colors.surfaceGlass,
+      shape: LammaShape.squircle(LammaRadius.sm),
+    ),
+    child: LammaEmoji(emoji, size: size * 0.62),
+  );
+}
+
+/// One group of rule controls on paper, headed by its picture.
+class _Section extends StatelessWidget {
+  const _Section({required this.emoji, required this.children});
+
+  final String emoji;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
-          const SizedBox(height: 6),
-          ...children,
-        ],
+      padding: const EdgeInsets.only(bottom: LammaSpace.md),
+      child: GlowCard(
+        padding: const EdgeInsets.all(LammaSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _ArtTile(emoji: emoji),
+            ),
+            const SizedBox(height: LammaSpace.sm),
+            ...children,
+          ],
+        ),
       ),
     );
   }
 }
 
+/// A rule switch: its picture, its name, and the switch. Tapping the row flips it.
 class _Toggle extends StatelessWidget {
-  const _Toggle(this.label, this.value, this.onChanged);
+  const _Toggle({
+    required this.emoji,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
+  final String emoji;
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(label),
-    value: value,
-    onChanged: onChanged,
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.sm),
+            child: Row(
+              children: [
+                _ArtTile(emoji: emoji),
+                const SizedBox(width: LammaSpace.md),
+                Expanded(
+                  child: Text(label, style: LammaType.titleMd.copyWith(color: c.textPrimary)),
+                ),
+                const SizedBox(width: LammaSpace.sm),
+                Switch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

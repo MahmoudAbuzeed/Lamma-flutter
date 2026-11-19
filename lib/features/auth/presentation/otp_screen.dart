@@ -74,24 +74,24 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       body: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
           child: Column(
             children: [
               const Hero(
                 tag: 'mascot',
                 child: Mascot(size: 100, mood: MascotMood.thinking),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: LammaSpace.lg),
               Text(l10n.otpTitle, style: LammaType.displayLg.copyWith(color: c.textPrimary)),
-              const SizedBox(height: 8),
+              const SizedBox(height: LammaSpace.sm),
               Text(
                 l10n.otpBody(widget.email),
                 style: LammaType.bodyMd.copyWith(color: c.textSecondary),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: LammaSpace.xl),
               OtpField(key: _otp, shake: _shake, onCompleted: _busy ? (_) {} : _verify),
-              const SizedBox(height: 20),
+              const SizedBox(height: LammaSpace.xl),
               if (_busy) const CircularProgressIndicator(),
               const Spacer(),
               TextButton(
@@ -103,7 +103,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: LammaSpace.lg),
             ],
           ),
         ),

@@ -254,14 +254,14 @@ class _GlobeViewState extends State<GlobeView>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _ZoomButton(
-                      icon: Icons.add_rounded,
+                      icon: LammaIcons.add,
                       label: l10n.globeZoomIn,
                       color: c,
                       onTap: () => _zoomBy(1.6),
                     ),
                     const SizedBox(height: 8),
                     _ZoomButton(
-                      icon: Icons.remove_rounded,
+                      icon: LammaIcons.remove,
                       label: l10n.globeZoomOut,
                       color: c,
                       onTap: () => _zoomBy(1 / 1.6),

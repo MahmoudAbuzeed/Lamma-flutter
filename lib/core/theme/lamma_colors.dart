@@ -37,6 +37,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
     required this.surfaceGlass,
     required this.outline,
     required this.outlineStrong,
+    required this.hairline,
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
@@ -77,6 +78,9 @@ class LammaColors extends ThemeExtension<LammaColors> {
   final Color surfaceGlass;
   final Color outline;
   final Color outlineStrong;
+
+  /// The edge of a paper card, softer than [outline] because the card also casts a shadow.
+  final Color hairline;
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
@@ -125,6 +129,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
     surfaceGlass: Color(0x0FFFFFFF),
     outline: Color(0x29FFFFFF),
     outlineStrong: Color(0x66FFFFFF),
+    hairline: Color(0x24FFFFFF),
     textPrimary: Color(0xFFE6EFED),
     textSecondary: Color(0xFF9DB0AC),
     textMuted: Color(0xFF839A96),
@@ -166,6 +171,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
     surfaceGlass: Color(0x0A13201E),
     outline: Color(0x2913201E),
     outlineStrong: Color(0x8013201E),
+    hairline: Color(0x1413201E),
     textPrimary: Color(0xFF13201E),
     textSecondary: Color(0xFF4E5E5B),
     textMuted: Color(0xFF5C6D69),
@@ -251,6 +257,7 @@ class LammaColors extends ThemeExtension<LammaColors> {
       surfaceGlass: l(surfaceGlass, other.surfaceGlass),
       outline: l(outline, other.outline),
       outlineStrong: l(outlineStrong, other.outlineStrong),
+      hairline: l(hairline, other.hairline),
       textPrimary: l(textPrimary, other.textPrimary),
       textSecondary: l(textSecondary, other.textSecondary),
       textMuted: l(textMuted, other.textMuted),

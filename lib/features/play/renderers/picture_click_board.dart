@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
+import '../../../shared/widgets/lamma_emoji.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -103,9 +104,7 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
                               else
                                 ColoredBox(
                                   color: c.surfaceRaised,
-                                  child: const Center(
-                                    child: Text('🖼️', style: TextStyle(fontSize: 48)),
-                                  ),
+                                  child: const Center(child: LammaEmoji('🖼️', size: 60)),
                                 ),
                               CustomPaint(
                                 painter: _RegionsPainter(
@@ -130,7 +129,7 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
       ],
     );
   }

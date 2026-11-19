@@ -6,6 +6,7 @@ import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/presentation/auth_upgrade.dart';
@@ -83,18 +84,14 @@ class _MainShellState extends ConsumerState<MainShell> {
     final tabs = <(int, LammaNavItem)>[
       (
         0,
-        LammaNavItem(
-          label: l10n.tabHome,
-          icon: Icons.home_outlined,
-          activeIcon: Icons.home_rounded,
-        ),
+        LammaNavItem(label: l10n.tabHome, icon: LammaIcons.home, activeIcon: LammaIcons.homeActive),
       ),
       (
         1,
         LammaNavItem(
           label: l10n.tabDiscover,
-          icon: Icons.explore_outlined,
-          activeIcon: Icons.explore_rounded,
+          icon: LammaIcons.discover,
+          activeIcon: LammaIcons.discoverActive,
         ),
       ),
       if (roomsOn)
@@ -102,8 +99,8 @@ class _MainShellState extends ConsumerState<MainShell> {
           2,
           LammaNavItem(
             label: l10n.tabLive,
-            icon: Icons.groups_outlined,
-            activeIcon: Icons.groups_rounded,
+            icon: LammaIcons.together,
+            activeIcon: LammaIcons.togetherActive,
             badge: invites,
           ),
         ),
@@ -112,16 +109,16 @@ class _MainShellState extends ConsumerState<MainShell> {
           3,
           LammaNavItem(
             label: l10n.tabStudio,
-            icon: Icons.brush_outlined,
-            activeIcon: Icons.brush_rounded,
+            icon: LammaIcons.studio,
+            activeIcon: LammaIcons.studioActive,
           ),
         ),
       (
         4,
         LammaNavItem(
           label: l10n.tabMe,
-          icon: Icons.account_circle_outlined,
-          activeIcon: Icons.account_circle_rounded,
+          icon: LammaIcons.me,
+          activeIcon: LammaIcons.meActive,
           badge: requests,
         ),
       ),
@@ -131,7 +128,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        body: StatusBarScrim(child: shell),
+        body: StatusBarScrim(child: BottomBarScrim(child: shell)),
         bottomNavigationBar: LammaNavBar(
           items: [for (final (_, item) in tabs) item],
           selectedIndex: current,

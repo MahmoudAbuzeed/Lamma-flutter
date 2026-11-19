@@ -58,11 +58,13 @@ void main() {
             await tester.pump(const Duration(milliseconds: 100));
           }
           expect(find.byType(McqOptions), findsOneWidget);
+          expectNoEmojiText(tester);
           // Answer every question (mcq and true/false): tap the first choice, then let the reveal
           // beat, the "+N" flight and the page turn run.
           for (var q = 0; q < 12; q++) {
             final input = find.byWidgetPredicate((w) => w is McqOptions || w is TrueFalseInput);
             if (input.evaluate().isEmpty) break;
+            expectNoEmojiText(tester);
             await tester.tap(
               find.descendant(of: input, matching: find.byType(Squishy)).first,
               warnIfMissed: false,

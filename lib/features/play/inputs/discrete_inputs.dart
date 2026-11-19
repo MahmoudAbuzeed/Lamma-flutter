@@ -194,11 +194,9 @@ class _OptionTile extends StatelessWidget {
                     top: 6,
                     end: 6,
                     child: Icon(
-                      state == PickState.correct
-                          ? Icons.check_circle_rounded
-                          : Icons.cancel_rounded,
+                      state == PickState.correct ? LammaIcons.checkCircle : LammaIcons.cancelCircle,
                       color: state == PickState.correct ? c.correct : c.wrong,
-                      size: 18,
+                      size: LammaIconSize.md,
                     ),
                   ),
               ],
@@ -232,6 +230,8 @@ class TrueFalseInput extends StatefulWidget {
 }
 
 class _TrueFalseInputState extends State<TrueFalseInput> {
+  static const double _markSize = 40;
+
   double _dx = 0;
 
   void _pick(bool value) {
@@ -253,6 +253,8 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
       PickState.wrong => c.wrong,
       _ => c.textSecondary,
     };
+    final yes = Icon(LammaIcons.checkCircle, size: _markSize, color: c.correct);
+    final no = Icon(LammaIcons.cancelCircle, size: _markSize, color: c.wrong);
     return Column(
       children: [
         GestureDetector(
@@ -278,12 +280,22 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
               ),
             ),
             alignment: Alignment.center,
-            child: Text(
-              done
-                  ? (widget.picked! ? '✅' : '❌')
-                  : (_dx > 30 ? '✅' : (_dx < -30 ? '❌' : '👈 ❌   ✅ 👉')),
-              style: const TextStyle(fontSize: 34),
-            ),
+            child: switch (done ? widget.picked! : (_dx > 30 ? true : (_dx < -30 ? false : null))) {
+              true => yes,
+              false => no,
+              null => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LammaEmoji('👈', size: _markSize),
+                  const SizedBox(width: LammaSpace.sm),
+                  no,
+                  const SizedBox(width: LammaSpace.xl),
+                  yes,
+                  const SizedBox(width: LammaSpace.sm),
+                  const LammaEmoji('👉', size: _markSize),
+                ],
+              ),
+            },
           ),
         ),
         const SizedBox(height: 14),
@@ -291,7 +303,8 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
           children: [
             Expanded(
               child: LammaButton(
-                label: '❌  ${l10n.wrong.split('…').first}',
+                label: l10n.wrong.split('…').first,
+                icon: Icon(LammaIcons.cancelCircle, color: c.wrong),
                 kind: LammaButtonKind.secondary,
                 onPressed: done ? null : () => _pick(false),
               ),
@@ -299,7 +312,8 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
             const SizedBox(width: 10),
             Expanded(
               child: LammaButton(
-                label: '✅  ${l10n.correct}',
+                label: l10n.correct,
+                icon: Icon(LammaIcons.checkCircle, color: c.correct),
                 kind: LammaButtonKind.secondary,
                 onPressed: done ? null : () => _pick(true),
               ),
@@ -382,7 +396,7 @@ class _SliderInputState extends State<SliderInput> {
           ],
         ),
         if (widget.answered && widget.revealValue != null)
-          Text(
+          EmojiText(
             '🎯 ${widget.revealValue}',
             style: LammaType.titleMd.copyWith(color: c.correct),
             textDirection: TextDirection.ltr,
@@ -390,7 +404,8 @@ class _SliderInputState extends State<SliderInput> {
         if (!widget.answered) ...[
           const SizedBox(height: 10),
           LammaButton(
-            label: '✔',
+            label: context.l10n.confirmAnswer,
+            icon: const Icon(LammaIcons.check),
             expand: false,
             size: LammaButtonSize.md,
             onPressed: () {
@@ -464,7 +479,7 @@ class EmojiInput extends StatelessWidget {
                     ),
                   ),
                   alignment: Alignment.center,
-                  child: Text(e, style: const TextStyle(fontSize: 30)),
+                  child: LammaEmoji(e, size: 36),
                 ),
               ),
             ),
@@ -494,7 +509,10 @@ class AnswerSlot extends StatelessWidget {
     return AnimatedContainer(
       duration: Motion.base,
       curve: Motion.emphasized,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: compact ? 4 : 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? LammaSpace.sm : LammaSpace.md,
+        vertical: compact ? LammaSpace.xs : LammaSpace.sm,
+      ),
       decoration: ShapeDecoration(
         color: bg,
         shape: StadiumBorder(
@@ -525,7 +543,7 @@ class InputComingSoon extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Center(
-      child: Text(
+      child: EmojiText(
         '$label · ${context.l10n.comingSoon}',
         style: LammaType.labelLg.copyWith(color: c.textMuted),
       ),

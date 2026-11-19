@@ -688,5 +688,65 @@
   "modeHookBuzzer": "First to buzz answers.",
   "modeHookLive5": "Five quick questions, live with others.",
   "modeHookShowdown": "One on one. Who's stronger?",
-  "modeHookTriviaBingo": "Answer right, complete the line."
+  "modeHookTriviaBingo": "Answer right, complete the line.",
+  "dailyDone": "Done for today",
+  "scoreOf": "{correct} of {total} correct",
+  "@scoreOf": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyNextIn": "Next dose in",
+  "levelN": "Level {n}",
+  "@levelN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "countOf": "{done} of {total}",
+  "@countOf": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lastResult": "Last time {correct} of {total}",
+  "@lastResult": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesLong": "{n, plural, =1{1 min} other{{n} min}}",
+  "@minutesLong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "xpToNext": "{n} XP to the next level",
+  "@xpToNext": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "levelUp": "Level up!"
 }

@@ -61,7 +61,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
           return Transform.scale(scale: scale, child: child);
         },
         child: Icon(
-          on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          on ? LammaIcons.heartFilled : LammaIcons.heart,
           color: on ? c.wrong : c.textPrimary,
         ),
       ),
@@ -112,12 +112,17 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
     final c = context.colors;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.sm,
+          LammaSpace.gutter,
+          LammaSpace.xl,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(context.l10n.rateQuiz, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-            const SizedBox(height: 16),
+            const SizedBox(height: LammaSpace.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -126,13 +131,13 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
                     onTap: _sending ? null : () => _rate(i),
                     semanticLabel: '$i',
                     child: Padding(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(LammaSpace.xs + 2),
                       child: AnimatedScale(
                         scale: i <= _stars ? 1.15 : 1,
                         duration: Motion.snappy,
                         curve: Motion.overshoot,
                         child: Icon(
-                          i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                          i <= _stars ? LammaIcons.starFilled : LammaIcons.star,
                           size: 44,
                           color: i <= _stars ? c.coin : c.textMuted,
                         ),
@@ -224,17 +229,22 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     final c = context.colors;
     final l10n = context.l10n;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        LammaSpace.gutter,
+        LammaSpace.sm,
+        LammaSpace.gutter,
+        LammaSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(l10n.reportTitle, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: LammaSpace.sm,
+              runSpacing: LammaSpace.sm,
               children: [
                 for (final r in reportReasons)
                   ChoiceChip(
@@ -244,9 +254,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             LammaTextField(label: l10n.reportDetails, controller: _details, maxLength: 500),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             LammaButton(
               label: l10n.report,
               kind: LammaButtonKind.danger,
@@ -354,34 +364,56 @@ class _AddToPlaylistSheetState extends ConsumerState<_AddToPlaylistSheet> {
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(
+            LammaSpace.gutter,
+            LammaSpace.sm,
+            LammaSpace.gutter,
+            LammaSpace.lg,
+          ),
           children: [
             Text(l10n.addToPlaylist, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
-            const SizedBox(height: 12),
+            const SizedBox(height: LammaSpace.md),
             ...lists.when(
               loading: () => [const Center(child: CircularProgressIndicator())],
-              error: (e, _) => [Text(describeError(context, e))],
+              error: (e, _) => [
+                Text(
+                  describeError(context, e),
+                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                ),
+              ],
               data: (items) => [
                 for (final p in items)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                     child: GlowCard(
                       onTap: _busyId == null ? () => _addTo(p) : null,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.all(LammaSpace.md),
                       child: Row(
                         children: [
-                          const Text('📚', style: TextStyle(fontSize: 20)),
-                          const SizedBox(width: 10),
+                          Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: ShapeDecoration(
+                              color: c.surfaceGlass,
+                              shape: LammaShape.squircle(
+                                LammaRadius.inner(LammaRadius.lg, LammaSpace.md),
+                              ),
+                            ),
+                            child: const LammaEmoji('📚', size: LammaIconSize.lg),
+                          ),
+                          const SizedBox(width: LammaSpace.md),
                           Expanded(
-                            child: Text(
+                            child: EmojiText(
                               p['title']?.toString() ?? '',
                               style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (_busyId == p['id'])
-                            const SizedBox(
-                              width: 18,
-                              height: 18,
+                            const SizedBox.square(
+                              dimension: LammaIconSize.md,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                         ],
@@ -390,10 +422,10 @@ class _AddToPlaylistSheetState extends ConsumerState<_AddToPlaylistSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: LammaSpace.xs),
             LammaButton(
               label: l10n.newPlaylist,
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(LammaIcons.add),
               kind: LammaButtonKind.secondary,
               loading: _busyId == 'new',
               onPressed: _busyId == null ? _create : null,

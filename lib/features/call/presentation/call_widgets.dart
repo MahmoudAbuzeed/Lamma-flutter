@@ -28,7 +28,7 @@ class CallBar extends ConsumerWidget {
         children: [
           LammaButton(
             label: l10n.joinVoice,
-            icon: const Icon(Icons.headset_mic_rounded),
+            icon: const Icon(LammaIcons.headset),
             kind: LammaButtonKind.secondary,
             size: LammaButtonSize.md,
             expand: false,
@@ -71,7 +71,11 @@ class CallBar extends ConsumerWidget {
             color: on ? c.saffron : c.surfaceRaised,
             shape: const CircleBorder(),
           ),
-          child: Icon(on ? onIcon : offIcon, color: on ? c.onSaffron : c.textSecondary, size: 22),
+          child: Icon(
+            on ? onIcon : offIcon,
+            color: on ? c.onSaffron : c.textSecondary,
+            size: LammaIconSize.md,
+          ),
         ),
       ),
     );
@@ -80,21 +84,21 @@ class CallBar extends ConsumerWidget {
         children: [
           toggle(
             on: call.$1,
-            onIcon: Icons.mic_rounded,
-            offIcon: Icons.mic_off_rounded,
+            onIcon: LammaIcons.mic,
+            offIcon: LammaIcons.micOff,
             tooltip: l10n.mic,
             onTap: call.$3 ? n.toggleMic : null,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: LammaSpace.sm),
           if (call.$4)
             toggle(
               on: call.$2,
-              onIcon: Icons.videocam_rounded,
-              offIcon: Icons.videocam_off_rounded,
+              onIcon: LammaIcons.video,
+              offIcon: LammaIcons.videoOff,
               tooltip: l10n.camera,
               onTap: call.$3 ? n.toggleCam : null,
             ),
-          const SizedBox(width: 12),
+          const SizedBox(width: LammaSpace.md),
           Expanded(
             child: SizedBox(
               height: 36,
@@ -103,7 +107,7 @@ class CallBar extends ConsumerWidget {
                 children: [
                   for (final id in ids)
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      padding: const EdgeInsetsDirectional.only(end: LammaSpace.sm - 2),
                       child: _CallAvatar(
                         roomId: roomId,
                         identity: id.split('\u0000').first,
@@ -119,7 +123,7 @@ class CallBar extends ConsumerWidget {
           IconButton(
             tooltip: l10n.leaveCall,
             onPressed: n.disconnect,
-            icon: Icon(Icons.call_end_rounded, color: c.wrong),
+            icon: Icon(LammaIcons.callEnd, color: c.wrong),
           ),
         ],
       ),
@@ -192,7 +196,6 @@ class VideoStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final view = ref.watch(
       callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
     );
@@ -218,9 +221,9 @@ class VideoStrip extends ConsumerWidget {
         height: size,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
           itemCount: shown.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
           itemBuilder: (context, i) => ClipRRect(
             key: ValueKey(shown[i].$2.sid),
             borderRadius: BorderRadius.circular(LammaRadius.md),
@@ -230,13 +233,14 @@ class VideoStrip extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   lk.VideoTrackRenderer(shown[i].$2),
-                  Positioned(
-                    left: 6,
-                    bottom: 4,
+                  PositionedDirectional(
+                    start: LammaSpace.sm - 2,
+                    bottom: LammaSpace.xs,
                     child: Text(
                       shown[i].$1,
+                      // Over video in either theme, so the pane ink rather than a text token.
                       style: LammaType.labelSm.copyWith(
-                        color: c.textPrimary,
+                        color: LammaPanes.cream,
                         shadows: const [Shadow(blurRadius: 4)],
                       ),
                     ),

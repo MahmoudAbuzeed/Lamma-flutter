@@ -155,7 +155,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               filled: false,
-              prefixIcon: Icon(Icons.keyboard_rounded, color: c.textMuted),
+              prefixIcon: Icon(LammaIcons.keyboard, color: c.textMuted),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             ),
           ),

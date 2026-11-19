@@ -40,7 +40,7 @@ class ConfidencePicker extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.local_fire_department_rounded, size: 18, color: c.saffronText),
+              Icon(LammaIcons.flame, size: LammaIconSize.sm, color: c.saffronText),
               const SizedBox(width: LammaSpace.xs),
               Expanded(
                 child: Text(
@@ -56,8 +56,8 @@ class ConfidencePicker extends ConsumerWidget {
           Directionality(
             textDirection: TextDirection.ltr,
             child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: LammaSpace.sm - 2,
+              runSpacing: LammaSpace.sm - 2,
               children: [
                 for (var v = 1; v <= count; v++)
                   _PickChip(
@@ -143,7 +143,7 @@ class FinaleBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
       child: Row(
         children: [
-          Icon(Icons.emoji_events_rounded, color: tone),
+          Icon(LammaIcons.trophy, color: tone),
           const SizedBox(width: LammaSpace.sm),
           Expanded(
             child: Text(
@@ -220,7 +220,7 @@ class PartyHostQuestion extends StatelessWidget {
         const SizedBox(height: LammaSpace.xl),
         LammaButton(
           label: l10n.closeAnswers,
-          icon: const Icon(Icons.lock_rounded),
+          icon: const Icon(LammaIcons.lock),
           onPressed: locked ? null : onClose,
         ),
       ],
@@ -271,7 +271,7 @@ class ReviewRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(
+                EmojiText(
                   answer,
                   style: LammaType.bodyMd.copyWith(color: c.textSecondary),
                   maxLines: 2,
@@ -281,7 +281,7 @@ class ReviewRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: LammaSpace.sm),
-          Icon(isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded, color: tone),
+          Icon(isCorrect ? LammaIcons.checkCircle : LammaIcons.cancelCircle, color: tone),
           const SizedBox(width: LammaSpace.xs),
           SizedBox(
             width: 44,
@@ -296,7 +296,7 @@ class ReviewRow extends StatelessWidget {
             IconButton(
               tooltip: l10n.flipVerdict,
               onPressed: onFlip,
-              icon: Icon(Icons.swap_horiz_rounded, color: c.textSecondary),
+              icon: Icon(LammaIcons.swap, color: c.textSecondary),
             ),
         ],
       ),
@@ -361,7 +361,7 @@ class PartyReviewBody extends StatelessWidget {
           child: isHost
               ? LammaButton(
                   label: l10n.nextQuestion,
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                  icon: const Icon(LammaIcons.arrowForward),
                   onPressed: onNext,
                 )
               : Row(
@@ -408,14 +408,13 @@ class FinaleVoteBody extends StatelessWidget {
     final l10n = context.l10n;
     final f = finale ?? const FinaleState();
     final most = options.fold<int>(0, (m, k) => f.count(k) > m ? f.count(k) : m);
-    final animate = context.motion.structure;
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
         PopIn(
           child: Column(
             children: [
-              Icon(Icons.emoji_events_rounded, size: 48, color: c.saffronText),
+              Icon(LammaIcons.trophy, size: 48, color: c.saffronText),
               const SizedBox(height: LammaSpace.sm),
               Text(
                 l10n.finaleTitle,
@@ -448,7 +447,7 @@ class FinaleVoteBody extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          myVote == k ? Icons.radio_button_checked : Icons.radio_button_off,
+                          myVote == k ? LammaIcons.radioOn : LammaIcons.radioOff,
                           color: c.difficulty(k),
                         ),
                         const SizedBox(width: LammaSpace.sm),
@@ -466,19 +465,11 @@ class FinaleVoteBody extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: LammaSpace.sm),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(end: most == 0 ? 0 : f.count(k) / most),
-                      duration: animate ? Motion.base : Duration.zero,
-                      curve: Motion.standard,
-                      builder: (_, v, _) => ClipRRect(
-                        borderRadius: BorderRadius.circular(LammaRadius.pill),
-                        child: LinearProgressIndicator(
-                          value: v,
-                          minHeight: 6,
-                          color: c.difficulty(k),
-                          backgroundColor: c.surfaceRaised,
-                        ),
-                      ),
+                    LammaProgressBar(
+                      value: most == 0 ? 0 : f.count(k) / most,
+                      height: 6,
+                      color: c.difficulty(k),
+                      trackColor: c.surfaceRaised,
                     ),
                   ],
                 ),
@@ -494,11 +485,7 @@ class FinaleVoteBody extends StatelessWidget {
         ),
         if (isHost) ...[
           const SizedBox(height: LammaSpace.lg),
-          LammaButton(
-            label: l10n.closeVote,
-            icon: const Icon(Icons.how_to_vote_rounded),
-            onPressed: onNext,
-          ),
+          LammaButton(label: l10n.closeVote, icon: const Icon(LammaIcons.vote), onPressed: onNext),
         ],
       ],
     );
@@ -546,14 +533,14 @@ class FinaleWagerBody extends StatelessWidget {
           const SizedBox(height: LammaSpace.lg),
           LammaButton(
             label: l10n.continuePlaying,
-            icon: const Icon(Icons.arrow_forward_rounded),
+            icon: const Icon(LammaIcons.arrowForward),
             onPressed: onNext,
           ),
         ] else if (bet != null)
           PopIn(
             child: Column(
               children: [
-                Icon(Icons.lock_rounded, size: 40, color: c.coinText),
+                Icon(LammaIcons.lock, size: 40, color: c.coinText),
                 const SizedBox(height: LammaSpace.sm),
                 Text(
                   l10n.betLocked(bet!),

@@ -205,7 +205,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
           ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
           decoration: BoxDecoration(
             color: c.canvas,
             border: Border(top: BorderSide(color: c.outline)),
@@ -217,7 +217,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                 children: [
                   IconButton(
                     onPressed: () => _cycle(-1),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const Icon(LammaIcons.chevronStart),
                   ),
                   Expanded(
                     child: Text(
@@ -229,10 +229,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                       maxLines: 2,
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _cycle(1),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
+                  IconButton(onPressed: () => _cycle(1), icon: const Icon(LammaIcons.chevronEnd)),
                 ],
               ),
               SizedBox(
@@ -263,12 +260,12 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                 children: [
                   TextButton.icon(
                     onPressed: _backspace,
-                    icon: const Icon(Icons.backspace_outlined),
+                    icon: const Icon(LammaIcons.backspace),
                     label: const SizedBox.shrink(),
                   ),
                   TextButton.icon(
                     onPressed: _focus.requestFocus,
-                    icon: const Icon(Icons.keyboard_rounded),
+                    icon: const Icon(LammaIcons.keyboard),
                     label: const SizedBox.shrink(),
                   ),
                 ],

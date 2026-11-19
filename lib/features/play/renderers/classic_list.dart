@@ -112,7 +112,7 @@ class _ClassicRow extends ConsumerWidget {
               child: child,
             ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
               decoration: ShapeDecoration(
                 shape: LammaShape.squircle(
                   LammaRadius.md,

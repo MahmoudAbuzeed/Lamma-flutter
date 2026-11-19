@@ -701,5 +701,65 @@
   "modeHookBuzzer": "أول واحد يدوس يجاوب.",
   "modeHookLive5": "٥ أسئلة سريعة مع ناس أونلاين.",
   "modeHookShowdown": "واحد ضد واحد. مين الأقوى؟",
-  "modeHookTriviaBingo": "جاوب صح وكمّل الخط."
+  "modeHookTriviaBingo": "جاوب صح وكمّل الخط.",
+  "dailyDone": "خلّصت جرعة النهارده",
+  "scoreOf": "{correct} من {total} صح",
+  "@scoreOf": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyNextIn": "الجرعة الجاية بعد",
+  "levelN": "المستوى {n}",
+  "@levelN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "countOf": "{done} من {total}",
+  "@countOf": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lastResult": "آخر مرة {correct} من {total}",
+  "@lastResult": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesLong": "{n, plural, =1{دقيقة} =2{دقيقتين} few{{n} دقايق} other{{n} دقيقة}}",
+  "@minutesLong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "xpToNext": "{n} XP للمستوى الجاي",
+  "@xpToNext": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "levelUp": "مستوى جديد!"
 }

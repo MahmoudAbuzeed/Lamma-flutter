@@ -78,7 +78,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   index: 2,
                   child: LammaButton(
                     label: l10n.continueAsGuest,
-                    icon: const Icon(Icons.sports_esports_rounded),
+                    icon: const Icon(LammaIcons.gamepad),
                     loading: _busy == 'guest',
                     onPressed: _busy != null ? null : () => _run('guest', auth.continueAsGuest),
                   ),
@@ -91,7 +91,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   child: LammaButton(
                     label: l10n.signInWithGoogle,
                     kind: upgrade ? LammaButtonKind.primary : LammaButtonKind.secondary,
-                    icon: const Icon(Icons.g_mobiledata_rounded),
+                    icon: const Icon(LammaIcons.google),
                     loading: _busy == 'google',
                     onPressed: _busy != null ? null : () => _run('google', auth.signInWithGoogle),
                   ),
@@ -104,7 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   child: LammaButton(
                     label: l10n.signInWithApple,
                     kind: LammaButtonKind.secondary,
-                    icon: const Icon(Icons.apple_rounded),
+                    icon: const Icon(LammaIcons.apple),
                     loading: _busy == 'apple',
                     onPressed: _busy != null ? null : () => _run('apple', auth.signInWithApple),
                   ),
@@ -116,7 +116,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: LammaButton(
                   label: l10n.signInWithEmail,
                   kind: LammaButtonKind.ghost,
-                  icon: const Icon(Icons.mail_outline_rounded),
+                  icon: const Icon(LammaIcons.mail),
                   onPressed: _busy != null
                       ? null
                       : () => context.push(keepAuthUpgrade(context, Routes.login)),

@@ -43,10 +43,10 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
             }}',
             style: LammaType.bodyMd.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
             children: [
               _Btn('corrupt access token', () {
                 auth.debugCorruptAccessToken();
@@ -92,15 +92,15 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
               }),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: LammaSpace.lg),
           Text(
             'flags (tap to override)',
             style: LammaType.labelLg.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: LammaSpace.sm),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: LammaSpace.sm,
+            runSpacing: LammaSpace.sm,
             children: [
               for (final k in FlagKeys.all)
                 FilterChip(
@@ -111,7 +111,7 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: LammaSpace.lg),
           Text(
             _log,
             style: LammaType.bodySm.copyWith(color: c.textMuted, fontFamily: 'monospace'),

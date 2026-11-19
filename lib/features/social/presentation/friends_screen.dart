@@ -81,22 +81,26 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
             IconButton(
               tooltip: l10n.inviteFriends,
               onPressed: () => shareFriendInvite(context, ref),
-              icon: const Icon(Icons.person_add_alt_1_rounded),
+              icon: const Icon(LammaIcons.userAdd, size: LammaIconSize.lg),
             ),
           ],
           bottom: TabBar(
             tabs: [
               Tab(text: l10n.friends),
               Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.requests),
-                    if (incoming > 0) ...[
-                      const SizedBox(width: LammaSpace.xs),
-                      CountBadge(count: incoming),
+                // Label and badge shrink together when large text outgrows half the bar.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l10n.requests),
+                      if (incoming > 0) ...[
+                        const SizedBox(width: LammaSpace.xs),
+                        CountBadge(count: incoming),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -127,7 +131,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                         EmptyState(
                           title: l10n.noFriendsYet,
                           actionLabel: l10n.inviteFriends,
-                          actionIcon: Icons.share_rounded,
+                          actionIcon: LammaIcons.share,
                           onAction: () => shareFriendInvite(context, ref),
                         ),
                       ];
@@ -149,21 +153,32 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                           child: FriendRow(
                             friend: f,
                             trailing: PopupMenuButton<String>(
-                              icon: Icon(Icons.more_vert_rounded, color: c.textMuted),
+                              icon: Icon(
+                                LammaIcons.more,
+                                size: LammaIconSize.md,
+                                color: c.textMuted,
+                              ),
                               onSelected: (v) =>
                                   _run(() => v == 'block' ? repo.block(f.id) : repo.unfriend(f.id)),
                               itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'unfriend',
                                   child: ListTile(
-                                    leading: const Icon(Icons.person_remove_rounded),
+                                    leading: const Icon(
+                                      LammaIcons.userRemove,
+                                      size: LammaIconSize.md,
+                                    ),
                                     title: Text(l10n.unfriend),
                                   ),
                                 ),
                                 PopupMenuItem(
                                   value: 'block',
                                   child: ListTile(
-                                    leading: Icon(Icons.block_rounded, color: c.wrong),
+                                    leading: Icon(
+                                      LammaIcons.block,
+                                      size: LammaIconSize.md,
+                                      color: c.wrong,
+                                    ),
                                     title: Text(l10n.block),
                                   ),
                                 ),
@@ -184,7 +199,11 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                             showPresence: false,
                             trailing: IconButton(
                               tooltip: l10n.addFriend,
-                              icon: Icon(Icons.person_add_rounded, color: c.saffronText),
+                              icon: Icon(
+                                LammaIcons.userAdd,
+                                size: LammaIconSize.md,
+                                color: c.saffronText,
+                              ),
                               onPressed: () => _run(() => repo.sendRequest(userId: u.id)),
                             ),
                           ),
@@ -207,19 +226,27 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                       children: [
                         for (final q in r.incoming)
                           LammaListRow(
-                            icon: Icons.person_rounded,
+                            icon: LammaIcons.user,
                             title: q.otherName,
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
                                   tooltip: l10n.accept,
-                                  icon: Icon(Icons.check_circle_rounded, color: c.correct),
+                                  icon: Icon(
+                                    LammaIcons.checkCircle,
+                                    size: LammaIconSize.lg,
+                                    color: c.correct,
+                                  ),
                                   onPressed: () => _run(() => repo.accept(q.id)),
                                 ),
                                 IconButton(
                                   tooltip: l10n.decline,
-                                  icon: Icon(Icons.cancel_rounded, color: c.wrong),
+                                  icon: Icon(
+                                    LammaIcons.cancelCircle,
+                                    size: LammaIconSize.lg,
+                                    color: c.wrong,
+                                  ),
                                   onPressed: () => _run(() => repo.decline(q.id)),
                                 ),
                               ],
@@ -234,7 +261,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                       children: [
                         for (final q in r.outgoing)
                           LammaListRow(
-                            icon: Icons.hourglass_top_rounded,
+                            icon: LammaIcons.hourglass,
                             accent: c.textMuted,
                             title: q.otherName,
                           ),

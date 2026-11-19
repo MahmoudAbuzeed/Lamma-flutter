@@ -174,11 +174,11 @@ class _Page extends ConsumerWidget {
           textAlign: TextAlign.center,
           textDirection: TextDirection.ltr,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
         PopIn(
           child: PromptView(prompt: item.prompt, mediaUrl: mediaUrl),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: LammaSpace.sm),
         if (hintsAllowed && item.hint != null)
           Center(
             child: HintPill(
@@ -188,7 +188,7 @@ class _Page extends ConsumerWidget {
               onReveal: () => notifier.revealHint(item.id),
             ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: LammaSpace.lg),
         input,
         if (answer != null && state == PickState.wrong && item.explanation != null) ...[
           const SizedBox(height: 10),
@@ -199,7 +199,7 @@ class _Page extends ConsumerWidget {
               playSessionProvider(args)
                   .select((s) => s.rules.order == OrderKind.forced || s.allAnswered),
             )) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: LammaSpace.md),
           TextButton(
             onPressed: () {
               final s = ref.read(playSessionProvider(args));

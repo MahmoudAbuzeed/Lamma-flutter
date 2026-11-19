@@ -43,24 +43,29 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
           final items = (a['items'] as List<dynamic>?)?.cast<Map<String, dynamic>>();
           num n(Map<String, dynamic> m, String k) => (m[k] as num?) ?? 0;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, 32),
+            padding: const EdgeInsets.fromLTRB(
+              LammaSpace.gutter,
+              0,
+              LammaSpace.gutter,
+              LammaSpace.xxl,
+            ),
             children: [
               Row(
                 children: [
-                  _Metric(emoji: '▶️', label: l10n.totalPlays, value: '${n(lifetime, 'plays')}'),
-                  const SizedBox(width: 8),
+                  _Metric(emoji: '🎮', label: l10n.totalPlays, value: '${n(lifetime, 'plays')}'),
+                  const SizedBox(width: LammaSpace.sm),
                   _Metric(emoji: '🏁', label: l10n.finishes, value: '${n(lifetime, 'finishes')}'),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: LammaSpace.sm),
                   _Metric(
                     emoji: '⭐',
                     label: '${n(lifetime, 'ratingCount')}',
                     value: lifetime['rating'] == null ? '–' : '${lifetime['rating']}',
                   ),
-                  const SizedBox(width: 8),
-                  _Metric(emoji: '❤️', label: l10n.favorites, value: '${n(lifetime, 'favorites')}'),
+                  const SizedBox(width: LammaSpace.sm),
+                  _Metric(emoji: '❤', label: l10n.favorites, value: '${n(lifetime, 'favorites')}'),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: LammaSpace.lg),
               SegmentedButton<int>(
                 segments: [
                   for (final d in const [7, 30, 90])
@@ -69,9 +74,8 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
                 selected: {_days},
                 onSelectionChanged: (s) => setState(() => _days = s.first),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: LammaSpace.md),
               GlowCard(
-                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -85,23 +89,20 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
                           _Inline(label: l10n.gaveUpRate, value: '${a['gaveUpRate']}%'),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: LammaSpace.lg),
                     RepaintBoundary(
                       child: SizedBox(height: 96, child: _SeriesBars(series: series)),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: LammaSpace.lg),
               if (items == null)
                 GlowCard(
-                  glow: GlowLevel.soft,
-                  accent: c.lilac,
-                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      const Text('🔒', style: TextStyle(fontSize: 22)),
-                      const SizedBox(width: 10),
+                      const LammaEmoji('🔒', size: LammaIconSize.xl),
+                      const SizedBox(width: LammaSpace.md),
                       Expanded(
                         child: Text(
                           l10n.analyticsLocked,
@@ -137,14 +138,18 @@ class _Metric extends StatelessWidget {
     final c = context.colors;
     return Expanded(
       child: GlowCard(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: LammaSpace.md, horizontal: LammaSpace.xs),
         child: Column(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 16)),
-            Text(
-              value,
-              style: LammaType.titleLg.copyWith(color: c.textPrimary),
-              textDirection: TextDirection.ltr,
+            LammaEmoji(emoji, size: LammaIconSize.lg),
+            const SizedBox(height: LammaSpace.xs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: LammaType.statLg.copyWith(color: c.textPrimary),
+                textDirection: TextDirection.ltr,
+              ),
             ),
             Text(
               label,
@@ -174,7 +179,7 @@ class _Inline extends StatelessWidget {
         children: [
           Text(
             value,
-            style: LammaType.titleLg.copyWith(color: c.saffronText),
+            style: LammaType.statLg.copyWith(color: c.saffronText),
             textDirection: TextDirection.ltr,
           ),
           Text(
@@ -209,7 +214,7 @@ class _SeriesBars extends StatelessWidget {
         finishes: [for (final s in series) ((s['finishes'] as num?) ?? 0).toDouble()],
         playColor: c.lilac.withValues(alpha: 0.55),
         finishColor: c.correct,
-        baseline: c.outline,
+        baseline: c.hairline,
         rtl: Directionality.of(context) == TextDirection.rtl,
       ),
     );
@@ -298,44 +303,40 @@ class _ItemRow extends StatelessWidget {
         ? c.saffron
         : c.wrong;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(LammaSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Text('${index + 1}.', style: LammaType.labelLg.copyWith(color: c.textMuted)),
-                const SizedBox(width: 8),
+                Text(
+                  '${index + 1}',
+                  style: LammaType.statMd.copyWith(color: c.textMuted),
+                  textDirection: TextDirection.ltr,
+                ),
+                const SizedBox(width: LammaSpace.sm),
                 Expanded(
-                  child: Text(
+                  child: EmojiText(
                     item['prompt']?.toString() ?? item['itemId']?.toString() ?? '',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: LammaType.bodyMd.copyWith(color: c.textPrimary),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: LammaSpace.sm),
                 Text(
                   rate == null ? '–' : '$rate%',
-                  style: LammaType.titleLg.copyWith(color: color),
+                  style: LammaType.statLg.copyWith(color: color),
                   textDirection: TextDirection.ltr,
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(LammaRadius.pill),
-              child: LinearProgressIndicator(
-                value: (rate ?? 0) / 100,
-                minHeight: 6,
-                backgroundColor: c.surfaceRaised,
-                color: color,
-              ),
-            ),
+            const SizedBox(height: LammaSpace.sm),
+            LammaProgressBar(value: (rate ?? 0) / 100, height: 6, color: color),
             if (wrong.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: LammaSpace.sm),
               Text(
                 '${l10n.popularWrong}: ${wrong.map(_wrongText).join('، ')}',
                 style: LammaType.labelSm.copyWith(color: c.textMuted),
