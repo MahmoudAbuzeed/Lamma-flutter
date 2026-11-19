@@ -29,6 +29,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   String? _busy;
 
   Future<void> _subscribe(Plan plan) async {
+    if (!await ensureAccount(context, ref, AccountAction.subscribe) || !mounted) return;
     final l10n = context.l10n;
     final paymob = ref.read(flagProvider(FlagKeys.paymentPaymob));
     setState(() => _busy = plan.slug);

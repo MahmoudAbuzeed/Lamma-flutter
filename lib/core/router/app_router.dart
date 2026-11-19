@@ -92,13 +92,25 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.auth,
         builder: (_, _) => const AuthScreen(),
         routes: [
-          GoRoute(path: 'login', builder: (_, _) => const LoginScreen()),
-          GoRoute(path: 'register', builder: (_, _) => const RegisterScreen()),
+          GoRoute(
+            path: 'login',
+            builder: (_, s) => LoginScreen(initialEmail: s.uri.queryParameters['email']),
+          ),
+          GoRoute(
+            path: 'register',
+            builder: (_, s) => RegisterScreen(initialEmail: s.uri.queryParameters['email']),
+          ),
           GoRoute(
             path: 'otp',
-            builder: (_, s) => OtpScreen(email: s.uri.queryParameters['email'] ?? ''),
+            builder: (_, s) => OtpScreen(
+              email: s.uri.queryParameters['email'] ?? '',
+              guestUpgrade: s.uri.queryParameters['claim'] == '1',
+            ),
           ),
-          GoRoute(path: 'forgot', builder: (_, _) => const ForgotPasswordScreen()),
+          GoRoute(
+            path: 'forgot',
+            builder: (_, s) => ForgotPasswordScreen(initialEmail: s.uri.queryParameters['email']),
+          ),
           GoRoute(
             path: 'reset',
             builder: (_, s) => ResetPasswordScreen(email: s.uri.queryParameters['email'] ?? ''),

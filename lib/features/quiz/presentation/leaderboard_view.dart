@@ -170,7 +170,7 @@ class MiniPodium extends StatelessWidget {
             children: [
               LammaEmoji(medal, size: _medal),
               const SizedBox(height: 2),
-              UserAvatar(name: e.name, size: _avatar),
+              UserAvatar(name: e.name, imageUrl: e.avatarUrl, size: _avatar),
               const SizedBox(height: LammaSpace.xs),
               Text(
                 e.name,
@@ -276,7 +276,7 @@ class _Row extends StatelessWidget {
                         ),
                       ),
               ),
-              UserAvatar(name: entry.name, size: 32),
+              UserAvatar(name: entry.name, imageUrl: entry.avatarUrl, size: 32),
               const SizedBox(width: LammaSpace.md),
               Expanded(
                 child: Text(

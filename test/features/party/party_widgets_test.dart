@@ -285,6 +285,59 @@ void main() {
       expect(nav, contains('/room/room1'));
     });
 
+    testWidgets('a plan with a limit stops the size picker there', (tester) async {
+      await pumpScreen(
+        tester,
+        const CreateRoomScreen(),
+        overrides: [
+          roomsRepositoryProvider.overrideWithValue(rooms),
+          entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+        ],
+      );
+      expect(tester.widget<Slider>(find.byType(Slider)).max, 8);
+      expect(find.text('Your plan allows up to 8 players'), findsOneWidget);
+      expect(find.text('No limit'), findsNothing);
+    });
+
+    testWidgets('a plan with no limit opens a room with no limit, audio-only', (tester) async {
+      await pumpScreen(
+        tester,
+        const CreateRoomScreen(),
+        overrides: [
+          roomsRepositoryProvider.overrideWithValue(rooms),
+          entitlementsProvider.overrideWith(
+            (ref) async => const Entitlements(planSlug: 'pro', maxPlayers: null),
+          ),
+        ],
+      );
+      expect(find.textContaining('Your plan allows'), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).max, 13);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.text('Rooms with no player limit are audio-only'), findsNothing);
+
+      await tester.drag(find.byType(Slider), const Offset(600, 0));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('No limit'), findsOneWidget);
+      expect(find.text('Rooms with no player limit are audio-only'), findsOneWidget);
+
+      await tester.tap(find.text('Create the party'));
+      await settle(tester);
+      final settings =
+          verify(
+                () => rooms.create(
+                  title: any(named: 'title'),
+                  lang: any(named: 'lang'),
+                  visibility: any(named: 'visibility'),
+                  settings: captureAny(named: 'settings'),
+                ),
+              ).captured.single
+              as Map;
+      expect(settings.containsKey('maxPlayers'), isTrue);
+      expect(settings['maxPlayers'], isNull);
+      expect(settings['videoEnabled'], isFalse);
+    });
+
     testWidgets('a public room is audio-only', (tester) async {
       await pumpScreen(
         tester,

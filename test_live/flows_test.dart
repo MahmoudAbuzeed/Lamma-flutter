@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/auth/auth_repository.dart';
@@ -9,6 +12,7 @@ import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/socket/socket_state.dart';
 import 'package:lamma/core/storage/token_store.dart';
 import 'package:lamma/features/match/data/match_controller.dart';
+import 'package:lamma/features/media/data/media_repository.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
@@ -53,6 +57,21 @@ ApiClient _client(String token) => ApiClient(
   refresh: () async => null,
   onSessionExpired: () {},
 );
+
+/// The code the server mailed for a guest's pending email sign-up. It is held in
+/// Redis until confirmed (`auth:guest-upgrade:<id>` in `lamma-redis`).
+Future<String> _guestUpgradeCode(String userId) async {
+  final r = await Process.run('docker', [
+    'exec',
+    'lamma-redis',
+    'redis-cli',
+    'GET',
+    'auth:guest-upgrade:$userId',
+  ]);
+  if (r.exitCode != 0) throw StateError('redis-cli failed: ${r.stderr}');
+  final pending = jsonDecode((r.stdout as String).trim()) as Map<String, dynamic>;
+  return pending['otp'] as String;
+}
 
 Future<String> _errorCode(Future<Object?> call) async {
   try {
@@ -108,6 +127,90 @@ void main() {
     expect(await sql('SELECT name FROM "User" WHERE id = ${q(guest.user.id)}'), 'Live Guest');
     await repo.deleteAccount();
     expect(await sql('SELECT count(*) FROM "User" WHERE id = ${q(guest.user.id)}'), '0');
+  });
+
+  test('auth: a guest signs up by email and stays the same account', () async {
+    await sql('DELETE FROM "SignupAttempt"');
+    final guest = await AuthRepository(_client('')).guest(locale: 'ar-EG');
+    final id = guest.user.id;
+    await sql('UPDATE "User" SET xp = 70 WHERE id = ${q(id)}');
+    final repo = AuthRepository(_client(guest.accessToken));
+    final email = 'live-up-${DateTime.now().microsecondsSinceEpoch}@test.local';
+
+    final asked = await repo.upgradeGuest(
+      name: 'Live Upgrade',
+      email: email,
+      password: 'Passw0rd!',
+      ageConfirmed: true,
+    );
+    expect(asked.email, email);
+    // Nothing exists under the email yet, and the guest is still a guest.
+    expect(await sql('SELECT count(*) FROM "User" WHERE email = ${q(email)}'), '0');
+    expect((await repo.me()).isGuest, isTrue);
+    expect(await _errorCode(repo.confirmGuestUpgrade('000000')), 'OTP_INVALID');
+
+    await repo.resendGuestUpgrade();
+    final session = await repo.confirmGuestUpgrade(await _guestUpgradeCode(id));
+    expect(session.user.id, id);
+    expect(session.user.isGuest, isFalse);
+    expect(session.user.email, email);
+    expect(session.user.name, 'Live Upgrade');
+    expect(session.user.xp, 70);
+    // The guest's own token still works, now for the account.
+    expect((await repo.me()).email, email);
+    final login = await Dio(BaseOptions(baseUrl: apiUrl))
+        .post<Map<String, dynamic>>('/auth/login', data: {'email': email, 'password': 'Passw0rd!'});
+    expect(Session.fromJson(login.data!).user.id, id);
+    expect(await _errorCode(repo.confirmGuestUpgrade('000000')), 'NOT_A_GUEST');
+
+    await AuthRepository(_client(session.accessToken)).deleteAccount();
+  });
+
+  test('profile photo: uploaded, set by id, served by a public link, removed', () async {
+    await sql('DELETE FROM "SignupAttempt"');
+    final guest = await AuthRepository(_client('')).guest(locale: 'en');
+    final api = _client(guest.accessToken);
+    final repo = AuthRepository(api);
+    // A 1x1 PNG.
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final asset = await MediaRepository(api).upload(bytes: png, mime: 'image/png', kind: 'IMAGE');
+    final mediaId = asset['id'] as String;
+
+    expect(
+      await _errorCode(repo.patchMe({'avatarUrl': 'https://example.com/a.png'})),
+      'VALIDATION',
+    );
+    final withPhoto = await repo.patchMe({'avatarMediaId': mediaId});
+    expect(withPhoto.avatarUrl, endsWith('/api/media/$mediaId/avatar'));
+
+    // No token: this is what an image widget on another player's phone does.
+    final open = Dio(
+      BaseOptions(followRedirects: false, validateStatus: (s) => s != null && s < 400),
+    );
+    final link = await open.get<dynamic>('$apiUrl/media/$mediaId/avatar');
+    expect(link.statusCode, 302);
+    expect(link.headers.value('cache-control'), 'public, max-age=300');
+    final target = link.headers.value('location')!.replaceFirst('//localhost:', '//127.0.0.1:');
+    final picture = await open.get<List<int>>(
+      target,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    expect(picture.statusCode, 200);
+    expect(picture.headers.value('content-type'), 'image/webp');
+    expect(picture.data, isNotEmpty);
+
+    final cleared = await repo.patchMe({'avatarMediaId': null});
+    expect(cleared.avatarUrl, isNull);
+    // The asset it replaced is deleted in the background.
+    var left = '1';
+    for (var i = 0; i < 40 && left != '0'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      left = await sql('SELECT count(*) FROM "MediaAsset" WHERE id = ${q(mediaId)}');
+    }
+    expect(left, '0');
+    await repo.deleteAccount();
   });
 
   test('daily dose: a DAILY play marks today as played', () async {

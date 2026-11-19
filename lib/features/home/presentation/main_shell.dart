@@ -10,14 +10,8 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../../auth/presentation/auth_upgrade.dart';
-import '../../community/data/community_repository.dart';
-import '../../discover/data/discover_repository.dart';
-import '../../progress/data/progress_repository.dart';
 import '../../rooms/data/pending_invites.dart';
-import '../../rooms/data/rooms_repository.dart';
 import '../../social/data/social_repository.dart';
-import '../../studio/data/studio_repository.dart';
 
 /// Bottom tabs, one job each: Home (play, alone or with people) · Discover (browse) ·
 /// Studio (create) · Me (progress, library, account). Studio hides with its flag. Home
@@ -54,24 +48,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    ref.listen(authControllerProvider.select((s) => (id: s.user?.id, guest: s.isGuest)), (
-      prev,
-      next,
-    ) {
-      if (prev == null || next.id == null || prev == next) return;
-      // Same tabs, different person: anything cached for the guest is stale.
-      ref
-        ..invalidate(discoverFeedProvider)
-        ..invalidate(favoriteIdsProvider)
-        ..invalidate(myDraftsProvider)
-        ..invalidate(myRoomsProvider);
-      ref.read(progressVersionProvider.notifier).bump();
-      ref.read(socialVersionProvider.notifier).bump();
-      if (prev.guest && !next.guest) {
-        final router = GoRouter.of(context);
-        WidgetsBinding.instance.addPostFrameCallback((_) => finishAuthUpgrade(router));
-      }
-    });
     final studioOn = ref.watch(flagProvider(FlagKeys.studio));
     final partyAvailable = ref.watch(partyAvailableProvider);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));

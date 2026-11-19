@@ -143,6 +143,9 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
 
   Future<void> _publish() async {
     await _save();
+    if (!mounted || !await ensureAccount(context, ref, AccountAction.publishQuiz) || !mounted) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       final res = await ref.read(studioRepositoryProvider).publish(widget.quizId);
@@ -166,6 +169,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
   }
 
   Future<void> _aiDraft() async {
+    if (!await ensureAccount(context, ref, AccountAction.aiDraft) || !mounted) return;
     final topic = await _prompt(context, emoji: '🤖', title: context.l10n.aiDraft, hint: 'topic');
     if (topic == null || topic.isEmpty) return;
     setState(() => _busy = true);

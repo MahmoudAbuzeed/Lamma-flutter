@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/app_mode/app_mode.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/features/community/data/community_repository.dart';
@@ -16,9 +17,12 @@ import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/quiz_card_tile.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fixtures.dart';
 import '../../helpers/pump_screen.dart';
+
+class _Community extends Mock implements CommunityRepository;
 
 class _NoFavorites extends FavoriteIds {
   @override
@@ -278,5 +282,47 @@ void main() {
         expect(find.byType(LammaButton), findsNWidgets(2));
       });
     }
+  });
+
+  group('commenting', () {
+    Future<_Community> open(WidgetTester tester, {required bool guest}) async {
+      final repo = _Community();
+      when(() => repo.addComment(any(), any()))
+          .thenAnswer((_) async => const Comment(id: 'c1', body: 'Nice one'));
+      await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        auth: guest ? guestAuth() : memberAuth(),
+        overrides: [
+          ..._overrides(),
+          communityRepositoryProvider.overrideWithValue(repo),
+          quizCommentsProvider('q1').overrideWith((ref) async => const Paged<Comment>(items: [])),
+        ],
+      );
+      await tester.tap(find.text('Comments'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'Nice one');
+      await tester.tap(find.byIcon(LammaIcons.send));
+      await settle(tester);
+      return repo;
+    }
+
+    testWidgets('a guest is asked to sign in, and nothing is sent', (tester) async {
+      final repo = await open(tester, guest: true);
+      expect(find.byType(AccountGateSheet), findsOneWidget);
+      expect(find.text('Create an account to join the conversation.'), findsOneWidget);
+      verifyNever(() => repo.addComment(any(), any()));
+      // What they wrote is still there for after they sign in.
+      await tester.tap(find.widgetWithText(LammaButton, 'Not now'));
+      await settle(tester);
+      expect(find.text('Nice one'), findsOneWidget);
+      verifyNever(() => repo.addComment(any(), any()));
+    });
+
+    testWidgets('a member just comments', (tester) async {
+      final repo = await open(tester, guest: false);
+      expect(find.byType(AccountGateSheet), findsNothing);
+      verify(() => repo.addComment('q1', 'Nice one')).called(1);
+    });
   });
 }

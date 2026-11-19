@@ -204,7 +204,14 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                                 size: LammaIconSize.md,
                                 color: c.saffronText,
                               ),
-                              onPressed: () => _run(() => repo.sendRequest(userId: u.id)),
+                              onPressed: () async {
+                                final ok = await ensureAccount(
+                                  context,
+                                  ref,
+                                  AccountAction.sendFriendRequest,
+                                );
+                                if (ok) await _run(() => repo.sendRequest(userId: u.id));
+                              },
                             ),
                           ),
                       ],

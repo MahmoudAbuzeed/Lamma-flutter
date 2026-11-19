@@ -7,6 +7,7 @@ import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/monetization/presentation/plans_screen.dart';
 import 'package:lamma/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
+import 'package:lamma/features/profile/presentation/edit_profile_screen.dart';
 import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
@@ -167,6 +168,7 @@ void main() {
     'Friends': _stressed(const FriendsScreen()),
     'Plans': _stressed(const PlansScreen()),
     'Auth': _stressed(const AuthScreen(), height: 640),
+    'Edit profile': _stressed(const EditProfileScreen(), height: 640),
     'Onboarding': _stressed(const OnboardingScreen(), height: 640),
   };
   for (final locale in [arEG, en]) {

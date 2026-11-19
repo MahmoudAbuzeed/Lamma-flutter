@@ -54,11 +54,11 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>لمّة تستخدم الكاميرا في غرف الفيديو.</string>
+	<string>لمّة تستخدم الكاميرا في غرف الفيديو ولتصوير صورة بروفايلك.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>لمّة تستخدم الميكروفون في الغرف الصوتية وللإجابة بالصوت.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>لمّة تحتاج صورك لإضافة صور للكويزات.</string>
+	<string>لمّة تحتاج صورك لإضافة صور للكويزات ولاختيار صورة بروفايلك.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>لمّة تتعرف على إجابتك المنطوقة على جهازك.</string>
 	<key>UIApplicationSceneManifest</key>

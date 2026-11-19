@@ -669,6 +669,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
   Future<void> _send() async {
     final body = _ctrl.text.trim();
     if (body.isEmpty) return;
+    if (!await ensureAccount(context, ref, AccountAction.comment) || !mounted) return;
     setState(() => _sending = true);
     try {
       await ref.read(communityRepositoryProvider).addComment(widget.quizId, body);

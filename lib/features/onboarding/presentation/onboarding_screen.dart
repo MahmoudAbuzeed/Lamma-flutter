@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/errors/error_presenter.dart';
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
@@ -20,6 +22,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _page = PageController();
   int _index = 0;
   bool _ageConfirmed = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -27,11 +30,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
+  /// Straight into the app: a guest session is made here, so nobody meets a
+  /// sign-in screen before their first quiz. The router leaves this screen as
+  /// soon as the session exists. When the server will not make one (guests
+  /// switched off, no network) the welcome screen takes over.
   Future<void> _finish() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final prefs = ref.read(prefsProvider);
     await prefs.setAgeConfirmed(true);
     await prefs.setOnboardingDone(true);
-    if (mounted) context.go(Routes.auth);
+    if (!ref.read(flagProvider(FlagKeys.guestPlay))) {
+      if (mounted) context.go(Routes.auth);
+      return;
+    }
+    try {
+      await ref.read(authControllerProvider.notifier).continueAsGuest();
+    } catch (e) {
+      if (!mounted) return;
+      showError(context, e);
+      context.go(Routes.auth);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -114,8 +135,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: LammaSpace.xl),
                   LammaButton(
                     label: isLast ? l10n.getStarted : l10n.next,
+                    loading: _busy,
                     onPressed: isLast
-                        ? (_ageConfirmed ? _finish : null)
+                        ? (_ageConfirmed && !_busy ? _finish : null)
                         : () => _page.nextPage(duration: Motion.enter, curve: Motion.emphasized),
                     trailing: const Icon(LammaIcons.arrowForward),
                   ),

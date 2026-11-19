@@ -57,6 +57,36 @@ class AuthRepository {
     parse: (j) => Session.fromJson(asJson(j)),
   );
 
+  /// A guest signs up with email. The server mails a code and changes nothing
+  /// until [confirmGuestUpgrade]; the guest's bearer goes with all three calls.
+  Future<RequiresVerificationResult> upgradeGuest({
+    required String name,
+    required String email,
+    required String password,
+    required bool ageConfirmed,
+    String? locale,
+  }) => _api.post(
+    '/auth/guest/upgrade',
+    data: {
+      'name': name,
+      'email': email,
+      'password': password,
+      'ageConfirmed': ageConfirmed,
+      'locale': ?locale,
+      'signupSource': 'mobile',
+    },
+    parse: (j) => RequiresVerificationResult(asJson(j)['email'] as String? ?? email),
+  );
+
+  /// The same user id comes back as an account, with its progress.
+  Future<Session> confirmGuestUpgrade(String otp) => _api.post(
+    '/auth/guest/upgrade/verify',
+    data: {'otp': otp},
+    parse: (j) => Session.fromJson(asJson(j)),
+  );
+
+  Future<void> resendGuestUpgrade() => _api.post('/auth/guest/upgrade/resend', parse: (_) {});
+
   Future<SocialSignInResult> google({
     required String idToken,
     String? guestUserId,

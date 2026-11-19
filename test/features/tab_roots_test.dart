@@ -19,6 +19,7 @@ import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../helpers/pump_screen.dart';
+import '../helpers/recording_auth.dart';
 import '../helpers/ui_fixtures.dart';
 
 final _homeData = [
@@ -337,6 +338,53 @@ void main() {
       expect(find.text('Account'), findsNothing);
       await scrollTo(tester, find.text('Log out'));
       expect(find.text('Delete account'), findsNothing);
+    });
+
+    group('logging out', () {
+      Future<(RecordingAuth, NavLog)> open(WidgetTester tester, {required bool guest}) async {
+        final auth = RecordingAuth(guest ? guestAuth() : memberAuth());
+        final nav = await pumpScreen(
+          tester,
+          const SettingsScreen(),
+          authController: () => auth,
+          overrides: _settingsData,
+        );
+        await scrollTo(tester, find.text('Log out'));
+        await tester.tap(find.text('Log out'));
+        await settle(tester);
+        return (auth, nav);
+      }
+
+      testWidgets('a member is logged out at once', (tester) async {
+        final (auth, _) = await open(tester, guest: false);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(auth.calls, ['signOut']);
+      });
+
+      testWidgets('a guest is told it cannot be undone, and can stay', (tester) async {
+        final (auth, nav) = await open(tester, guest: true);
+        expect(find.text('Leave without an account?'), findsOneWidget);
+        expect(find.textContaining('loses your progress on this device for good'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await settle(tester);
+        expect(auth.calls, isEmpty);
+        expect(nav, isEmpty);
+      });
+
+      testWidgets('a guest can make an account instead', (tester) async {
+        final (auth, nav) = await open(tester, guest: true);
+        await tester.tap(find.widgetWithText(TextButton, 'Create account'));
+        await settle(tester);
+        expect(auth.calls, isEmpty);
+        expect(nav, ['/auth?upgrade=1']);
+      });
+
+      testWidgets('a guest who means it is logged out', (tester) async {
+        final (auth, _) = await open(tester, guest: true);
+        await tester.tap(find.widgetWithText(TextButton, 'Log out anyway'));
+        await settle(tester);
+        expect(auth.calls, ['signOut']);
+      });
     });
   });
 }

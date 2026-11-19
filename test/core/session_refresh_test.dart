@@ -103,12 +103,52 @@ void main() {
     expect(tokens.refreshToken, isNull);
   });
 
+  test('a refresh that cannot reach the server keeps the session', () async {
+    final tokens = _Tokens(access: 'old', refresh: 'r1');
+    final m = SessionManager(
+      tokens: tokens,
+      refreshClient: () =>
+          Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = _Offline(),
+    );
+    var expired = 0;
+    final sub = m.expired.listen((_) => expired++);
+    addTearDown(sub.cancel);
+
+    expect(await m.refresh(), isNull);
+    // The request that asked for the refresh reports it could not be
+    // re-authorised. With the tokens intact that is a network blip: a guest
+    // signed out here could never get the account back.
+    m.notifyExpired();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(expired, 0);
+    expect((tokens.accessToken, tokens.refreshToken), ('old', 'r1'));
+  });
+
+  test('a request with no refresh token left reports the session over', () async {
+    final m = _manager(_Tokens(), _Adapter(200, const {}));
+    final expired = expectLater(m.expired, emits(null));
+    expect(await m.refresh(), isNull);
+    m.notifyExpired();
+    await expired;
+  });
+
   test('an unreadable answer expires the session instead of throwing', () async {
     final tokens = _Tokens(access: 'old', refresh: 'r1');
     final m = _manager(tokens, _Adapter(201, {'unexpected': true}));
     expect(await m.refresh(), isNull);
     expect(tokens.refreshToken, isNull);
   });
+}
+
+/// The request never reaches a server.
+class _Offline implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? s, Future<void>? c) =>
+      Future.error(DioException.connectionError(requestOptions: o, reason: 'offline'));
+
+  @override
+  void close({bool force = false}) {}
 }
 
 Map<String, Object> _toSession(String access, String refresh) => {

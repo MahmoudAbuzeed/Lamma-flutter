@@ -28,6 +28,7 @@ import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 import 'invite_friends_sheet.dart';
+import 'room_size_picker.dart';
 
 /// Resolves a share link / code and lands in the lobby.
 class RoomJoinScreen extends ConsumerStatefulWidget {
@@ -146,7 +147,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.mutedSeq), (_, _) {
         final who = ref.read(roomControllerProvider(widget.roomId)).mutedUserId;
         showToast(context, who == null ? l10n.everyoneMuted : l10n.mutedByHost);
-      });
+      })
+      // Loads the plan ahead of the settings sheet, which reads it once on opening.
+      ..listen(entitlementsProvider, (_, _) {});
     final state = session.state;
     final room = state?.room;
     return PopScope(
@@ -242,7 +245,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                             Icon(LammaIcons.users, size: LammaIconSize.sm, color: c.textSecondary),
                             const SizedBox(width: LammaSpace.xs),
                             Text(
-                              '${state.players.length} / ${room.settings.maxPlayers}',
+                              room.settings.maxPlayers == null
+                                  ? '${state.players.length}'
+                                  : '${state.players.length} / ${room.settings.maxPlayers}',
                               style: LammaType.statMd.copyWith(color: c.textSecondary),
                               textDirection: TextDirection.ltr,
                             ),
@@ -476,9 +481,11 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
 
   void _settingsSheet(BuildContext context, Room room) {
     var s = room.settings;
-    // The plan caps the room size; a bigger value answers ROOM_SIZE_PLAN.
-    final cap = (ref.read(entitlementsProvider).value?.maxPlayers ?? 12).clamp(2, 12);
-    if (s.maxPlayers > cap) s = s.copyWith(maxPlayers: cap);
+    // The plan caps the room size; a bigger value answers ROOM_SIZE_PLAN. While
+    // the plan is unknown, a room that already has no limit keeps offering it.
+    final plan = ref.read(entitlementsProvider).value;
+    final planMax = plan != null ? plan.maxPlayers : (s.maxPlayers == null ? null : maxRoomSeats);
+    s = s.copyWith(maxPlayers: roomSizeWithin(s.maxPlayers, planMax));
     final videoFlag = ref.read(flagProvider(FlagKeys.videoRooms));
     showModalBottomSheet<void>(
       context: context,
@@ -500,30 +507,20 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   const SizedBox(height: LammaSpace.md),
                   RowGroup(
                     children: [
-                      LammaListRow(
-                        icon: LammaIcons.users,
-                        title: l10n.maxPlayers,
-                        subtitle: cap < 12 ? l10n.roomSizeCap(cap) : null,
-                        trailing: Text(
-                          '${s.maxPlayers}',
-                          style: LammaType.statMd.copyWith(color: ctx.colors.textPrimary),
-                          textDirection: TextDirection.ltr,
-                        ),
-                      ),
-                      Slider(
-                        value: s.maxPlayers.toDouble(),
-                        min: 2,
-                        max: cap.toDouble(),
-                        divisions: cap - 2,
-                        label: '${s.maxPlayers}',
-                        onChanged: (v) => setSheet(() => s = s.copyWith(maxPlayers: v.round())),
+                      RoomSizeRow(size: s.maxPlayers, planMax: planMax),
+                      RoomSizeSlider(
+                        size: s.maxPlayers,
+                        planMax: planMax,
+                        onChanged: (v) => setSheet(() => s = s.copyWith(maxPlayers: v)),
                       ),
                       if (videoFlag)
-                        room.isPublic
+                        room.isPublic || s.maxPlayers == null
                             ? LammaListRow(
                                 icon: LammaIcons.videoOff,
                                 title: l10n.videoCalls,
-                                subtitle: l10n.videoPublicHint,
+                                subtitle: room.isPublic
+                                    ? l10n.videoPublicHint
+                                    : l10n.videoUnlimitedHint,
                                 trailing: const Switch(value: false, onChanged: null),
                               )
                             : LammaSwitchRow(
@@ -553,7 +550,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     onPressed: () async {
                       final err = await _room.updateSettings({
                         'maxPlayers': s.maxPlayers,
-                        if (!room.isPublic) 'videoEnabled': s.videoEnabled,
+                        if (!room.isPublic && s.maxPlayers != null) 'videoEnabled': s.videoEnabled,
                         'allowLateJoin': s.allowLateJoin,
                         'autoRematch': s.autoRematch,
                       });

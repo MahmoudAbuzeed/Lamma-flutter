@@ -20,7 +20,8 @@ class Entitlements {
 
   factory Entitlements.fromJson(Map<String, dynamic> json) => Entitlements(
     planSlug: json['planSlug'] as String? ?? 'free',
-    maxPlayers: (json['maxPlayers'] as num?)?.toInt() ?? 8,
+    // An explicit null is a plan with no limit; only a missing key falls back.
+    maxPlayers: json.containsKey('maxPlayers') ? (json['maxPlayers'] as num?)?.toInt() : 8,
     aiDraftsPerDay: (json['aiDraftsPerDay'] as num?)?.toInt() ?? 3,
     maxVideoHeight: (json['maxVideoHeight'] as num?)?.toInt() ?? 360,
     capabilities: {
@@ -31,7 +32,9 @@ class Entitlements {
   );
 
   final String planSlug;
-  final int maxPlayers;
+
+  /// The largest room the plan allows; null when the plan has no limit.
+  final int? maxPlayers;
   final int aiDraftsPerDay;
   final int maxVideoHeight;
 

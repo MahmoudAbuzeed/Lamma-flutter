@@ -79,11 +79,23 @@ void main() {
       expect(_decide(_signedIn(guest: true), Routes.login).location, Routes.home);
     });
 
+    test('the guest the intro makes leaves it: a link first, else the doors or Home', () {
+      // No sign-in screen between the intro and the app.
+      final guest = _signedIn(guest: true);
+      expect(_decide(guest, Routes.onboarding).location, Routes.home);
+      expect(_decide(guest, Routes.onboarding, chooseAppMode: true).location, Routes.chooseAppMode);
+      final invited = _decide(guest, Routes.onboarding, pending: '/r/ABCD?i=xyz');
+      expect(invited.location, '/r/ABCD?i=xyz');
+      expect(invited.consumePending, isTrue);
+    });
+
     test('a guest who tapped "Sign in" may use every auth screen', () {
       final guest = _signedIn(guest: true);
       expect(_decide(guest, Routes.authUpgrade).location, isNull);
       expect(_decide(guest, '${Routes.login}?upgrade=1').location, isNull);
       expect(_decide(guest, '${Routes.otp}?email=a%40b.c&upgrade=1').location, isNull);
+      expect(_decide(guest, Routes.registerUpgrade).location, isNull);
+      expect(_decide(guest, '${Routes.otp}?claim=1&email=a%40b.c&upgrade=1').location, isNull);
     });
 
     test('the member the guest became stays put until the auth screens pop', () {

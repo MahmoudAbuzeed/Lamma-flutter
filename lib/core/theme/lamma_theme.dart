@@ -119,6 +119,10 @@ ThemeData buildLammaTheme(Brightness brightness) {
       fillColor: c.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       hintStyle: LammaType.bodyLg.copyWith(color: c.textMuted),
+      helperStyle: LammaType.labelMd.copyWith(color: c.textMuted),
+      helperMaxLines: 2,
+      errorStyle: LammaType.labelMd.copyWith(color: c.wrong),
+      errorMaxLines: 2,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LammaRadius.md),
         borderSide: BorderSide(color: c.outline),
@@ -143,6 +147,7 @@ ThemeData buildLammaTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.surfaceRaised,
       contentTextStyle: LammaType.bodyMd.copyWith(color: c.textPrimary),
+      actionTextColor: c.saffronText,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.md)),
     ),

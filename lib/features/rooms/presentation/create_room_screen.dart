@@ -15,6 +15,8 @@ import '../../monetization/data/subscription_repository.dart';
 import '../../play/data/play_difficulty_controller.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../data/rooms_repository.dart';
+import '../domain/room_models.dart';
+import 'room_size_picker.dart';
 
 /// Host a party: name, privacy, size and call options, then the lobby. A quiz
 /// and mode passed in (from a quiz page) are already picked in the lobby.
@@ -34,7 +36,9 @@ class CreateRoomScreen extends ConsumerStatefulWidget {
 class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   final _title = TextEditingController();
   bool _public = false;
-  int _maxPlayers = 8;
+
+  /// Null is a room with no player limit.
+  int? _maxPlayers = 8;
   bool _lateJoin = true;
   bool _video = false;
   bool _creating = false;
@@ -53,7 +57,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     super.dispose();
   }
 
-  Future<void> _create(int cap) async {
+  Future<void> _create(int? size) async {
     setState(() => _creating = true);
     try {
       final state = await ref
@@ -63,9 +67,9 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
             lang: ref.read(localeControllerProvider).wire,
             visibility: _public ? 'PUBLIC' : 'PRIVATE',
             settings: {
-              'maxPlayers': _maxPlayers.clamp(2, cap),
+              'maxPlayers': size,
               'allowLateJoin': _lateJoin,
-              'videoEnabled': _video && !_public,
+              'videoEnabled': _video && !_public && size != null,
               'nextQuizId': ?widget.quizId,
               'nextModeId': ?(widget.quizId == null ? null : widget.modeRef),
               'nextDifficulty': _difficulty.wire,
@@ -77,7 +81,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           'party_create',
           props: {
             'visibility': _public ? 'PUBLIC' : 'PRIVATE',
-            'maxPlayers': _maxPlayers,
+            'maxPlayers': size ?? 'unlimited',
             'difficulty': _difficulty.wire,
           },
         );
@@ -95,8 +99,9 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     final c = context.colors;
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
     final videoOn = ref.watch(flagProvider(FlagKeys.videoRooms));
-    final cap = (ref.watch(entitlementsProvider).value?.maxPlayers ?? 8).clamp(2, 12);
-    final players = _maxPlayers.clamp(2, cap);
+    // Until the plan has loaded, offer what the free plan allows.
+    final planMax = (ref.watch(entitlementsProvider).value ?? const Entitlements()).maxPlayers;
+    final size = roomSizeWithin(_maxPlayers, planMax);
     final card = widget.quizId == null
         ? null
         : ref.watch(quizDetailProvider(widget.quizId!)).value?.card;
@@ -151,23 +156,11 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           const SizedBox(height: LammaSpace.lg),
           RowGroup(
             children: [
-              LammaListRow(
-                icon: LammaIcons.users,
-                title: l10n.maxPlayers,
-                subtitle: cap < 12 ? l10n.roomSizeCap(cap) : null,
-                trailing: Text(
-                  '$players',
-                  style: LammaType.statMd.copyWith(color: c.textPrimary),
-                  textDirection: TextDirection.ltr,
-                ),
-              ),
-              Slider(
-                value: players.toDouble(),
-                min: 2,
-                max: cap.toDouble(),
-                divisions: cap > 2 ? cap - 2 : null,
-                label: '$players',
-                onChanged: cap > 2 ? (v) => setState(() => _maxPlayers = v.round()) : null,
+              RoomSizeRow(size: size, planMax: planMax),
+              RoomSizeSlider(
+                size: size,
+                planMax: planMax,
+                onChanged: (v) => setState(() => _maxPlayers = v),
               ),
               LammaSwitchRow(
                 icon: LammaIcons.signIn,
@@ -176,11 +169,11 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                 onChanged: (v) => setState(() => _lateJoin = v),
               ),
               if (videoOn)
-                _public
+                _public || size == null
                     ? LammaListRow(
                         icon: LammaIcons.videoOff,
                         title: l10n.videoCalls,
-                        subtitle: l10n.videoPublicHint,
+                        subtitle: _public ? l10n.videoPublicHint : l10n.videoUnlimitedHint,
                         trailing: const Switch(value: false, onChanged: null),
                       )
                     : LammaSwitchRow(
@@ -205,7 +198,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
             label: l10n.createParty,
             icon: const Icon(LammaIcons.confetti),
             loading: _creating,
-            onPressed: _creating ? null : () => _create(cap),
+            onPressed: _creating ? null : () => _create(size),
           ),
         ),
       ),

@@ -15,6 +15,17 @@ String keepAuthUpgrade(BuildContext context, String location) {
   return uri.replace(queryParameters: {...uri.queryParameters, 'upgrade': '1'}).toString();
 }
 
+/// The next auth screen, with the email already typed so nobody types it twice.
+String authLocation(BuildContext context, String location, {String? email}) {
+  final typed = email?.trim() ?? '';
+  if (typed.isEmpty) return keepAuthUpgrade(context, location);
+  final uri = Uri.parse(location);
+  return keepAuthUpgrade(
+    context,
+    uri.replace(queryParameters: {...uri.queryParameters, 'email': typed}).toString(),
+  );
+}
+
 /// After a guest signs in: drop the auth screens and land back where they
 /// were. Falls back to Home when the auth screens were all there was.
 void finishAuthUpgrade(GoRouter router) {

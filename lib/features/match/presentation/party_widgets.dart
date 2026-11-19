@@ -236,11 +236,13 @@ class ReviewRow extends StatelessWidget {
     required this.isCorrect,
     required this.points,
     super.key,
+    this.avatarUrl,
     this.onFlip,
     this.highlight = false,
   });
 
   final String name;
+  final String? avatarUrl;
   final String answer;
   final bool isCorrect;
   final int points;
@@ -259,7 +261,7 @@ class ReviewRow extends StatelessWidget {
       glow: highlight ? GlowLevel.soft : GlowLevel.none,
       child: Row(
         children: [
-          UserAvatar(name: name, size: 36),
+          UserAvatar(name: name, imageUrl: avatarUrl, size: 36),
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(

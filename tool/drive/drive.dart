@@ -1,8 +1,9 @@
 // Drives the running app (started with `flutter run -t test_driver/app.dart`)
 // through the Dart VM service. Usage:
 //   dart run tool/drive/drive.dart <vm-service-url> <command> [args]
-// Commands: tap <text|key:k|tooltip:t> · type <text> · screenshot <file> · wait <text> · scroll <key> <dy>
-// · swipe <WidgetType> <dy> (first scrollable of that type)
+// Commands: tap <text|key:k|tooltip:t|label:semantics> · type <text> · screenshot <file> · wait <text> · scroll <key> <dy>
+// · swipe <WidgetType> <dy> (first scrollable of that type) · field <label> (focus the LammaTextField with that label)
+// · tapin <WidgetType> <text|label:semantics> (inside the first widget of that type)
 // Several commands can be chained with `--`.
 import 'dart:io';
 
@@ -25,10 +26,15 @@ Future<void> main(List<String> argv) async {
       for (final cmd in commands.where((c) => c.isNotEmpty)) {
         final name = cmd[0];
         final arg = cmd.length > 1 ? cmd[1] : '';
+        // `label:` finds by semantics label: the way to reach a control whose text is
+        // clipped away or absent (an unselected nav item, an icon button).
+        if (arg.startsWith('label:')) await driver.setSemantics(true);
         SerializableFinder finder() => arg.startsWith('key:')
             ? find.byValueKey(arg.substring(4))
             : arg.startsWith('tooltip:')
             ? find.byTooltip(arg.substring(8))
+            : arg.startsWith('label:')
+            ? find.bySemanticsLabel(arg.substring(6))
             : find.text(arg);
         switch (name) {
           case 'tap':
@@ -56,15 +62,32 @@ Future<void> main(List<String> argv) async {
             File(arg).writeAsBytesSync(bytes);
             stdout.writeln('screenshot $arg (${bytes.length} bytes)');
           case 'tapin':
+            if (cmd[2].startsWith('label:')) await driver.setSemantics(true);
             await driver.tap(
               find.descendant(
                 of: find.byType(arg),
-                matching: find.text(cmd[2]),
+                matching: cmd[2].startsWith('label:')
+                    ? find.bySemanticsLabel(cmd[2].substring(6))
+                    : find.text(cmd[2]),
                 firstMatchOnly: true,
               ),
               timeout: const Duration(seconds: 10),
             );
             stdout.writeln('tapped ${cmd[2]} in $arg');
+          case 'field':
+            await driver.tap(
+              find.descendant(
+                of: find.ancestor(
+                  of: find.text(arg),
+                  matching: find.byType('LammaTextField'),
+                  firstMatchOnly: true,
+                ),
+                matching: find.byType('TextFormField'),
+                firstMatchOnly: true,
+              ),
+              timeout: const Duration(seconds: 10),
+            );
+            stdout.writeln('focused $arg');
           case 'tapfirst':
             await driver.tap(
               find.descendant(

@@ -10,6 +10,7 @@ abstract final class ErrorCodes {
   static const invalidCredentials = 'INVALID_CREDENTIALS';
   static const otpLocked = 'OTP_LOCKED';
   static const guestRestricted = 'GUEST_RESTRICTED';
+  static const emailAlreadyRegistered = 'EMAIL_ALREADY_REGISTERED';
 
   static const roomsOff = 'ROOMS_OFF';
   static const showdownOff = 'SHOWDOWN_OFF';
@@ -17,6 +18,7 @@ abstract final class ErrorCodes {
   static const modeBuilderOff = 'MODE_BUILDER_OFF';
   static const featureUnavailable = 'FEATURE_UNAVAILABLE';
   static const aiPacksOff = 'AI_PACKS_OFF';
+  static const guestPlayOff = 'GUEST_PLAY_OFF';
 
   static const roomSizePlan = 'ROOM_SIZE_PLAN';
   static const aiDraftQuota = 'AI_DRAFT_QUOTA';
@@ -37,6 +39,7 @@ abstract final class ErrorCodes {
     modeBuilderOff,
     featureUnavailable,
     aiPacksOff,
+    guestPlayOff,
   };
 
   /// Codes that mean the provider is off: a normal state, show the manual path.

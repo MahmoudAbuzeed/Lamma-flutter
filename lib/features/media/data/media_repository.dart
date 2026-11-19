@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/media/media_upload_exception.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/core_providers.dart';
 
@@ -32,13 +33,16 @@ class MediaRepository {
 
   Future<void> delete(String id) => _api.delete('/media/$id', parse: (_) {});
 
-  /// Full upload flow; returns the READY asset or throws with the server's error.
+  /// Full upload flow; returns the READY asset. Throws an `ApiException` when a
+  /// request fails and a [MediaUploadException] when the file arrived but did
+  /// not become usable (refused by moderation, unreadable, or too slow).
   Future<Map<String, dynamic>> upload({
     required Uint8List bytes,
     required String mime,
     required String kind,
     void Function(double)? onProgress,
     Duration timeout = const Duration(seconds: 90),
+    Duration pollEvery = const Duration(milliseconds: 900),
   }) async {
     final p = await presign(kind: kind, mime: mime, bytes: bytes.length);
     final id = p['assetId'] as String;
@@ -46,27 +50,36 @@ class MediaRepository {
     final headers =
         (p['headers'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ??
         {'Content-Type': mime};
-    await _api.bare.put<dynamic>(
-      url,
-      data: Stream.fromIterable([bytes]),
-      options: Options(
-        headers: {...headers, Headers.contentLengthHeader: bytes.length},
-        contentType: mime,
-      ),
-      onSendProgress: (sent, total) => onProgress?.call(total == 0 ? 0 : sent / total),
-    );
+    try {
+      await _api.bare.put<dynamic>(
+        url,
+        data: Stream.fromIterable([bytes]),
+        options: Options(
+          headers: {...headers, Headers.contentLengthHeader: bytes.length},
+          contentType: mime,
+        ),
+        onSendProgress: (sent, total) => onProgress?.call(total == 0 ? 0 : sent / total),
+      );
+    } on DioException catch (e) {
+      // The PUT skips the API wrapper (it may go straight to storage), so it
+      // is mapped here to the errors the rest of the app understands.
+      throw ApiClient.mapDioError(e);
+    }
     await complete(id);
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
       final asset = await get(id);
       final status = asset['status'] as String?;
       if (status == 'READY') return asset;
-      if (status == 'FAILED' || status == 'REJECTED') {
-        throw StateError(asset['error']?.toString() ?? status!);
+      if (status == 'REJECTED') {
+        throw MediaUploadException(MediaUploadFailure.rejected, asset['error']?.toString());
       }
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (status == 'FAILED') {
+        throw MediaUploadException(MediaUploadFailure.failed, asset['error']?.toString());
+      }
+      await Future<void>.delayed(pollEvery);
     }
-    throw StateError('upload timeout');
+    throw const MediaUploadException(MediaUploadFailure.timeout);
   }
 }
 

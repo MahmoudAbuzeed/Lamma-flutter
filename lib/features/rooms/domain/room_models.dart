@@ -3,11 +3,24 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'room_models.freezed.dart';
 part 'room_models.g.dart';
 
+/// The largest seat count a room can name; a bigger room has no limit instead.
+const int maxRoomSeats = 12;
+
+/// The room size nearest to [chosen] that a plan allowing [planMax] players
+/// accepts. Null means no limit, for the size and for the plan alike.
+int? roomSizeWithin(int? chosen, int? planMax) {
+  final top = (planMax ?? maxRoomSeats).clamp(2, maxRoomSeats);
+  if (chosen == null) return planMax == null ? null : top;
+  return chosen.clamp(2, top);
+}
+
 /// `contracts/schemas/room-settings.schema.json`.
 @freezed
 abstract class RoomSettings with _$RoomSettings {
   const factory RoomSettings({
-    @Default(8) int maxPlayers,
+    /// Player seats, 2 to [maxRoomSeats]; null is a room with no limit, which
+    /// the server keeps audio-only.
+    int? maxPlayers,
     @Default(50) int maxSpectators,
     @Default(false) bool videoEnabled,
     @Default(true) bool allowLateJoin,

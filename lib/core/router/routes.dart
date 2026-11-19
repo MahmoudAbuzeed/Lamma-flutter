@@ -9,6 +9,10 @@ abstract final class Routes {
   static const authUpgrade = '/auth?upgrade=1';
   static const login = '/auth/login';
   static const register = '/auth/register';
+
+  /// Where a guest who chose email lands: they are making an account, not
+  /// returning to one.
+  static const registerUpgrade = '/auth/register?upgrade=1';
   static const otp = '/auth/otp';
   static const forgot = '/auth/forgot';
   static const reset = '/auth/reset';

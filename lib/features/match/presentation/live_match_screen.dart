@@ -352,14 +352,7 @@ class _PlayersStrip extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: c.surfaceRaised,
-                    child: Text(
-                      s.name.isEmpty ? '?' : s.name.characters.first,
-                      style: LammaType.labelMd.copyWith(color: c.textPrimary),
-                    ),
-                  ),
+                  UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 28),
                   const SizedBox(width: 6),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -798,6 +791,7 @@ class _PhaseBody extends ConsumerWidget {
                   child: ReviewRow(
                     key: ValueKey('review-${s.userId}'),
                     name: s.name,
+                    avatarUrl: s.avatarUrl,
                     answer: describeAnswer(item, p.payload, l10n),
                     isCorrect: p.isCorrect,
                     points: p.points,

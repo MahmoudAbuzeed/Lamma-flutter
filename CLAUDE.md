@@ -71,6 +71,15 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   hosting a party needs `rooms` and `party`. The two doors (`/start`) show once, before the first
   visit to Home; an invite link opens its room first. There is no Together tab: `/live` redirects
   to Home on the party side.
+- **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
+  the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
+  `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an
+  account asks at the moment it is used: `if (!await ensureAccount(context, ref, AccountAction.x)) return;`
+  (`lib/shared/widgets/account_gate_sheet.dart`). The list of such actions is `accountRequired` in
+  `lib/core/auth/account_gate.dart`; add a value there, never an `isGuest` check in a widget. A
+  guest signing up by email goes through `upgradeGuest` → `confirmGuestUpgrade` (same user id);
+  `register` is for a signed-out player. A profile picture is an uploaded asset set with
+  `avatarMediaId`, never a URL.
 - **AI, speech, LiveKit and push being unavailable (503 / flag off) are normal states**, not errors.
 - **RTL**: `MaterialApp.locale` drives direction; quiz content wraps its own `Directionality` by `lang`;
   mirror chevrons/arrows/progress sweeps, never media controls, clocks, ✓/✗ or numbers. `letterSpacing: 0`

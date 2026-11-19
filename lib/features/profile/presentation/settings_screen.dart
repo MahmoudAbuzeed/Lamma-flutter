@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -176,14 +178,14 @@ class SettingsScreen extends ConsumerWidget {
               icon: const Icon(LammaIcons.signOut),
               kind: LammaButtonKind.secondary,
               size: LammaButtonSize.md,
-              onPressed: () => notifier.signOut(),
+              onPressed: () => _logout(context, ref),
             ),
             const SizedBox(height: LammaSpace.md),
             LammaButton(
               label: l10n.logoutEverywhere,
               kind: LammaButtonKind.ghost,
               size: LammaButtonSize.md,
-              onPressed: () => notifier.signOut(everywhere: true),
+              onPressed: () => _logout(context, ref, everywhere: true),
             ),
             if (member) ...[
               const SizedBox(height: LammaSpace.md),
@@ -198,6 +200,36 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// A guest has no way back in: logging out is the end of that account, so
+  /// it asks first and offers the way to keep it.
+  Future<void> _logout(BuildContext context, WidgetRef ref, {bool everywhere = false}) async {
+    final notifier = ref.read(authControllerProvider.notifier);
+    if (!ref.read(authControllerProvider).isGuest) {
+      return await notifier.signOut(everywhere: everywhere);
+    }
+    final l10n = context.l10n;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.guestLogoutTitle),
+        content: Text(l10n.guestLogoutBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'leave'),
+            child: Text(l10n.guestLogoutConfirm),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'account'), child: Text(l10n.register)),
+        ],
+      ),
+    );
+    if (choice == 'leave') {
+      await notifier.signOut(everywhere: everywhere);
+    } else if (choice == 'account' && context.mounted) {
+      unawaited(context.push(Routes.authUpgrade));
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {

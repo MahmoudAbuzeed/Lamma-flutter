@@ -52,15 +52,20 @@ typedef NavLog = List<String>;
 /// Pumps [screen] as the only route of a real router, inside the app's theme,
 /// localizations and motion scope. Taps that navigate land on a stub page and
 /// are recorded in the returned log. Network-backed providers must be
-/// overridden by the caller; the socket is always off.
+/// overridden by the caller; the socket is always off. [location] is where
+/// the screen believes it is: `/?upgrade=1` for a guest's sign-in screens.
+/// [authController] replaces the pinned [auth] with a controller the test
+/// keeps hold of (a `RecordingAuth`).
 Future<NavLog> pumpScreen(
   WidgetTester tester,
   Widget screen, {
   AuthState? auth,
+  AuthController Function()? authController,
   List<dynamic> overrides = const [],
   Locale locale = en,
   Map<String, Object> prefs = const {},
   MotionScale motion = MotionScale.off,
+  String location = '/',
 }) async {
   // Phone width, and tall enough that every section of a tab is built, so
   // "not on this screen" assertions mean what they say.
@@ -72,6 +77,7 @@ Future<NavLog> pumpScreen(
   final store = await Prefs.load();
   final log = <String>[];
   final router = GoRouter(
+    initialLocation: location,
     routes: [
       // Tab roots live inside the shell's Scaffold in the app.
       GoRoute(
@@ -90,7 +96,9 @@ Future<NavLog> pumpScreen(
     ProviderScope(
       overrides: [
         prefsProvider.overrideWithValue(store),
-        authControllerProvider.overrideWith(() => FixedAuth(auth ?? memberAuth())),
+        authControllerProvider.overrideWith(
+          authController ?? () => FixedAuth(auth ?? memberAuth()),
+        ),
         gameSocketProvider.overrideWithValue(null),
         analyticsProvider.overrideWithValue(SilentAnalytics()),
         ...overrides.cast(),

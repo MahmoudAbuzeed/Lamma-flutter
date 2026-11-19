@@ -87,18 +87,20 @@ const _players = [
   RoomPlayer(userId: 'u5', name: ''),
 ];
 
-RoomSession _session({bool host = true, RoomSettings settings = const RoomSettings()}) =>
-    RoomSession(
-      status: RoomStatus.joined,
-      rematchAt: DateTime.now().add(const Duration(minutes: 2)),
-      media: const {'u2': MemberMedia(inCall: true, mic: false)},
-      state: RoomState(
-        room: Room(id: 'r1', code: 'ABCD12', title: 'Friday night', settings: settings),
-        players: _players,
-        spectators: const [RoomPlayer(userId: 's1', name: 'Zed', role: 'SPECTATOR')],
-        me: {'role': host ? 'HOST' : 'PLAYER'},
-      ),
-    );
+RoomSession _session({
+  bool host = true,
+  RoomSettings settings = const RoomSettings(maxPlayers: 8),
+}) => RoomSession(
+  status: RoomStatus.joined,
+  rematchAt: DateTime.now().add(const Duration(minutes: 2)),
+  media: const {'u2': MemberMedia(inCall: true, mic: false)},
+  state: RoomState(
+    room: Room(id: 'r1', code: 'ABCD12', title: 'Friday night', settings: settings),
+    players: _players,
+    spectators: const [RoomPlayer(userId: 's1', name: 'Zed', role: 'SPECTATOR')],
+    me: {'role': host ? 'HOST' : 'PLAYER'},
+  ),
+);
 
 const _standings = [
   Standing(userId: 'u1', name: 'Mona Adel', score: 1200, streak: 4),

@@ -2,10 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../core/providers/core_providers.dart';
+import '../core/router/app_router.dart';
+import '../features/auth/presentation/auth_upgrade.dart';
+import '../features/community/data/community_repository.dart';
+import '../features/discover/data/discover_repository.dart';
 import '../features/play/data/play_outbox.dart';
+import '../features/progress/data/progress_repository.dart';
+import '../features/rooms/data/rooms_repository.dart';
+import '../features/social/data/social_repository.dart';
+import '../features/studio/data/studio_repository.dart';
 
 /// Flushes analytics on pause; re-pulls flags and resends queued plays on
-/// resume. The play outbox also starts here so it sends at launch.
+/// resume. The play outbox also starts here so it sends at launch, and a
+/// change of the person signed in is handled here because it can happen on
+/// any screen, with or without the tabs underneath.
 class AppLifecycle extends ConsumerStatefulWidget {
   const AppLifecycle({required this.child, super.key});
 
@@ -33,6 +43,27 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
       },
     );
     ref.listenManual(playOutboxProvider, (_, _) {});
+    ref.listenManual(
+      authControllerProvider.select((s) => (id: s.user?.id, guest: s.isGuest)),
+      _onPersonChanged,
+    );
+  }
+
+  void _onPersonChanged(({String? id, bool guest})? prev, ({String? id, bool guest}) next) {
+    if (prev == null || next.id == null || prev == next) return;
+    // Same screens, different person: anything cached for the guest is stale.
+    ref
+      ..invalidate(discoverFeedProvider)
+      ..invalidate(favoriteIdsProvider)
+      ..invalidate(myDraftsProvider)
+      ..invalidate(myRoomsProvider);
+    ref.read(progressVersionProvider.notifier).bump();
+    ref.read(socialVersionProvider.notifier).bump();
+    if (prev.guest && !next.guest) {
+      // A guest signed in: close the sign-in screens over wherever they were.
+      final router = ref.read(routerProvider);
+      WidgetsBinding.instance.addPostFrameCallback((_) => finishAuthUpgrade(router));
+    }
   }
 
   @override

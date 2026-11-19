@@ -53,8 +53,11 @@ typedef MascotPalette = ({
 /// painter so it ships without art assets; a Rive version can replace it
 /// behind the same widget.
 ///
-/// With [animate] false (or reduced motion) the lantern owns no tickers and no
-/// timers, so dozens of static copies on one screen cost nothing per frame.
+/// Alive, Nour floats and sways from the hook, the flame dances and lights the
+/// glass from inside, embers rise, the eyes blink and glance about, and each
+/// mood sets the tempo. With [animate] false (or reduced motion) the lantern
+/// owns no tickers and no timers, so dozens of static copies on one screen cost
+/// nothing per frame.
 class Mascot extends StatefulWidget {
   const Mascot({
     super.key,
@@ -74,12 +77,33 @@ class Mascot extends StatefulWidget {
 }
 
 class _MascotState extends State<Mascot> with TickerProviderStateMixin {
-  AnimationController? _bob;
+  AnimationController? _loop;
   AnimationController? _blink;
+  AnimationController? _glance;
   AnimationController? _mood;
+  AnimationController? _light;
   final _rnd = math.Random();
   Timer? _blinkTimer;
+  Timer? _glanceTimer;
+  double _side = 1;
   bool _on = false;
+  bool _fresh = true;
+
+  /// One pass of the idle loop: quicker when excited, slower when drowsy.
+  static Duration _period(MascotMood mood) => switch (mood) {
+    MascotMood.cheer || MascotMood.celebrate => const Duration(milliseconds: 1800),
+    MascotMood.sleepy => const Duration(milliseconds: 3600),
+    MascotMood.sad => const Duration(milliseconds: 3200),
+    _ => const Duration(milliseconds: 2400),
+  };
+
+  /// A glance eases out to the side, holds, and eases back.
+  static double _glanceCurve(double t) {
+    if (t <= 0 || t >= 1) return 0;
+    if (t < 0.25) return Curves.easeOutCubic.transform(t / 0.25);
+    if (t > 0.75) return Curves.easeOutCubic.transform((1 - t) / 0.25);
+    return 1;
+  }
 
   @override
   void didChangeDependencies() {
@@ -91,44 +115,77 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   void didUpdateWidget(Mascot oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncTickers();
-    if (oldWidget.mood != widget.mood && _on) _mood!.forward(from: 0);
+    if (oldWidget.mood != widget.mood && _on) {
+      _mood!.forward(from: 0);
+      _loop!.repeat(period: _period(widget.mood));
+    }
   }
 
   void _syncTickers() {
     final on = widget.animate && context.motion.decor;
+    // A lantern that arrives alive lights up; one that wakes later (a reaction) is already lit.
+    final ignite = on && _fresh;
+    _fresh = false;
     if (on == _on) return;
     _on = on;
     if (on) {
-      _bob ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+      _loop ??= AnimationController(vsync: this);
       _blink ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 160));
+      _glance ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
       _mood ??= AnimationController(vsync: this, duration: Motion.bouncy, value: 1);
-      _bob!.repeat();
+      _light ??= AnimationController(vsync: this, duration: Motion.celebrate, value: 1);
+      _loop!.repeat(period: _period(widget.mood));
+      if (ignite) _light!.forward(from: 0);
       _scheduleBlink();
+      _scheduleGlance();
     } else {
-      _bob?.stop();
+      _loop?.stop();
       _blink?.stop();
+      _glance?.stop();
+      _glance?.value = 0;
       _mood?.stop();
       _mood?.value = 1;
+      _light?.stop();
+      _light?.value = 1;
       _blinkTimer?.cancel();
       _blinkTimer = null;
+      _glanceTimer?.cancel();
+      _glanceTimer = null;
     }
   }
 
-  void _scheduleBlink() {
+  void _scheduleBlink({bool again = false}) {
     _blinkTimer?.cancel();
-    _blinkTimer = Timer(Duration(milliseconds: 2500 + _rnd.nextInt(3000)), () {
+    final wait = again ? 220 : 2500 + _rnd.nextInt(3000);
+    _blinkTimer = Timer(Duration(milliseconds: wait), () {
       if (!mounted || !_on) return;
-      _blink!.forward().then((_) => _blink!.reverse());
-      _scheduleBlink();
+      _blink!.forward().then((_) => _blink!.reverse()).then((_) {
+        // Now and then the blink doubles, as real ones do.
+        if (mounted && _on) _scheduleBlink(again: !again && _rnd.nextInt(4) == 0);
+      });
+    });
+  }
+
+  void _scheduleGlance() {
+    _glanceTimer?.cancel();
+    _glanceTimer = Timer(Duration(milliseconds: 3000 + _rnd.nextInt(4000)), () {
+      if (!mounted || !_on) return;
+      _side = _rnd.nextBool() ? 1 : -1;
+      _glance!.forward(from: 0).then((_) {
+        if (mounted && _on) _scheduleGlance();
+      });
     });
   }
 
   @override
   void dispose() {
     _blinkTimer?.cancel();
-    _bob?.dispose();
+    _glanceTimer?.cancel();
+    _loop?.dispose();
     _blink?.dispose();
+    _glance?.dispose();
     _mood?.dispose();
+    _light?.dispose();
     super.dispose();
   }
 
@@ -149,23 +206,39 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
       correct: c.correct,
       onCoral: c.onCoral,
     );
-    Widget paint(double bob, double blink, double moodT) => CustomPaint(
+    Widget paint({
+      double phase = 0,
+      double blink = 0,
+      double look = 0,
+      double moodT = 1,
+      double lit = 1,
+      bool live = false,
+    }) => CustomPaint(
       painter: _MascotPainter(
         mood: widget.mood,
         costume: widget.costume,
-        bob: bob,
+        phase: phase,
         blink: blink,
+        look: look,
         moodT: moodT,
+        lit: lit,
+        live: live,
         palette: palette,
       ),
     );
     final child = _on
         ? AnimatedBuilder(
-            animation: Listenable.merge([_bob, _blink, _mood]),
-            builder: (context, _) =>
-                paint(_bob!.value, _blink!.value, Curves.easeOutBack.transform(_mood!.value)),
+            animation: Listenable.merge([_loop, _blink, _glance, _mood, _light]),
+            builder: (context, _) => paint(
+              phase: _loop!.value,
+              blink: _blink!.value,
+              look: _side * _glanceCurve(_glance!.value),
+              moodT: Curves.easeOutBack.transform(_mood!.value),
+              lit: Motion.overshoot.transform(_light!.value),
+              live: true,
+            ),
           )
-        : paint(0, 0, 1);
+        : paint();
     // Centered so a stretching parent (dialog content, a stretched Column) can't distort the
     // drawing; with loose constraints this sizes to the mascot itself.
     return Center(
@@ -182,17 +255,32 @@ class _MascotPainter extends CustomPainter {
   _MascotPainter({
     required this.mood,
     required this.costume,
-    required this.bob,
+    required this.phase,
     required this.blink,
+    required this.look,
     required this.moodT,
+    required this.lit,
+    required this.live,
     required this.palette,
   });
 
   final MascotMood mood;
   final MascotCostume costume;
-  final double bob;
+
+  /// Where the idle loop is, 0..1; everything periodic hangs off it so the loop closes
+  /// without a seam.
+  final double phase;
   final double blink;
+
+  /// Where the eyes look, -1 (left) .. 1 (right).
+  final double look;
   final double moodT;
+
+  /// How far the flame has caught, 0..1: the entrance, when the lantern lights up.
+  final double lit;
+
+  /// False for a static frame: no dance, no sway, no embers.
+  final bool live;
   final MascotPalette palette;
 
   static const _ink = Color(0xFF2A1A00);
@@ -201,12 +289,56 @@ class _MascotPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final dy = math.sin(bob * math.pi * 2) * h * 0.015;
-    canvas.translate(0, dy);
     final cx = w / 2;
-    final bodyRect = Rect.fromLTWH(w * 0.14, h * 0.2, w * 0.72, h * 0.6);
+    final wave = math.sin(phase * math.pi * 2);
+    final hop = mood == MascotMood.cheer || mood == MascotMood.celebrate;
+    final energy = switch (mood) {
+      MascotMood.cheer => 1.8,
+      MascotMood.celebrate => 1.6,
+      MascotMood.wow => 1.4,
+      MascotMood.happy => 1.2,
+      MascotMood.oops => 0.9,
+      MascotMood.sad => 0.6,
+      MascotMood.sleepy => 0.5,
+      MascotMood.idle || MascotMood.thinking || MascotMood.wave => 1.0,
+    };
+    // The flame's dance is three harmonics summed, each a whole number of cycles per loop.
+    final f1 = live ? math.sin(phase * math.pi * 6) : 0.0;
+    final f2 = live ? math.sin(phase * math.pi * 10 + 1.3) : 0.0;
+    final f3 = live ? math.sin(phase * math.pi * 16 + 2.1) : 0.0;
 
-    // Halo.
+    if (live) {
+      // Float (a hop when excited), a sway from the hook, squash on landing.
+      final dy = hop
+          ? -wave.abs() * h * 0.03
+          : wave * h * (mood == MascotMood.sleepy ? 0.008 : 0.015);
+      canvas.translate(0, dy);
+      final swing = switch (mood) {
+        MascotMood.cheer || MascotMood.celebrate => 0.045,
+        MascotMood.happy || MascotMood.wave => 0.03,
+        MascotMood.sad || MascotMood.sleepy => 0.015,
+        _ => 0.025,
+      };
+      final pivot = Offset(cx, h * 0.02);
+      canvas
+        ..translate(pivot.dx, pivot.dy)
+        ..rotate(math.sin(phase * math.pi * 2 + 0.9) * swing)
+        ..translate(-pivot.dx, -pivot.dy);
+      if (hop) {
+        final squash = (1 - wave.abs()) * 0.04 - wave.abs() * 0.015;
+        final foot = Offset(cx, h * 0.9);
+        canvas
+          ..translate(foot.dx, foot.dy)
+          ..scale(1 + squash, 1 - squash)
+          ..translate(-foot.dx, -foot.dy);
+      }
+    }
+    final bodyRect = Rect.fromLTWH(w * 0.14, h * 0.2, w * 0.72, h * 0.6);
+    final flameCenter = Offset(cx, h * 0.52);
+    final flameColor = mood == MascotMood.sad ? palette.ember : palette.flame;
+    final coreColor = mood == MascotMood.sad ? palette.ember : palette.flameHot;
+
+    // Halo, breathing with the float.
     final intensity = switch (mood) {
       MascotMood.celebrate || MascotMood.cheer => 1.0,
       MascotMood.wow => 0.9,
@@ -218,11 +350,12 @@ class _MascotPainter extends CustomPainter {
       MascotMood.sleepy => 0.25,
       MascotMood.sad => 0.2,
     };
+    final breath = (live ? 0.9 + 0.1 * wave : 1.0) * lit.clamp(0.0, 1.0);
     canvas.drawCircle(
       Offset(cx, h * 0.5),
-      w * (0.42 + 0.12 * intensity * moodT),
+      w * (0.42 + 0.12 * intensity * moodT) * (live ? 1 + 0.03 * wave : 1),
       Paint()
-        ..color = palette.glow.withValues(alpha: 0.18 * intensity)
+        ..color = palette.glow.withValues(alpha: 0.18 * intensity * breath)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
 
@@ -255,9 +388,20 @@ class _MascotPainter extends CustomPainter {
       darkPaint,
     );
 
-    // Glass body.
+    // Glass body, lit from inside by the flame.
     final glassRRect = RRect.fromRectAndRadius(bodyRect, Radius.circular(w * 0.2));
     canvas.drawRRect(glassRRect, Paint()..color = palette.glass);
+    final glow = intensity * (live ? 0.85 + 0.15 * f1 : 1) * lit.clamp(0.0, 1.0);
+    canvas.drawRRect(
+      glassRRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            flameColor.withValues(alpha: 0.5 * glow),
+            flameColor.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: flameCenter, radius: w * 0.5)),
+    );
     canvas.drawRRect(
       glassRRect,
       Paint()
@@ -276,8 +420,7 @@ class _MascotPainter extends CustomPainter {
       );
     }
 
-    // Flame (the face lives in it).
-    final flameCenter = Offset(cx, h * 0.52);
+    // Flame (the face lives in it). The tip licks and leans; the body breathes when asleep.
     final flameScale = switch (mood) {
       MascotMood.celebrate || MascotMood.cheer => 1.25,
       MascotMood.wow => 1.2,
@@ -288,22 +431,25 @@ class _MascotPainter extends CustomPainter {
       MascotMood.sleepy => 0.7,
       MascotMood.idle || MascotMood.thinking => 1.0,
     };
-    final s = (0.85 + 0.15 * moodT) * flameScale * w * 0.2;
-    final flicker = 1 + math.sin(bob * math.pi * 6) * (mood == MascotMood.cheer ? 0.06 : 0.03);
-    final flameColor = mood == MascotMood.sad ? palette.ember : palette.flame;
+    final breathe = live && mood == MascotMood.sleepy ? 1 + 0.04 * wave : 1.0;
+    final s = (0.85 + 0.15 * moodT) * flameScale * breathe * (0.15 + 0.85 * lit) * w * 0.2;
+    final lick = 1 + (0.05 * f1 + 0.035 * f2 + 0.02 * f3) * energy;
+    final lean = (0.12 * f2 + 0.06 * f3) * energy * s;
+    final girth = 1 + (0.03 * f1 - 0.02 * f3) * energy;
+    final tip = Offset(flameCenter.dx + lean, flameCenter.dy - s * 1.5 * lick);
     final path = Path()
-      ..moveTo(flameCenter.dx, flameCenter.dy - s * 1.5 * flicker)
+      ..moveTo(tip.dx, tip.dy)
       ..quadraticBezierTo(
-        flameCenter.dx + s * 1.1,
+        flameCenter.dx + s * 1.1 * girth,
         flameCenter.dy - s * 0.3,
         flameCenter.dx,
         flameCenter.dy + s,
       )
       ..quadraticBezierTo(
-        flameCenter.dx - s * 1.1,
+        flameCenter.dx - s * 1.1 * girth,
         flameCenter.dy - s * 0.3,
-        flameCenter.dx,
-        flameCenter.dy - s * 1.5 * flicker,
+        tip.dx,
+        tip.dy,
       )
       ..close();
     canvas.drawPath(
@@ -312,33 +458,52 @@ class _MascotPainter extends CustomPainter {
         ..color = flameColor.withValues(alpha: 0.35)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
-    canvas.drawPath(path, Paint()..color = flameColor);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(flameColor, coreColor, 0.4)!, flameColor],
+          stops: const [0, 0.55],
+        ).createShader(path.getBounds()),
+    );
+    final coreTip = Offset(flameCenter.dx + lean * 0.5, flameCenter.dy - s * 0.7 * lick);
     final inner = Path()
-      ..moveTo(flameCenter.dx, flameCenter.dy - s * 0.7)
+      ..moveTo(coreTip.dx, coreTip.dy)
       ..quadraticBezierTo(
         flameCenter.dx + s * 0.55,
         flameCenter.dy,
         flameCenter.dx,
         flameCenter.dy + s * 0.75,
       )
-      ..quadraticBezierTo(
-        flameCenter.dx - s * 0.55,
-        flameCenter.dy,
-        flameCenter.dx,
-        flameCenter.dy - s * 0.7,
-      )
+      ..quadraticBezierTo(flameCenter.dx - s * 0.55, flameCenter.dy, coreTip.dx, coreTip.dy)
       ..close();
-    canvas.drawPath(
-      inner,
-      Paint()
-        ..color = (mood == MascotMood.sad ? palette.ember : palette.flameHot).withValues(
-          alpha: 0.9,
-        ),
-    );
+    canvas.drawPath(inner, Paint()..color = coreColor.withValues(alpha: 0.9));
 
-    // Eyes.
+    // Embers rising off the tip, kept inside the glass.
+    if (live && energy >= 1) {
+      canvas
+        ..save()
+        ..clipRRect(glassRRect);
+      final ember = Paint();
+      for (var i = 0; i < 3; i++) {
+        final t = (phase + i / 3) % 1;
+        final p = Offset(
+          flameCenter.dx + lean * 0.3 + math.sin(t * math.pi * 4 + i * 2.1) * s * 0.3,
+          flameCenter.dy - s * 1.3 - s * 0.9 * t,
+        );
+        ember.color = flameColor.withValues(alpha: (1 - t) * (1 - t) * 0.9);
+        canvas.drawCircle(p, s * 0.09 * (1 - 0.5 * t), ember);
+      }
+      canvas.restore();
+    }
+
+    // Eyes. A thinking Nour looks up; a glance drifts the pupils to one side.
     final eyeY = flameCenter.dy - s * 0.05;
     final eyeDx = s * 0.32;
+    final gaze = Offset(look * s * 0.06, mood == MascotMood.thinking ? -s * 0.05 : 0);
+    final pupilY = eyeY + gaze.dy;
     final eyePaint = Paint()..color = _ink;
     final arcPaint = Paint()
       ..color = _ink
@@ -346,7 +511,7 @@ class _MascotPainter extends CustomPainter {
       ..strokeWidth = s * 0.08
       ..strokeCap = StrokeCap.round;
     for (final sign in [-1, 1]) {
-      final ex = flameCenter.dx + sign * eyeDx;
+      final ex = flameCenter.dx + sign * eyeDx + gaze.dx;
       final happyArc = switch (mood) {
         MascotMood.happy || MascotMood.celebrate || MascotMood.cheer => true,
         MascotMood.wave => sign == 1,
@@ -354,7 +519,7 @@ class _MascotPainter extends CustomPainter {
       };
       if (happyArc) {
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(ex, eyeY), width: s * 0.3, height: s * 0.3),
+          Rect.fromCenter(center: Offset(ex, pupilY), width: s * 0.3, height: s * 0.3),
           math.pi,
           math.pi,
           false,
@@ -363,29 +528,38 @@ class _MascotPainter extends CustomPainter {
       } else if (mood == MascotMood.wow) {
         final open = 1 - blink;
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(ex, eyeY), width: s * 0.24, height: s * 0.3 * open),
+          Rect.fromCenter(center: Offset(ex, pupilY), width: s * 0.24, height: s * 0.3 * open),
           eyePaint,
         );
         if (open > 0.5) {
           canvas.drawCircle(
-            Offset(ex - s * 0.05, eyeY - s * 0.08),
+            Offset(ex - s * 0.05, pupilY - s * 0.08),
             s * 0.05,
             Paint()..color = palette.glass,
           );
         }
       } else {
-        var eyeH = s * 0.22 * (1 - blink) * (mood == MascotMood.sleepy ? 0.35 : 1);
+        var eyeH = s * 0.22 * (1 - blink) * (mood == MascotMood.sleepy ? 0.5 : 1);
         if (mood == MascotMood.oops) eyeH *= 0.8;
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(ex, eyeY), width: s * 0.16, height: math.max(eyeH, 0.5)),
+          Rect.fromCenter(center: Offset(ex, pupilY), width: s * 0.16, height: math.max(eyeH, 0.5)),
           eyePaint,
         );
+        if (mood == MascotMood.sleepy) {
+          // Heavy lids.
+          canvas.drawLine(
+            Offset(ex - s * 0.11, pupilY - eyeH / 2),
+            Offset(ex + s * 0.11, pupilY - eyeH / 2),
+            arcPaint..strokeWidth = s * 0.06,
+          );
+          arcPaint.strokeWidth = s * 0.08;
+        }
       }
       if (mood == MascotMood.oops) {
         // Worried brows: the inner ends sit higher.
         canvas.drawLine(
-          Offset(ex - sign * s * 0.12, eyeY - s * 0.2),
-          Offset(ex + sign * s * 0.08, eyeY - s * 0.27),
+          Offset(ex - sign * s * 0.12, pupilY - s * 0.2),
+          Offset(ex + sign * s * 0.08, pupilY - s * 0.27),
           arcPaint..strokeWidth = s * 0.06,
         );
         arcPaint.strokeWidth = s * 0.08;
@@ -469,7 +643,7 @@ class _MascotPainter extends CustomPainter {
       case MascotMood.wave:
         final shoulder = Offset(w * 0.86, h * 0.5);
         final reach = Offset(w * 0.12, -h * 0.18);
-        final angle = math.atan2(reach.dy, reach.dx) + math.sin(bob * math.pi * 4) * 0.35;
+        final angle = math.atan2(reach.dy, reach.dx) + math.sin(phase * math.pi * 4) * 0.35;
         final hand = shoulder + Offset(math.cos(angle), math.sin(angle)) * reach.distance;
         canvas
           ..drawLine(shoulder, hand, armPaint)
@@ -525,12 +699,38 @@ class _MascotPainter extends CustomPainter {
 
     _paintCostume(canvas, w, h, cx, flameCenter, s, eyeY, eyeDx);
 
+    // Asleep: three z's drift up from the cap.
+    if (live && mood == MascotMood.sleepy) {
+      final z = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.02
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      for (var i = 0; i < 3; i++) {
+        final t = (phase + i / 3) % 1;
+        final k = w * (0.04 + 0.05 * t);
+        final o = Offset(
+          w * 0.66 + w * 0.2 * t + math.sin(t * math.pi * 2) * w * 0.03,
+          h * 0.2 - h * 0.18 * t,
+        );
+        z.color = palette.face.withValues(alpha: math.sin(t * math.pi) * 0.8);
+        canvas.drawPath(
+          Path()
+            ..moveTo(o.dx - k / 2, o.dy - k / 2)
+            ..lineTo(o.dx + k / 2, o.dy - k / 2)
+            ..lineTo(o.dx - k / 2, o.dy + k / 2)
+            ..lineTo(o.dx + k / 2, o.dy + k / 2),
+          z,
+        );
+      }
+    }
+
     // Celebration sparkles.
     if (mood == MascotMood.celebrate || mood == MascotMood.cheer) {
-      final sp = Paint()..color = palette.flame.withValues(alpha: (0.9 * moodT).clamp(0, 1));
+      final sp = Paint()..color = palette.flame.withValues(alpha: (0.9 * moodT * lit).clamp(0, 1));
       for (var i = 0; i < 6; i++) {
-        final a = i * math.pi / 3 + bob * math.pi * 2;
-        final r = w * (0.5 + 0.06 * math.sin(bob * math.pi * 4 + i));
+        final a = i * math.pi / 3 + phase * math.pi * 2;
+        final r = w * (0.5 + 0.06 * math.sin(phase * math.pi * 4 + i));
         final p = Offset(cx + math.cos(a) * r, h * 0.5 + math.sin(a) * r * 0.8);
         _star(canvas, p, w * 0.03, sp);
       }
@@ -566,7 +766,7 @@ class _MascotPainter extends CustomPainter {
           ..color = palette.flame.withValues(alpha: 0.7)
           ..strokeWidth = w * 0.02
           ..strokeCap = StrokeCap.round;
-        final reach = w * 0.1 - math.sin(bob * math.pi * 2) * w * 0.03;
+        final reach = w * 0.1 - math.sin(phase * math.pi * 2) * w * 0.03;
         for (final y in [h * 0.42, h * 0.52, h * 0.62]) {
           canvas.drawLine(Offset(0, y), Offset(reach, y), line);
         }
@@ -756,8 +956,11 @@ class _MascotPainter extends CustomPainter {
   bool shouldRepaint(_MascotPainter old) =>
       old.mood != mood ||
       old.costume != costume ||
-      old.bob != bob ||
+      old.phase != phase ||
       old.blink != blink ||
+      old.look != look ||
       old.moodT != moodT ||
+      old.lit != lit ||
+      old.live != live ||
       old.palette != palette;
 }

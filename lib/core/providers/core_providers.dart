@@ -247,6 +247,30 @@ class AuthController extends _$AuthController {
 
   Future<void> resendOtp(String email) => _repo.resendOtp(email);
 
+  /// Email sign-up for a guest: the account keeps the guest's id and progress
+  /// once [confirmGuestUpgrade] gets the mailed code.
+  Future<RequiresVerification> upgradeGuest({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final result = await _repo.upgradeGuest(
+      name: name,
+      email: email,
+      password: password,
+      ageConfirmed: _prefs.ageConfirmed,
+      locale: ref.read(localeControllerProvider).wire,
+    );
+    return RequiresVerification(result.email);
+  }
+
+  Future<void> confirmGuestUpgrade(String otp) async {
+    await _adopt(await _repo.confirmGuestUpgrade(otp));
+    await _prefs.setGuestUserId(null);
+  }
+
+  Future<void> resendGuestUpgrade() => _repo.resendGuestUpgrade();
+
   String? get _guestCarryOver => state.isGuest ? state.user!.id : _prefs.guestUserId;
 
   /// Returns false when the provider is not configured or the user cancelled.

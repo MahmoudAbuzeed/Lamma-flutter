@@ -26,6 +26,9 @@ class AuthInterceptor extends QueuedInterceptor {
   static const _extraUsedToken = 'lamma.usedToken';
   static const _extraRetried = 'lamma.retried';
 
+  /// Routes that answer 401 for bad credentials rather than a stale token.
+  /// Matched as whole paths: `/auth/guest/upgrade` carries the guest's bearer
+  /// and must refresh like any other signed-in call.
   static const _authRoutes = [
     '/auth/refresh',
     '/auth/login',
@@ -55,7 +58,7 @@ class AuthInterceptor extends QueuedInterceptor {
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final options = err.requestOptions;
     final is401 = err.response?.statusCode == 401;
-    final isAuthRoute = _authRoutes.any(options.path.contains);
+    final isAuthRoute = _authRoutes.any(options.uri.path.endsWith);
     if (!is401 ||
         isAuthRoute ||
         options.extra[_extraRetried] == true ||

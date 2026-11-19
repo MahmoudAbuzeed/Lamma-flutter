@@ -66,7 +66,10 @@ class SessionManager {
     _expired.add(null);
   }
 
+  /// A request could not be re-authorised. That ends the session only when no
+  /// refresh token is left: a refresh that failed for lack of network kept its
+  /// tokens, and signing a guest out would lose their account for good.
   void notifyExpired() {
-    _expired.add(null);
+    if (tokens.refreshToken == null) _expired.add(null);
   }
 }

@@ -26,6 +26,8 @@ class MeTab extends ConsumerWidget {
     final c = context.colors;
     final user = ref.watch(authControllerProvider.select((s) => s.user));
     final isGuest = user?.isGuest ?? true;
+    final canEdit =
+        user != null && !needsAccount(ref.watch(authControllerProvider), AccountAction.editProfile);
     final progress = ref.watch(progressProvider);
     final badgesOn = ref.watch(flagProvider(FlagKeys.badges));
     final leaguesOn = ref.watch(flagProvider(FlagKeys.leagues));
@@ -62,7 +64,7 @@ class MeTab extends ConsumerWidget {
                 username: user?.username,
                 avatarUrl: user?.avatarUrl,
                 progress: p,
-                onEdit: isGuest ? null : () => context.push(Routes.editProfile),
+                onEdit: canEdit ? () => context.push(Routes.editProfile) : null,
               ),
             ),
           ),

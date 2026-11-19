@@ -9,6 +9,7 @@ class LammaTextField extends StatelessWidget {
     super.key,
     this.controller,
     this.hint,
+    this.helper,
     this.obscure = false,
     this.keyboardType,
     this.textInputAction,
@@ -26,6 +27,9 @@ class LammaTextField extends StatelessWidget {
   final String label;
   final TextEditingController? controller;
   final String? hint;
+
+  /// A standing note under the box (a rule to meet); an error replaces it.
+  final String? helper;
   final bool obscure;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -62,6 +66,7 @@ class LammaTextField extends StatelessWidget {
           style: LammaType.bodyLg.copyWith(color: c.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
+            helperText: helper,
             prefixIcon: prefix,
             suffixIcon: suffix,
             counterText: '',
