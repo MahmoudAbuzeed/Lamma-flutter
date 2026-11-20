@@ -94,6 +94,20 @@ abstract class RoomPlayer with _$RoomPlayer {
   bool get isSpectator => role == 'SPECTATOR';
 }
 
+/// `RoomState.scheduledRematch`: what `room:rematch_scheduled` announced.
+@freezed
+abstract class ScheduledRematch with _$ScheduledRematch {
+  const factory ScheduledRematch({
+    required String afterMatchId,
+    required int startsAt,
+    String? quizId,
+    String? modeId,
+    String? difficulty,
+  }) = _ScheduledRematch;
+
+  factory ScheduledRematch.fromJson(Map<String, dynamic> json) => _$ScheduledRematchFromJson(json);
+}
+
 /// `room:join` ack snapshot and `GET /rooms/:id`.
 @freezed
 abstract class RoomState with _$RoomState {
@@ -101,6 +115,9 @@ abstract class RoomState with _$RoomState {
     required Room room,
     @Default(<RoomPlayer>[]) List<RoomPlayer> players,
     @Default(<RoomPlayer>[]) List<RoomPlayer> spectators,
+
+    /// The auto-rematch countdown in progress when the snapshot was taken.
+    ScheduledRematch? scheduledRematch,
     Map<String, dynamic>? me,
   }) = _RoomState;
 

@@ -105,6 +105,14 @@ class RoomController extends _$RoomController {
       matchId = roomState?.room.currentMatchId;
     }
     state = state.copyWith(status: RoomStatus.joined, state: roomState, matchId: matchId);
+    if (snapshot is Map<String, dynamic>) {
+      final rematch = roomState?.scheduledRematch;
+      state = state.copyWith(
+        rematchAt: rematch == null ? null : DateTime.fromMillisecondsSinceEpoch(rematch.startsAt),
+        rematchQuizId: rematch?.quizId ?? state.rematchQuizId,
+        rematchModeId: rematch?.modeId ?? state.rematchModeId,
+      );
+    }
   }
 
   void _onEvent(GameEvent e) {
