@@ -236,6 +236,8 @@
   "globeZoomIn": "تكبير",
   "globeZoomOut": "تصغير",
   "naturalEarthCredit": "بيانات الخرائط: Natural Earth (ملكية عامة)",
+  "privacyPolicy": "سياسة الخصوصية",
+  "termsOfUse": "شروط الاستخدام",
   "featureOff": "دي مش شغالة دلوقتي",
   "accountLocked": "الحساب اتقفل شوية. جرّب كمان {mins} دقيقة.",
   "@accountLocked": {

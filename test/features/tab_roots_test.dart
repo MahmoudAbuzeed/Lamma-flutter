@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/config/env.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
@@ -330,6 +331,13 @@ void main() {
       }
       await scrollTo(tester, find.text('Delete account'));
       expect(find.text('Version 1.2.3 (7)'), findsOneWidget);
+    });
+
+    testWidgets('links to the legal pages that are configured', (tester) async {
+      await pumpScreen(tester, const SettingsScreen(), overrides: _settingsData);
+      await scrollTo(tester, find.text('Delete account'));
+      expect(find.text('Privacy policy'), Env.privacyUrl.isEmpty ? findsNothing : findsOneWidget);
+      expect(find.text('Terms of use'), Env.termsUrl.isEmpty ? findsNothing : findsOneWidget);
     });
 
     testWidgets('a guest can sign in and cannot delete an account', (tester) async {

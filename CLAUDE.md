@@ -12,7 +12,8 @@ only from the backend's `docs/MOBILE_HANDOFF.md` and the versioned `contracts/` 
 - iOS only for now (simulator "iPhone 16"); `android/` is scaffolded but no Android SDK is installed.
 - CocoaPods, not Swift Package Manager (`flutter config --no-enable-swift-package-manager` is set).
 - Config comes from `--dart-define-from-file=env/dev.json` (`API_URL`, `APP_LINK_BASE`, …). No secrets
-  live in the client.
+  live in the client. `env/prod.json` is the store build's file; `dart run tool/release/preflight.dart`
+  refuses it while anything is a placeholder (`docs/RELEASE.md`).
 
 ```bash
 flutter pub get
@@ -81,6 +82,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `register` is for a signed-out player. A profile picture is an uploaded asset set with
   `avatarMediaId`, never a URL.
 - **AI, speech, LiveKit and push being unavailable (503 / flag off) are normal states**, not errors.
+- **Uncaught errors are reported**, not just logged: `bootstrap` routes Flutter, platform and zone
+  errors to `ErrorReporter`, which sends `app_error` analytics events. A new env key goes into every
+  `env/*.json` (a test compares `prod.json` with the keys the app reads); a link host change goes
+  into `ios/Flutter/AppLinks.xcconfig` too.
 - **RTL**: `MaterialApp.locale` drives direction; quiz content wraps its own `Directionality` by `lang`;
   mirror chevrons/arrows/progress sweeps, never media controls, clocks, ✓/✗ or numbers. `letterSpacing: 0`
   on Arabic, no uppercase transforms, body line-height ≥ 1.5.

@@ -1,0 +1,3 @@
+// Host of APP_LINK_BASE (env/<flavor>.json): the domain whose invite links open the app.
+// It must serve /.well-known/apple-app-site-association, which the backend does.
+APP_LINK_HOST = app.example.com

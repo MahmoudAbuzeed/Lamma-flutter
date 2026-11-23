@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Access and refresh tokens in the keychain, mirrored in memory so the
@@ -23,9 +24,24 @@ class TokenStore {
   String? get refreshToken => _refreshToken;
   bool get hasSession => _refreshToken != null;
 
+  /// Why the last [load] could not read the keychain, if it could not.
+  Object? loadError;
+
+  /// A keychain that cannot be read (a locked device, a restored backup) starts
+  /// the app signed out instead of stopping it at the launch screen. The stored
+  /// tokens are left alone, so the next launch that can read them signs back in.
   Future<void> load() async {
-    _accessToken = await _storage.read(key: _access);
-    _refreshToken = await _storage.read(key: _refresh);
+    loadError = null;
+    try {
+      final access = await _storage.read(key: _access);
+      final refresh = await _storage.read(key: _refresh);
+      _accessToken = access;
+      _refreshToken = refresh;
+    } on PlatformException catch (e) {
+      _accessToken = null;
+      _refreshToken = null;
+      loadError = e;
+    }
   }
 
   Future<void> save({required String accessToken, required String refreshToken}) async {

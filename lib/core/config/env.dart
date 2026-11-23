@@ -21,6 +21,10 @@ abstract final class Env {
   static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
   static const String googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
+  /// Legal pages, opened from Settings; a row hides while its link is unset.
+  static const String privacyUrl = String.fromEnvironment('PRIVACY_URL');
+  static const String termsUrl = String.fromEnvironment('TERMS_URL');
+
   static bool get isDev => flavor == 'dev';
 
   /// Google sign-in needs an iOS OAuth client id; the button hides without one.

@@ -223,6 +223,8 @@
   "globeZoomIn": "Zoom in",
   "globeZoomOut": "Zoom out",
   "naturalEarthCredit": "Map data: Natural Earth, public domain",
+  "privacyPolicy": "Privacy policy",
+  "termsOfUse": "Terms of use",
   "featureOff": "This feature isn't available right now",
   "accountLocked": "Account temporarily locked. Try again in {mins} minutes.",
   "@accountLocked": {

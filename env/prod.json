@@ -1,0 +1,9 @@
+{
+  "API_URL": "https://api.CHANGE-ME.example/api",
+  "APP_LINK_BASE": "https://CHANGE-ME.example",
+  "FLAVOR": "prod",
+  "GOOGLE_CLIENT_ID": "",
+  "GOOGLE_SERVER_CLIENT_ID": "",
+  "PRIVACY_URL": "",
+  "TERMS_URL": ""
+}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/errors/error_presenter.dart';
@@ -162,6 +163,18 @@ class SettingsScreen extends ConsumerWidget {
                     : l10n.version('${version.version} (${version.buildNumber})'),
               ),
               LammaListRow(icon: LammaIcons.globe, title: l10n.naturalEarthCredit),
+              if (Env.privacyUrl.isNotEmpty)
+                LammaListRow(
+                  icon: LammaIcons.lock,
+                  title: l10n.privacyPolicy,
+                  onTap: () => _openLegal(Env.privacyUrl),
+                ),
+              if (Env.termsUrl.isNotEmpty)
+                LammaListRow(
+                  icon: LammaIcons.listChecks,
+                  title: l10n.termsOfUse,
+                  onTap: () => _openLegal(Env.termsUrl),
+                ),
               if (Env.isDev)
                 LammaListRow(
                   icon: LammaIcons.bug,
@@ -200,6 +213,10 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _openLegal(String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
   }
 
   /// A guest has no way back in: logging out is the end of that account, so
