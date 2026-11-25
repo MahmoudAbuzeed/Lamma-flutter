@@ -373,7 +373,7 @@ class _PlayersStrip extends StatelessWidget {
                   if (s.streak >= 3)
                     const Padding(
                       padding: EdgeInsetsDirectional.only(start: LammaSpace.xs),
-                      child: LammaEmoji('🔥', size: LammaIconSize.xs),
+                      child: LammaEmoji('🐈', size: LammaIconSize.xs),
                     ),
                 ],
               ),
@@ -1100,7 +1100,7 @@ class _StandingsList extends StatelessWidget {
                     if (s.streak >= 3)
                       const Padding(
                         padding: EdgeInsetsDirectional.only(end: LammaSpace.xs),
-                        child: LammaEmoji('🔥', size: LammaIconSize.md),
+                        child: LammaEmoji('🐈', size: LammaIconSize.md),
                       ),
                     CountUp(
                       value: s.score,

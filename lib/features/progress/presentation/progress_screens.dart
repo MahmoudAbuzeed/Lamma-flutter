@@ -51,7 +51,7 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
 
   static const _emoji = {
     'PLAY': '🎮',
-    'STREAK': '🔥',
+    'STREAK': '🐈',
     'LIVE': '🎙️',
     'SHOWDOWN': '⚔️',
     'SOCIAL': '🤝',
@@ -149,7 +149,7 @@ class _BadgesScreenState extends ConsumerState<BadgesScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              LammaEmoji(b.icon, size: 80),
+              LammaEmoji(b.art, size: 80),
               const SizedBox(height: LammaSpace.sm),
               EmojiText(
                 b.nameFor(arabic: arabic),

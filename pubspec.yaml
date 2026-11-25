@@ -85,7 +85,9 @@ flutter:
     - assets/maps/globe/
     - assets/rive/
     - assets/lottie/
+    - assets/lottie/cat/
     - assets/emoji/
+    - assets/emoji/animated/
 
   shaders:
     - shaders/globe.frag

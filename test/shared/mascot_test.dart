@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
+import 'package:lottie/lottie.dart';
 
 // One theme instance: a fresh ThemeData per pump would make AnimatedTheme tick for 200 ms
 // and the ticker assertions would count it.
@@ -17,26 +20,38 @@ Widget _host(MotionScale scale, Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('every mood and costume paints, and a static Nour owns no tickers', (tester) async {
+  test('every mood has a vector cat in the bundle', () async {
     for (final mood in MascotMood.values) {
-      for (final costume in MascotCostume.values) {
-        await tester.pumpWidget(
-          _host(MotionScale.full, Mascot(size: 64, mood: mood, costume: costume, animate: false)),
-        );
-        await tester.pump();
-        expect(tester.takeException(), isNull, reason: '$mood / $costume');
-        expect(tester.binding.transientCallbackCount, 0, reason: '$mood / $costume');
-      }
+      final file = File(mood.asset);
+      expect(file.existsSync(), isTrue, reason: '$mood');
+      final composition = await LottieComposition.fromBytes(file.readAsBytesSync());
+      expect(composition.durationFrames, greaterThan(0), reason: '$mood');
+      expect(composition.images, isEmpty, reason: '$mood draws vectors only');
     }
   });
 
-  testWidgets('an animated Nour ticks, and stops when told', (tester) async {
+  testWidgets('every mood lays out, and a static Nour owns no tickers', (tester) async {
+    for (final mood in MascotMood.values) {
+      await tester.pumpWidget(
+        _host(MotionScale.full, Mascot(size: 64, mood: mood, animate: false)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: '$mood');
+      expect(tester.binding.transientCallbackCount, 0, reason: '$mood');
+      expect(tester.getSize(find.byType(Mascot)), const Size(64, 80));
+    }
+  });
+
+  testWidgets('an animated Nour plays, and holds still when told or under reduced motion', (
+    tester,
+  ) async {
+    Lottie lottie() => tester.widget<Lottie>(find.byType(Lottie));
     await tester.pumpWidget(_host(MotionScale.full, const Mascot(size: 64)));
-    await tester.pump();
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    expect(lottie().animate, isTrue);
     await tester.pumpWidget(_host(MotionScale.full, const Mascot(size: 64, animate: false)));
-    await tester.pump();
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(lottie().animate, isFalse);
+    await tester.pumpWidget(_host(MotionScale.reduced, const Mascot(size: 64)));
+    expect(lottie().animate, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -55,24 +70,12 @@ void main() {
     );
     await tester.pump();
     expect(tester.widget<Mascot>(find.byType(Mascot)).mood, MascotMood.wave);
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    expect(tester.widget<Mascot>(find.byType(Mascot)).animate, isTrue);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(tester.widget<Mascot>(find.byType(Mascot)).mood, MascotMood.idle);
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.widget<Mascot>(find.byType(Mascot)).animate, isFalse);
     await tester.pumpWidget(const SizedBox());
-  });
-
-  test('official slugs dress Nour; anything else wears nothing', () {
-    expect(MascotCostume.forSlug('speed-run'), MascotCostume.speed);
-    expect(MascotCostume.forSlug('minefield'), MascotCostume.minefield);
-    expect(MascotCostume.forSlug('wager-party'), MascotCostume.wager);
-    expect(MascotCostume.forSlug('sudden-death'), MascotCostume.suddenDeath);
-    expect(MascotCostume.forSlug('trivia-bingo'), MascotCostume.bingo);
-    expect(MascotCostume.forSlug('live-5'), MascotCostume.live);
-    expect(MascotCostume.forSlug('showdown'), MascotCostume.showdown);
-    expect(MascotCostume.forSlug('classic'), MascotCostume.none);
-    expect(MascotCostume.forSlug(null), MascotCostume.none);
   });
 
   test('stars: half right earns one, three quarters two, all three', () {

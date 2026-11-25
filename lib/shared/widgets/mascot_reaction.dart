@@ -30,7 +30,6 @@ class MascotReaction extends StatefulWidget {
     this.initial,
     this.hold = const Duration(milliseconds: 1600),
     this.size = 120,
-    this.costume = MascotCostume.none,
     this.animate = true,
   });
 
@@ -39,7 +38,6 @@ class MascotReaction extends StatefulWidget {
   final MascotMood? initial;
   final Duration hold;
   final double size;
-  final MascotCostume costume;
   final bool animate;
 
   @override
@@ -95,7 +93,6 @@ class _MascotReactionState extends State<MascotReaction> {
   Widget build(BuildContext context) => Mascot(
     mood: _current ?? widget.base,
     size: widget.size,
-    costume: widget.costume,
     animate: widget.animate || _current != null,
   );
 }

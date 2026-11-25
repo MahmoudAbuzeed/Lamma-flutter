@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/shared/motion/motion_scale.dart';
 import 'package:lamma/shared/widgets/emoji_art_index.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
@@ -22,6 +24,35 @@ void main() {
         if (f.path.endsWith('.png')) f.uri.pathSegments.last.replaceAll('.png', ''),
     };
     expect(onDisk, emojiArtKeys);
+    final loops = {
+      for (final f in Directory('assets/emoji/animated').listSync().whereType<File>())
+        if (f.path.endsWith('.png')) f.uri.pathSegments.last.replaceAll('.png', ''),
+    };
+    expect(loops, emojiAnimatedKeys);
+    expect(emojiArtKeys.containsAll(emojiAnimatedKeys), isTrue, reason: 'a loop needs its still');
+  });
+
+  test('every loop decodes as an animation', () async {
+    for (final key in emojiAnimatedKeys) {
+      final bytes = File('assets/emoji/animated/$key.png').readAsBytesSync();
+      final codec = await ui.instantiateImageCodec(bytes);
+      expect(codec.frameCount, greaterThan(1), reason: key);
+      expect(codec.repetitionCount, -1, reason: '$key loops forever');
+      codec.dispose();
+    }
+  });
+
+  String assetOf(WidgetTester tester) =>
+      (tester.widget<Image>(find.byType(Image)).image as AssetImage).assetName;
+
+  testWidgets('the cat plays its loop when motion allows decoration', (tester) async {
+    await pumpScreen(tester, const LammaEmoji('🐈', size: 32), motion: MotionScale.full);
+    expect(assetOf(tester), 'assets/emoji/animated/1f408.png');
+  });
+
+  testWidgets('the cat holds still under reduced motion', (tester) async {
+    await pumpScreen(tester, const LammaEmoji('🐈', size: 32), motion: MotionScale.reduced);
+    expect(assetOf(tester), 'assets/emoji/1f408.png');
   });
 
   testWidgets('an emoji with art is an image; one without stays a glyph', (tester) async {

@@ -227,7 +227,7 @@ class StreakFlame extends StatelessWidget {
         children: [
           PopIn(
             key: ValueKey(milestone ? streak : -1),
-            child: LammaEmoji(lit ? '🔥' : '✨', size: lit ? 24.0 + math.min(streak, 10) : 20),
+            child: LammaEmoji(lit ? '🐈' : '✨', size: lit ? 24.0 + math.min(streak, 10) : 20),
           ),
           const SizedBox(width: 2),
           Text(

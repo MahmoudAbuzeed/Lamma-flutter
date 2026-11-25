@@ -4,39 +4,17 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
-import '../../../shared/widgets/mascot.dart';
 import '../domain/mode.dart';
 import 'format_label.dart';
 
-/// How a mode presents itself everywhere: a colour, an emblem, Nour's costume and one line
+/// How a mode presents itself everywhere: a colour, an emblem and one line
 /// that sells it.
 class ModeStyle {
-  const ModeStyle({
-    required this.accent,
-    required this.emblem,
-    required this.costume,
-    required this.hook,
-  });
+  const ModeStyle({required this.accent, required this.emblem, required this.hook});
 
   final Color accent;
   final String emblem;
-  final MascotCostume costume;
   final String hook;
-}
-
-extension ModeCostume on Mode {
-  /// Official slugs map directly; user-made modes dress by their defining rule.
-  MascotCostume get costume {
-    final known = MascotCostume.forSlug(slug);
-    if (known != MascotCostume.none) return known;
-    final r = parsed;
-    if (r.bingo.enabled) return MascotCostume.bingo;
-    if (r.wager.enabled) return MascotCostume.wager;
-    if (r.suddenDeath) return MascotCostume.suddenDeath;
-    if (r.minefield.enabled) return MascotCostume.minefield;
-    if (_isFast(r)) return MascotCostume.speed;
-    return MascotCostume.none;
-  }
 }
 
 bool _isFast(ModeRules r) => r.timer.kind == TimerKind.perItem && r.timer.seconds <= 10;
@@ -63,7 +41,6 @@ ModeStyle modeStyleOf(BuildContext context, Mode mode) {
   return ModeStyle(
     accent: accent,
     emblem: mode.emoji,
-    costume: mode.costume,
     hook: hook ?? (description != null && description.isNotEmpty ? description : mode.ruleTagLine),
   );
 }

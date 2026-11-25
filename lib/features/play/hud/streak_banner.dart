@@ -15,7 +15,7 @@ int? streakMilestone(int prev, int next) {
   return null;
 }
 
-/// "🔥 ×3 On fire!" slides in under the status bar for a beat and leaves.
+/// "🐈 ×3 On fire!" slides in under the status bar for a beat and leaves.
 abstract final class StreakBanner {
   static void show(BuildContext context, {required int streak}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -115,7 +115,7 @@ class _BannerState extends State<_Banner> with SingleTickerProviderStateMixin {
           mainAxisSize: MainAxisSize.min,
           children: [
             EmojiText(
-              '🔥 ×${widget.streak}',
+              '🐈 ×${widget.streak}',
               style: LammaType.titleLg.copyWith(color: c.flameText),
               textDirection: TextDirection.ltr,
             ),

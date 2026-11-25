@@ -1,8 +1,10 @@
 # Emoji art
 
-The images in this folder are the 3D set of Fluent Emoji by Microsoft, resized.
+The images in this folder are the 3D set of Fluent Emoji by Microsoft, resized; the
+loops in `animated/` are the animated Fluent Emoji, resized and resampled.
 
 - Source: https://github.com/microsoft/fluentui-emoji (commit `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc`)
+- Animated source: https://github.com/microsoft/fluentui-emoji-animated (commit `daa0365c09795789ed2bc6e8b228c97736cb6669`)
 - Licence: MIT. Copyright (c) Microsoft Corporation.
 - Rebuild: `python3 tool/emoji/build_emoji_art.py`
 

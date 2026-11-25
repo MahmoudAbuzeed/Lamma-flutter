@@ -100,7 +100,7 @@ extension DifficultyLabel on Difficulty {
   String get emoji => switch (this) {
     Difficulty.easy => '🙂',
     Difficulty.medium => '😎',
-    Difficulty.hard => '🔥',
+    Difficulty.hard => '🐈',
     Difficulty.expert => '🧠',
   };
 }

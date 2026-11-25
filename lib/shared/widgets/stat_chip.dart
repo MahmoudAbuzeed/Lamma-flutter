@@ -8,7 +8,7 @@ import 'lamma_emoji.dart';
 enum StatKind {
   xp('✨'),
   coins('🪙'),
-  streak('🔥'),
+  streak('🐈'),
   streakOut('🕯'),
   freeze('❄'),
   trophy('🏆'),

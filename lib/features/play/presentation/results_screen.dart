@@ -654,7 +654,7 @@ class _BadgeRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
       child: Row(
         children: [
-          _ArtTile(emoji: badge['icon']?.toString() ?? '🏅'),
+          _ArtTile(emoji: badgeArt(badge['icon']?.toString())),
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(
@@ -881,7 +881,7 @@ class _BadgeRevealState extends State<_BadgeReveal> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LammaEmoji(badge['icon']?.toString() ?? '🏅', size: 72),
+            LammaEmoji(badgeArt(badge['icon']?.toString()), size: 72),
             const SizedBox(height: LammaSpace.sm),
             Text(
               badge['name']?.toString() ?? '',

@@ -8,7 +8,7 @@ import '../domain/mode.dart';
 import '../domain/quiz_detail.dart';
 import 'mode_style.dart';
 
-/// A play mode as a card: the front sells it (emblem, name, hook, Nour in costume), the back
+/// A play mode as a card: the front sells it (emblem, name, hook, Nour), the back
 /// lists its rules and plays it. With [onSelect] the front tap selects and a long-press or the
 /// corner button turns it; without, the front tap turns it.
 class ModeCard extends StatefulWidget {
@@ -186,10 +186,10 @@ class _Front extends StatelessWidget {
                   ],
                 ),
               ),
-              PositionedDirectional(
+              const PositionedDirectional(
                 end: -6,
                 bottom: -16,
-                child: Mascot(size: 44, costume: style.costume, animate: false),
+                child: Mascot(size: 44, animate: false),
               ),
             ],
           ),

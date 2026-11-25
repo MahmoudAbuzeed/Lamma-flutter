@@ -87,7 +87,7 @@ class BadgeTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Medallion(
-            emoji: badge.icon,
+            emoji: badge.art,
             size: _art,
             ring: unlocked ? [tier.hi, tier.base, tier.lo, tier.hi] : null,
             tint: unlocked ? tier.base : null,

@@ -180,7 +180,7 @@ abstract class MatchAward with _$MatchAward {
   String get emoji => switch (key) {
     'fastest_thumb' => '⚡',
     'sharpshooter' => '🎯',
-    'on_fire' => '🔥',
+    'on_fire' => '🐈',
     _ => '🏅',
   };
 }

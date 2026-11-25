@@ -9,7 +9,7 @@ extension PlayDifficultyLabel on PlayDifficulty {
   String get emoji => switch (this) {
     PlayDifficulty.easy => '🙂',
     PlayDifficulty.medium => '😎',
-    PlayDifficulty.hard => '🔥',
+    PlayDifficulty.hard => '🐈',
     PlayDifficulty.random => '🎲',
   };
 

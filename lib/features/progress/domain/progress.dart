@@ -94,6 +94,8 @@ abstract class Badge with _$Badge {
 
   bool get unlocked => level > 0;
 
+  String get art => badgeArt(icon);
+
   /// The server localizes [name] by request locale, so data cached before a language switch
   /// would stay in the old language; the per-language fields don't.
   String nameFor({required bool arabic}) => (arabic ? nameAr : nameEn)?.nullIfEmpty ?? name;
@@ -199,4 +201,11 @@ abstract class Daily with _$Daily {
 
 extension on String {
   String? get nullIfEmpty => isEmpty ? null : this;
+}
+
+/// The art drawn for a badge's server `icon`. The streak is a cat in this app, while the shared
+/// badge catalogue (also served to other clients) keeps the flame, so the flame is redrawn here.
+String badgeArt(String? icon) {
+  final art = (icon == null || icon.isEmpty) ? '🏅' : icon;
+  return art.replaceAll('\uFE0F', '') == '🔥' ? '🐈' : art;
 }

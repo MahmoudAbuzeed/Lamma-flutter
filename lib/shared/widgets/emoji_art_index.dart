@@ -44,6 +44,7 @@ const Set<String> emojiArtKeys = {
   '1f3f3',
   '1f3f7',
   '1f3fa',
+  '1f408',
   '1f40f',
   '1f426',
   '1f42a',
@@ -170,3 +171,6 @@ const Set<String> emojiArtKeys = {
   '2b50',
   '35-20e3',
 };
+
+/// Keys of the emoji that also have a loop under assets/emoji/animated/.
+const Set<String> emojiAnimatedKeys = {'1f408'};

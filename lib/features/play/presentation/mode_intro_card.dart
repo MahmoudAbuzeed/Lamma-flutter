@@ -13,8 +13,7 @@ import '../../quiz/presentation/mode_style.dart';
 import 'countdown_big.dart';
 
 /// "Get ready": a pane in the quiz's colour. The cover flies in from the quiz page, the mode
-/// shows its emblem and rules, Nour wears the costume, and the countdown runs once the
-/// preload is done.
+/// shows its emblem and rules, Nour waits, and the countdown runs once the preload is done.
 class ModeIntroCard extends StatelessWidget {
   const ModeIntroCard({
     required this.card,
@@ -147,7 +146,7 @@ class ModeIntroCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: LammaSpace.md),
-                Mascot(size: 96, mood: mood, costume: style?.costume ?? MascotCostume.none),
+                Mascot(size: 96, mood: mood),
                 const SizedBox(height: LammaSpace.sm),
                 SizedBox(
                   height: 84,

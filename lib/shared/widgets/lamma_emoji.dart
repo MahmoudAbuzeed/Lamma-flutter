@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion_scale.dart';
 import 'emoji_art_index.dart';
 
 /// Content artwork for an emoji: the bundled 3D image when there is one, the platform glyph
-/// otherwise (a flag, or an icon the server started sending after this build).
+/// otherwise (a flag, or an icon the server started sending after this build). An emoji with a
+/// bundled loop plays it when the motion scale allows decoration, and holds the still otherwise.
 class LammaEmoji extends StatelessWidget {
   const LammaEmoji(this.emoji, {super.key, this.size = 24});
 
@@ -16,12 +18,15 @@ class LammaEmoji extends StatelessWidget {
 
   static bool hasArt(String emoji) => emojiArtKeys.contains(keyOf(emoji));
 
+  static bool isAnimated(String emoji) => emojiAnimatedKeys.contains(keyOf(emoji));
+
   @override
   Widget build(BuildContext context) {
     final key = keyOf(emoji);
     if (emojiArtKeys.contains(key)) {
+      final loop = emojiAnimatedKeys.contains(key) && context.motion.decor;
       return Image.asset(
-        'assets/emoji/$key.png',
+        loop ? 'assets/emoji/animated/$key.png' : 'assets/emoji/$key.png',
         width: size,
         height: size,
         filterQuality: FilterQuality.medium,

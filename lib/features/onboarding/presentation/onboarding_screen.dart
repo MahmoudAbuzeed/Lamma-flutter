@@ -67,7 +67,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const ['⌨️', '🔘', '👆', '🗺️', '🔡'],
       ),
       (l10n.onboardTitle2, l10n.onboardBody2, MascotMood.celebrate, const ['🎙️', '🎥', '💬']),
-      (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, const ['🔥', '🏆', '🎖️']),
+      (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, const ['🐈', '🏆', '🎖️']),
     ];
     final isLast = _index == slides.length;
     return LammaScaffold(

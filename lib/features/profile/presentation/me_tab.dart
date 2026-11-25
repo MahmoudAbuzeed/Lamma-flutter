@@ -94,7 +94,7 @@ class MeTab extends ConsumerWidget {
                   const SizedBox(width: LammaSpace.sm),
                   Expanded(
                     child: StatTile(
-                      emoji: streak > 0 ? '🔥' : '🕯️',
+                      emoji: streak > 0 ? '🐈' : '🕯️',
                       label: l10n.streak,
                       value: streak,
                       color: c.flameText,

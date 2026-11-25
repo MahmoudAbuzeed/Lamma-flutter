@@ -5,13 +5,12 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
-import '../../quiz/presentation/mode_style.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
 
 typedef _Peek = (int answered, bool? lastCorrect, int streak, bool revealing, double? closeness);
 
-/// A small Nour in the HUD, in the mode's costume, reacting to the last answer. One selector
+/// A small Nour in the HUD, reacting to the last answer. One selector
 /// per answer; a speech bubble floats below it during the reveal hold.
 class MascotPeek extends ConsumerStatefulWidget {
   const MascotPeek({required this.args, super.key, this.size = 36});
@@ -66,9 +65,6 @@ class _MascotPeekState extends ConsumerState<MascotPeek> {
     final (count, correct, streak, _, _) = ref.watch(
       playSessionProvider(widget.args).select(_select),
     );
-    final costume = ref.watch(
-      playSessionProvider(widget.args).select((s) => s.mode?.costume ?? MascotCostume.none),
-    );
     final mood = count == 0
         ? MascotMood.thinking
         : switch (correct) {
@@ -82,7 +78,7 @@ class _MascotPeekState extends ConsumerState<MascotPeek> {
         child: OverlayPortal(
           controller: _bubble,
           overlayChildBuilder: (_) => _Bubble(link: _link, text: _line ?? ''),
-          child: Mascot(size: widget.size, mood: mood, costume: costume, animate: false),
+          child: Mascot(size: widget.size, mood: mood, animate: false),
         ),
       ),
     );
