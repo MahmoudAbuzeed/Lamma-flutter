@@ -31,6 +31,7 @@ import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/progress/presentation/progress_screens.dart';
 import '../../features/quiz/presentation/quiz_detail_screen.dart';
 import '../../features/rooms/presentation/create_room_screen.dart';
+import '../../features/rooms/presentation/host_party_screen.dart';
 import '../../features/rooms/presentation/quiz_picker_screen.dart';
 import '../../features/rooms/presentation/room_lobby_screen.dart';
 import '../../features/showdown/presentation/showdown_screen.dart';
@@ -201,6 +202,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
+        path: '/room/host',
+        builder: (_, s) => HostPartyScreen(
+          quizId: s.uri.queryParameters['quiz'],
+          modeRef: s.uri.queryParameters['mode'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
         path: Routes.quizPicker,
         builder: (_, _) => const QuizPickerScreen(),
       ),
@@ -220,6 +229,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           matchId: s.pathParameters['id']!,
           roomId: s.uri.queryParameters['room'],
           showdown: s.uri.queryParameters['showdown'] == '1',
+          party: s.uri.queryParameters['party'] == '1',
         ),
       ),
       GoRoute(

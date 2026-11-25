@@ -41,6 +41,9 @@ abstract class LiveMatchState with _$LiveMatchState {
     @Default(false) bool spectating,
     Map<String, dynamic>? rules,
     @Default(0) int hostLineSeq,
+
+    /// The phase the host line was said in; a screen may drop it afterwards.
+    @Default(-1) int hostLinePhaseSeq,
     String? me,
     String? hostUserId,
 
@@ -55,30 +58,65 @@ abstract class LiveMatchState with _$LiveMatchState {
     @Default(0) int correctionSeq,
     String? lastCorrectedUserId,
 
+    /// Party: the value chosen for the open item and not sent yet.
+    int? draftPick,
+
+    /// Party: how each spent value went (true won, false lost). A spent value
+    /// with no entry was played in silence, or its answer is not shown yet.
+    @Default(<int, bool>{}) Map<int, bool> pickOutcomes,
+
+    /// Table flow: the answers this player may see before the reveal, and who
+    /// has answered the open item.
+    @Default(<String, PeerAnswer>{}) Map<String, PeerAnswer> peerAnswers,
+    @Default(<String>{}) Set<String> answeredIds,
+
+    /// Players who left the room or lost their connection: the game goes on
+    /// without waiting for them.
+    @Default(<String>{}) Set<String> away,
+
+    /// The reveal on screen arrived live, not from a snapshot: only then is
+    /// there a moment of suspense to play before the answer.
+    @Default(false) bool revealFresh,
+
     /// The resolved level of the match (`match:started` / snapshot).
     String? difficulty,
   }) = _LiveMatchState;
 
   const LiveMatchState._();
 
+  static final _parsedParty = Expando<PartyRule>('party');
+
   MatchPhase get phaseKind => phase.kind;
 
+  /// The party rules of the match, or null when it is not a party. Parsed
+  /// once per rules map: the screen asks several times on every build.
   PartyRule? get party {
     final r = rules;
     if (r == null || r['party'] is! Map) return null;
-    final p = ModeRules.fromJson(r).party;
+    final p = _parsedParty[r] ??= ModeRules.fromJson(r).party;
     return p.enabled ? p : null;
   }
 
   bool get isParty => party != null;
 
-  /// The party referee: runs the game but does not answer (unless `hostPlays`).
+  /// The flow where answers are shown to those who sent theirs and every step
+  /// after the question waits for the host.
+  bool get isTable => party?.isTable ?? false;
+
+  /// Whoever paces a party: every host action keys off this.
   bool get isHost => me != null && me!.isNotEmpty && me == hostUserId;
 
-  /// A host who inherited the role mid-match is still a ranked player and
-  /// keeps answering; only a host outside the standings is a pure referee.
+  /// A host who does not answer. One who inherited the role mid-match is
+  /// still a ranked player and keeps answering; only a host outside the
+  /// standings is a pure referee.
   bool get isReferee =>
       isParty && isHost && !(party?.hostPlays ?? false) && standingOf(me ?? '') == null;
+
+  /// The finale offers three stakes: nothing, half the values and all of them.
+  List<int> get finaleStakes => {0, (itemCount / 2).ceil(), itemCount}.toList()..sort();
+
+  /// Answers are closed; in the table flow everyone then sees every answer.
+  bool get answersClosed => phaseKind == MatchPhase.locked || phaseKind == MatchPhase.reveal;
 
   bool get isFinaleItem => item?.finale == true || (isParty && phase.itemIdx >= itemCount);
 
@@ -136,7 +174,16 @@ class MatchController extends _$MatchController {
   }
 
   void applySnapshot(MatchSnapshot snap) {
-    ref.read(gameSocketProvider)?.seq.reset(matchId, snap.phaseSeq);
+    ref.read(gameSocketProvider)?.seq.reset(matchId, snap.seq ?? snap.phaseSeq);
+    final spent = snap.myPicks;
+    // The value riding on the open item is the chosen one, not a spent one.
+    final open =
+        snap.phaseKind == MatchPhase.roundIntro ||
+        snap.phaseKind == MatchPhase.question ||
+        snap.phaseKind == MatchPhase.locked;
+    final riding = spent == null || !open
+        ? null
+        : spent.where((p) => p.itemIdx == snap.itemIdx).firstOrNull;
     state = state.copyWith(
       phase: PhaseInfo(
         phase: snap.phase,
@@ -148,35 +195,50 @@ class MatchController extends _$MatchController {
         itemCount: snap.itemCount,
       ),
       item: snap.item ?? state.item,
-      reveal: snap.reveal ?? state.reveal,
+      reveal: snap.lastReveal ?? snap.reveal ?? state.reveal,
+      revealFresh: false,
       standings: snap.standings.isNotEmpty
           ? snap.standings
           : (snap.players.isNotEmpty ? snap.players : state.standings),
-      total: snap.players.isNotEmpty ? snap.players.length : state.total,
+      total: snap.total ?? (snap.players.isNotEmpty ? snap.players.length : state.total),
       // Answered before dropping: keep the input locked after the resume.
       myAnswer: _payloadOf(snap.myAnswer) ?? state.myAnswer,
       myAnswerMs: (snap.myAnswer?['serverMs'] as num?)?.toInt() ?? state.myAnswerMs,
       bingo: snap.bingo ?? state.bingo,
       rules: snap.rules.isEmpty ? state.rules : snap.rules,
       hostUserId: snap.hostUserId ?? state.hostUserId,
-      picksUsed: snap.picksUsed.isNotEmpty ? snap.picksUsed : state.picksUsed,
+      picksUsed: spent != null
+          ? [
+              for (final p in spent)
+                if (p != riding) p.pick,
+            ]
+          : (snap.picksUsed.isNotEmpty ? snap.picksUsed : state.picksUsed),
+      pick: riding?.pick ?? state.pick,
+      pickOutcomes: spent == null
+          ? state.pickOutcomes
+          : {
+              for (final p in spent)
+                if (p.isCorrect != null) p.pick: p.isCorrect!,
+            },
+      peerAnswers: {for (final a in snap.peerAnswers) a.userId: a},
+      answeredIds: snap.answeredIds.toSet(),
       finale: snap.finale ?? state.finale,
       myVote: snap.myVote ?? state.myVote,
       difficulty: snap.difficulty ?? state.difficulty,
+      // A screen that opens after `match:started` went out learns the match
+      // from a snapshot, which names the quiz by id only.
       started:
           state.started ??
-          (snap.quiz == null
-              ? null
-              : MatchStarted(
-                  matchId: matchId,
-                  quiz: snap.quiz!,
-                  mode: snap.mode ?? const {},
-                  rules: snap.rules,
-                  players: snap.players,
-                  itemTimeMs: snap.itemTimeMs,
-                  hostUserId: snap.hostUserId,
-                  difficulty: snap.difficulty,
-                )),
+          MatchStarted(
+            matchId: matchId,
+            quiz: snap.quiz ?? {'id': ?snap.quizId, 'itemCount': snap.itemCount},
+            mode: snap.mode ?? {'id': ?snap.modeId},
+            rules: snap.rules,
+            players: snap.players,
+            itemTimeMs: snap.itemTimeMs,
+            hostUserId: snap.hostUserId,
+            difficulty: snap.difficulty,
+          ),
     );
     final wager = snap.myWager;
     if (state.isParty && wager != null && wager > 0) {
@@ -189,6 +251,25 @@ class MatchController extends _$MatchController {
   }
 
   void _onEvent(GameEvent e) {
+    if (e is RoomEvent) {
+      // A socket sits in one room, so this is the room the match plays in.
+      switch (e.name) {
+        case 'room:host_changed':
+          final host = e.data['hostUserId'] as String?;
+          if (host != null && state.hostUserId != null && !state.phaseKind.isOver) {
+            state = state.copyWith(hostUserId: host);
+          }
+        case 'room:player_left' || 'room:presence':
+          final id = e.data['userId'] as String?;
+          if (id != null) _setAway(id, away: e.data['connected'] != true);
+        case 'room:player_joined':
+          final player = e.data['player'];
+          if (player is Map && player['userId'] is String) {
+            _setAway(player['userId'] as String, away: false);
+          }
+      }
+      return;
+    }
     if (e is! MatchEvent || e.matchId != matchId) return;
     final d = e.data;
     switch (e.name) {
@@ -202,6 +283,10 @@ class MatchController extends _$MatchController {
           hostUserId: started.hostUserId ?? state.hostUserId,
           difficulty: started.difficulty ?? state.difficulty,
           picksUsed: const [],
+          pickOutcomes: const {},
+          draftPick: null,
+          peerAnswers: const {},
+          answeredIds: const {},
           finale: null,
           myVote: null,
           finaleBet: null,
@@ -213,17 +298,25 @@ class MatchController extends _$MatchController {
       case 'match:phase':
         final phase = PhaseInfo.fromJson(d);
         final newItem = phase.itemIdx != state.phase.itemIdx;
+        // The podium's line is the game's last word: it stays once the match ends.
+        final lastWord =
+            state.phaseKind == MatchPhase.podium && state.hostLinePhaseSeq == state.phase.phaseSeq;
         state = state.copyWith(
           phase: phase,
+          hostLinePhaseSeq: lastWord ? phase.phaseSeq : state.hostLinePhaseSeq,
           myAnswer: newItem ? null : state.myAnswer,
           answerStatus: newItem ? null : state.answerStatus,
           myAnswerMs: newItem ? null : state.myAnswerMs,
           reveal: newItem ? null : state.reveal,
+          revealFresh: !newItem && state.revealFresh,
           buzzWinnerId: newItem ? null : state.buzzWinnerId,
           answered: newItem ? 0 : state.answered,
           wager: newItem ? null : state.wager,
           wagerAccepted: !newItem && state.wagerAccepted,
           pick: newItem ? null : state.pick,
+          draftPick: newItem ? null : state.draftPick,
+          peerAnswers: newItem ? const {} : state.peerAnswers,
+          answeredIds: newItem ? const {} : state.answeredIds,
           picksUsed: newItem && state.pick != null && !state.picksUsed.contains(state.pick)
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
@@ -234,8 +327,34 @@ class MatchController extends _$MatchController {
         state = state.copyWith(item: item, reveal: null, myAnswer: null, answerStatus: null);
         unawaited(mediaReady(item.itemIdx));
       case 'match:answer_count':
+        final who = d['userId'];
         state = state.copyWith(
           answered: (d['answered'] as num?)?.toInt() ?? 0,
+          total: (d['total'] as num?)?.toInt() ?? state.total,
+          answeredIds: who is String && _isOpenItem(d)
+              ? {...state.answeredIds, who}
+              : state.answeredIds,
+        );
+      case 'match:peer_answer':
+        if (!_isOpenItem(d)) return;
+        final a = PeerAnswer.fromJson(d);
+        state = state.copyWith(
+          peerAnswers: {...state.peerAnswers, a.userId: a},
+          answeredIds: {...state.answeredIds, a.userId},
+        );
+      case 'match:answers':
+        if (!_isOpenItem(d)) return;
+        final rows = [
+          for (final r in d['answers'] as List<dynamic>? ?? const [])
+            PeerAnswer.fromJson(r as Map<String, dynamic>),
+        ];
+        state = state.copyWith(
+          peerAnswers: {for (final a in rows) a.userId: a},
+          answeredIds: {
+            for (final a in rows)
+              if (a.payload != null) a.userId,
+          },
+          answered: (d['answered'] as num?)?.toInt() ?? state.answered,
           total: (d['total'] as num?)?.toInt() ?? state.total,
         );
       case 'match:buzz_winner':
@@ -262,15 +381,33 @@ class MatchController extends _$MatchController {
       case 'match:reveal':
         final reveal = MatchReveal.fromJson(d);
         final mine = reveal.forUser(_me);
+        final stake = mine?.wager;
         state = state.copyWith(
           reveal: reveal,
-          standings: [
-            for (final s in state.standings)
-              () {
-                final p = reveal.forUser(s.userId);
-                return p == null ? s : s.copyWith(score: s.score + p.points, streak: p.streak);
-              }(),
-          ],
+          revealFresh: true,
+          // The table flow's totals come with the scores that follow every
+          // item; adding the reveal on top would count an answer twice after
+          // a resync, since the server scores it when it is sent.
+          standings: state.isTable
+              ? state.standings
+              : [
+                  for (final s in state.standings)
+                    () {
+                      final p = reveal.forUser(s.userId);
+                      return p == null
+                          ? s
+                          : s.copyWith(score: s.score + p.points, streak: p.streak);
+                    }(),
+                ],
+          draftPick: null,
+          pickOutcomes:
+              state.isParty &&
+                  !state.isFinaleItem &&
+                  mine?.payload != null &&
+                  stake != null &&
+                  stake > 0
+              ? {...state.pickOutcomes, stake: mine!.isCorrect}
+              : state.pickOutcomes,
           myAnswerMs: mine?.ms,
           picksUsed:
               state.isParty &&
@@ -285,7 +422,13 @@ class MatchController extends _$MatchController {
       case 'match:answer_corrected':
         final c = e as AnswerCorrectedEvent;
         final reveal = state.reveal;
+        final myStake = c.userId == _me && reveal?.itemIdx == c.itemIdx && !state.isFinaleItem
+            ? reveal?.forUser(_me)?.wager
+            : null;
         state = state.copyWith(
+          pickOutcomes: myStake != null && myStake > 0
+              ? {...state.pickOutcomes, myStake: c.isCorrect}
+              : state.pickOutcomes,
           reveal: reveal == null || reveal.itemIdx != c.itemIdx
               ? reveal
               : reveal.copyWith(
@@ -304,12 +447,25 @@ class MatchController extends _$MatchController {
         );
       case 'match:finale_vote':
         final v = e as FinaleVoteEvent;
+        final f = state.finale ?? const FinaleState();
+        final voter = d['userId'];
+        final choice = d['difficulty'];
+        // An empty tally opens a vote round: whatever an earlier one left is void.
+        final fresh = v.voted == 0;
         state = state.copyWith(
-          finale: (state.finale ?? const FinaleState()).copyWith(
+          finale: f.copyWith(
             tally: v.tally,
             voted: v.voted,
             total: v.total,
+            votes: fresh
+                ? const {}
+                : (voter is String && choice is String ? {...f.votes, voter: choice} : f.votes),
+            wagered: fresh ? 0 : f.wagered,
+            wagers: fresh ? null : f.wagers,
           ),
+          myVote: fresh ? null : state.myVote,
+          finaleBet: fresh ? null : state.finaleBet,
+          finaleBetAccepted: !fresh && state.finaleBetAccepted,
         );
       case 'match:finale':
         final f = e as FinaleEvent;
@@ -317,6 +473,18 @@ class MatchController extends _$MatchController {
           finale: (state.finale ?? const FinaleState()).copyWith(
             difficulty: f.difficulty,
             tally: f.tally.isEmpty ? (state.finale?.tally ?? const {}) : f.tally,
+          ),
+        );
+      case 'match:finale_wagers':
+        final f = state.finale ?? const FinaleState();
+        final rows = d['wagers'];
+        state = state.copyWith(
+          finale: f.copyWith(
+            wagered: (d['wagered'] as num?)?.toInt() ?? f.wagered,
+            total: (d['total'] as num?)?.toInt() ?? f.total,
+            wagers: rows is List<dynamic>
+                ? [for (final r in rows) FinaleWager.fromJson(r as Map<String, dynamic>)]
+                : f.wagers,
           ),
         );
       case 'match:leaderboard':
@@ -330,35 +498,99 @@ class MatchController extends _$MatchController {
       case 'match:recap':
         state = state.copyWith(recap: d);
       case 'match:host_line':
-        state = state.copyWith(hostLine: HostLine.fromJson(d), hostLineSeq: state.hostLineSeq + 1);
+        state = state.copyWith(
+          hostLine: HostLine.fromJson(d),
+          hostLineSeq: state.hostLineSeq + 1,
+          hostLinePhaseSeq: state.phase.phaseSeq,
+        );
     }
+  }
+
+  void _setAway(String userId, {required bool away}) {
+    if (state.away.contains(userId) == away) return;
+    state = state.copyWith(
+      away: away ? {...state.away, userId} : ({...state.away}..remove(userId)),
+    );
   }
 
   List<Standing> _standings(dynamic raw) => (raw as List<dynamic>? ?? const [])
       .map((e) => Standing.fromJson(e as Map<String, dynamic>))
       .toList();
 
-  /// Sends the answer with a stable `answerId` so a retry is idempotent.
-  Future<String?> answer(AnswerPayload payload) async {
+  bool _isOpenItem(Map<String, dynamic> d) =>
+      (d['itemIdx'] as num?)?.toInt() == state.phase.itemIdx;
+
+  /// The values spent, read from an ack's `remaining` (the value [riding] on
+  /// the open item is shown as chosen, not as spent).
+  List<int>? _spentFrom(dynamic remaining, int? riding) {
+    if (remaining is! List<dynamic>) return null;
+    final left = remaining.map((e) => (e as num).toInt()).toSet();
+    return [
+      for (var v = 1; v <= state.itemCount; v++)
+        if (!left.contains(v) && v != riding) v,
+    ];
+  }
+
+  /// Party: chooses or changes the value for the open item. It goes out with
+  /// the answer, so until then nothing is spent.
+  void choosePick(int value) {
+    if (!state.canAnswer || state.isFinaleItem) return;
+    if (value < 1 || value > state.itemCount || state.picksUsed.contains(value)) return;
+    state = state.copyWith(draftPick: value, answerStatus: null);
+  }
+
+  /// Sends the answer with a stable `answerId` so a retry is idempotent. In a
+  /// party [wager] is the value played on a main item, sent in the same emit.
+  Future<String?> answer(AnswerPayload payload, {int? wager}) async {
     final socket = ref.read(gameSocketProvider);
     if (socket == null || !state.canAnswer) return null;
     _answerId ??= _uuid.v4();
     final sent = DateTime.now().millisecondsSinceEpoch;
+    final itemIdx = state.phase.itemIdx;
     state = state.copyWith(myAnswer: payload, answerStatus: 'sending');
     final ack = await socket.emitAck('match:answer', {
       'matchId': matchId,
-      'itemIdx': state.phase.itemIdx,
+      'itemIdx': itemIdx,
       'seq': state.phase.phaseSeq,
       'answerId': _answerId,
       'payload': payload.toJson(),
+      'wager': ?wager,
     });
+    // The item moved on while the answer was in flight: its ack describes the past.
+    if (state.phase.itemIdx != itemIdx) return ack.errorOrNull?.code ?? 'late';
     switch (ack) {
       case AckOk(:final data):
         final status = data['status'] as String? ?? 'accepted';
+        if (status == 'bad_wager') {
+          // Nothing was stored: the player picks another value and sends again.
+          state = state.copyWith(
+            myAnswer: null,
+            answerStatus: status,
+            draftPick: null,
+            picksUsed: _spentFrom(data['remaining'], null) ?? state.picksUsed,
+          );
+          return status;
+        }
+        final stake = (data['wager'] as num?)?.toInt() ?? wager;
+        final main = state.isParty && !state.isFinaleItem;
+        final peers = data['peers'];
         state = state.copyWith(
           answerStatus: status,
           myAnswerMs:
               (data['serverMs'] as num?)?.toInt() ?? (DateTime.now().millisecondsSinceEpoch - sent),
+          draftPick: null,
+          pick: main ? (stake ?? state.pick) : state.pick,
+          picksUsed: main
+              ? (_spentFrom(data['remaining'], stake) ?? state.picksUsed)
+              : state.picksUsed,
+          peerAnswers: peers is List<dynamic>
+              ? {
+                  ...state.peerAnswers,
+                  for (final p in peers.map((p) => PeerAnswer.fromJson(p as Map<String, dynamic>)))
+                    p.userId: p,
+                }
+              : state.peerAnswers,
+          answeredIds: state.isTable ? {...state.answeredIds, _me} : state.answeredIds,
         );
         return status;
       case AckErr(:final code):
@@ -400,40 +632,14 @@ class MatchController extends _$MatchController {
     return false;
   }
 
-  /// Party: spends a confidence value on the current item.
-  Future<bool> pick(int value) async {
-    final socket = ref.read(gameSocketProvider);
-    if (socket == null || !state.canAnswer || state.pick != null) return false;
-    final ack = await socket.emitAck('match:wager', {
-      'matchId': matchId,
-      'itemIdx': state.phase.itemIdx,
-      'points': value,
-    });
-    if (ack is AckOk<Map<String, dynamic>> && ack.data['accepted'] != false) {
-      final remaining = (ack.data['remaining'] as List<dynamic>?)
-          ?.map((e) => (e as num).toInt())
-          .toSet();
-      final chosen = (ack.data['wager'] as num?)?.toInt() ?? value;
-      state = state.copyWith(
-        pick: chosen,
-        picksUsed: remaining == null
-            ? state.picksUsed
-            : [
-                for (var v = 1; v <= state.itemCount; v++)
-                  if (!remaining.contains(v) && v != chosen) v,
-              ],
-      );
-      return true;
-    }
-    return false;
-  }
-
   /// Party finale: the bet placed during FINALE_WAGER.
   Future<bool> finaleWager(int points) async {
     final socket = ref.read(gameSocketProvider);
     if (socket == null || state.phaseKind != MatchPhase.finaleWager || state.isReferee) {
       return false;
     }
+    // Once the bets are on the table they are closed.
+    if (state.finale?.wagers != null) return false;
     final ack = await socket.emitAck('match:wager', {
       'matchId': matchId,
       'itemIdx': state.phase.itemIdx,
@@ -490,11 +696,16 @@ class MatchController extends _$MatchController {
     return ack.errorOrNull;
   }
 
-  /// Host: closes answers, ends the review, or skips the vote/bet timer.
+  /// Host: closes answers, shows the answer, ends the review, or skips the
+  /// vote or bet timer. The phase the button belonged to goes along, so a
+  /// second tap that lands after it moved on does nothing.
   Future<AckErr<Map<String, dynamic>>?> next() async {
     final socket = ref.read(gameSocketProvider);
     if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
-    final ack = await socket.emitAck('match:next', {'matchId': matchId});
+    final ack = await socket.emitAck('match:next', {
+      'matchId': matchId,
+      'phaseSeq': state.phase.phaseSeq,
+    });
     return ack.errorOrNull;
   }
 

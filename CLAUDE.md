@@ -72,6 +72,17 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   hosting a party needs `rooms` and `party`. The two doors (`/start`) show once, before the first
   visit to Home; an invite link opens its room first. There is no Together tab: `/live` redirects
   to Home on the party side.
+- **A party is played around a table.** A party the app hosts is the `table` flow
+  (`rules.party.flow`, contracts 0.15.0): the host plays and judges, an answer goes out with its
+  value in one `match:answer` (`wager`), and every step waits for the host's `match:next` (see the
+  answer → submit the verdicts → next question; then vote, three stakes, the stakes table, the final
+  question, the winner). `partyStageOf` (`features/match/presentation/party/party_format.dart`)
+  decides the screen and `PartyMatchView` draws it; `LiveMatchScreen` keeps every other mode. The
+  setup is `HostPartyScreen` (`/room/host`): the question count and the seconds live in room
+  settings (`nextItemCount`, `nextItemSeconds`, `nextPartyFlow`, `nextHostPlays`), so Play again
+  repeats the game. A party with no `flow` is the older referee game: it renders in the same view
+  with less data, so never assume the answer feed (`peerAnswers`) or the stakes table is there.
+  Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an

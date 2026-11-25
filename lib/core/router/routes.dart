@@ -94,10 +94,22 @@ abstract final class Routes {
     return Uri(path: '/room/new', queryParameters: q.isEmpty ? null : q).toString();
   }
 
+  /// Host a party on a quiz: who can join, how many questions, how long each.
+  static String hostParty({String? quizId, String? modeRef}) {
+    final q = <String, String>{'quiz': ?quizId, 'mode': ?modeRef};
+    return Uri(path: '/room/host', queryParameters: q.isEmpty ? null : q).toString();
+  }
+
   static const quizPicker = '/room/pick-quiz';
   static String roomByCode(String code, {String? invite}) =>
       '/r/$code${invite == null ? '' : '?i=$invite'}';
   static String match(String id) => '/match/$id';
+
+  /// A room's match; [party] opens the party screens without waiting for the rules.
+  static String roomMatch(String id, {required String roomId, bool party = false}) => Uri(
+    path: '/match/$id',
+    queryParameters: {'room': roomId, if (party) 'party': '1'},
+  ).toString();
   static const showdown = '/showdown';
   static const friends = '/friends';
   static const modes = '/studio/modes';

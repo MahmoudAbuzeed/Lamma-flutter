@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../quiz/domain/quiz_card.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/presentation/friends_strip.dart';
 import '../data/pending_invites.dart';
@@ -55,6 +58,12 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     super.dispose();
   }
 
+  /// Hosting starts with the quiz: pick one, then set the party up around it.
+  Future<void> _hostParty() async {
+    final card = await context.push<QuizCard>(Routes.quizPicker);
+    if (card != null && mounted) unawaited(context.push(Routes.hostParty(quizId: card.id)));
+  }
+
   /// A room code, or a pasted invite link (which keeps its invite code).
   void _join(String input) {
     final raw = input.trim();
@@ -96,7 +105,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                 hue: PaneHue.ruby,
                 title: l10n.hostParty,
                 subtitle: l10n.hostPartyBody,
-                onTap: () => context.push(Routes.createRoom()),
+                onTap: _hostParty,
               ),
             ),
           )

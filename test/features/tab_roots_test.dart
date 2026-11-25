@@ -194,11 +194,12 @@ void main() {
       expect(nav, contains('/r/ABCD'));
     });
 
-    testWidgets('hosting a party opens the create screen', (tester) async {
+    testWidgets('hosting a party starts with picking the quiz', (tester) async {
       final nav = await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: _partyData);
+      expect(find.text('Pick a quiz, invite friends and play together'), findsOneWidget);
       await tester.tap(find.text('Host a party'));
       await settle(tester);
-      expect(nav, contains('/room/new'));
+      expect(nav, ['/room/pick-quiz']);
     });
 
     testWidgets('a pasted invite link keeps its invite code', (tester) async {

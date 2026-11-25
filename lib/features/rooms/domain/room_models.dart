@@ -34,10 +34,29 @@ abstract class RoomSettings with _$RoomSettings {
 
     /// `EASY | MEDIUM | HARD | RANDOM`; drawn at start when random.
     String? nextDifficulty,
+
+    /// What the host chose for the next match; `room:start` and a rematch read
+    /// them on the server. Null plays the whole quiz on the mode's own timer.
+    int? nextItemCount,
+    int? nextItemSeconds,
+
+    /// `referee | table`, and whether the host answers too (party modes).
+    String? nextPartyFlow,
+    bool? nextHostPlays,
   }) = _RoomSettings;
 
+  const RoomSettings._();
+
   factory RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);
+
+  bool get tableParty => nextPartyFlow == 'table';
 }
+
+/// Questions per game a host may choose; a count above the quiz is not offered.
+const List<int> partyItemCounts = [5, 10, 15, 20];
+
+/// Seconds per question a host may choose.
+const List<int> partyItemSeconds = [15, 30, 45, 60];
 
 /// A member's call state mirrored from `media:state` / `media:participant`.
 @freezed

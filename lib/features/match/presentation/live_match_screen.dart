@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
@@ -17,100 +16,73 @@ import '../../../shared/widgets/widgets.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
-import '../../play/inputs/discrete_inputs.dart';
 import '../../play/prompts/prompt_view.dart';
-import '../../play/renderers/globe_quiz_board.dart';
 import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
-import '../../quiz/domain/quiz_enums.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
-import 'party_widgets.dart';
+import 'live_answer_input.dart';
+import 'match_widgets.dart';
+import 'party/party_match_view.dart';
 
-/// The synchronized match: phases from the server, local countdown from
-/// `endsAt`, one answer per item, host bubble, reveal, leaderboard, podium.
-class LiveMatchScreen extends ConsumerStatefulWidget {
-  const LiveMatchScreen({required this.matchId, super.key, this.roomId, this.showdown = false});
+export 'match_widgets.dart' show HostBubble, showToastShort;
+
+/// The synchronized match. A party has its own screens ([PartyMatchView]);
+/// every other mode plays on the shared ones below.
+class LiveMatchScreen extends ConsumerWidget {
+  const LiveMatchScreen({
+    required this.matchId,
+    super.key,
+    this.roomId,
+    this.showdown = false,
+    this.party = false,
+  });
+
+  final String matchId;
+  final String? roomId;
+  final bool showdown;
+
+  /// The lobby already knows it started a party, so the party screens open
+  /// at once instead of after the match's rules arrive.
+  final bool party;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
+    return MatchSoundtrack(
+      matchId: matchId,
+      child: isParty
+          ? PartyMatchView(matchId: matchId, roomId: roomId)
+          : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
+    );
+  }
+}
+
+/// Phases from the server, local countdown from `endsAt`, one answer per
+/// item, host bubble, reveal, leaderboard, podium.
+class _ClassicMatch extends ConsumerWidget {
+  const _ClassicMatch({required this.matchId, required this.roomId, required this.showdown});
 
   final String matchId;
   final String? roomId;
   final bool showdown;
 
   @override
-  ConsumerState<LiveMatchScreen> createState() => _LiveMatchScreenState();
-}
-
-class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
-  final _voice = AudioPlayer();
-  int _spokenSeq = 0;
-  MatchPhase? _lastPhase;
-
-  @override
-  void dispose() {
-    _voice.dispose();
-    super.dispose();
-  }
-
-  void _onPhase(MatchPhase phase) {
-    if (phase == _lastPhase) return;
-    _lastPhase = phase;
-    final sfx = ref.read(sfxServiceProvider);
-    switch (phase) {
-      case MatchPhase.question:
-        sfx.play(Sfx.go, volume: 0.5);
-      case MatchPhase.reveal:
-        sfx.play(Sfx.reveal);
-      case MatchPhase.finaleVote:
-        sfx.play(Sfx.hint);
-      case MatchPhase.finaleWager:
-        sfx.play(Sfx.coin);
-      case MatchPhase.podium:
-        sfx.play(Sfx.podium);
-        ref.read(hapticsProvider).heavy();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) ConfettiBurst.show(context);
-        });
-      default:
-        break;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
-    final m = ref.watch(matchControllerProvider(widget.matchId));
+    final m = ref.watch(matchControllerProvider(matchId));
     final myId = ref.watch(authControllerProvider.select((s) => s.user?.id ?? ''));
-    final notifier = ref.read(matchControllerProvider(widget.matchId).notifier);
+    final notifier = ref.read(matchControllerProvider(matchId).notifier);
     final socket = ref.read(gameSocketProvider);
-    _onPhase(m.phaseKind);
-    ref.listen(matchControllerProvider(widget.matchId).select((s) => s.correctionSeq), (_, _) {
-      final s = ref.read(matchControllerProvider(widget.matchId));
-      if (s.isHost || s.lastCorrectedUserId == null) return;
-      final name = s.standingOf(s.lastCorrectedUserId!)?.name ?? '';
-      showToastShort(context, l10n.verdictChanged(name));
-    });
-    if (m.hostLine?.audioUrl != null && m.hostLineSeq != _spokenSeq) {
-      _spokenSeq = m.hostLineSeq;
-      _voice
-          .setUrl(resolveMediaUrl(m.hostLine!.audioUrl)!)
-          .then((_) => _voice.play())
-          .catchError((_) {});
-    }
     final offset = socket?.clockOffsetMs ?? 0;
     final deadline = m.endsAt?.subtract(Duration(milliseconds: offset));
     final lang = m.started?.quiz['lang'] as String? ?? ref.watch(localeControllerProvider).wire;
     final isOver = m.phaseKind.isOver;
-    final mood = switch (m.hostLine?.mood) {
-      'correct' || 'streak' || 'podium' => MascotMood.celebrate,
-      'wrong' || 'last_place' => MascotMood.sad,
-      'nobody' => MascotMood.thinking,
-      _ => MascotMood.happy,
-    };
     return PopScope(
       canPop: isOver,
       child: LammaScaffold(
-        accent: widget.showdown ? c.coral : c.saffron,
+        accent: showdown ? c.coral : c.saffron,
         body: SafeArea(
           child: Column(
             children: [
@@ -120,14 +92,9 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                 onLeave: isOver ? () => context.pop() : null,
                 onResync: notifier.resync,
               ),
-              _PlayersStrip(
-                standings: m.standings,
-                myId: myId,
-                eliminated: m.eliminated,
-                answered: m.answered,
-              ),
-              if (widget.roomId != null)
-                VideoStrip(roomId: widget.roomId!, compact: m.phaseKind == MatchPhase.question),
+              _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
+              if (roomId != null)
+                VideoStrip(roomId: roomId!, compact: m.phaseKind == MatchPhase.question),
               if (m.hostLine != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -138,7 +105,7 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                   ),
                   child: HostBubble(
                     text: m.hostLine!.text,
-                    mood: mood,
+                    mood: HostBubble.moodOf(m.hostLine?.mood),
                     key: ValueKey(m.hostLineSeq),
                   ),
                 ),
@@ -151,7 +118,7 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                       key: ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
                       m: m,
                       myId: myId,
-                      showdown: widget.showdown,
+                      showdown: showdown,
                       deadline: deadline,
                       onAnswer: (payload) async {
                         final status = await notifier.answer(payload);
@@ -160,7 +127,10 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                         } else if (status == 'beaten' || status == 'late') {
                           ref.read(hapticsProvider).wrong();
                           if (context.mounted) {
-                            showToastShort(context, status == 'beaten' ? 'سبقك!' : '⏰');
+                            showToastShort(
+                              context,
+                              status == 'beaten' ? l10n.beatenToIt : l10n.timeUp,
+                            );
                           }
                         }
                       },
@@ -171,25 +141,14 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
                       },
                       onWager: (points) => notifier.placeWager(points),
                       onLeave: () => context.pop(),
-                      onPick: notifier.pick,
-                      onNext: () async {
-                        final err = await notifier.next();
-                        if (err != null && context.mounted) showToastShort(context, err.message);
-                      },
-                      onOverride: (userId, isCorrect) async {
-                        final err = await notifier.overrideVerdict(userId, isCorrect);
-                        if (err != null && context.mounted) showToastShort(context, err.message);
-                      },
-                      onVote: notifier.vote,
-                      onFinaleWager: notifier.finaleWager,
                     ),
                   ),
                 ),
               ),
-              if (widget.roomId != null && !isOver)
+              if (roomId != null && !isOver)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
-                  child: CallBar(roomId: widget.roomId!),
+                  child: CallBar(roomId: roomId!),
                 ),
               if (m.spectating && !isOver)
                 Padding(
@@ -205,12 +164,6 @@ class _LiveMatchScreenState extends ConsumerState<LiveMatchScreen> {
       ),
     );
   }
-}
-
-void showToastShort(BuildContext context, String text) {
-  ScaffoldMessenger.maybeOf(context)
-    ?..clearSnackBars()
-    ..showSnackBar(SnackBar(content: EmojiText(text), duration: const Duration(milliseconds: 900)));
 }
 
 bool _ruleOn(Map<String, dynamic>? rules, String key) {
@@ -236,23 +189,14 @@ class _PhaseBar extends StatelessWidget {
     final c = context.colors;
     final idx = m.phase.itemIdx;
     final total = m.itemCount;
-    final l10n = context.l10n;
-    final party = m.party;
     final totalMs = switch (m.phaseKind) {
       MatchPhase.question => m.itemTimeMs,
       MatchPhase.starting => 8000,
       MatchPhase.roundIntro => 3000,
-      MatchPhase.reveal => party == null ? 4000 : party.reviewSeconds * 1000,
-      MatchPhase.leaderboard => party == null ? 5000 : party.reviewSeconds * 1000,
-      MatchPhase.finaleVote => (party?.finale.voteSeconds ?? 15) * 1000,
-      MatchPhase.finaleWager => (party?.finale.wagerSeconds ?? 20) * 1000,
+      MatchPhase.reveal => 4000,
+      MatchPhase.leaderboard => 5000,
       MatchPhase.podium => 15000,
       _ => 1000,
-    };
-    final ticking = switch (m.phaseKind) {
-      MatchPhase.question || MatchPhase.finaleVote || MatchPhase.finaleWager => true,
-      MatchPhase.reveal || MatchPhase.leaderboard => party != null,
-      _ => false,
     };
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -271,31 +215,17 @@ class _PhaseBar extends StatelessWidget {
             ),
           ),
           TimerRing(
-            deadline: ticking ? deadline : null,
+            deadline: m.phaseKind == MatchPhase.question ? deadline : null,
             totalMs: totalMs,
             onExpired: () {},
             size: 50,
           ),
           const SizedBox(width: LammaSpace.md),
           Expanded(
-            child: m.isFinaleItem
-                ? Text(
-                    l10n.finaleQuestionBadge,
-                    style: LammaType.titleMd.copyWith(color: c.saffronText),
-                  )
-                : ProgressPill(done: idx < 0 ? 0 : (idx + 1).clamp(0, total), total: total),
+            child: ProgressPill(done: idx < 0 ? 0 : (idx + 1).clamp(0, total), total: total),
           ),
           const SizedBox(width: LammaSpace.md),
-          if (m.isReferee)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: LammaSpace.sm),
-              child: Chip(
-                avatar: Icon(LammaIcons.gavel, size: LammaIconSize.sm, color: c.saffronText),
-                label: Text(l10n.refereeBadge),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          if (m.phaseKind == MatchPhase.question && !m.isReferee) ...[
+          if (m.phaseKind == MatchPhase.question) ...[
             const LammaEmoji('✋', size: LammaIconSize.sm),
             const SizedBox(width: LammaSpace.xs),
             Text(
@@ -315,17 +245,11 @@ class _PhaseBar extends StatelessWidget {
 }
 
 class _PlayersStrip extends StatelessWidget {
-  const _PlayersStrip({
-    required this.standings,
-    required this.myId,
-    required this.eliminated,
-    required this.answered,
-  });
+  const _PlayersStrip({required this.standings, required this.myId, required this.eliminated});
 
   final List<Standing> standings;
   final String myId;
   final Set<String> eliminated;
-  final int answered;
 
   @override
   Widget build(BuildContext context) {
@@ -385,41 +309,6 @@ class _PlayersStrip extends StatelessWidget {
   }
 }
 
-/// Speech bubble anchored to Nour for the AI host lines.
-class HostBubble extends StatelessWidget {
-  const HostBubble({required this.text, required this.mood, super.key});
-
-  final String text;
-  final MascotMood mood;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return PopIn(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Mascot(size: 44, mood: mood),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: LammaSpace.md,
-                vertical: LammaSpace.sm,
-              ),
-              decoration: ShapeDecoration(
-                color: c.surfaceRaised,
-                shape: LammaShape.squircle(LammaRadius.md, side: BorderSide(color: c.outline)),
-              ),
-              child: Text(text, style: LammaType.bodyMd.copyWith(color: c.textPrimary)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PhaseBody extends ConsumerWidget {
   const _PhaseBody({
     required this.m,
@@ -430,19 +319,9 @@ class _PhaseBody extends ConsumerWidget {
     required this.onBuzz,
     required this.onWager,
     required this.onLeave,
-    required this.onPick,
-    required this.onNext,
-    required this.onOverride,
-    required this.onVote,
-    required this.onFinaleWager,
     super.key,
   });
 
-  final Future<bool> Function(int) onPick;
-  final VoidCallback onNext;
-  final void Function(String userId, bool isCorrect) onOverride;
-  final Future<bool> Function(String) onVote;
-  final Future<bool> Function(int) onFinaleWager;
   final LiveMatchState m;
   final String myId;
   final bool showdown;
@@ -456,10 +335,6 @@ class _PhaseBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
-    if (m.isParty) {
-      final party = _partyBody(context);
-      if (party != null) return party;
-    }
     switch (m.phaseKind) {
       case MatchPhase.starting:
         if (showdown && m.standings.length == 2) {
@@ -522,30 +397,17 @@ class _PhaseBody extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: LammaSpace.lg),
-            if (m.isParty && m.isFinaleItem) ...[
-              FinaleBadge(difficulty: item.difficulty ?? m.finale?.difficulty, bet: m.finaleBet),
-              const SizedBox(height: LammaSpace.lg),
-            ] else if (m.isParty && !m.spectating) ...[
-              ConfidencePicker(
-                count: m.itemCount,
-                used: m.picksUsed,
-                picked: m.pick,
-                enabled: canAct,
-                onPick: onPick,
-              ),
-              const SizedBox(height: LammaSpace.lg),
-            ],
             if (buzzer && m.buzzWinnerId == null && !m.spectating)
               _ArtButton(emoji: '🔔', onPressed: onBuzz)
             else
               Opacity(
-                opacity: canAct && (!_needsPick) ? 1 : 0.6,
+                opacity: canAct ? 1 : 0.6,
                 child: IgnorePointer(
-                  ignoring: !canAct || _needsPick,
-                  child: _LiveInput(
+                  ignoring: !canAct,
+                  child: LiveAnswerInput(
                     key: ValueKey('input-${item.itemIdx}'),
-                    m: m,
                     item: item,
+                    answered: m.myAnswer != null,
                     onAnswer: onAnswer,
                   ),
                 ),
@@ -675,7 +537,7 @@ class _PhaseBody extends ConsumerWidget {
                           indent: LammaSpace.lg,
                           endIndent: LammaSpace.lg,
                         ),
-                      PopIn(child: _AwardRow(award: a)),
+                      PopIn(child: MatchAwardRow(award: a)),
                     ],
                   ],
                 ),
@@ -705,152 +567,6 @@ class _PhaseBody extends ConsumerWidget {
     }
   }
 
-  bool get _needsPick => m.isParty && !m.isFinaleItem && m.pick == null && m.myAnswer == null;
-
-  String _revealText() {
-    final r = m.reveal;
-    return r?.correct?.text ??
-        _optionText(m.item, r?.correct?.optionId) ??
-        r?.correct?.value?.toString() ??
-        r?.correct?.regionId ??
-        r?.correct?.emoji ??
-        r?.correct?.pointText ??
-        '';
-  }
-
-  /// Party phases with their own layout; null falls through to the shared one.
-  Widget? _partyBody(BuildContext context) {
-    final c = context.colors;
-    final l10n = context.l10n;
-    final item = m.item;
-    switch (m.phaseKind) {
-      case MatchPhase.question:
-      case MatchPhase.locked:
-        if (!m.isReferee || item == null) return null;
-        return PartyHostQuestion(
-          prompt: PopIn(
-            child: PromptView(
-              prompt: item.item.prompt,
-              mediaUrl: _url(m, item.item.prompt.mediaId),
-            ),
-          ),
-          finaleBadge: m.isFinaleItem
-              ? FinaleBadge(difficulty: item.difficulty ?? m.finale?.difficulty)
-              : null,
-          answered: m.answered,
-          total: m.total,
-          locked: m.phaseKind == MatchPhase.locked,
-          onClose: onNext,
-        );
-      case MatchPhase.reveal:
-        final r = m.reveal;
-        final order = List<Standing>.of(m.standings)..sort((a, b) => b.score.compareTo(a.score));
-        final mine = r?.forUser(myId);
-        return PartyReviewBody(
-          isHost: m.isHost,
-          onNext: onNext,
-          prompt: item == null
-              ? null
-              : PromptView(
-                  prompt: item.item.prompt,
-                  compact: true,
-                  mediaUrl: _url(m, item.item.prompt.mediaId),
-                ),
-          explanation: r?.explanation,
-          correctCard: PopIn(
-            child: GlowCard(
-              glow: GlowLevel.card,
-              accent: c.correct,
-              child: Row(
-                children: [
-                  Icon(LammaIcons.checkCircle, color: c.correct, size: LammaIconSize.xl),
-                  const SizedBox(width: LammaSpace.sm + 2),
-                  Expanded(
-                    child: Text(
-                      _revealText(),
-                      style: LammaType.displaySm.copyWith(color: c.correct),
-                    ),
-                  ),
-                  if (mine != null)
-                    Text(
-                      mine.points > 0 ? '+${mine.points}' : '${mine.points}',
-                      style: LammaType.displaySm.copyWith(
-                        color: mine.isCorrect ? c.saffronText : c.wrong,
-                      ),
-                      textDirection: TextDirection.ltr,
-                    ),
-                ],
-              ),
-            ),
-          ),
-          rows: [
-            for (final s in order)
-              if (r?.forUser(s.userId) case final p?)
-                _maybePop(
-                  highlight: m.lastCorrectedUserId == s.userId,
-                  child: ReviewRow(
-                    key: ValueKey('review-${s.userId}'),
-                    name: s.name,
-                    avatarUrl: s.avatarUrl,
-                    answer: describeAnswer(item, p.payload, l10n),
-                    isCorrect: p.isCorrect,
-                    points: p.points,
-                    highlight: s.userId == myId,
-                    onFlip: m.isHost && s.userId != myId && p.payload != null
-                        ? () => onOverride(s.userId, !p.isCorrect)
-                        : null,
-                  ),
-                ),
-          ],
-        );
-      case MatchPhase.leaderboard:
-        return Column(
-          children: [
-            Expanded(
-              child: _StandingsList(standings: m.standings, myId: myId),
-            ),
-            if (m.isHost)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  LammaSpace.gutter,
-                  0,
-                  LammaSpace.gutter,
-                  LammaSpace.sm,
-                ),
-                child: LammaButton(
-                  label: l10n.continuePlaying,
-                  icon: const Icon(LammaIcons.arrowForward),
-                  onPressed: onNext,
-                ),
-              ),
-          ],
-        );
-      case MatchPhase.finaleVote:
-        return FinaleVoteBody(
-          finale: m.finale,
-          myVote: m.myVote,
-          isHost: m.isReferee,
-          onVote: onVote,
-          onNext: onNext,
-        );
-      case MatchPhase.finaleWager:
-        return FinaleWagerBody(
-          difficulty: m.finale?.difficulty,
-          max: m.finaleMax,
-          score: m.myScore,
-          bet: m.finaleBet,
-          isHost: m.isReferee,
-          onWager: onFinaleWager,
-          onNext: onNext,
-        );
-      default:
-        return null;
-    }
-  }
-
-  Widget _maybePop({required bool highlight, required Widget child}) =>
-      highlight ? PopIn(key: ValueKey('pop-${m.correctionSeq}'), child: child) : child;
-
   Future<void> _wager(BuildContext context, WidgetRef ref) async {
     final w = m.rules?['wager'] as Map<String, dynamic>? ?? const {};
     final min = (w['min'] as num?)?.toInt() ?? 0;
@@ -875,178 +591,6 @@ class _PhaseBody extends ConsumerWidget {
       if (o.id == optionId) return o.text;
     }
     return null;
-  }
-}
-
-class _LiveInput extends StatefulWidget {
-  const _LiveInput({required this.m, required this.item, required this.onAnswer, super.key});
-
-  final LiveMatchState m;
-  final MatchItem item;
-  final Future<void> Function(AnswerPayload) onAnswer;
-
-  @override
-  State<_LiveInput> createState() => _LiveInputState();
-}
-
-class _LiveInputState extends State<_LiveInput> {
-  final _text = TextEditingController();
-  String? _picked;
-  final Map<String, String> _buckets = {};
-  List<String>? _order;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l10n = context.l10n;
-    final input = widget.item.item.input;
-    final answered = widget.m.myAnswer != null;
-    final state = answered ? PickState.pending : PickState.none;
-    switch (input.kind) {
-      case InputKind.mcq:
-        return McqOptions(
-          options: input.options ?? const [],
-          picked: _picked,
-          pickState: state,
-          onPick: (o) {
-            setState(() => _picked = o.id);
-            widget.onAnswer(OptionAnswer(o.id));
-          },
-        );
-      case InputKind.trueFalse:
-        return TrueFalseInput(
-          picked: _picked == null ? null : _picked == 'true',
-          pickState: state,
-          onPick: (v) {
-            setState(() => _picked = '$v');
-            widget.onAnswer(TrueFalseAnswer(v));
-          },
-        );
-      case InputKind.emoji:
-        return EmojiInput(
-          options: input.emojiOptions ?? const [],
-          picked: _picked,
-          pickState: state,
-          onPick: (e) {
-            setState(() => _picked = e);
-            widget.onAnswer(EmojiAnswer(e));
-          },
-        );
-      case InputKind.slider:
-        return SliderInput(
-          range: input.range ?? const SliderRange(min: 0, max: 100),
-          answered: answered,
-          onSubmit: (v) => widget.onAnswer(SliderAnswer(v)),
-        );
-      case InputKind.tapRegion:
-        final chips =
-            widget.item.pool ??
-            widget.item.regions
-                ?.map((r) => Option(id: r.id, text: r.label ?? r.svgId ?? r.id))
-                .toList() ??
-            const <Option>[];
-        Widget chipWrap(BuildContext _) => Wrap(
-          spacing: LammaSpace.sm,
-          runSpacing: LammaSpace.sm,
-          children: [
-            for (final o in chips)
-              ChoiceChip(
-                label: Text(o.text ?? o.id),
-                selected: _picked == o.id,
-                onSelected: answered
-                    ? null
-                    : (_) {
-                        setState(() => _picked = o.id);
-                        widget.onAnswer(RegionAnswer(o.id));
-                      },
-              ),
-          ],
-        );
-        final mapId = widget.item.mapAssetId;
-        if (mapId == null || widget.item.pool != null) return chipWrap(context);
-        // The question body scrolls, so the globe takes a fixed share of the screen.
-        return SizedBox(
-          height: (MediaQuery.sizeOf(context).height * 0.55).clamp(260.0, 420.0),
-          child: GlobeQuizBoard(
-            mapAssetId: mapId,
-            regions: widget.item.regions ?? const <Region>[],
-            answered: {?_picked: null},
-            enabled: !answered,
-            onRegionTap: (id) {
-              setState(() => _picked = id);
-              widget.onAnswer(RegionAnswer(id));
-            },
-            fallback: chipWrap,
-          ),
-        );
-      case InputKind.dragOrder:
-        final items = widget.item.pool ?? const <Option>[];
-        _order ??= items.map((o) => o.id).toList();
-        return Column(
-          children: [
-            for (final id in _order!)
-              ListTile(
-                dense: true,
-                title: Text(
-                  items
-                          .firstWhere(
-                            (o) => o.id == id,
-                            orElse: () => Option(id: id, text: id),
-                          )
-                          .text ??
-                      id,
-                ),
-              ),
-            LammaButton(
-              label: l10n.confirmAnswer,
-              icon: const Icon(LammaIcons.check),
-              size: LammaButtonSize.md,
-              onPressed: answered ? null : () => widget.onAnswer(OrderAnswer(_order!)),
-            ),
-          ],
-        );
-      case InputKind.dragBucket:
-        return LammaButton(
-          label: l10n.confirmAnswer,
-          icon: const Icon(LammaIcons.check),
-          size: LammaButtonSize.md,
-          onPressed: answered ? null : () => widget.onAnswer(BucketsAnswer(_buckets)),
-        );
-      case InputKind.typed:
-      case InputKind.handwriting:
-      case InputKind.voice:
-        return TextField(
-          controller: _text,
-          autofocus: true,
-          enabled: !answered,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.send,
-          style: LammaType.titleLg.copyWith(color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: '…',
-            suffixIcon: IconButton(
-              icon: const Icon(LammaIcons.send),
-              onPressed: answered ? null : _sendText,
-            ),
-          ),
-          onSubmitted: (_) => _sendText(),
-        );
-      default:
-        return InputComingSoon(label: input.kind.wire);
-    }
-  }
-
-  void _sendText() {
-    final t = _text.text.trim();
-    if (t.isEmpty) return;
-    widget.onAnswer(TextAnswer(t));
   }
 }
 
@@ -1327,62 +871,6 @@ class _Podium extends StatelessWidget {
               ],
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AwardRow extends StatelessWidget {
-  const _AwardRow({required this.award});
-
-  final MatchAward award;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.md),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: ShapeDecoration(
-              color: c.surfaceGlass,
-              shape: LammaShape.squircle(LammaRadius.sm),
-            ),
-            child: LammaEmoji(award.emoji, size: LammaIconSize.xl),
-          ),
-          const SizedBox(width: LammaSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  award.key.replaceAll('_', ' '),
-                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  award.name,
-                  style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          if (award.value != null) ...[
-            const SizedBox(width: LammaSpace.sm),
-            Text(
-              '${award.value}',
-              style: LammaType.statMd.copyWith(color: c.textSecondary),
-              textDirection: TextDirection.ltr,
-            ),
-          ],
         ],
       ),
     );

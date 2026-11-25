@@ -507,7 +507,7 @@
   "aiDraft": "Draft with AI",
   "deleteQuiz": "Delete quiz",
   "hostParty": "Host a party",
-  "hostPartyBody": "Pick a quiz, invite friends and referee the game",
+  "hostPartyBody": "Pick a quiz, invite friends and play together",
   "createParty": "Create the party",
   "roomTitle": "Room name",
   "roomTitleHint": "Friday night trivia",
@@ -549,8 +549,7 @@
   "closeRoom": "Close room",
   "closeRoomConfirm": "Close the room for everyone?",
   "partyMode": "Party",
-  "partyRulesHint": "The host is the referee. On each question you spend one confidence value: a right answer adds it, a wrong one takes it away. A voted finale with a bet ends the game.",
-  "refereeBadge": "Referee",
+  "partyRulesHint": "Everyone answers, the host too. On each question you play one confidence number: a right answer adds it, a wrong one takes it away. The host shows the answer and has the last word. A voted finale with a bet ends the game.",
   "answeredCount": "{answered} of {total} answered",
   "@answeredCount": {
     "placeholders": {
@@ -564,17 +563,8 @@
   },
   "closeAnswers": "Close answers",
   "confidencePoints": "Confidence points",
-  "pickValueHint": "Pick a value you haven't used, then answer",
-  "yourPick": "Playing for {n}",
-  "@yourPick": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "pickValueHint": "Pick a number you haven't played yet",
   "hostReviewing": "The host is reviewing the answers…",
-  "flipVerdict": "Flip verdict",
   "verdictChanged": "The host changed {name}'s verdict",
   "@verdictChanged": {
     "placeholders": {
@@ -594,9 +584,8 @@
     }
   },
   "noAnswer": "No answer",
-  "nextQuestion": "Next",
+  "nextQuestion": "Next question",
   "finaleTitle": "The finale",
-  "finaleQuestionBadge": "Finale",
   "finaleVotePrompt": "How hard should the final question be?",
   "votesCount": "{voted} of {total} voted",
   "@votesCount": {
@@ -817,5 +806,120 @@
   "uploadFailed": "The upload didn't go through. Try again.",
   "uploadTimeout": "The upload is taking too long. Try again.",
   "photoUnreadable": "This picture couldn't be opened.",
-  "photoAccessDenied": "Lamma has no access to your camera or photos. Allow it in Settings."
+  "photoAccessDenied": "Lamma has no access to your camera or photos. Allow it in Settings.",
+  "questionsPerGame": "Questions per game",
+  "questionTimer": "Question timer",
+  "secondsShort": "{n}s",
+  "@secondsShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "allQuestions": "All",
+  "quizHasOnly": "This quiz has {n, plural, =1{1 question} other{{n} questions}}",
+  "@quizHasOnly": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "moreOptions": "More options",
+  "whoCanJoin": "Who can join",
+  "waitingForPlayers": "Waiting for players…",
+  "startingIn": "Starting in",
+  "questionOf": "{n} of {total}",
+  "@questionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sendAnswer": "Send",
+  "answerFieldHint": "Type your answer",
+  "wagerHelpBody": "Each number can be played once. A right answer adds it to your score, a wrong one takes it away. Green numbers are the ones you won, red the ones you lost.",
+  "wagerSpent": "That number is already played",
+  "playersTitle": "Players",
+  "stillThinking": "Still thinking",
+  "playerAway": "Offline",
+  "answerSent": "Answered",
+  "seeAnswer": "See answer",
+  "waitingForNamed": "Waiting for {name}…",
+  "@waitingForNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForOthers": "Waiting for the others…",
+  "andTheAnswerIs": "And the answer is…",
+  "levelOf": "Difficulty: {level}",
+  "@levelOf": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeHelpTitle": "You host and you judge",
+  "judgeHelpBody": "Answers are checked automatically. If one deserves a different call, flip its switch, then submit the answers.",
+  "markCorrect": "Mark correct",
+  "markWrong": "Mark wrong",
+  "submitAnswers": "Submit answers",
+  "scoresTitle": "Scores",
+  "levelQuestion": "{level} question",
+  "@levelQuestion": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "currentScore": "Current score: {n}",
+  "@currentScore": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "finalStakes": "Final bets",
+  "stakeColumn": "Bet",
+  "scoreColumn": "Score",
+  "goFinalQuestion": "Final question",
+  "betsCount": "{n} of {total} bet",
+  "@betsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "youWon": "You won!",
+  "playerWon": "{name} won!",
+  "@playerWon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "congrats": "Congrats!",
+  "quitParty": "Quit",
+  "quitPartyConfirm": "Leave the party?",
+  "youAreHostNow": "You're the new host",
+  "timeUp": "Time's up",
+  "beatenToIt": "Someone got there first",
+  "refreshMatch": "Refresh",
+  "hostBadge": "Host"
 }

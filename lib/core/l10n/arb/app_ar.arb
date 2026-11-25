@@ -507,7 +507,7 @@
   "aiDraft": "صياغة بالذكاء الاصطناعي",
   "deleteQuiz": "حذف الاختبار",
   "hostParty": "استضف حفلة",
-  "hostPartyBody": "اختر اختبارًا وادعُ أصدقاءك وكن حكم اللعبة",
+  "hostPartyBody": "اختر اختبارًا وادعُ أصدقاءك والعبوا معًا",
   "createParty": "أنشئ الحفلة",
   "roomTitle": "اسم الغرفة",
   "roomTitleHint": "مسابقة ليلة الجمعة",
@@ -549,8 +549,7 @@
   "closeRoom": "أغلق الغرفة",
   "closeRoomConfirm": "هل تريد إغلاق الغرفة للجميع؟",
   "partyMode": "حفلة",
-  "partyRulesHint": "المضيف هو الحكم. في كل سؤال تنفق قيمة ثقة واحدة: الإجابة الصحيحة تضيفها والخاطئة تخصمها. وتنتهي اللعبة بسؤال حسم بالتصويت والرهان.",
-  "refereeBadge": "الحكم",
+  "partyRulesHint": "الجميع يجيب والمضيف معكم. في كل سؤال تلعب برقم ثقة واحد: الإجابة الصحيحة تضيفه والخاطئة تخصمه. يكشف المضيف الإجابة وله الكلمة الأخيرة. وتنتهي اللعبة بسؤال حسم بالتصويت والرهان.",
   "answeredCount": "أجاب {answered} من {total}",
   "@answeredCount": {
     "placeholders": {
@@ -564,17 +563,8 @@
   },
   "closeAnswers": "أغلق الإجابات",
   "confidencePoints": "نقاط الثقة",
-  "pickValueHint": "اختر قيمة لم تستخدمها بعد ثم أجب",
-  "yourPick": "تلعب على {n}",
-  "@yourPick": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "pickValueHint": "اختر رقمًا لم تلعب به بعد",
   "hostReviewing": "المضيف يراجع الإجابات…",
-  "flipVerdict": "اعكس الحكم",
   "verdictChanged": "غيّر المضيف حكم {name}",
   "@verdictChanged": {
     "placeholders": {
@@ -594,9 +584,8 @@
     }
   },
   "noAnswer": "بدون إجابة",
-  "nextQuestion": "التالي",
+  "nextQuestion": "السؤال التالي",
   "finaleTitle": "سؤال الحسم",
-  "finaleQuestionBadge": "الحسم",
   "finaleVotePrompt": "ما مدى صعوبة السؤال الأخير؟",
   "votesCount": "صوّت {voted} من {total}",
   "@votesCount": {
@@ -817,5 +806,120 @@
   "uploadFailed": "لم يكتمل الرفع. حاول مجددًا.",
   "uploadTimeout": "الرفع يستغرق وقتًا طويلًا. حاول مجددًا.",
   "photoUnreadable": "تعذّر فتح هذه الصورة.",
-  "photoAccessDenied": "لا تملك لمّة إذنًا للوصول إلى الكاميرا أو الصور. اسمح بذلك من الإعدادات."
+  "photoAccessDenied": "لا تملك لمّة إذنًا للوصول إلى الكاميرا أو الصور. اسمح بذلك من الإعدادات.",
+  "questionsPerGame": "عدد الأسئلة",
+  "questionTimer": "وقت السؤال",
+  "secondsShort": "{n} ث",
+  "@secondsShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "allQuestions": "الكل",
+  "quizHasOnly": "في الاختبار {n, plural, =1{سؤال واحد} =2{سؤالان} few{{n} أسئلة} other{{n} سؤالًا}} فقط",
+  "@quizHasOnly": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "moreOptions": "خيارات أخرى",
+  "whoCanJoin": "من يمكنه الانضمام",
+  "waitingForPlayers": "في انتظار اللاعبين…",
+  "startingIn": "نبدأ بعد",
+  "questionOf": "{n} من {total}",
+  "@questionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sendAnswer": "أرسل",
+  "answerFieldHint": "اكتب إجابتك",
+  "wagerHelpBody": "كل رقم يُلعب مرة واحدة. الإجابة الصحيحة تضيفه إلى نتيجتك والخاطئة تخصمه. الأخضر ربحته والأحمر خسرته.",
+  "wagerSpent": "هذا الرقم لُعب من قبل",
+  "playersTitle": "اللاعبون",
+  "stillThinking": "ما زال يفكر",
+  "playerAway": "غير متصل",
+  "answerSent": "أجاب",
+  "seeAnswer": "اعرض الإجابة",
+  "waitingForNamed": "في انتظار {name}…",
+  "@waitingForNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForOthers": "في انتظار البقية…",
+  "andTheAnswerIs": "والإجابة هي…",
+  "levelOf": "المستوى: {level}",
+  "@levelOf": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeHelpTitle": "أنت المضيف والحكم",
+  "judgeHelpBody": "تُصحَّح الإجابات تلقائيًا. إذا استحقت إجابة حكمًا آخر فبدّله من المفتاح بجانبها ثم اعتمد الإجابات.",
+  "markCorrect": "احتسبها صحيحة",
+  "markWrong": "احتسبها خاطئة",
+  "submitAnswers": "اعتمد الإجابات",
+  "scoresTitle": "النتائج",
+  "levelQuestion": "سؤال {level}",
+  "@levelQuestion": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "currentScore": "نتيجتك الآن: {n}",
+  "@currentScore": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "finalStakes": "رهانات الحسم",
+  "stakeColumn": "الرهان",
+  "scoreColumn": "النتيجة",
+  "goFinalQuestion": "إلى سؤال الحسم",
+  "betsCount": "راهن {n} من {total}",
+  "@betsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "youWon": "فزت!",
+  "playerWon": "فاز {name}!",
+  "@playerWon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "congrats": "مبروك!",
+  "quitParty": "خروج",
+  "quitPartyConfirm": "هل تغادر الحفلة؟",
+  "youAreHostNow": "أصبحت المضيف",
+  "timeUp": "انتهى الوقت",
+  "beatenToIt": "سبقك أحدهم",
+  "refreshMatch": "تحديث",
+  "hostBadge": "المضيف"
 }

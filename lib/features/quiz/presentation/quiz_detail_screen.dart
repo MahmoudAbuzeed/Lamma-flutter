@@ -135,13 +135,8 @@ class _Body extends ConsumerWidget {
               difficulty: difficulty.wire,
             ),
           );
-    void playWithFriends() => context.push(
-      Routes.createRoom(
-        quizId: card.id,
-        modeRef: partyRules ? mode!.ref : 'party',
-        difficulty: difficulty.wire,
-      ),
-    );
+    void playWithFriends() =>
+        context.push(Routes.hostParty(quizId: card.id, modeRef: partyRules ? mode!.ref : null));
     return DefaultTabController(
       length: 3,
       child: LammaScaffold(

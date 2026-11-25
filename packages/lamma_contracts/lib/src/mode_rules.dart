@@ -241,8 +241,25 @@ class PartyFinaleRule {
   };
 }
 
-/// Party mode: a referee host, confidence picks 1..N spent once each, and a
-/// voted, wagered finale question.
+/// How a party match is paced (`rules.party.flow`). A missing key is [referee].
+enum PartyFlow {
+  /// The host paces REVEAL and LEADERBOARD; answers stay private until then.
+  referee('referee'),
+
+  /// The game a group plays around a table: answers are shown to players who
+  /// have sent theirs, LOCKED waits for the host, a LEADERBOARD follows every
+  /// item, the host may correct their own row, and the finale bets are shown
+  /// before the last question.
+  table('table');
+
+  const PartyFlow(this.wire);
+  final String wire;
+
+  static PartyFlow fromWire(Object? v) => v == 'table' ? table : referee;
+}
+
+/// Party mode: confidence picks 1..N spent once each, a host who paces the
+/// match (and referees or plays), and a voted, wagered finale question.
 class PartyRule {
   const PartyRule({
     required this.enabled,
@@ -250,15 +267,21 @@ class PartyRule {
     required this.uniquePicks,
     required this.reviewSeconds,
     required this.finale,
+    this.flow = PartyFlow.referee,
   });
 
   final bool enabled;
   final bool hostPlays;
   final bool uniquePicks;
 
-  /// Safety timeout of the host-paced REVEAL and LEADERBOARD phases.
+  /// Safety timeout of the host-paced phases.
   final int reviewSeconds;
   final PartyFinaleRule finale;
+
+  /// Chosen per match by the host; stored modes leave the key out.
+  final PartyFlow flow;
+
+  bool get isTable => enabled && flow == PartyFlow.table;
 
   PartyRule merge(Map<String, dynamic>? json) => json == null
       ? this
@@ -268,14 +291,17 @@ class PartyRule {
           uniquePicks: _boolFrom(json['uniquePicks'], uniquePicks),
           reviewSeconds: _intFrom(json['reviewSeconds'], reviewSeconds),
           finale: finale.merge(json['finale'] as Map<String, dynamic>?),
+          flow: json.containsKey('flow') ? PartyFlow.fromWire(json['flow']) : flow,
         );
 
+  /// The `referee` flow is written as no key, as the server stores it.
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
     'hostPlays': hostPlays,
     'uniquePicks': uniquePicks,
     'reviewSeconds': reviewSeconds,
     'finale': finale.toJson(),
+    if (flow == PartyFlow.table) 'flow': flow.wire,
   };
 }
 

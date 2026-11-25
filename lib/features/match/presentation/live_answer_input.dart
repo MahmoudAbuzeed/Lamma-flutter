@@ -1,0 +1,225 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/theme.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../../play/domain/answer_payload.dart';
+import '../../play/inputs/discrete_inputs.dart';
+import '../../play/renderers/globe_quiz_board.dart';
+import '../../quiz/domain/quiz_document.dart';
+import '../../quiz/domain/quiz_enums.dart';
+import '../domain/match_models.dart';
+
+/// The answer control of one live item, by its `input.kind`.
+///
+/// On its own it sends as soon as the player commits (a tap on an option, the
+/// send key). With [onDraft] it only reports what the player has so far and
+/// the caller sends it, which is how a party sends the answer and the value
+/// together.
+class LiveAnswerInput extends StatefulWidget {
+  const LiveAnswerInput({
+    required this.item,
+    required this.answered,
+    required this.onAnswer,
+    super.key,
+    this.onDraft,
+    this.onSubmitDraft,
+    this.hint,
+  });
+
+  final MatchItem item;
+  final bool answered;
+  final Future<void> Function(AnswerPayload) onAnswer;
+
+  /// The answer as it stands, null while there is none.
+  final ValueChanged<AnswerPayload?>? onDraft;
+
+  /// The keyboard's send key in draft mode.
+  final VoidCallback? onSubmitDraft;
+
+  /// Placeholder of the typed field.
+  final String? hint;
+
+  @override
+  State<LiveAnswerInput> createState() => _LiveAnswerInputState();
+}
+
+class _LiveAnswerInputState extends State<LiveAnswerInput> {
+  final _text = TextEditingController();
+  String? _picked;
+  final Map<String, String> _buckets = {};
+  List<String>? _order;
+
+  bool get _drafting => widget.onDraft != null;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _commit(AnswerPayload payload) {
+    final draft = widget.onDraft;
+    if (draft != null) {
+      draft(payload);
+    } else {
+      widget.onAnswer(payload);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final input = widget.item.item.input;
+    final answered = widget.answered;
+    final state = answered ? PickState.pending : PickState.none;
+    switch (input.kind) {
+      case InputKind.mcq:
+        return McqOptions(
+          options: input.options ?? const [],
+          picked: _picked,
+          pickState: state,
+          onPick: (o) {
+            setState(() => _picked = o.id);
+            _commit(OptionAnswer(o.id));
+          },
+        );
+      case InputKind.trueFalse:
+        return TrueFalseInput(
+          picked: _picked == null ? null : _picked == 'true',
+          pickState: state,
+          onPick: (v) {
+            setState(() => _picked = '$v');
+            _commit(TrueFalseAnswer(v));
+          },
+        );
+      case InputKind.emoji:
+        return EmojiInput(
+          options: input.emojiOptions ?? const [],
+          picked: _picked,
+          pickState: state,
+          onPick: (e) {
+            setState(() => _picked = e);
+            _commit(EmojiAnswer(e));
+          },
+        );
+      case InputKind.slider:
+        return SliderInput(
+          range: input.range ?? const SliderRange(min: 0, max: 100),
+          answered: answered,
+          onSubmit: (v) => _commit(SliderAnswer(v)),
+        );
+      case InputKind.tapRegion:
+        final chips =
+            widget.item.pool ??
+            widget.item.regions
+                ?.map((r) => Option(id: r.id, text: r.label ?? r.svgId ?? r.id))
+                .toList() ??
+            const <Option>[];
+        Widget chipWrap(BuildContext _) => Wrap(
+          spacing: LammaSpace.sm,
+          runSpacing: LammaSpace.sm,
+          children: [
+            for (final o in chips)
+              ChoiceChip(
+                label: Text(o.text ?? o.id),
+                selected: _picked == o.id,
+                onSelected: answered
+                    ? null
+                    : (_) {
+                        setState(() => _picked = o.id);
+                        _commit(RegionAnswer(o.id));
+                      },
+              ),
+          ],
+        );
+        final mapId = widget.item.mapAssetId;
+        if (mapId == null || widget.item.pool != null) return chipWrap(context);
+        // The question body scrolls, so the globe takes a fixed share of the screen.
+        return SizedBox(
+          height: (MediaQuery.sizeOf(context).height * 0.55).clamp(260.0, 420.0),
+          child: GlobeQuizBoard(
+            mapAssetId: mapId,
+            regions: widget.item.regions ?? const <Region>[],
+            answered: {?_picked: null},
+            enabled: !answered,
+            onRegionTap: (id) {
+              setState(() => _picked = id);
+              _commit(RegionAnswer(id));
+            },
+            fallback: chipWrap,
+          ),
+        );
+      case InputKind.dragOrder:
+        final items = widget.item.pool ?? const <Option>[];
+        _order ??= items.map((o) => o.id).toList();
+        return Column(
+          children: [
+            for (final id in _order!)
+              ListTile(
+                dense: true,
+                title: Text(
+                  items
+                          .firstWhere(
+                            (o) => o.id == id,
+                            orElse: () => Option(id: id, text: id),
+                          )
+                          .text ??
+                      id,
+                ),
+              ),
+            LammaButton(
+              label: l10n.confirmAnswer,
+              icon: const Icon(LammaIcons.check),
+              size: LammaButtonSize.md,
+              onPressed: answered ? null : () => _commit(OrderAnswer(_order!)),
+            ),
+          ],
+        );
+      case InputKind.dragBucket:
+        return LammaButton(
+          label: l10n.confirmAnswer,
+          icon: const Icon(LammaIcons.check),
+          size: LammaButtonSize.md,
+          onPressed: answered ? null : () => _commit(BucketsAnswer(_buckets)),
+        );
+      case InputKind.typed:
+      case InputKind.handwriting:
+      case InputKind.voice:
+        return TextField(
+          controller: _text,
+          autofocus: !_drafting,
+          enabled: !answered,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.send,
+          style: LammaType.titleLg.copyWith(color: c.textPrimary),
+          decoration: InputDecoration(
+            hintText: widget.hint ?? '…',
+            suffixIcon: _drafting
+                ? null
+                : IconButton(
+                    icon: const Icon(LammaIcons.send),
+                    onPressed: answered ? null : _sendText,
+                  ),
+          ),
+          onChanged: _drafting ? _draftText : null,
+          onSubmitted: (_) => _drafting ? widget.onSubmitDraft?.call() : _sendText(),
+        );
+      default:
+        return InputComingSoon(label: input.kind.wire);
+    }
+  }
+
+  void _draftText(String value) {
+    final t = value.trim();
+    widget.onDraft?.call(t.isEmpty ? null : TextAnswer(t));
+  }
+
+  void _sendText() {
+    final t = _text.text.trim();
+    if (t.isEmpty) return;
+    widget.onAnswer(TextAnswer(t));
+  }
+}

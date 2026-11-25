@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/network/paged.dart';
+import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
-import 'package:lamma/features/match/domain/match_models.dart';
-import 'package:lamma/features/match/presentation/party_widgets.dart';
+import 'package:lamma/features/match/presentation/party/party_judge_view.dart';
+import 'package:lamma/features/match/presentation/party/party_parts.dart';
+import 'package:lamma/features/match/presentation/party/wager_grid.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
@@ -12,7 +14,7 @@ import 'package:lamma/features/rooms/presentation/create_room_screen.dart';
 import 'package:lamma/features/rooms/presentation/invite_friends_sheet.dart';
 import 'package:lamma/features/rooms/presentation/quiz_picker_screen.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
-import 'package:lamma/shared/widgets/lamma_progress_bar.dart';
+import 'package:lamma/shared/motion/motion.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/pump_screen.dart';
@@ -34,9 +36,16 @@ Widget _stressed(Widget child) => Builder(
 Widget _page(Widget child) => Material(type: MaterialType.transparency, child: child);
 
 void main() {
-  group('ConfidencePicker', () {
+  group('WagerGrid', () {
+    Color fillOf(WidgetTester tester, int value) {
+      final box = tester.widget<Container>(
+        find.descendant(of: find.byKey(ValueKey('wager-$value')), matching: find.byType(Container)),
+      );
+      return (box.decoration! as ShapeDecoration).color!;
+    }
+
     for (final locale in [en, arEG]) {
-      testWidgets('20 values fit and spent ones are disabled (${locale.toLanguageTag()})', (
+      testWidgets('20 values sit in rows of five, left to right (${locale.toLanguageTag()})', (
         tester,
       ) async {
         final picked = <int>[];
@@ -44,10 +53,11 @@ void main() {
           tester,
           _stressed(
             _page(
-              ConfidencePicker(
+              WagerGrid(
                 count: 20,
-                used: const [2, 4],
-                picked: null,
+                used: const [3, 7, 9],
+                outcomes: const {3: true, 7: false},
+                chosen: 5,
                 enabled: true,
                 onPick: picked.add,
               ),
@@ -59,182 +69,206 @@ void main() {
         for (var v = 1; v <= 20; v++) {
           expect(find.text('$v'), findsOneWidget);
         }
-        await tester.tap(find.text('2'));
-        await tester.tap(find.text('3'));
-        await settle(tester);
-        expect(picked, [3]);
+        final first = tester.getCenter(find.text('1'));
+        final fifth = tester.getCenter(find.text('5'));
+        final sixth = tester.getCenter(find.text('6'));
+        expect(fifth.dy, first.dy);
+        expect(fifth.dx, greaterThan(first.dx));
+        expect(sixth.dy, greaterThan(first.dy));
+        expect(sixth.dx, first.dx);
+
+        const c = LammaColors.light;
+        expect(fillOf(tester, 3), c.correct);
+        expect(fillOf(tester, 7), c.wrong);
+        expect(fillOf(tester, 9), c.surfaceRaised);
+        expect(fillOf(tester, 5), c.saffron);
+        expect(fillOf(tester, 4), c.surface);
+
+        await tester.tap(find.text('4'));
+        for (final spent in ['3', '7', '9']) {
+          await tester.tap(find.text(spent), warnIfMissed: false);
+        }
+        expect(picked, [4]);
       });
     }
 
-    testWidgets('a chosen value shows what the player is playing for', (tester) async {
+    testWidgets('a count that does not fill its last row keeps the columns', (tester) async {
       await pumpScreen(
         tester,
-        _page(
-          ConfidencePicker(count: 5, used: const [], picked: 4, enabled: false, onPick: (_) {}),
+        _stressed(
+          _page(
+            WagerGrid(
+              count: 12,
+              used: const [],
+              outcomes: const {},
+              chosen: null,
+              enabled: true,
+              onPick: (_) {},
+            ),
+          ),
         ),
       );
-      expect(find.text('Playing for 4'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.text('13'), findsNothing);
+      expect(tester.getCenter(find.text('11')).dx, tester.getCenter(find.text('1')).dx);
+      expect(tester.getCenter(find.text('12')).dx, tester.getCenter(find.text('2')).dx);
+    });
+
+    testWidgets('as one line it scrolls and still takes a pick', (tester) async {
+      final picked = <int>[];
+      await pumpScreen(
+        tester,
+        _stressed(
+          _page(
+            WagerGrid(
+              count: 20,
+              used: const [1],
+              outcomes: const {1: true},
+              chosen: null,
+              enabled: true,
+              singleRow: true,
+              onPick: picked.add,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(WagerGrid)).height, lessThan(60));
+      expect(find.text('20'), findsNothing);
+      await tester.tap(find.text('2'));
+      await tester.drag(find.byType(ListView), const Offset(-900, 0));
+      await settle(tester);
+      await tester.tap(find.text('20'));
+      expect(picked, [2, 20]);
+    });
+
+    testWidgets('while an answer is going out nothing can be picked', (tester) async {
+      final picked = <int>[];
+      await pumpScreen(
+        tester,
+        _stressed(
+          _page(
+            WagerGrid(
+              count: 5,
+              used: const [],
+              outcomes: const {},
+              chosen: 2,
+              enabled: false,
+              onPick: picked.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('3'), warnIfMissed: false);
+      await tester.tap(find.text('2'), warnIfMissed: false);
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('the card names the grid and explains it', (tester) async {
+      await pumpScreen(
+        tester,
+        _stressed(
+          _page(
+            WagerCard(
+              hint: 'Pick a number you haven’t played yet',
+              grid: WagerGrid(
+                count: 5,
+                used: const [],
+                outcomes: const {},
+                chosen: null,
+                enabled: true,
+                onPick: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Confidence points'), findsOneWidget);
+      expect(find.text('Pick a number you haven’t played yet'), findsOneWidget);
+      await tester.tap(find.byTooltip('Confidence points'));
+      await settle(tester);
+      expect(find.textContaining('Each number can be played once'), findsOneWidget);
     });
   });
 
-  group('PartyReviewBody', () {
-    List<Widget> rows({VoidCallback? onFlip}) => [
-      ReviewRow(name: 'Omar', answer: 'Cairo', isCorrect: true, points: 3, onFlip: onFlip),
-      ReviewRow(name: 'Salma', answer: 'No answer', isCorrect: false, points: 0, onFlip: onFlip),
-      ReviewRow(name: 'Hana', answer: 'Giza', isCorrect: false, points: -2, onFlip: onFlip),
-    ];
-
-    testWidgets('the referee sees every answer, can flip one and moves on', (tester) async {
-      var flips = 0;
-      var next = 0;
-      await pumpScreen(
-        tester,
-        _stressed(
-          _page(
-            PartyReviewBody(
-              correctCard: const Text('Cairo'),
-              rows: rows(onFlip: () => flips++),
-              isHost: true,
-              onNext: () => next++,
-            ),
-          ),
-        ),
+  group('VerdictSwitch', () {
+    for (final locale in [en, arEG]) {
+      testWidgets(
+        'wrong sits left of right and only the other side answers (${locale.toLanguageTag()})',
+        (tester) async {
+          final calls = <bool>[];
+          await pumpScreen(
+            tester,
+            _stressed(_page(Center(child: VerdictSwitch(correct: false, onChanged: calls.add)))),
+            locale: locale,
+          );
+          final wrong = find.byIcon(LammaIcons.close);
+          final right = find.byIcon(LammaIcons.check);
+          expect(tester.getCenter(wrong).dx, lessThan(tester.getCenter(right).dx));
+          await tester.tap(wrong);
+          expect(calls, isEmpty);
+          await tester.tap(right);
+          expect(calls, [true]);
+          expect(tester.getSize(find.byType(VerdictSwitch)).height, greaterThanOrEqualTo(44));
+        },
       );
-      expect(tester.takeException(), isNull);
-      expect(find.text('Omar'), findsOneWidget);
-      expect(find.text('+3'), findsOneWidget);
-      expect(find.text('-2'), findsOneWidget);
-      expect(find.text('No answer'), findsOneWidget);
-      await tester.tap(find.byTooltip('Flip verdict').first);
-      await tester.tap(find.text('Next'));
-      await settle(tester);
-      expect(flips, 1);
-      expect(next, 1);
-    });
-
-    testWidgets('players wait for the host', (tester) async {
-      await pumpScreen(
-        tester,
-        _page(
-          PartyReviewBody(
-            correctCard: const Text('Cairo'),
-            rows: rows(),
-            isHost: false,
-            onNext: () {},
-          ),
-        ),
-      );
-      expect(find.text('The host is reviewing the answers…'), findsOneWidget);
-      expect(find.byTooltip('Flip verdict'), findsNothing);
-      expect(find.text('Next'), findsNothing);
-    });
+    }
   });
 
-  group('Finale', () {
-    const finale = FinaleState(tally: {'EASY': 1, 'MEDIUM': 0, 'HARD': 2}, voted: 3, total: 4);
+  group('small parts', () {
+    testWidgets('dots stand still without decorative motion and breathe with it', (tester) async {
+      await pumpScreen(tester, _page(const Center(child: ThinkingDots())));
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(find.bySemanticsLabel('Still thinking'), findsOneWidget);
 
-    testWidgets('players vote a difficulty and see the tally', (tester) async {
-      final votes = <String>[];
       await pumpScreen(
         tester,
-        _stressed(
-          _page(
-            FinaleVoteBody(
-              finale: finale,
-              myVote: null,
-              isHost: false,
-              onVote: votes.add,
-              onNext: () {},
-            ),
-          ),
-        ),
-        locale: arEG,
+        _page(const Center(child: ThinkingDots())),
+        motion: MotionScale.full,
       );
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
-      expect(find.byType(LammaProgressBar), findsNWidgets(3));
-      await pumpScreen(
-        tester,
-        _page(
-          FinaleVoteBody(
-            finale: finale,
-            myVote: null,
-            isHost: false,
-            onVote: votes.add,
-            onNext: () {},
-          ),
-        ),
-      );
-      expect(find.text('3 of 4 voted'), findsOneWidget);
-      await tester.tap(find.text('Hard'));
-      await settle(tester);
-      expect(votes, ['HARD']);
-      expect(find.text('Close the vote'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('the referee closes the vote', (tester) async {
-      var next = 0;
+    testWidgets('a value badge shows the number, or a question mark until it is known', (
+      tester,
+    ) async {
       await pumpScreen(
         tester,
-        _page(
-          FinaleVoteBody(
-            finale: finale,
-            myVote: null,
-            isHost: true,
-            onVote: (_) => fail('the referee does not vote'),
-            onNext: () => next++,
-          ),
-        ),
+        _page(const Row(children: [ValueBadge(value: 12), ValueBadge(value: null)])),
       );
-      await tester.tap(find.text('Hard'));
-      await scrollTo(tester, find.text('Close the vote'));
-      await tester.tap(find.text('Close the vote'));
-      await settle(tester);
-      expect(next, 1);
-    });
-
-    testWidgets('a player locks a bet up to the larger of score and item count', (tester) async {
-      final bets = <int>[];
-      await pumpScreen(
-        tester,
-        _stressed(
-          _page(
-            FinaleWagerBody(
-              difficulty: 'HARD',
-              max: 12,
-              score: 12,
-              bet: null,
-              isHost: false,
-              onWager: bets.add,
-              onNext: () {},
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
       expect(find.text('12'), findsOneWidget);
-      await scrollTo(tester, find.text('Lock it in'));
-      await tester.tap(find.text('Lock it in'));
-      await settle(tester);
-      expect(bets, [0]);
+      expect(find.text('?'), findsOneWidget);
     });
 
-    testWidgets('a locked bet is shown instead of the slider', (tester) async {
+    testWidgets('the first three places get a medal, the rest their number', (tester) async {
       await pumpScreen(
         tester,
         _page(
-          FinaleWagerBody(
-            difficulty: 'EASY',
-            max: 5,
-            score: 3,
-            bet: 4,
-            isHost: false,
-            onWager: (_) {},
-            onNext: () {},
+          const Row(children: [PlaceMedal(place: 1), PlaceMedal(place: 3), PlaceMedal(place: 4)]),
+        ),
+      );
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('1'), findsNothing);
+      expectNoEmojiText(tester);
+    });
+
+    testWidgets('the host wears the crown', (tester) async {
+      await pumpScreen(
+        tester,
+        _page(
+          const Row(
+            children: [
+              PlayerFace(name: 'Mona', host: true),
+              PlayerFace(name: 'Omar'),
+            ],
           ),
         ),
       );
-      expect(find.text('Bet locked: 4'), findsOneWidget);
-      expect(find.byType(Slider), findsNothing);
+      expect(find.bySemanticsLabel('Host'), findsOneWidget);
+      expectNoEmojiText(tester);
     });
   });
 

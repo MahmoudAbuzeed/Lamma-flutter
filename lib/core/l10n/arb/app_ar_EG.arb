@@ -520,7 +520,7 @@
   "aiDraft": "اكتبه بالذكاء الاصطناعي",
   "deleteQuiz": "امسح الكويز",
   "hostParty": "اعمل حفلة",
-  "hostPartyBody": "اختار كويز، اعزم صحابك، وانت الحكم",
+  "hostPartyBody": "اختار كويز، اعزم صحابك، والعبوا سوا",
   "createParty": "اعمل الحفلة",
   "roomTitle": "اسم الروم",
   "roomTitleHint": "سهرة الجمعة",
@@ -562,8 +562,7 @@
   "closeRoom": "اقفل الروم",
   "closeRoomConfirm": "تقفل الروم على الكل؟",
   "partyMode": "حفلة",
-  "partyRulesHint": "المضيف هو الحكم. في كل سؤال بتصرف قيمة ثقة واحدة: الإجابة الصح بتزوّدها والغلط بيخصمها. وفي الآخر سؤال حسم بالتصويت والرهان.",
-  "refereeBadge": "الحكم",
+  "partyRulesHint": "كله بيجاوب والمضيف معاكم. في كل سؤال بتلعب برقم ثقة واحد: الإجابة الصح بتزوّده والغلط بيخصمه. المضيف بيكشف الإجابة وكلمته هي الأخيرة. وفي الآخر سؤال حسم بالتصويت والرهان.",
   "answeredCount": "{answered} من {total} جاوبوا",
   "@answeredCount": {
     "placeholders": {
@@ -577,17 +576,8 @@
   },
   "closeAnswers": "اقفل الإجابات",
   "confidencePoints": "نقاط الثقة",
-  "pickValueHint": "اختار رقم لسه ماستخدمتوش وبعدين جاوب",
-  "yourPick": "بتلعب على {n}",
-  "@yourPick": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "pickValueHint": "اختار رقم لسه ما لعبتش بيه",
   "hostReviewing": "المضيف بيراجع الإجابات…",
-  "flipVerdict": "اعكس الحكم",
   "verdictChanged": "المضيف غيّر حكم {name}",
   "@verdictChanged": {
     "placeholders": {
@@ -607,9 +597,8 @@
     }
   },
   "noAnswer": "مجاوبش",
-  "nextQuestion": "اللي بعده",
+  "nextQuestion": "السؤال اللي بعده",
   "finaleTitle": "سؤال الحسم",
-  "finaleQuestionBadge": "الحسم",
   "finaleVotePrompt": "السؤال الأخير يبقى صعب قد إيه؟",
   "votesCount": "{voted} من {total} صوّتوا",
   "@votesCount": {
@@ -830,5 +819,120 @@
   "uploadFailed": "الرفع ماكملش. جرّب تاني.",
   "uploadTimeout": "الرفع واخد وقت طويل. جرّب تاني.",
   "photoUnreadable": "الصورة دي مش راضية تفتح.",
-  "photoAccessDenied": "لمّة مش مسموح لها تفتح الكاميرا أو الصور. اسمح بده من الإعدادات."
+  "photoAccessDenied": "لمّة مش مسموح لها تفتح الكاميرا أو الصور. اسمح بده من الإعدادات.",
+  "questionsPerGame": "عدد الأسئلة",
+  "questionTimer": "وقت السؤال",
+  "secondsShort": "{n} ث",
+  "@secondsShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "allQuestions": "الكل",
+  "quizHasOnly": "الكويز فيه {n, plural, =1{سؤال واحد} =2{سؤالين} few{{n} أسئلة} other{{n} سؤال}} بس",
+  "@quizHasOnly": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "moreOptions": "إعدادات أكتر",
+  "whoCanJoin": "مين يقدر يدخل",
+  "waitingForPlayers": "مستنيين اللاعبين…",
+  "startingIn": "هنبدأ بعد",
+  "questionOf": "{n} من {total}",
+  "@questionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sendAnswer": "ابعت",
+  "answerFieldHint": "اكتب إجابتك",
+  "wagerHelpBody": "كل رقم بيتلعب مرة واحدة. الإجابة الصح بتزوّده على نتيجتك والغلط بيخصمه. الأخضر كسبته والأحمر خسرته.",
+  "wagerSpent": "الرقم ده اتلعب قبل كده",
+  "playersTitle": "اللاعبين",
+  "stillThinking": "لسه بيفكر",
+  "playerAway": "مش متصل",
+  "answerSent": "جاوب",
+  "seeAnswer": "شوف الإجابة",
+  "waitingForNamed": "مستنيين {name}…",
+  "@waitingForNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForOthers": "مستنيين الباقي…",
+  "andTheAnswerIs": "والإجابة هي…",
+  "levelOf": "المستوى: {level}",
+  "@levelOf": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "judgeHelpTitle": "انت المضيف والحكم",
+  "judgeHelpBody": "الإجابات بتتصحح لوحدها. لو إجابة تستاهل حكم تاني غيّرها من الزرار اللي جنبها، وبعدين اعتمد الإجابات.",
+  "markCorrect": "احسبها صح",
+  "markWrong": "احسبها غلط",
+  "submitAnswers": "اعتمد الإجابات",
+  "scoresTitle": "النتيجة",
+  "levelQuestion": "سؤال {level}",
+  "@levelQuestion": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "currentScore": "نتيجتك دلوقتي: {n}",
+  "@currentScore": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "finalStakes": "رهانات الحسم",
+  "stakeColumn": "الرهان",
+  "scoreColumn": "النتيجة",
+  "goFinalQuestion": "يلا سؤال الحسم",
+  "betsCount": "{n} من {total} راهنوا",
+  "@betsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "youWon": "كسبت!",
+  "playerWon": "{name} كسب!",
+  "@playerWon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "congrats": "مبروك!",
+  "quitParty": "اخرج",
+  "quitPartyConfirm": "تخرج من الحفلة؟",
+  "youAreHostNow": "بقيت انت المضيف",
+  "timeUp": "الوقت خلص",
+  "beatenToIt": "سبقك!",
+  "refreshMatch": "حدّث",
+  "hostBadge": "المضيف"
 }

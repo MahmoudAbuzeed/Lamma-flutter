@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/socket/ack.dart';
+import 'package:lamma/features/call/data/call_controller.dart';
+import 'package:lamma/features/monetization/data/subscription_repository.dart';
+import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/mode.dart';
+import 'package:lamma/features/quiz/domain/quiz_card.dart';
+import 'package:lamma/features/quiz/domain/quiz_detail.dart';
+import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/rooms/data/room_controller.dart';
+import 'package:lamma/features/rooms/domain/room_models.dart';
+import 'package:lamma/features/rooms/presentation/party_options.dart';
+import 'package:lamma/features/rooms/presentation/room_lobby_screen.dart';
+import 'package:lamma/shared/widgets/widgets.dart';
+
+import '../../helpers/pump_screen.dart';
+
+const _table = RoomSettings(
+  maxPlayers: 8,
+  nextQuizId: 'q1',
+  nextModeId: 'party',
+  nextPartyFlow: 'table',
+  nextHostPlays: true,
+  nextItemCount: 10,
+  nextItemSeconds: 30,
+);
+
+class _Room extends RoomController {
+  _Room({required this.settings, this.host = true, this.players = 2, this.matchId});
+
+  final RoomSettings settings;
+  final bool host;
+  final int players;
+  final String? matchId;
+  final patches = <Map<String, dynamic>>[];
+  final starts = <(String, String)>[];
+
+  @override
+  RoomSession build(String roomId) => RoomSession(
+    status: RoomStatus.joined,
+    matchId: matchId,
+    state: RoomState(
+      room: Room(id: 'r1', code: 'ABCD12', settings: settings),
+      players: [
+        RoomPlayer(userId: 'u1', name: 'Mona Adel', role: host ? 'HOST' : 'PLAYER'),
+        for (var i = 2; i <= players; i++)
+          RoomPlayer(
+            userId: 'u$i',
+            name: i == 2 ? 'Omar' : 'Player number $i with a long name',
+            role: !host && i == 2 ? 'HOST' : 'PLAYER',
+            connected: i.isEven,
+          ),
+      ],
+      me: {'role': host ? 'HOST' : 'PLAYER'},
+    ),
+  );
+
+  @override
+  Future<bool> join({String? code, String? inviteCode}) async => true;
+
+  @override
+  Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) async {
+    patches.add(patch);
+    return null;
+  }
+
+  @override
+  Future<AckErr<Map<String, dynamic>>?> start({
+    required String quizId,
+    required String modeRef,
+    String? kind,
+    String? difficulty,
+  }) async {
+    starts.add((quizId, modeRef));
+    return null;
+  }
+}
+
+class _Call extends CallController {
+  @override
+  CallState build(String roomId) => const CallState();
+}
+
+Widget _stressed(Widget screen) => Builder(
+  builder: (context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: 360, child: screen),
+    ),
+  ),
+);
+
+const _party = Mode(
+  id: 'party',
+  slug: 'party',
+  name: 'Party',
+  rules: {
+    'timer': {'kind': 'perItem', 'seconds': 30},
+    'party': {'enabled': true},
+  },
+);
+const _classic = Mode(id: 'classic', slug: 'classic', name: 'Classic');
+
+void main() {
+  Future<(_Room, NavLog)> lobby(
+    WidgetTester tester,
+    _Room room, {
+    int quizItems = 20,
+    Locale locale = en,
+    bool stressed = false,
+  }) async {
+    const screen = RoomLobbyScreen(roomId: 'r1');
+    final nav = await pumpScreen(
+      tester,
+      stressed ? _stressed(screen) : screen,
+      locale: locale,
+      overrides: [
+        roomControllerProvider('r1').overrideWith(() => room),
+        callControllerProvider('r1').overrideWith(_Call.new),
+        entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+        quizDetailProvider('q1').overrideWith(
+          (ref) async => QuizDetail(
+            card: QuizCard(
+              id: 'q1',
+              title: 'Egyptian films from a single frame',
+              format: QuizFormat.classic,
+              itemCount: quizItems,
+            ),
+          ),
+        ),
+        modeByRefProvider('party').overrideWith((ref) async => _party),
+        modeByRefProvider('classic').overrideWith((ref) async => _classic),
+        modesProvider(format: 'CLASSIC').overrideWith((ref) async => const [_classic, _party]),
+      ],
+    );
+    return (room, nav);
+  }
+
+  testWidgets('the quiz comes first, then the code, then who is here', (tester) async {
+    await lobby(tester, _Room(settings: _table));
+    final quiz = tester.getTopLeft(find.text('Egyptian films from a single frame')).dy;
+    final code = tester.getTopLeft(find.text('ABCD12')).dy;
+    final players = tester.getTopLeft(find.text('Waiting for players…')).dy;
+    expect(quiz, lessThan(code));
+    expect(code, lessThan(players));
+    expect(find.text('2 / 8'), findsOneWidget);
+    expect(find.text('Mona Adel'), findsOneWidget);
+    expect(find.text('Omar'), findsOneWidget);
+    // The quiz's cover is a small pane of its own; the code is the one large one.
+    expect(tester.widgetList<GlassPane>(find.byType(GlassPane)).where((p) => p.hero), hasLength(1));
+    expectNoEmojiText(tester);
+  });
+
+  testWidgets('the host reads the game in the lobby and changes it in the room settings', (
+    tester,
+  ) async {
+    final (room, _) = await lobby(tester, _Room(settings: _table));
+    expect(find.text('10 questions'), findsOneWidget);
+    expect(find.text('30s'), findsOneWidget);
+    expect(find.byType(PartySegments<int?>), findsNothing);
+    // A party's timer is the host's own number, so there is no level to pick.
+    expect(find.byType(DifficultyPicker), findsNothing);
+
+    await tester.tap(find.byTooltip('Room settings'));
+    await settle(tester);
+    expect(tester.widget<PartySegments<int?>>(find.byType(PartySegments<int?>)).selected, 10);
+    await tester.tap(find.text('15'));
+    await tester.tap(find.text('60s'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(room.patches.single, containsPair('nextItemCount', 15));
+    expect(room.patches.single, containsPair('nextItemSeconds', 60));
+  });
+
+  testWidgets('the settings of another mode say nothing about questions', (tester) async {
+    final (room, _) = await lobby(
+      tester,
+      _Room(
+        settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'classic'),
+      ),
+    );
+    await tester.tap(find.byTooltip('Room settings'));
+    await settle(tester);
+    expect(find.byType(PartySegments<int?>), findsNothing);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(room.patches.single, isNot(contains('nextItemCount')));
+  });
+
+  testWidgets('everyone else reads what the host chose', (tester) async {
+    await lobby(tester, _Room(settings: _table, host: false));
+    expect(find.byType(PartySegments<int?>), findsNothing);
+    expect(find.text('10 questions'), findsOneWidget);
+    expect(find.text('30s'), findsOneWidget);
+    expect(find.text('Waiting for the host to start'), findsOneWidget);
+    expect(find.widgetWithText(LammaButton, 'Start the party'), findsNothing);
+  });
+
+  testWidgets('a count above the quiz reads as the whole quiz', (tester) async {
+    await lobby(tester, _Room(settings: _table, host: false), quizItems: 7);
+    expect(find.text('7 questions'), findsOneWidget);
+  });
+
+  testWidgets('a party needs someone to play against, whoever hosts', (tester) async {
+    final (room, _) = await lobby(tester, _Room(settings: _table, players: 1));
+    final start = tester.widget<LammaButton>(find.widgetWithText(LammaButton, 'Start the party'));
+    expect(start.onPressed, isNull);
+    expect(find.text('You need at least one player besides you'), findsOneWidget);
+    expect(room.starts, isEmpty);
+  });
+
+  testWidgets('Start plays what the settings say', (tester) async {
+    final (room, _) = await lobby(tester, _Room(settings: _table));
+    await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
+    await settle(tester);
+    expect(room.starts, [('q1', 'party')]);
+    expect(room.patches, isEmpty);
+  });
+
+  testWidgets('a party picked before the table flow is started as one', (tester) async {
+    final (room, _) = await lobby(
+      tester,
+      _Room(
+        settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'party'),
+      ),
+    );
+    await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
+    await settle(tester);
+    expect(room.patches, [
+      {'nextPartyFlow': 'table', 'nextHostPlays': true},
+    ]);
+    expect(room.starts, [('q1', 'party')]);
+  });
+
+  testWidgets('another mode keeps its level picker and its own Start', (tester) async {
+    final (room, _) = await lobby(
+      tester,
+      _Room(
+        settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'classic'),
+      ),
+    );
+    expect(find.byType(DifficultyPicker), findsOneWidget);
+    expect(find.byType(PartySegments<int?>), findsNothing);
+    await tester.tap(find.widgetWithText(LammaButton, 'Play'));
+    await settle(tester);
+    expect(room.starts, [('q1', 'classic')]);
+    expect(room.patches, isEmpty);
+  });
+
+  testWidgets('a running party opens on the party screens', (tester) async {
+    final (_, nav) = await lobby(tester, _Room(settings: _table, matchId: 'm1'));
+    // The match id is already in the session when the lobby mounts, so nothing
+    // is pushed for it; a new one is.
+    expect(nav, isEmpty);
+  });
+
+  for (final locale in [en, arEG]) {
+    testWidgets('a big room fits a narrow phone at a large text size (${locale.toLanguageTag()})', (
+      tester,
+    ) async {
+      await lobby(
+        tester,
+        _Room(settings: _table, players: 20),
+        locale: locale,
+        stressed: true,
+        quizItems: 12,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widgetList<GlassPane>(find.byType(GlassPane)).where((p) => p.hero),
+        hasLength(1),
+      );
+      expectNoEmojiText(tester);
+    });
+  }
+}

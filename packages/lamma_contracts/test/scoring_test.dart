@@ -283,6 +283,30 @@ void main() {
       expect(again.toJson(), party.toJson());
     });
 
+    test('the flow is referee unless a match asks for the table, and round-trips', () {
+      expect(party.party.flow, PartyFlow.referee);
+      expect(party.party.isTable, isFalse);
+      expect(party.toJson()['party'], isNot(contains('flow')));
+      final table = ModeRules.fromJson({
+        ...party.toJson(),
+        'party': {...(party.toJson()['party'] as Map<String, dynamic>), 'flow': 'table'},
+      });
+      expect(table.party.flow, PartyFlow.table);
+      expect(table.party.isTable, isTrue);
+      expect((table.toJson()['party'] as Map<String, dynamic>)['flow'], 'table');
+      expect(ModeRules.fromJson(table.toJson()).party.isTable, isTrue);
+      // A flow this build does not know plays as the referee one.
+      final unknown = ModeRules.fromJson({
+        'party': {'enabled': true, 'flow': 'loud'},
+      });
+      expect(unknown.party.flow, PartyFlow.referee);
+      // The flow alone does not make a party.
+      final off = ModeRules.fromJson({
+        'party': {'enabled': false, 'flow': 'table'},
+      });
+      expect(off.party.isTable, isFalse);
+    });
+
     test('combination checks mirror the server', () {
       expect(party.validateCombination(['CLASSIC']), isEmpty);
       final broken = ModeRules.fromJson({

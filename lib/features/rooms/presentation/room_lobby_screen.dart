@@ -19,6 +19,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../call/data/call_controller.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../home/presentation/widgets/home_widgets.dart';
+import '../../match/domain/match_models.dart';
 import '../../monetization/data/subscription_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
@@ -27,7 +28,9 @@ import '../../quiz/presentation/quiz_detail_screen.dart';
 import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'host_party_screen.dart';
 import 'invite_friends_sheet.dart';
+import 'party_options.dart';
 import 'room_size_picker.dart';
 
 /// Resolves a share link / code and lands in the lobby.
@@ -101,8 +104,14 @@ class RoomLobbyScreen extends ConsumerStatefulWidget {
 }
 
 class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
+  /// How many players get a full row; a bigger room shows the rest as faces.
+  static const int _rows = 12;
+
   bool _starting = false;
   bool _left = false;
+
+  /// The match whose screen sits on top of the lobby, if any.
+  String? _openMatchId;
 
   RoomController get _room => ref.read(roomControllerProvider(widget.roomId).notifier);
 
@@ -125,9 +134,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         CallStatus.unavailable;
     ref
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.matchId), (prev, next) {
-        if (next != null && next != prev && mounted) {
-          context.push('${Routes.match(next)}?room=${widget.roomId}');
-        }
+        if (next != null && next != prev && mounted) unawaited(_openMatch(next));
       })
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.status), (_, status) {
         if ((status == RoomStatus.kicked || status == RoomStatus.closed) && mounted && !_left) {
@@ -155,10 +162,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop || _left) return;
-        _left = true;
-        await _room.leave();
-        if (context.mounted) context.pop();
+        if (!didPop) await _leaveRoom();
       },
       child: LammaScaffold(
         accent: c.coral,
@@ -224,6 +228,12 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
             : ListView(
                 padding: const EdgeInsets.all(LammaSpace.gutter),
                 children: [
+                  _PickedQuiz(
+                    settings: room.settings,
+                    isHost: session.iAmHost,
+                    onPickQuiz: _pickQuiz,
+                  ),
+                  const SizedBox(height: LammaSpace.lg),
                   StaggerIn(
                     index: 0,
                     child: _CodeCard(
@@ -236,56 +246,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   CallBar(roomId: widget.roomId),
                   VideoStrip(roomId: widget.roomId),
                   const SizedBox(height: LammaSpace.md),
-                  GlowCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(LammaIcons.users, size: LammaIconSize.sm, color: c.textSecondary),
-                            const SizedBox(width: LammaSpace.xs),
-                            Text(
-                              room.settings.maxPlayers == null
-                                  ? '${state.players.length}'
-                                  : '${state.players.length} / ${room.settings.maxPlayers}',
-                              style: LammaType.statMd.copyWith(color: c.textSecondary),
-                              textDirection: TextDirection.ltr,
-                            ),
-                            if (state.spectators.isNotEmpty) ...[
-                              const SizedBox(width: LammaSpace.md),
-                              Icon(LammaIcons.eye, size: LammaIconSize.sm, color: c.textMuted),
-                              const SizedBox(width: LammaSpace.xs),
-                              Text(
-                                '${state.spectators.length}',
-                                style: LammaType.statMd.copyWith(color: c.textMuted),
-                                textDirection: TextDirection.ltr,
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: LammaSpace.md),
-                        Wrap(
-                          spacing: LammaSpace.sm,
-                          runSpacing: LammaSpace.md,
-                          children: [
-                            for (final (i, p) in state.players.indexed)
-                              StaggerIn(
-                                index: i,
-                                child: _PlayerAvatar(
-                                  roomId: widget.roomId,
-                                  player: p,
-                                  isMe: p.userId == myId,
-                                  onLongPress: session.iAmHost && p.userId != myId
-                                      ? () => _playerSheet(context, p, callOff: callOff)
-                                      : null,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: LammaSpace.lg),
                   if (session.rematchAt != null) ...[
                     GlowCard(
                       padding: const EdgeInsets.symmetric(
@@ -305,39 +265,180 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     ),
                     const SizedBox(height: LammaSpace.md),
                   ],
-                  _PickedQuiz(
+                  GlowCard(
+                    padding: const EdgeInsets.symmetric(vertical: LammaSpace.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.waitingForPlayers,
+                                  style: LammaType.titleLg.copyWith(color: c.textPrimary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (state.spectators.isNotEmpty) ...[
+                                Icon(LammaIcons.eye, size: LammaIconSize.sm, color: c.textMuted),
+                                const SizedBox(width: LammaSpace.xs),
+                                Text(
+                                  '${state.spectators.length}',
+                                  style: LammaType.statMd.copyWith(color: c.textMuted),
+                                  textDirection: TextDirection.ltr,
+                                ),
+                                const SizedBox(width: LammaSpace.md),
+                              ],
+                              Icon(
+                                LammaIcons.users,
+                                size: LammaIconSize.sm,
+                                color: c.textSecondary,
+                              ),
+                              const SizedBox(width: LammaSpace.xs),
+                              Text(
+                                room.settings.maxPlayers == null
+                                    ? '${state.players.length}'
+                                    : '${state.players.length} / ${room.settings.maxPlayers}',
+                                style: LammaType.statMd.copyWith(color: c.textSecondary),
+                                textDirection: TextDirection.ltr,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: LammaSpace.sm),
+                        for (final (i, p) in state.players.take(_rows).indexed)
+                          StaggerIn(
+                            index: i,
+                            child: _PlayerRow(
+                              roomId: widget.roomId,
+                              player: p,
+                              isMe: p.userId == myId,
+                              onLongPress: session.iAmHost && p.userId != myId
+                                  ? () => _playerSheet(context, p, callOff: callOff)
+                                  : null,
+                            ),
+                          ),
+                        if (state.players.length > _rows)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              LammaSpace.lg,
+                              LammaSpace.md,
+                              LammaSpace.lg,
+                              0,
+                            ),
+                            child: Wrap(
+                              spacing: LammaSpace.sm,
+                              runSpacing: LammaSpace.md,
+                              children: [
+                                for (final p in state.players.skip(_rows))
+                                  _PlayerAvatar(
+                                    roomId: widget.roomId,
+                                    player: p,
+                                    isMe: p.userId == myId,
+                                    onLongPress: session.iAmHost && p.userId != myId
+                                        ? () => _playerSheet(context, p, callOff: callOff)
+                                        : null,
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _GameOptions(
                     settings: room.settings,
                     isHost: session.iAmHost,
-                    onPickQuiz: _pickQuiz,
-                    onPickMode: (m) => _room.updateSettings({'nextModeId': m.ref}),
-                    onPickDifficulty: (d) => _room.updateSettings({'nextDifficulty': d.wire}),
+                    onPickMode: _pickMode,
+                    onPatch: _patch,
                   ),
-                  const SizedBox(height: LammaSpace.lg),
-                  if (session.iAmHost)
-                    _StartButton(
-                      settings: room.settings,
-                      others: state.players.where((p) => p.userId != myId).length,
-                      starting: _starting,
-                      onStart: _start,
-                    )
-                  else
-                    Center(
-                      child: Column(
-                        children: [
-                          const Mascot(size: 90, mood: MascotMood.idle),
-                          const SizedBox(height: LammaSpace.sm),
-                          Text(
-                            l10n.waitingForHost,
-                            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
+              ),
+        bottom: state == null || room == null || session.status == RoomStatus.joining
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    LammaSpace.gutter,
+                    LammaSpace.sm,
+                    LammaSpace.gutter,
+                    LammaSpace.sm,
+                  ),
+                  child: session.iAmHost
+                      ? _StartButton(
+                          settings: room.settings,
+                          others: state.players.where((p) => p.userId != myId).length,
+                          starting: _starting,
+                          onStart: _start,
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Mascot(size: 40, mood: MascotMood.idle),
+                            const SizedBox(width: LammaSpace.sm),
+                            Flexible(
+                              child: Text(
+                                l10n.waitingForHost,
+                                style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
       ),
     );
   }
+
+  /// Out of the room, and back to where the lobby was opened from.
+  Future<void> _leaveRoom() async {
+    if (_left) return;
+    _left = true;
+    await _room.leave();
+    if (!mounted) return;
+    // The room is no longer one of mine (a room I hosted has a new host).
+    ref.invalidate(myRoomsProvider);
+    context.pop();
+  }
+
+  /// Opens the match over the lobby and, when a party ends, does what the
+  /// player chose there: another game, or out of the room.
+  Future<void> _openMatch(String matchId) async {
+    final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
+    final modeRef = settings?.nextModeId;
+    final party =
+        modeRef != null &&
+        (modeRef == 'party' || (ref.read(modeByRefProvider(modeRef)).value?.isParty ?? false));
+    // A rematch can start while the last game's winner is still on screen:
+    // that screen goes, so leaving the new game lands in the lobby.
+    if (_openMatchId != null) GoRouter.of(context).pop();
+    _openMatchId = matchId;
+    final exit = await context.push<MatchExit>(
+      Routes.roomMatch(matchId, roomId: widget.roomId, party: party),
+    );
+    if (!mounted) return;
+    if (_openMatchId == matchId) _openMatchId = null;
+    switch (exit) {
+      case MatchExit.quit:
+        await _leaveRoom();
+      case MatchExit.again:
+        if (ref.read(roomControllerProvider(widget.roomId)).iAmHost) await _start();
+      case null:
+        break;
+    }
+  }
+
+  /// The host changes something about the next game.
+  Future<void> _patch(Map<String, dynamic> patch) async {
+    final err = await _room.updateSettings(patch);
+    if (err != null && mounted) showToast(context, err.message.isEmpty ? err.code : err.message);
+  }
+
+  /// A party mode is always played around the table in this app.
+  Future<void> _pickMode(Mode mode) =>
+      _patch({'nextModeId': mode.ref, if (mode.isParty) ...tablePartySettings()});
 
   void _rejoin() => _room.join(code: widget.code, inviteCode: widget.inviteCode);
 
@@ -358,16 +459,34 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     if (card == null || !mounted) return;
     final modes = await ref.read(modesProvider(format: card.format.wire).future);
     final mode = modes.where((m) => m.isParty).firstOrNull ?? modes.firstOrNull;
-    final err = await _room.updateSettings({'nextQuizId': card.id, 'nextModeId': ?mode?.ref});
-    if (err != null && mounted) showToast(context, err.message.isEmpty ? err.code : err.message);
+    final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
+    await _patch({
+      'nextQuizId': card.id,
+      'nextModeId': ?mode?.ref,
+      if (mode?.isParty ?? false) ...{
+        ...tablePartySettings(),
+        // A count the new quiz cannot fill plays it whole.
+        'nextItemCount': ItemCountOption.within(
+          settings?.nextItemCount ?? ItemCountOption.initial(card.itemCount),
+          card.itemCount,
+        ),
+        'nextItemSeconds': settings?.nextItemSeconds ?? ItemSecondsOption.initial,
+      },
+    });
   }
 
   Future<void> _start() async {
     final s = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     if (s?.nextQuizId == null || s?.nextModeId == null) return;
     setState(() => _starting = true);
+    // A party picked before the table flow existed still starts as one, and
+    // from the settings, so a rematch plays the same game.
+    final party =
+        s!.nextModeId == 'party' ||
+        (ref.read(modeByRefProvider(s.nextModeId!)).value?.isParty ?? false);
+    if (party && !s.tableParty) await _room.updateSettings(tablePartySettings());
     final err = await _room.start(
-      quizId: s!.nextQuizId!,
+      quizId: s.nextQuizId!,
       modeRef: s.nextModeId!,
       difficulty: s.nextDifficulty,
     );
@@ -481,6 +600,15 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
 
   void _settingsSheet(BuildContext context, Room room) {
     var s = room.settings;
+    // A party's host also sets how long the next game is.
+    final modeRef = s.nextModeId;
+    final quizId = s.nextQuizId;
+    final party =
+        modeRef != null &&
+        (modeRef == 'party' || (ref.read(modeByRefProvider(modeRef)).value?.isParty ?? false));
+    final quizItems = quizId == null
+        ? null
+        : ref.read(quizDetailProvider(quizId)).value?.card.itemCount;
     // The plan caps the room size; a bigger value answers ROOM_SIZE_PLAN. While
     // the plan is unknown, a room that already has no limit keeps offering it.
     final plan = ref.read(entitlementsProvider).value;
@@ -505,6 +633,19 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     style: LammaType.displaySm.copyWith(color: ctx.colors.textPrimary),
                   ),
                   const SizedBox(height: LammaSpace.md),
+                  if (party && quizItems != null) ...[
+                    ItemCountOption(
+                      quizItems: quizItems,
+                      selected: s.nextItemCount,
+                      onChanged: (n) => setSheet(() => s = s.copyWith(nextItemCount: n)),
+                    ),
+                    const SizedBox(height: LammaSpace.md),
+                    ItemSecondsOption(
+                      selected: s.nextItemSeconds ?? ItemSecondsOption.initial,
+                      onChanged: (v) => setSheet(() => s = s.copyWith(nextItemSeconds: v)),
+                    ),
+                    const SizedBox(height: LammaSpace.lg),
+                  ],
                   RowGroup(
                     children: [
                       RoomSizeRow(size: s.maxPlayers, planMax: planMax),
@@ -553,6 +694,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         if (!room.isPublic && s.maxPlayers != null) 'videoEnabled': s.videoEnabled,
                         'allowLateJoin': s.allowLateJoin,
                         'autoRematch': s.autoRematch,
+                        if (party && quizItems != null) ...{
+                          'nextItemCount': ItemCountOption.within(s.nextItemCount, quizItems),
+                          'nextItemSeconds': s.nextItemSeconds ?? ItemSecondsOption.initial,
+                        },
                       });
                       if (ctx.mounted) {
                         if (err != null) showToast(ctx, err.message);
@@ -739,21 +884,14 @@ class _PaneAction extends StatelessWidget {
   }
 }
 
-/// The host's pick, as everyone sees it; the host can change quiz and mode.
+/// The room's quiz, the first thing in the lobby, with how the next game is
+/// set up in a line under it. The host taps it to change the quiz.
 class _PickedQuiz extends ConsumerWidget {
-  const _PickedQuiz({
-    required this.settings,
-    required this.isHost,
-    required this.onPickQuiz,
-    required this.onPickMode,
-    required this.onPickDifficulty,
-  });
+  const _PickedQuiz({required this.settings, required this.isHost, required this.onPickQuiz});
 
   final RoomSettings settings;
   final bool isHost;
   final VoidCallback onPickQuiz;
-  final ValueChanged<Mode> onPickMode;
-  final ValueChanged<PlayDifficulty> onPickDifficulty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -776,45 +914,83 @@ class _PickedQuiz extends ConsumerWidget {
             );
     }
     final card = ref.watch(quizDetailProvider(quizId)).value?.card;
+    if (card == null) {
+      return const Padding(
+        padding: EdgeInsets.all(LammaSpace.lg),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     final modeRef = settings.nextModeId;
     final mode = modeRef == null ? null : ref.watch(modeByRefProvider(modeRef)).value;
+    final party = mode?.isParty ?? modeRef == 'party';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (card == null)
-          const Padding(
-            padding: EdgeInsets.all(LammaSpace.lg),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else
-          QuizCardTile(card: card, horizontal: true, onTap: isHost ? onPickQuiz : null),
+        QuizCardTile(card: card, horizontal: true, onTap: isHost ? onPickQuiz : null),
         const SizedBox(height: LammaSpace.sm),
-        if (isHost && card != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: party
+              ? GameSummary(settings: settings, quizItems: card.itemCount)
+              // A party's timer is the host's own number; other modes play at a level.
+              : DifficultyBadge(
+                  choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Under the players: how the game is played. The host picks the mode (and a
+/// level, for modes that have one); everyone reads a party's rules.
+class _GameOptions extends ConsumerWidget {
+  const _GameOptions({
+    required this.settings,
+    required this.isHost,
+    required this.onPickMode,
+    required this.onPatch,
+  });
+
+  final RoomSettings settings;
+  final bool isHost;
+  final ValueChanged<Mode> onPickMode;
+  final ValueChanged<Map<String, dynamic>> onPatch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final quizId = settings.nextQuizId;
+    final card = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value?.card;
+    if (card == null) return const SizedBox.shrink();
+    final modeRef = settings.nextModeId;
+    final mode = modeRef == null ? null : ref.watch(modeByRefProvider(modeRef)).value;
+    final party = mode?.isParty ?? modeRef == 'party';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: LammaSpace.lg),
+        if (isHost)
           _ModePicker(format: card.format.wire, selected: modeRef, onSelect: onPickMode)
-        else if (mode != null)
+        else if (mode != null && !party)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(height: 92, child: ModeChip(mode: mode, selected: true)),
-          ),
-        if (card != null) ...[
-          const SizedBox(height: LammaSpace.sm),
-          if (isHost)
-            DifficultyPicker(
-              value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
-              onChanged: onPickDifficulty,
-              compact: true,
-              showHeader: false,
-            )
-          else
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: DifficultyBadge(
-                choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
-              ),
+            child: SizedBox(
+              height: _modeRailHeight(context),
+              child: ModeChip(mode: mode, selected: true),
             ),
-        ],
-        if (mode?.isParty ?? modeRef == 'party') ...[
+          ),
+        if (isHost && !party) ...[
           const SizedBox(height: LammaSpace.sm),
+          DifficultyPicker(
+            value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+            onChanged: (d) => onPatch({'nextDifficulty': d.wire}),
+            compact: true,
+            showHeader: false,
+          ),
+        ],
+        if (party) ...[
+          const SizedBox(height: LammaSpace.md),
           GlowCard(
             padding: const EdgeInsets.all(LammaSpace.md),
             child: Row(
@@ -824,7 +1000,7 @@ class _PickedQuiz extends ConsumerWidget {
                 const SizedBox(width: LammaSpace.sm),
                 Expanded(
                   child: Text(
-                    l10n.partyRulesHint,
+                    context.l10n.partyRulesHint,
                     style: LammaType.bodyMd.copyWith(color: c.textPrimary),
                   ),
                 ),
@@ -837,7 +1013,7 @@ class _PickedQuiz extends ConsumerWidget {
   }
 }
 
-class _StartButton extends StatelessWidget {
+class _StartButton extends ConsumerWidget {
   const _StartButton({
     required this.settings,
     required this.others,
@@ -851,13 +1027,18 @@ class _StartButton extends StatelessWidget {
   final VoidCallback onStart;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
-    final picked = settings.nextQuizId != null && settings.nextModeId != null;
-    final party = settings.nextModeId == 'party';
+    final modeRef = settings.nextModeId;
+    final picked = settings.nextQuizId != null && modeRef != null;
+    final party =
+        modeRef != null &&
+        (ref.watch(modeByRefProvider(modeRef)).value?.isParty ?? modeRef == 'party');
+    // A party is played against someone, whoever hosts it.
     final enough = !party || others > 0;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LammaButton(
@@ -875,6 +1056,86 @@ class _StartButton extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// One player in the lobby's list: who they are, whether they host, whether
+/// they are in the call, and whether they are here right now.
+class _PlayerRow extends ConsumerWidget {
+  const _PlayerRow({
+    required this.roomId,
+    required this.player,
+    required this.isMe,
+    this.onLongPress,
+  });
+
+  final String roomId;
+  final RoomPlayer player;
+  final bool isMe;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final media = ref.watch(roomControllerProvider(roomId).select((s) => s.media[player.userId]));
+    final inCall = media?.inCall ?? false;
+    return Squishy(
+      enabled: onLongPress != null,
+      onLongPress: onLongPress,
+      pressedScale: 0.98,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.sm),
+        decoration: isMe
+            ? ShapeDecoration(
+                color: c.coin.withValues(alpha: c.coin.a * 0.16),
+                shape: LammaShape.squircle(LammaRadius.md),
+              )
+            : null,
+        child: Row(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SpeakingRing(
+                  roomId: roomId,
+                  userId: player.userId,
+                  child: UserAvatar(name: player.name, imageUrl: player.avatarUrl, size: 40),
+                ),
+                if (player.isHost)
+                  const PositionedDirectional(
+                    top: -LammaSpace.md,
+                    end: -LammaSpace.xs,
+                    child: LammaEmoji('👑', size: LammaIconSize.md + 2),
+                  ),
+              ],
+            ),
+            const SizedBox(width: LammaSpace.md),
+            Expanded(
+              child: Text(
+                player.name,
+                style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (inCall) ...[
+              Icon(
+                media!.mic ? LammaIcons.headset : LammaIcons.micOff,
+                size: LammaIconSize.md,
+                color: media.mic ? c.textSecondary : c.wrong,
+              ),
+              const SizedBox(width: LammaSpace.md),
+            ],
+            Icon(
+              player.connected ? LammaIcons.checkCircle : LammaIcons.hourglass,
+              size: LammaIconSize.lg,
+              color: player.connected ? c.correct : c.textMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -964,6 +1225,10 @@ class _PlayerAvatar extends ConsumerWidget {
   }
 }
 
+/// A mode chip is a title and two lines of rules, so its rail grows with the
+/// reader's text size.
+double _modeRailHeight(BuildContext context) => MediaQuery.textScalerOf(context).scale(72) + 20;
+
 class _ModePicker extends ConsumerWidget {
   const _ModePicker({required this.format, required this.selected, required this.onSelect});
 
@@ -976,7 +1241,7 @@ class _ModePicker extends ConsumerWidget {
     final modes = [...?ref.watch(modesProvider(format: format)).value]
       ..sort((a, b) => (b.isParty ? 1 : 0) - (a.isParty ? 1 : 0));
     return SizedBox(
-      height: 92,
+      height: _modeRailHeight(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: modes.length,

@@ -32,6 +32,10 @@ enum MatchPhase {
   bool get isOver => this == ended || this == aborted;
 }
 
+/// How a player left a finished party: straight into another game, or out of
+/// the room. The lobby under the match screen acts on it.
+enum MatchExit { again, quit }
+
 /// A player's place in the match (`match:started.players`, standings).
 @freezed
 abstract class Standing with _$Standing {
@@ -76,6 +80,7 @@ abstract class MatchStarted with _$MatchStarted {
 
   factory MatchStarted.fromJson(Map<String, dynamic> json) => _$MatchStartedFromJson(json);
 
+  String? get quizId => quiz['id'] as String?;
   String get quizTitle => quiz['title'] as String? ?? '';
   String get quizFormat => quiz['format'] as String? ?? '';
   int get itemCount => (quiz['itemCount'] as num?)?.toInt() ?? 0;
@@ -211,6 +216,43 @@ abstract class HostLine with _$HostLine {
   factory HostLine.fromJson(Map<String, dynamic> json) => _$HostLineFromJson(json);
 }
 
+/// One player's answer as the others see it before the reveal: no verdict
+/// (`match:peer_answer`, `match:answers`, the `match:answer` ack `peers`).
+@freezed
+abstract class PeerAnswer with _$PeerAnswer {
+  const factory PeerAnswer({
+    required String userId,
+
+    /// Null once answers are closed means the player sent nothing.
+    Map<String, dynamic>? payload,
+    int? wager,
+  }) = _PeerAnswer;
+
+  factory PeerAnswer.fromJson(Map<String, dynamic> json) => _$PeerAnswerFromJson(json);
+}
+
+/// One value a player has spent (snapshot `myPicks`). [isCorrect] is null for
+/// a value spent in silence and for the item whose answer is not shown yet.
+@freezed
+abstract class PickRecord with _$PickRecord {
+  const factory PickRecord({required int itemIdx, required int pick, bool? isCorrect}) =
+      _PickRecord;
+
+  factory PickRecord.fromJson(Map<String, dynamic> json) => _$PickRecordFromJson(json);
+}
+
+/// A row of the finale bets once they are shown (`match:finale_wagers`).
+@freezed
+abstract class FinaleWager with _$FinaleWager {
+  const factory FinaleWager({
+    required String userId,
+    @Default(0) int wager,
+    @Default(0) int score,
+  }) = _FinaleWager;
+
+  factory FinaleWager.fromJson(Map<String, dynamic> json) => _$FinaleWagerFromJson(json);
+}
+
 /// Party finale: the live difficulty vote and, once FINALE_WAGER begins, the
 /// chosen difficulty (`match:finale_vote`, `match:finale`, snapshot `finale`).
 @freezed
@@ -220,6 +262,12 @@ abstract class FinaleState with _$FinaleState {
     @Default(0) int voted,
     @Default(0) int total,
     String? difficulty,
+
+    /// Table flow: who voted for what, how many have bet, and every bet once
+    /// they are shown (null until then; from then on bets are closed).
+    @Default(<String, String>{}) Map<String, String> votes,
+    @Default(0) int wagered,
+    List<FinaleWager>? wagers,
   }) = _FinaleState;
 
   const FinaleState._();
@@ -227,6 +275,14 @@ abstract class FinaleState with _$FinaleState {
   factory FinaleState.fromJson(Map<String, dynamic> json) => _$FinaleStateFromJson(json);
 
   int count(String difficulty) => tally[difficulty] ?? 0;
+
+  /// What [userId] staked, once the stakes are on the table.
+  int? stakeOf(String userId) {
+    for (final w in wagers ?? const <FinaleWager>[]) {
+      if (w.userId == userId) return w.wager;
+    }
+    return null;
+  }
 }
 
 /// `match:bingo_card`.
@@ -278,6 +334,20 @@ abstract class MatchSnapshot with _$MatchSnapshot {
     /// Party: this item's pick, or the finale bet once FINALE_WAGER began.
     int? myWager,
     String? difficulty,
+
+    /// The match's event counter; later events carry a higher `seq`.
+    int? seq,
+
+    /// Table flow (absent otherwise): who answered the open item, the answers
+    /// this player may see, the last item shown with every row, and each value
+    /// this player has spent.
+    @Default(<String>[]) List<String> answeredIds,
+
+    /// How many answers the item waits for; a player who has left is not one.
+    int? total,
+    @Default(<PeerAnswer>[]) List<PeerAnswer> peerAnswers,
+    MatchReveal? lastReveal,
+    List<PickRecord>? myPicks,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();

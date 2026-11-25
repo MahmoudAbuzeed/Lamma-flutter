@@ -126,8 +126,9 @@ class GameSocket {
       final match = ack.data['match'];
       if (match is Map<String, dynamic>) {
         final matchId = match['matchId'] as String? ?? match['id'] as String?;
-        final phaseSeq = (match['phaseSeq'] as num?)?.toInt();
-        if (matchId != null && phaseSeq != null) seq.reset(matchId, phaseSeq);
+        // Events are numbered by `seq`; `phaseSeq` only counts phases.
+        final last = ((match['seq'] ?? match['phaseSeq']) as num?)?.toInt();
+        if (matchId != null && last != null) seq.reset(matchId, last);
       }
       onRejoined?.call(ack.data);
     }

@@ -228,7 +228,8 @@ void main() {
 
       await tester.tap(find.text('Play with friends'));
       await settle(tester);
-      expect(nav.single, startsWith('/room/new?quiz=q1&mode=party'));
+      // Straight to the party setup, with this quiz already picked.
+      expect(nav.single, '/room/host?quiz=q1');
     });
 
     testWidgets('the second button still plays the picked mode alone', (tester) async {
