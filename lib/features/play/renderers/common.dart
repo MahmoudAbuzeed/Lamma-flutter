@@ -19,6 +19,10 @@ extension PlaySelectors on WidgetRef {
     final p = detail?.preloadFor(mediaId);
     return resolveMediaUrl(audio ? p?.audioUrl : p?.imageUrl());
   }
+
+  /// The credit to show with a picture, when its licence asks for one.
+  String? mediaCredit(PlayArgs args, String? mediaId) =>
+      read(playSessionProvider(args)).detail?.preloadFor(mediaId)?.attribution;
 }
 
 PickState pickStateOf(ItemAnswer? a) {

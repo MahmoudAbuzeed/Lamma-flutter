@@ -7,6 +7,8 @@ import '../../../../core/theme/theme.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../play/prompts/prompt_view.dart';
+import '../../../quiz/domain/quiz_document.dart';
+import '../../../quiz/domain/quiz_enums.dart';
 import '../../domain/match_models.dart';
 import 'party_format.dart';
 
@@ -320,10 +322,11 @@ class PartyQuestionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PromptView(
-            prompt: item.item.prompt,
+            prompt: _withPicture(item),
             compact: compact,
             direction: direction,
-            mediaUrl: matchMediaUrl(item, item.item.prompt.mediaId),
+            mediaUrl: matchMediaUrl(item, matchPictureId(item)),
+            mediaCredit: matchPreload(item, matchPictureId(item))?.attribution,
           ),
           const SizedBox(height: LammaSpace.sm),
           Text(
@@ -338,6 +341,13 @@ class PartyQuestionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A slide's picture lives on the item, not the prompt: shown as an image prompt.
+ItemPrompt _withPicture(MatchItem item) {
+  final prompt = item.item.prompt;
+  if (prompt.mediaId != null || item.item.mediaId == null) return prompt;
+  return prompt.copyWith(kind: PromptKind.image, mediaId: item.item.mediaId);
 }
 
 /// The big numeral of a countdown, read off a deadline. Without one it holds

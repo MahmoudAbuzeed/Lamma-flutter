@@ -21,6 +21,21 @@ extension QuizFormatLabel on QuizFormat {
 
   /// Emoji plus name, for chips and pickers.
   String chip(L10n l10n) => '$emoji ${label(l10n)}';
+
+  /// How a round of this format is played, for the quiz page's About tab.
+  String? howTo(L10n l10n) => switch (this) {
+    QuizFormat.classic => l10n.howToClassic,
+    QuizFormat.multipleChoice => l10n.howToMultipleChoice,
+    QuizFormat.clickable => l10n.howToClickable,
+    QuizFormat.pictureClick => l10n.howToPictureClick,
+    QuizFormat.map => l10n.howToMap,
+    QuizFormat.grid => l10n.howToGrid,
+    QuizFormat.orderUp => l10n.howToOrderUp,
+    QuizFormat.sortable => l10n.howToSortable,
+    QuizFormat.slideshow => l10n.howToSlideshow,
+    QuizFormat.pictureBox => l10n.howToPictureBox,
+    QuizFormat.unknown => null,
+  };
 }
 
 extension DifficultyName on Difficulty {

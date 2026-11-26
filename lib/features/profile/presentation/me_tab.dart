@@ -229,7 +229,7 @@ class _IdentityPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final p = progress;
     final avatar = UserAvatar(name: name, imageUrl: avatarUrl, size: 64);
     return GlassPane(

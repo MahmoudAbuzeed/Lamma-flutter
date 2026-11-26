@@ -117,6 +117,25 @@ class PlaySession extends _$PlaySession {
     );
   }
 
+  /// A paged quiz's next button: during the reveal it ends the hold (which moves on by
+  /// itself); otherwise it shows the next open item after the current one, wrapping round,
+  /// so a skipped question comes back once the others are done.
+  void nextItem() {
+    if (state.isRevealing) {
+      _endReveal();
+      return;
+    }
+    if (!state.canAnswer) return;
+    final items = state.items;
+    for (var step = 1; step < items.length; step++) {
+      final i = (state.currentIndex + step) % items.length;
+      if (!state.isAnswered(items[i].id)) {
+        itemShown(i);
+        return;
+      }
+    }
+  }
+
   int _latency() {
     final shown = state.itemShownAt ?? state.startedAt ?? DateTime.now();
     final ms = DateTime.now().difference(shown).inMilliseconds;
@@ -136,7 +155,8 @@ class PlaySession extends _$PlaySession {
     if (!state.canAnswer) return null;
     final checker = _checker;
     if (checker == null) return null;
-    final result = checker.checkTyped(text, candidates ?? state.openItemIds);
+    final pool = candidates ?? (state.isPaged ? state.currentOpenIds : state.openItemIds);
+    final result = checker.checkTyped(text, pool);
     if (result is Hit) {
       _record(result.itemId, TextAnswer(text), correct: true);
       return result.itemId;
@@ -273,9 +293,8 @@ class PlaySession extends _$PlaySession {
       }
       return;
     }
-    final format = state.detail?.card.format;
     // A MAP prompt changes on answer like a paged item, so its verdict gets the same hold.
-    final paged = (format?.isPaged ?? false) || format == QuizFormat.map;
+    final paged = state.isPaged || state.detail?.card.format == QuizFormat.map;
     final hold = policy.holdFor(rules, paged: paged);
     if (hold == Duration.zero) {
       _advance();
@@ -355,7 +374,7 @@ class PlaySession extends _$PlaySession {
   void _advance() {
     if (!state.isRunning) return;
     final items = state.items;
-    if (state.rules.order == OrderKind.forced || state.detail?.card.format.isPaged == true) {
+    if (state.rules.order == OrderKind.forced || state.isPaged) {
       final next = items.indexWhere((i) => !state.isAnswered(i.id), state.currentIndex);
       final idx = next >= 0 ? next : items.indexWhere((i) => !state.isAnswered(i.id));
       if (idx >= 0 && idx != state.currentIndex) itemShown(idx);
@@ -499,8 +518,7 @@ class PlaySession extends _$PlaySession {
       final cur = state.currentItem;
       if (cur != null && !state.isAnswered(cur.id)) {
         final open = state.openItemIds;
-        if (open.isEmpty ||
-            state.rules.order != OrderKind.forced && !state.detail!.card.format.isPaged) {
+        if (open.isEmpty || state.rules.order != OrderKind.forced && !state.isPaged) {
           _finish(StopReason.timeUp);
           return;
         }

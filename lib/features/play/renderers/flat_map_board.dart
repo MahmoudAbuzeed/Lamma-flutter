@@ -109,7 +109,7 @@ class _FlatMapBoardState extends ConsumerState<FlatMapBoard> {
                       state: answered.containsKey(r.id) ? answered[r.id] : null,
                       onTap: answered.containsKey(r.id)
                           ? null
-                          : () => playFeedback(ref, notifier.answerRegion(r.id)),
+                          : () => playFeedback(ref, notifier.answerRegion(r.id), at: context),
                     ),
                   ),
               ],
@@ -141,7 +141,7 @@ class _FlatMapBoardState extends ConsumerState<FlatMapBoard> {
                         for (final r in regions) {
                           final path = svg.paths[r.svgId ?? r.id];
                           if (path != null && path.contains(p)) {
-                            playFeedback(ref, notifier.answerRegion(r.id));
+                            playFeedback(ref, notifier.answerRegion(r.id), at: context);
                             return;
                           }
                         }

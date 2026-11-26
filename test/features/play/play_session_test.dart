@@ -128,6 +128,52 @@ void main() {
     expect(n.answerTyped(second), ids[1]);
   });
 
+  test(
+    'a CLASSIC quiz of questions asks one at a time; next skips and the skipped one returns',
+    () async {
+      final detail = fixtureDetail('classic-1', layout: 'paged');
+      final answers = fixtureAnswers('classic-1');
+      String canonical(String id) => (answers[id]!['answer'] as Map)['canonical'] as String;
+      final c = containerFor(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      PlaySessionState s() => c.read(playSessionProvider(args));
+      expect(s().isPaged, isTrue);
+      final ids = s().items.map((i) => i.id).toList();
+      expect(s().currentIndex, 0);
+
+      // The second question's answer does nothing while the first is shown.
+      expect(n.answerTyped(canonical(ids[1])), isNull);
+      n.nextItem();
+      expect(s().currentIndex, 1);
+      expect(n.answerTyped(canonical(ids[1])), ids[1]);
+      expect(s().currentIndex, 2, reason: 'a hit moves on by itself');
+
+      // Answer the rest; the skipped first question comes back last.
+      for (final id in ids.skip(2)) {
+        expect(n.answerTyped(canonical(id)), id);
+      }
+      expect(s().currentIndex, 0);
+      n.nextItem();
+      expect(s().currentIndex, 0, reason: 'nothing else is open');
+      expect(n.answerTyped(canonical(ids[0])), ids[0]);
+      expect(s().allAnswered, isTrue);
+    },
+  );
+
+  test('a CLASSIC list without a layout stays a list: any open row takes the answer', () async {
+    final detail = fixtureDetail('classic-1');
+    final answers = fixtureAnswers('classic-1');
+    final c = containerFor(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    expect(c.read(playSessionProvider(args)).isPaged, isFalse);
+    final last = answers.keys.last;
+    expect(n.answerTyped((answers[last]!['answer'] as Map)['canonical'] as String), last);
+  });
+
   test('mcq-1: option and true/false checks resolve locally', () async {
     final detail = fixtureDetail('mcq-1');
     final answers = fixtureAnswers('mcq-1');

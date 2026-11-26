@@ -30,11 +30,38 @@ class LammaButton extends StatelessWidget {
   final bool expand;
   final LammaButtonSize size;
 
+  /// The width a button needs to show [label] whole, for choosing a layout before building.
+  static double widthFor(
+    BuildContext context,
+    String label, {
+    bool withIcon = false,
+    LammaButtonSize size = LammaButtonSize.lg,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _textStyle(size)),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width + 2 * _padding(size) + (withIcon ? _iconSize + _iconGap : 0);
+  }
+
+  static const double _iconSize = 22;
+  static const double _iconGap = 10;
+
+  static double _padding(LammaButtonSize size) => size == LammaButtonSize.lg ? 20 : 14;
+
+  static TextStyle _textStyle(LammaButtonSize size) =>
+      size == LammaButtonSize.lg ? LammaType.displaySm : LammaType.titleMd;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final enabled = onPressed != null && !loading;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final boost = context.feel.radiusBoost;
     final (face, lip, fg, border) = switch (kind) {
       LammaButtonKind.primary => (c.saffron, c.saffronDeep, c.onSaffron, null),
       LammaButtonKind.accent => (c.coin, c.coinShade, LammaPanes.ink, null),
@@ -58,8 +85,7 @@ class LammaButton extends StatelessWidget {
       _ => 0.0,
     };
     final height = size.height;
-    final textStyle = (size == LammaButtonSize.lg ? LammaType.displaySm : LammaType.titleMd)
-        .copyWith(color: fg);
+    final textStyle = _textStyle(size).copyWith(color: fg);
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -73,10 +99,10 @@ class LammaButton extends StatelessWidget {
         else ...[
           if (icon != null) ...[
             IconTheme(
-              data: IconThemeData(color: fg, size: 22),
+              data: IconThemeData(color: fg, size: _iconSize),
               child: icon!,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: _iconGap),
           ],
           Flexible(
             child: Text(label, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -111,7 +137,10 @@ class LammaButton extends StatelessWidget {
                 top: lipHeight,
                 height: height,
                 child: DecoratedBox(
-                  decoration: ShapeDecoration(color: lip, shape: LammaShape.button()),
+                  decoration: ShapeDecoration(
+                    color: lip,
+                    shape: LammaShape.button(boost: boost),
+                  ),
                 ),
               ),
               Padding(
@@ -128,9 +157,7 @@ class LammaButton extends StatelessWidget {
                       ),
                     ),
                     child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: size == LammaButtonSize.lg ? 20 : 14,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: _padding(size)),
                       child: child,
                     ),
                   ),

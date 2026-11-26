@@ -27,6 +27,27 @@ void main() {
     expect(offenders, isEmpty, reason: 'Use LammaIcons (lib/core/theme/lamma_icons.dart)');
   });
 
+  test('panes are read through the theme, so they follow the look', () {
+    final offenders = [
+      for (final f in sources)
+        if (!f.path.startsWith('lib/core/theme/') &&
+            f.readAsStringSync().contains('LammaPanes.of('))
+          f.path,
+    ];
+    expect(offenders, isEmpty, reason: 'Use context.pane(hue)');
+  });
+
+  test('play screens never ask for the drifting decoration', () {
+    final offenders = [
+      for (final f in sources)
+        if ((f.path.startsWith('lib/features/play/') || f.path.startsWith('lib/features/match/')) &&
+            !f.path.endsWith('results_screen.dart') &&
+            f.readAsStringSync().contains('ambient: true'))
+          f.path,
+    ];
+    expect(offenders, isEmpty, reason: 'Ambient particles cost frames on the 60 fps screens');
+  });
+
   test('the icon package is reached only through LammaIcons', () {
     final offenders = [
       for (final f in sources)

@@ -21,6 +21,8 @@ import '../../features/onboarding/presentation/app_mode_chooser_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/packs/presentation/packs_screens.dart';
+import '../../features/party_packs/presentation/my_packs_screen.dart';
+import '../../features/party_packs/presentation/pack_editor_screen.dart';
 import '../../features/play/presentation/play_screen.dart';
 import '../../features/play/presentation/results_screen.dart';
 import '../../features/playlists/presentation/playlists_screen.dart';
@@ -211,7 +213,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: Routes.quizPicker,
-        builder: (_, _) => const QuizPickerScreen(),
+        builder: (_, s) => QuizPickerScreen(forParty: s.uri.queryParameters['party'] == '1'),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.myPacks,
+        builder: (_, _) => const MyPacksScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.packNew,
+        builder: (_, _) => const PackEditorScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/party-pack/:id',
+        builder: (_, s) => PackEditorScreen(quizId: s.pathParameters['id']),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

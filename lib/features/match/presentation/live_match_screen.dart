@@ -23,6 +23,7 @@ import '../data/match_controller.dart';
 import '../domain/match_models.dart';
 import 'live_answer_input.dart';
 import 'match_widgets.dart';
+import 'party/party_format.dart' show matchPreload;
 import 'party/party_match_view.dart';
 
 export 'match_widgets.dart' show HostBubble, showToastShort;
@@ -371,6 +372,7 @@ class _PhaseBody extends ConsumerWidget {
                   child: PromptView(
                     prompt: m.item!.item.prompt,
                     mediaUrl: _url(m, m.item!.item.prompt.mediaId),
+                    mediaCredit: matchPreload(m.item, m.item!.item.prompt.mediaId)?.attribution,
                   ),
                 ),
               if (_ruleOn(m.rules, 'wager') && m.wager == null) ...[
@@ -394,6 +396,7 @@ class _PhaseBody extends ConsumerWidget {
               child: PromptView(
                 prompt: item.item.prompt,
                 mediaUrl: _url(m, item.item.prompt.mediaId),
+                mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
               ),
             ),
             const SizedBox(height: LammaSpace.lg),
@@ -446,6 +449,7 @@ class _PhaseBody extends ConsumerWidget {
                 prompt: item.item.prompt,
                 compact: true,
                 mediaUrl: _url(m, item.item.prompt.mediaId),
+                mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
               ),
             const SizedBox(height: LammaSpace.md),
             PopIn(
@@ -790,7 +794,7 @@ class _Podium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     Widget place(int rank) {
       final s = top[rank];
       final first = rank == 0;

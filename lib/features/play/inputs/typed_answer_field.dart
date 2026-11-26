@@ -73,6 +73,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
     _clearing = false;
     ref.read(hapticsProvider).correct();
     ref.read(sfxServiceProvider).play(Sfx.correctShort);
+    SparkleBurst.fromWidget(context);
     _flash.forward(from: 0);
     if (!_focus.hasFocus) _focus.requestFocus();
   }

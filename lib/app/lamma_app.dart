@@ -18,6 +18,7 @@ class LammaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeControllerProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
+    final look = ref.watch(themeLookControllerProvider);
     final motion = ref.watch(motionScaleProvider);
     final router = ref.watch(routerProvider);
     return AppLifecycle(
@@ -33,8 +34,8 @@ class LammaApp extends ConsumerWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        theme: buildLammaTheme(Brightness.light),
-        darkTheme: buildLammaTheme(Brightness.dark),
+        theme: buildLammaTheme(Brightness.light, look),
+        darkTheme: buildLammaTheme(Brightness.dark, look),
         themeMode: themeMode,
         builder: (context, child) {
           final mq = MediaQuery.of(context);

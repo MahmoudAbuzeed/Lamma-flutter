@@ -63,7 +63,7 @@ class GlowCard extends StatelessWidget {
         color: gradient == null ? (color ?? c.surface) : null,
         gradient: gradient,
         shape: LammaShape.squircle(
-          radius,
+          radius + context.feel.radiusBoost,
           side: borderSide ?? (border ? BorderSide(color: borderColor) : BorderSide.none),
         ),
         shadows: shadows,

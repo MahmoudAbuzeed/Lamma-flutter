@@ -168,7 +168,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final annual = billing == 'annual' && plan.annualPrice != null;
     final price = annual ? plan.annualPrice! : plan.price;
     final on = featured ? pane.on : c.textPrimary;

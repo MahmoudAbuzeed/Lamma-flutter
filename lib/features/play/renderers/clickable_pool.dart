@@ -47,6 +47,7 @@ class ClickablePool extends ConsumerWidget {
       if (hit != null) {
         ref.read(hapticsProvider).correct();
         ref.read(sfxServiceProvider).play(Sfx.correct);
+        SparkleBurst.fromWidget(context);
       } else {
         ref.read(hapticsProvider).wrong();
         ref.read(sfxServiceProvider).play(Sfx.wrong);

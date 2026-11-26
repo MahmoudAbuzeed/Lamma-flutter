@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/theme.dart';
+import '../motion/ambient_sparkles.dart';
 
 /// Page background: the night sky with a faint lantern glow at the top.
 class LammaBackground extends StatelessWidget {
-  const LammaBackground({required this.child, super.key, this.accent});
+  const LammaBackground({required this.child, super.key, this.accent, this.ambient = false});
 
   final Widget child;
   final Color? accent;
+
+  /// Lets the look drift its decoration behind the page ([AmbientSparkles]). Never on a
+  /// play or live-match screen.
+  final bool ambient;
 
   /// The opaque colour at the top of the page. A gradient replaces BoxDecoration.color, so the
   /// glow is pre-blended onto the canvas: a translucent stop would sit on the black window.
@@ -32,7 +37,14 @@ class LammaBackground extends StatelessWidget {
           colors: [glow, c.canvas],
         ),
       ),
-      child: child,
+      child: ambient
+          ? Stack(
+              children: [
+                const Positioned.fill(child: AmbientSparkles()),
+                child,
+              ],
+            )
+          : child,
     );
   }
 }
@@ -121,6 +133,7 @@ class LammaScaffold extends StatelessWidget {
     this.accent,
     this.resizeToAvoidBottomInset,
     this.floatingActionButton,
+    this.ambient = false,
   });
 
   final Widget body;
@@ -130,10 +143,14 @@ class LammaScaffold extends StatelessWidget {
   final bool? resizeToAvoidBottomInset;
   final Widget? floatingActionButton;
 
+  /// See [LammaBackground.ambient].
+  final bool ambient;
+
   @override
   Widget build(BuildContext context) {
     return LammaBackground(
       accent: accent,
+      ambient: ambient,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: appBar,

@@ -69,8 +69,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       (l10n.onboardTitle2, l10n.onboardBody2, MascotMood.celebrate, const ['🎙️', '🎥', '💬']),
       (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, const ['🐈', '🏆', '🎖️']),
     ];
-    final isLast = _index == slides.length;
+    // The slides, then the style choice, then the age gate.
+    final lookPage = slides.length;
+    final lastPage = slides.length + 1;
+    final isLast = _index == lastPage;
     return LammaScaffold(
+      ambient: true,
       body: SafeArea(
         child: Column(
           children: [
@@ -80,7 +84,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ? const SizedBox(height: 48)
                   : TextButton(
                       onPressed: () => _page.animateToPage(
-                        slides.length,
+                        _index < lookPage ? lookPage : lastPage,
                         duration: Motion.enter,
                         curve: Motion.emphasized,
                       ),
@@ -104,6 +108,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       emojis: s.$4,
                       active: _index == i,
                     ),
+                  _LookPage(
+                    look: ref.watch(themeLookControllerProvider),
+                    onPick: (look) =>
+                        ref.read(themeLookControllerProvider.notifier).set(look, source: 'intro'),
+                  ),
                   _AgeGate(
                     confirmed: _ageConfirmed,
                     onChanged: (v) => setState(() => _ageConfirmed = v),
@@ -118,7 +127,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (var i = 0; i <= slides.length; i++)
+                      for (var i = 0; i <= lastPage; i++)
                         AnimatedContainer(
                           duration: Motion.base,
                           curve: Motion.emphasized,
@@ -241,6 +250,61 @@ class _ArtStrip extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The style choice: each look drawn in its own colours. Picking one restyles the whole
+/// intro at once.
+class _LookPage extends StatelessWidget {
+  const _LookPage({required this.look, required this.onPick});
+
+  final LammaLook look;
+  final ValueChanged<LammaLook> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.colors;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.lookPickTitle,
+              style: LammaType.displayLg.copyWith(color: c.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.md),
+            Text(
+              l10n.lookPickBody,
+              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.xl),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, option) in LammaLook.values.indexed) ...[
+                    if (i > 0) const SizedBox(width: LammaSpace.md),
+                    Expanded(
+                      child: LookChoiceCard(
+                        key: ValueKey(option),
+                        look: option,
+                        selected: option == look,
+                        onTap: () => onPick(option),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

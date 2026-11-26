@@ -212,6 +212,7 @@ class _StudioTabState extends ConsumerState<StudioTab> {
     'FEATURED' => (c.correct, l10n.pickFeatured),
     'UNLISTED' => (c.lilac, l10n.statusUnlisted),
     'REMOVED' => (c.wrong, l10n.statusRemoved),
+    'PRIVATE' => (c.textSecondary, l10n.statusPrivate),
     _ => (c.lilac, status),
   };
 }
@@ -280,7 +281,7 @@ class FormatGrid extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: ShapeDecoration(
                             color: Color.alphaBlend(
-                              LammaPanes.of(formatHue(f)).top.withValues(alpha: 0.12),
+                              context.pane(formatHue(f)).top.withValues(alpha: 0.12),
                               c.surface,
                             ),
                             shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, _pad)),

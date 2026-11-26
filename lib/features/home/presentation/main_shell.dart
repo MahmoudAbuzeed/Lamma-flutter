@@ -95,6 +95,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     ];
     final current = tabs.indexWhere((t) => t.$1 == shell.currentIndex).clamp(0, tabs.length - 1);
     return LammaBackground(
+      ambient: true,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,

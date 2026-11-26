@@ -1,11 +1,14 @@
+export 'ambient_sparkles.dart';
 export 'confetti_burst.dart';
 export 'count_up.dart';
+export 'cute_shapes.dart';
 export 'flip_card.dart';
 export 'flip_switcher.dart';
 export 'fly_to.dart';
 export 'motion_scale.dart';
 export 'motion_tokens.dart';
 export 'shake.dart';
+export 'sparkle_burst.dart';
 export 'squishy.dart';
 export 'stagger.dart';
 export 'sweep_fill.dart';

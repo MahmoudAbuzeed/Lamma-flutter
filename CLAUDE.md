@@ -83,6 +83,14 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   repeats the game. A party with no `flow` is the older referee game: it renders in the same view
   with less data, so never assume the answer feed (`peerAnswers`) or the stakes table is there.
   Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
+- **Content is the launch catalogue; packs are players' own.** Every database (local, CI,
+  production) seeds the backend's `content/catalog`; the golden fixtures with placeholder pictures
+  arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only
+  `partyFormats` (`features/party_packs/data/party_packs.dart`): open the picker with
+  `Routes.partyQuizPicker` for a party, `Routes.quizPicker` for any other room. A player's pack is a
+  CLASSIC quiz made in `PackEditorScreen` (a studio draft, then `publish(visibility: 'private')`):
+  status `PRIVATE`, never listed, played in rooms its author is in. A picture whose licence asks
+  for a credit shows `PreloadEntry.attribution` (`MediaCredit`), and the quiz page lists them all.
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an
@@ -110,11 +118,22 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   LottieFiles animation per `MascotMood` in `assets/lottie/cat/` (`tool/mascot/fetch_cats.py`, one
   artist so it stays one character); it has no mode costumes, the mode's emblem carries that. No
   hard-coded colors in widgets.
+- **Two looks.** `LammaLook { classic, blossom }` (`lib/core/theme/lamma_look.dart`) is a second
+  axis beside light/dark, picked on the intro's style page and in Settings (`themeLookControllerProvider`).
+  Blossom (وردي, pink and purple; never labelled "for girls") has its own `LammaColors`
+  (`blossomLight`/`blossomDark`, wrong is orange-red so it never reads as the pink brand), its own
+  pane glass (`LammaPaneSet`), and a `LammaFeel` (`context.feel`): rounder corners (`radiusBoost`,
+  add it to any new radius on a card, pane or button), a deeper jelly press, heart confetti, a
+  `SparkleBurst` on a right answer, the drifting `AmbientSparkles`, a glow and heart pop on Nour,
+  and `*_blossom` sounds (`Sfx.fileFor`). Read pane colours only through `context.pane(hue)`; a
+  screen opts into the drift with `LammaScaffold(ambient: true)`, and play / live-match screens
+  never do. The logo (`LammaBrand`) stays teal in every look.
 - **Two materials** ("Fanous glass"). *Paper* is `GlowCard`: white, hairline, contact shadow; lists,
   rows, forms, anything read. *Glass* is `GlassPane(hue: PaneHue.…)`: a jewel-toned pane lit from inside
-  with the eight-point lattice, cream text (`LammaPanes.of(hue).on`); for what asks to be tapped (the
-  Daily dose, quiz covers, a feature entry). One large pane per screen, the rest paper; the one
-  exception is the two doors of `AppModeChooserScreen`, a choice between equals. The primary
+  with the eight-point lattice, cream text (`context.pane(hue).on`); for what asks to be tapped (the
+  Daily dose, quiz covers, a feature entry). One large pane per screen, the rest paper; the
+  exceptions are the two doors of `AppModeChooserScreen` and the two style cards of the intro,
+  each a choice between equals. The primary
   action on a pane is `LammaButtonKind.accent` (amber). Radius follows nesting: 28 hero, 20 card,
   `LammaRadius.inner(outer, padding)` inside a card, pill for chips.
 - **Art is an image, chrome is an icon, emoji text is neither.** A standalone emoji is

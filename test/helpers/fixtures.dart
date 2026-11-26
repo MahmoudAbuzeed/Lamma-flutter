@@ -9,10 +9,17 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 /// Loads a golden fixture and shapes it like `GET /quizzes/:id` would:
 /// sanitized document plus salted answer keys.
-QuizDetail fixtureDetail(String name, {String salt = 'test-salt', List<Mode>? modes}) {
+/// [layout] overrides `settings.layout` (`paged` turns a CLASSIC fixture into questions).
+QuizDetail fixtureDetail(
+  String name, {
+  String salt = 'test-salt',
+  List<Mode>? modes,
+  String? layout,
+}) {
   final file = File('packages/lamma_contracts/contracts/fixtures/$name.json');
   final fx = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
   final doc = fx['doc'] as Map<String, dynamic>;
+  if (layout != null) (doc['settings'] as Map<String, dynamic>)['layout'] = layout;
   final keys = computeAnswerKeys(doc, salt);
   final card = QuizCard.fromJson({
     'id': fx['id'],

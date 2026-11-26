@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/sparkle_burst.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -101,11 +103,20 @@ class _GridBoardState extends ConsumerState<GridBoard> {
     _focus.requestFocus();
   }
 
+  /// Every letter that arrived, in order: a keyboard can send several at once
+  /// (a paste, a suggestion), not only one per keystroke.
   void _typed(String text) {
-    final slot = _active;
-    if (slot == null || text.isEmpty) return;
-    final ch = text.characters.last;
+    if (_active == null || text.isEmpty) return;
     _ctrl.clear();
+    for (final ch in text.characters) {
+      if (ch.trim().isEmpty) continue;
+      _place(ch);
+    }
+  }
+
+  void _place(String ch) {
+    final slot = _active;
+    if (slot == null) return;
     final free = slot.cells.where((cell) => !_lockedCell(cell)).toList();
     final target = free.firstWhere(
       (cell) => (_letters[cell] ?? '').isEmpty,
@@ -121,6 +132,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
         setState(() => _solved.add(slot.clue.itemId));
         ref.read(hapticsProvider).correct();
         ref.read(sfxServiceProvider).play(Sfx.correct);
+        SparkleBurst.fromWidget(context);
         final next = _slots.where((s) => !_solved.contains(s.clue.itemId)).firstOrNull;
         setState(() => _active = next);
       } else {
@@ -148,6 +160,12 @@ class _GridBoardState extends ConsumerState<GridBoard> {
     final c = context.colors;
     final grid = ref.watch(playSessionProvider(widget.args).select((s) => s.doc?.grid));
     if (grid == null) return const SizedBox.shrink();
+    // An Arabic crossword reads from the right: column 0 is the rightmost.
+    final rtl =
+        AppLocale.directionFor(
+          ref.watch(playSessionProvider(widget.args).select((s) => s.detail?.card.lang)) ?? 'en',
+        ) ==
+        TextDirection.rtl;
     if (!_built) _buildSlots(grid);
     final blocks = {
       for (final cell in grid.cells)
@@ -176,11 +194,14 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                 );
                 return Center(
                   child: GestureDetector(
-                    onTapUp: (d) => _tapCell(
-                      (d.localPosition.dy / cell).floor(),
-                      (d.localPosition.dx / cell).floor(),
-                      blocks,
-                    ),
+                    onTapUp: (d) {
+                      final col = (d.localPosition.dx / cell).floor();
+                      _tapCell(
+                        (d.localPosition.dy / cell).floor(),
+                        rtl ? grid.cols - 1 - col : col,
+                        blocks,
+                      );
+                    },
                     child: Directionality(
                       textDirection: TextDirection.ltr,
                       child: CustomPaint(
@@ -195,6 +216,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                           active: activeCells,
                           locked: lockedCells,
                           colors: c,
+                          rtl: rtl,
                         ),
                       ),
                     ),
@@ -223,7 +245,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                     child: Text(
                       active == null
                           ? ''
-                          : '${active.clue.number}${active.across ? '→' : '↓'} ${active.clue.text}',
+                          : '${active.clue.number}${active.across ? (rtl ? '←' : '→') : '↓'} ${active.clue.text}',
                       style: LammaType.titleMd.copyWith(color: c.textPrimary),
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -296,6 +318,7 @@ class _GridPainter extends CustomPainter {
     required this.active,
     required this.locked,
     required this.colors,
+    required this.rtl,
   });
 
   final int rows;
@@ -308,6 +331,9 @@ class _GridPainter extends CustomPainter {
   final Set<(int, int)> locked;
   final LammaColors colors;
 
+  /// Column 0 drawn on the right, for a crossword written right to left.
+  final bool rtl;
+
   @override
   void paint(Canvas canvas, Size size) {
     final border = Paint()
@@ -316,7 +342,8 @@ class _GridPainter extends CustomPainter {
       ..strokeWidth = 1;
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
-        final rect = Rect.fromLTWH(c * cell, r * cell, cell, cell).deflate(1);
+        final x = (rtl ? cols - 1 - c : c) * cell;
+        final rect = Rect.fromLTWH(x, r * cell, cell, cell).deflate(1);
         final key = (r, c);
         if (blocks.contains(key)) {
           canvas.drawRRect(
@@ -336,7 +363,10 @@ class _GridPainter extends CustomPainter {
           ..drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), border);
         final n = numbers[key];
         if (n != null) {
-          _text(canvas, '$n', rect.topLeft + const Offset(3, 1), cell * 0.22, colors.textMuted);
+          final corner = rtl
+              ? rect.topRight + Offset(-3 - cell * 0.22 * '$n'.length * 0.6, 1)
+              : rect.topLeft + const Offset(3, 1);
+          _text(canvas, '$n', corner, cell * 0.22, colors.textMuted);
         }
         final letter = letters[key];
         if (letter != null) {

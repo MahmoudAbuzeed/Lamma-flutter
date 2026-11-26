@@ -97,7 +97,7 @@ class _FaceDown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(PaneHue.amethyst);
+    final pane = context.pane(PaneHue.amethyst);
     final l10n = context.l10n;
     return _Wobble(
       active: loading,

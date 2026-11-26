@@ -2,18 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../discover/domain/discover.dart';
+import '../../party_packs/data/party_packs.dart';
+import '../../party_packs/presentation/my_packs_screen.dart';
 import '../../quiz/domain/quiz_card.dart';
 
 /// The host's quiz picker: a category, then one of its quizzes. Pops with the
 /// chosen [QuizCard].
 class QuizPickerScreen extends StatefulWidget {
-  const QuizPickerScreen({super.key});
+  const QuizPickerScreen({super.key, this.forParty = false});
+
+  /// Picking for a party: my packs and Lamma's party packs first, and only the
+  /// formats a party plays in full.
+  final bool forParty;
 
   @override
   State<QuizPickerScreen> createState() => _QuizPickerScreenState();
@@ -32,9 +41,12 @@ class _QuizPickerScreenState extends State<QuizPickerScreen> {
         if (!didPop) _body.currentState?.back();
       },
       child: LammaScaffold(
-        appBar: LammaAppBar(title: _title ?? l10n.pickCategory),
+        appBar: LammaAppBar(
+          title: _title ?? (widget.forParty ? l10n.pickForParty : l10n.pickCategory),
+        ),
         body: QuizPickerBody(
           key: _body,
+          forParty: widget.forParty,
           onPick: (card) => context.pop(card),
           onCategory: (name) => setState(() => _title = name),
         ),
@@ -44,9 +56,10 @@ class _QuizPickerScreenState extends State<QuizPickerScreen> {
 }
 
 class QuizPickerBody extends ConsumerStatefulWidget {
-  const QuizPickerBody({required this.onPick, super.key, this.onCategory});
+  const QuizPickerBody({required this.onPick, super.key, this.onCategory, this.forParty = false});
 
   final ValueChanged<QuizCard> onPick;
+  final bool forParty;
 
   /// The open category's name, or null back on the category grid.
   final ValueChanged<String?>? onCategory;
@@ -77,8 +90,11 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final category = _category;
     final searching = _query.trim().length >= 2;
+    final formats = widget.forParty ? partyFormatsQuery : null;
     final results = searching
-        ? ref.watch(searchQuizzesProvider(_query.trim(), categoryId: category?.id))
+        ? ref.watch(
+            searchQuizzesProvider(_query.trim(), categoryId: category?.id, formats: formats),
+          )
         : null;
     return CustomScrollView(
       slivers: [
@@ -99,9 +115,24 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
         ),
         if (results != null)
           _QuizList(cards: results.value, loading: results.isLoading, onPick: widget.onPick)
-        else if (category == null)
-          CategoryGrid(categories: ref.watch(categoriesProvider).value, onPick: _open)
-        else ...[
+        else if (category == null) ...[
+          if (widget.forParty) ...[
+            _MyPacksSection(onPick: widget.onPick),
+            _LammaPacksSection(onPick: widget.onPick),
+            SliverToBoxAdapter(
+              child: SectionHeader(
+                title: context.l10n.pickCategory,
+                padding: const EdgeInsets.fromLTRB(
+                  LammaSpace.gutter,
+                  LammaSpace.lg,
+                  LammaSpace.gutter,
+                  LammaSpace.sm,
+                ),
+              ),
+            ),
+          ],
+          CategoryGrid(categories: ref.watch(categoriesProvider).value, onPick: _open),
+        ] else ...[
           if (category.subcategories.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -117,7 +148,9 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
             ),
           Builder(
             builder: (context) {
-              final page = ref.watch(categoryQuizzesProvider(category.id, subcategoryId: _sub?.id));
+              final page = ref.watch(
+                categoryQuizzesProvider(category.id, subcategoryId: _sub?.id, formats: formats),
+              );
               return _QuizList(
                 cards: page.value?.items,
                 loading: page.isLoading,
@@ -159,6 +192,75 @@ class _QuizList extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: LammaSpace.sm),
         itemBuilder: (context, i) =>
             QuizCardTile(card: list[i], horizontal: true, onTap: () => onPick(list[i])),
+      ),
+    );
+  }
+}
+
+/// «باكدجاتي»: my published packs to play, and a way to make one now.
+class _MyPacksSection extends ConsumerWidget {
+  const _MyPacksSection({required this.onPick});
+
+  final ValueChanged<QuizCard> onPick;
+
+  Future<void> _make(BuildContext context) async {
+    final card = await context.push<QuizCard>(Routes.packNew);
+    if (card != null) onPick(card);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    if (!ref.watch(flagProvider(FlagKeys.studio))) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    final packs = [
+      for (final q in ref.watch(myPacksProvider).value ?? const <QuizCard>[])
+        if (q.published) q,
+    ];
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+      sliver: SliverList.list(
+        children: [
+          SectionHeader(title: l10n.myPacks, padding: EdgeInsets.zero),
+          const SizedBox(height: LammaSpace.sm),
+          for (final card in packs) ...[
+            PackRow(card: card, onPick: onPick),
+            const SizedBox(height: LammaSpace.sm),
+          ],
+          LammaListRow(
+            icon: LammaIcons.add,
+            title: l10n.newQuestionPack,
+            subtitle: packs.isEmpty ? l10n.makePackBody : null,
+            onTap: () => _make(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «من لمّة»: the starter packs made for parties.
+class _LammaPacksSection extends ConsumerWidget {
+  const _LammaPacksSection({required this.onPick});
+
+  final ValueChanged<QuizCard> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final packs = ref.watch(partyPacksProvider).value ?? const <QuizCard>[];
+    if (packs.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, LammaSpace.lg, LammaSpace.gutter, 0),
+      sliver: SliverList.list(
+        children: [
+          SectionHeader(title: context.l10n.fromLamma, padding: EdgeInsets.zero),
+          const SizedBox(height: LammaSpace.sm),
+          for (final card in packs) ...[
+            QuizCardTile(card: card, horizontal: true, onTap: () => onPick(card)),
+            const SizedBox(height: LammaSpace.sm),
+          ],
+        ],
       ),
     );
   }

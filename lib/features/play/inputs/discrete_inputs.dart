@@ -15,11 +15,13 @@ import '../../quiz/domain/quiz_document.dart';
 /// Feedback state of one option after it was picked.
 enum PickState { none, correct, wrong, pending }
 
-/// Plays the hit/miss feedback for a discrete answer.
-void playFeedback(WidgetRef ref, bool? correct) {
+/// Plays the hit/miss feedback for a discrete answer; a hit twinkles from [at] when the look
+/// asks for it.
+void playFeedback(WidgetRef ref, bool? correct, {BuildContext? at}) {
   if (correct == true) {
     ref.read(hapticsProvider).correct();
     ref.read(sfxServiceProvider).play(Sfx.correct);
+    if (at != null) SparkleBurst.fromWidget(at);
   } else if (correct == false) {
     ref.read(hapticsProvider).wrong();
     ref.read(sfxServiceProvider).play(Sfx.wrong);

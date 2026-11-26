@@ -180,6 +180,7 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
       if (widget.onCandidate(text) != null) {
         ref.read(hapticsProvider).correct();
         unawaited(ref.read(sfxServiceProvider).play(Sfx.correctShort));
+        SparkleBurst.fromWidget(context);
         Navigator.pop(context, true);
         return;
       }

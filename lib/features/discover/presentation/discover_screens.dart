@@ -291,7 +291,7 @@ class _CategoryStrip extends StatelessWidget {
                 header: true,
                 child: Text(
                   category.localized(arabic),
-                  style: LammaType.displaySm.copyWith(color: LammaPanes.of(hue).on),
+                  style: LammaType.displaySm.copyWith(color: context.pane(hue).on),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

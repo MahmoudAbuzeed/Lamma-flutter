@@ -166,6 +166,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       },
       child: LammaScaffold(
         accent: c.coral,
+        ambient: true,
         appBar: LammaAppBar(
           title: (room?.title?.isNotEmpty ?? false) ? room!.title : l10n.tabLive,
           actions: [
@@ -455,7 +456,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   }
 
   Future<void> _pickQuiz() async {
-    final card = await context.push<QuizCard>(Routes.quizPicker);
+    final current = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
+    final party = current?.tableParty ?? false;
+    final card = await context.push<QuizCard>(party ? Routes.partyQuizPicker : Routes.quizPicker);
     if (card == null || !mounted) return;
     final modes = await ref.read(modesProvider(format: card.format.wire).future);
     final mode = modes.where((m) => m.isParty).firstOrNull ?? modes.firstOrNull;
@@ -728,7 +731,7 @@ class _CodeCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return GlassPane(
       hue: _hue,
       hero: true,

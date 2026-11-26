@@ -107,6 +107,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final mood = result == null ? MascotMood.thinking : _mood;
     final missions = result?.progress?.completedMissions ?? const <Map<String, dynamic>>[];
     return LammaScaffold(
+      ambient: true,
       body: SafeArea(
         child: Column(
           children: [
@@ -337,7 +338,7 @@ class _ScorePane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final r = result;
     final level = difficulty;
     final levelGained = r?.progress?.levelGained;
@@ -853,7 +854,7 @@ class _BadgeRevealState extends State<_BadgeReveal> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final badge = widget.badge;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return FlipCard(
       flipped: _flipped,
       duration: Motion.slow,

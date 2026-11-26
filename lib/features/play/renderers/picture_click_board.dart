@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
+import '../../../shared/widgets/media_credit.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -40,7 +41,7 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
       final path = regionPath(r.shape);
       if (path != null && path.contains(px)) {
         final ok = ref.read(playSessionProvider(widget.args).notifier).answerRegion(r.id);
-        playFeedback(ref, ok);
+        playFeedback(ref, ok, at: context);
         setState(() {
           _flashRegion = r.id;
           _flashCorrect = ok;
@@ -86,39 +87,42 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
                 final scale = (constraints.maxWidth / w).clamp(0.0, constraints.maxHeight / h);
                 final displayed = Size(w * scale, h * scale);
                 return Center(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(LammaRadius.md),
-                    child: SizedBox(
-                      width: displayed.width,
-                      height: displayed.height,
-                      child: InteractiveViewer(
-                        transformationController: _viewer,
-                        maxScale: 5,
-                        child: GestureDetector(
-                          onTapUp: (d) => _tap(d, displayed, scale, regions),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (url != null)
-                                CachedNetworkImage(imageUrl: url, fit: BoxFit.fill)
-                              else
-                                ColoredBox(
-                                  color: c.surfaceRaised,
-                                  child: const Center(child: LammaEmoji('🖼️', size: 60)),
+                  child: WithMediaCredit(
+                    credit: ref.mediaCredit(args, image?.mediaId),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(LammaRadius.md),
+                      child: SizedBox(
+                        width: displayed.width,
+                        height: displayed.height,
+                        child: InteractiveViewer(
+                          transformationController: _viewer,
+                          maxScale: 5,
+                          child: GestureDetector(
+                            onTapUp: (d) => _tap(d, displayed, scale, regions),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (url != null)
+                                  CachedNetworkImage(imageUrl: url, fit: BoxFit.fill)
+                                else
+                                  ColoredBox(
+                                    color: c.surfaceRaised,
+                                    child: const Center(child: LammaEmoji('🖼️', size: 60)),
+                                  ),
+                                CustomPaint(
+                                  painter: _RegionsPainter(
+                                    regions: regions,
+                                    scale: scale,
+                                    answered: answered,
+                                    flashId: _flashRegion,
+                                    flashCorrect: _flashCorrect,
+                                    correct: c.correct,
+                                    wrong: c.wrong,
+                                    outline: c.saffron.withValues(alpha: 0.35),
+                                  ),
                                 ),
-                              CustomPaint(
-                                painter: _RegionsPainter(
-                                  regions: regions,
-                                  scale: scale,
-                                  answered: answered,
-                                  flashId: _flashRegion,
-                                  flashCorrect: _flashCorrect,
-                                  correct: c.correct,
-                                  wrong: c.wrong,
-                                  outline: c.saffron.withValues(alpha: 0.35),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

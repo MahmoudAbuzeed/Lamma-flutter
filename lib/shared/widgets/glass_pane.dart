@@ -38,9 +38,9 @@ class GlassPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(hue);
+    final pane = context.pane(hue);
     final direction = Directionality.of(context);
-    final shape = LammaShape.squircle(radius);
+    final shape = LammaShape.squircle(radius + context.feel.radiusBoost);
     final lit = shadow && context.motion.decor;
     final box = DecoratedBox(
       decoration: ShapeDecoration(

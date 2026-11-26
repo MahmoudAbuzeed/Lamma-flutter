@@ -12,6 +12,7 @@ class Prefs {
   static const _ageConfirmed = 'age_confirmed';
   static const _locale = 'locale';
   static const _theme = 'theme_mode';
+  static const _look = 'theme_look';
   static const _sound = 'sound';
   static const _haptics = 'haptics';
   static const _heartbeat = 'timer_heartbeat';
@@ -40,6 +41,9 @@ class Prefs {
 
   String? get themeMode => _prefs.getString(_theme);
   Future<void> setThemeMode(String v) => _prefs.setString(_theme, v);
+
+  String? get themeLook => _prefs.getString(_look);
+  Future<void> setThemeLook(String v) => _prefs.setString(_look, v);
 
   bool get sound => _prefs.getBool(_sound) ?? true;
   Future<void> setSound(bool v) => _prefs.setBool(_sound, v);

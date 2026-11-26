@@ -20,6 +20,7 @@ import '../socket/game_socket.dart';
 import '../socket/socket_state.dart';
 import '../storage/prefs.dart';
 import '../storage/token_store.dart';
+import '../theme/lamma_look.dart';
 
 part 'core_providers.g.dart';
 
@@ -96,6 +97,20 @@ class ThemeModeController extends _$ThemeModeController {
   Future<void> set(ThemeMode mode) async {
     state = mode;
     await ref.read(prefsProvider).setThemeMode(mode.name);
+  }
+}
+
+@Riverpod(keepAlive: true)
+class ThemeLookController extends _$ThemeLookController {
+  @override
+  LammaLook build() => LammaLook.fromWire(ref.watch(prefsProvider).themeLook);
+
+  /// [source] is where the player picked it: `intro` or `settings`.
+  Future<void> set(LammaLook look, {required String source}) async {
+    if (look == state) return;
+    state = look;
+    ref.read(analyticsProvider).track('look_changed', props: {'look': look.name, 'source': source});
+    await ref.read(prefsProvider).setThemeLook(look.name);
   }
 }
 

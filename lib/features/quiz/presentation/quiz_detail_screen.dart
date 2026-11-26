@@ -18,6 +18,7 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../play/data/play_difficulty_controller.dart';
 import '../data/quiz_repository.dart';
 import '../domain/mode.dart';
@@ -112,8 +113,11 @@ class _Body extends ConsumerWidget {
     final mode = modeRef == null ? null : detail.modeByRef(modeRef!);
     final best = mode == null ? null : detail.bestFor(mode.id);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
+    // A party plays question formats only; the others stay solo.
     final hostPartyOn =
-        ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.party));
+        ref.watch(flagProvider(FlagKeys.rooms)) &&
+        ref.watch(flagProvider(FlagKeys.party)) &&
+        playsInParty(card.format);
     final difficulty = ref.watch(playDifficultyControllerProvider);
     final partyRules = mode?.isParty ?? false;
     // The Daily Dose and party matches run at their own level.
@@ -323,86 +327,138 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ),
-        bottom: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              LammaSpace.gutter,
-              LammaSpace.sm,
-              LammaSpace.gutter,
-              LammaSpace.md,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (showLevel) ...[
-                  DifficultyPicker(
-                    value: difficulty,
-                    showHeader: false,
-                    onChanged: (d) => ref.read(playDifficultyControllerProvider.notifier).set(d),
-                  ),
-                  const SizedBox(height: LammaSpace.sm),
-                ],
-                Row(
-                  children: [
-                    if (friendsFirst) ...[
-                      Expanded(
-                        child: LammaButton(
-                          label: l10n.playWithFriends,
-                          icon: const Icon(LammaIcons.togetherActive),
-                          onPressed: playWithFriends,
-                        ),
-                      ),
-                      const SizedBox(width: LammaSpace.sm),
-                      // Short on screen so the primary keeps its label; read out in full.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.36,
-                        ),
-                        child: Semantics(
-                          button: true,
-                          label: l10n.playSolo,
-                          onTap: playAlone,
-                          excludeSemantics: true,
-                          child: LammaButton(
-                            label: l10n.appModeSolo,
-                            kind: LammaButtonKind.secondary,
-                            expand: false,
-                            onPressed: playAlone,
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      if (!partyRules)
-                        Expanded(
-                          child: LammaButton(
-                            label: l10n.playCta,
-                            icon: const Icon(LammaIcons.play),
-                            onPressed: playAlone,
-                          ),
-                        ),
-                      if (hostPartyOn) ...[
-                        if (!partyRules) const SizedBox(width: LammaSpace.sm),
-                        Flexible(
-                          flex: partyRules ? 1 : 0,
-                          child: LammaButton(
-                            label: l10n.playWithFriends,
-                            icon: const Icon(LammaIcons.togetherActive),
-                            kind: partyRules ? LammaButtonKind.primary : LammaButtonKind.secondary,
-                            expand: partyRules,
-                            onPressed: playWithFriends,
-                          ),
-                        ),
-                      ],
-                    ],
+        bottom: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.canvas,
+            border: Border(top: BorderSide(color: c.hairline)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: LammaSpace.md),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                LammaSpace.gutter,
+                LammaSpace.md,
+                LammaSpace.gutter,
+                0,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showLevel) ...[
+                    DifficultyPicker(
+                      value: difficulty,
+                      showHeader: false,
+                      onChanged: (d) => ref.read(playDifficultyControllerProvider.notifier).set(d),
+                    ),
+                    const SizedBox(height: LammaSpace.md),
                   ],
-                ),
-              ],
+                  if (partyRules) ...[
+                    if (hostPartyOn)
+                      LammaButton(
+                        label: l10n.playWithFriends,
+                        icon: const Icon(LammaIcons.togetherActive),
+                        onPressed: playWithFriends,
+                      ),
+                  ] else if (!hostPartyOn)
+                    LammaButton(
+                      label: l10n.playCta,
+                      icon: const Icon(LammaIcons.play),
+                      onPressed: playAlone,
+                    )
+                  else if (friendsFirst)
+                    _PlayPair(
+                      lead: l10n.playWithFriends,
+                      leadIcon: LammaIcons.togetherActive,
+                      onLead: playWithFriends,
+                      second: l10n.appModeSolo,
+                      secondFull: l10n.playSolo,
+                      onSecond: playAlone,
+                    )
+                  else
+                    _PlayPair(
+                      lead: l10n.playCta,
+                      leadIcon: LammaIcons.play,
+                      onLead: playAlone,
+                      second: l10n.withFriendsShort,
+                      secondFull: l10n.playWithFriends,
+                      onSecond: playWithFriends,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The leading play button and the other way to play. Side by side when both labels fit, the
+/// second one short and read out in full; stacked, each with its whole label, when they do not
+/// (a narrow phone, a large text size).
+class _PlayPair extends StatelessWidget {
+  const _PlayPair({
+    required this.lead,
+    required this.leadIcon,
+    required this.onLead,
+    required this.second,
+    required this.secondFull,
+    required this.onSecond,
+  });
+
+  final String lead;
+  final IconData leadIcon;
+  final VoidCallback? onLead;
+  final String second;
+  final String secondFull;
+  final VoidCallback? onSecond;
+
+  @override
+  Widget build(BuildContext context) {
+    final leadButton = LammaButton(label: lead, icon: Icon(leadIcon), onPressed: onLead);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final needed =
+            LammaButton.widthFor(context, lead, withIcon: true) +
+            LammaSpace.sm +
+            LammaButton.widthFor(context, second);
+        if (needed <= constraints.maxWidth) {
+          return Row(
+            children: [
+              Expanded(child: leadButton),
+              const SizedBox(width: LammaSpace.sm),
+              Semantics(
+                button: true,
+                label: secondFull,
+                onTap: onSecond,
+                excludeSemantics: true,
+                child: LammaButton(
+                  label: second,
+                  kind: LammaButtonKind.secondary,
+                  expand: false,
+                  onPressed: onSecond,
+                ),
+              ),
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            leadButton,
+            const SizedBox(height: LammaSpace.sm),
+            LammaButton(
+              label: secondFull,
+              kind: LammaButtonKind.secondary,
+              size: LammaButtonSize.md,
+              onPressed: onSecond,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -614,32 +670,69 @@ class _AboutTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final card = detail.card;
+    final about = card.about;
+    final howTo = card.format.howTo(l10n);
+    final tags = card.tags.where(_shownTag).toList();
+    final credits = {
+      for (final p in detail.preload)
+        if (p.attribution?.trim().isNotEmpty ?? false) p.attribution!.trim(),
+    }.toList();
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
-        if (card.description != null && card.description!.isNotEmpty)
+        if (about != null) ...[
           SizedBox(
             width: double.infinity,
             child: Text(
-              card.description!,
+              about,
               textDirection: AppLocale.directionFor(card.lang),
-              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+              style: LammaType.bodyLg.copyWith(color: c.textPrimary),
             ),
           ),
-        const SizedBox(height: LammaSpace.lg),
-        if (card.tags.where((t) => !t.startsWith('fixture:')).isNotEmpty)
+          const SizedBox(height: LammaSpace.lg),
+        ],
+        if (howTo != null) ...[
+          Text(l10n.howToPlay, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+          const SizedBox(height: LammaSpace.sm),
+          GlowCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LammaEmoji(card.format.emoji, size: 32),
+                const SizedBox(width: LammaSpace.md),
+                Expanded(
+                  child: Text(howTo, style: LammaType.bodyLg.copyWith(color: c.textPrimary)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: LammaSpace.lg),
+        ],
+        if (tags.isNotEmpty)
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
-              for (final t in card.tags.where((t) => !t.startsWith('fixture:')))
-                _Pill(t, icon: LammaIcons.hash),
-            ],
+            children: [for (final t in tags) _Pill(t, icon: LammaIcons.hash)],
           ),
+        if (credits.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.lg),
+          Text(l10n.pictureCredits, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+          const SizedBox(height: LammaSpace.sm),
+          for (final credit in credits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: LammaSpace.xs),
+              child: Text(credit, style: LammaType.labelMd.copyWith(color: c.textSecondary)),
+            ),
+        ],
       ],
     );
   }
+
+  /// Tags the catalogue and the test fixtures use to find a quiz, not for players.
+  static bool _shownTag(String t) =>
+      !t.startsWith('fixture:') && !t.startsWith('catalog:') && t != 'party';
 }
 
 class _CommentsTab extends ConsumerStatefulWidget {

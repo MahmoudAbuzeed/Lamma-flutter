@@ -60,7 +60,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
 
   /// Hosting starts with the quiz: pick one, then set the party up around it.
   Future<void> _hostParty() async {
-    final card = await context.push<QuizCard>(Routes.quizPicker);
+    final card = await context.push<QuizCard>(Routes.partyQuizPicker);
     if (card != null && mounted) unawaited(context.push(Routes.hostParty(quizId: card.id)));
   }
 
@@ -84,6 +84,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     final showdownOn = ref.watch(flagProvider(FlagKeys.showdown));
     final roomsOn = ref.watch(flagProvider(FlagKeys.rooms));
     final hostPartyOn = roomsOn && ref.watch(flagProvider(FlagKeys.party));
+    final packsOn = hostPartyOn && ref.watch(flagProvider(FlagKeys.studio));
     ref.watch(pendingInvitesProvider);
     final invites = roomsOn
         ? ref.read(pendingInvitesProvider.notifier).fresh
@@ -167,6 +168,24 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                       onPressed: () => _join(_code.text),
                     ),
                   ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (packsOn) ...[
+          const SizedBox(height: LammaSpace.md),
+          _Gutter(
+            child: StaggerIn(
+              index: 2,
+              child: GlowCard(
+                padding: EdgeInsets.zero,
+                child: LammaListRow(
+                  icon: LammaIcons.listChecks,
+                  title: l10n.myPacks,
+                  subtitle: l10n.makePackBody,
+                  trailing: Icon(LammaIcons.chevronEnd, color: c.textMuted),
+                  onTap: () => context.push(Routes.myPacks),
                 ),
               ),
             ),

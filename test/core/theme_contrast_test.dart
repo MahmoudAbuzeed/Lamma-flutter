@@ -1,6 +1,9 @@
+import 'dart:ui' show Brightness;
+
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/theme/lamma_colors.dart';
+import 'package:lamma/core/theme/lamma_look.dart';
 import 'package:lamma/core/theme/lamma_panes.dart';
 
 /// WCAG 2.x contrast ratio; a translucent [fg] is composited onto [bg] first.
@@ -12,21 +15,38 @@ double _ratio(Color fg, Color bg) {
 
 void main() {
   test('text on every glass pane reaches 4.5:1 at both ends of its gradient', () {
-    for (final hue in PaneHue.values) {
-      final pane = LammaPanes.of(hue);
-      expect(_ratio(pane.on, pane.top), greaterThanOrEqualTo(4.5), reason: '${hue.name} top');
-      expect(_ratio(pane.on, pane.bottom), greaterThanOrEqualTo(4.5), reason: '${hue.name} bottom');
-      expect(_ratio(pane.onMuted, pane.top), greaterThanOrEqualTo(3), reason: '${hue.name} muted');
+    for (final look in LammaLook.values) {
+      for (final hue in PaneHue.values) {
+        final pane = LammaPanes.of(hue, look);
+        final at = '${look.name} ${hue.name}';
+        expect(_ratio(pane.on, pane.top), greaterThanOrEqualTo(4.5), reason: '$at top');
+        expect(_ratio(pane.on, pane.bottom), greaterThanOrEqualTo(4.5), reason: '$at bottom');
+        expect(_ratio(pane.onMuted, pane.top), greaterThanOrEqualTo(3), reason: '$at muted');
+      }
     }
   });
 
+  final sets = [
+    for (final look in LammaLook.values)
+      for (final b in Brightness.values) ('${look.name} ${b.name}', LammaColors.of(look, b)),
+  ];
+
   test('the accent button label reaches 4.5:1 on amber', () {
-    for (final c in [LammaColors.light, LammaColors.dark]) {
+    for (final (_, c) in sets) {
       expect(_ratio(LammaPanes.ink, c.coin), greaterThanOrEqualTo(4.5));
     }
   });
 
-  for (final (name, c) in [('light', LammaColors.light), ('dark', LammaColors.dark)]) {
+  test('wrong never looks like the brand colour', () {
+    for (final (name, c) in sets) {
+      final a = HSVColor.fromColor(c.wrong).hue;
+      final b = HSVColor.fromColor(c.saffron).hue;
+      final apart = (a - b).abs() > 180 ? 360 - (a - b).abs() : (a - b).abs();
+      expect(apart, greaterThanOrEqualTo(40), reason: name);
+    }
+  });
+
+  for (final (name, c) in sets) {
     group('$name theme', () {
       final backgrounds = {
         'canvas': c.canvas,

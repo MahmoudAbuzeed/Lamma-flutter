@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'lamma_look.dart';
+
 /// League tiers in the order the backend ranks them.
 enum LeagueTier { bronze, silver, gold, platinum, diamond }
 
@@ -205,6 +207,100 @@ class LammaColors extends ThemeExtension<LammaColors> {
     timerDanger: Color(0xFFC0304A),
     shadow: Color(0x1F13201E),
   );
+
+  /// Blossom by day: raspberry-pink and violet on blush white. Pink never means "wrong":
+  /// wrong is an orange-red far enough round the wheel from the pink primary.
+  static const LammaColors blossomLight = LammaColors(
+    canvas: Color(0xFFFFF4F8),
+    surface: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFFCE3EF),
+    surfaceGlass: Color(0x0A2E1028),
+    outline: Color(0x292E1028),
+    outlineStrong: Color(0x802E1028),
+    hairline: Color(0x142E1028),
+    textPrimary: Color(0xFF2E1028),
+    textSecondary: Color(0xFF5E3F57),
+    textMuted: Color(0xFF6E4D66),
+    saffron: Color(0xFFC2187A),
+    saffronDeep: Color(0xFF9C1162),
+    saffronText: Color(0xFFB0156B),
+    onSaffron: Color(0xFFFFF6FA),
+    coral: Color(0xFFF07F6A),
+    onCoral: Color(0xFF3A1408),
+    lilac: Color(0xFF7E3FC8),
+    onLilac: Color(0xFFFFFFFF),
+    lagoon: Color(0xFF5468D4),
+    correct: Color(0xFF12773F),
+    correctSoft: Color(0x1F12773F),
+    onCorrect: Color(0xFFFFFFFF),
+    wrong: Color(0xFFC0390B),
+    wrongSoft: Color(0x1AC0390B),
+    onWrong: Color(0xFFFFFFFF),
+    flameStart: Color(0xFFFFC53D),
+    flameMid: Color(0xFFFF7A1A),
+    flameEnd: Color(0xFFFF2D55),
+    flameText: Color(0xFFB33D00),
+    xp: Color(0xFF7E3FC8),
+    xpSparkle: Color(0xFFE4CCFF),
+    coin: Color(0xFFEDA445),
+    coinText: Color(0xFF8A5A00),
+    coinShade: Color(0xFFAD7720),
+    coinShine: Color(0xFFFFE3AE),
+    timerSafe: Color(0xFF12773F),
+    timerWarn: Color(0xFFAD7720),
+    timerDanger: Color(0xFFC0390B),
+    shadow: Color(0x1F5C1A48),
+  );
+
+  /// Blossom by night: deep plum with glowing pink and lilac.
+  static const LammaColors blossomDark = LammaColors(
+    canvas: Color(0xFF1A0F1C),
+    surface: Color(0xFF241628),
+    surfaceRaised: Color(0xFF321E37),
+    surfaceGlass: Color(0x0FFFFFFF),
+    outline: Color(0x29FFFFFF),
+    outlineStrong: Color(0x66FFFFFF),
+    hairline: Color(0x24FFFFFF),
+    textPrimary: Color(0xFFF6E8F2),
+    textSecondary: Color(0xFFCBAFC3),
+    textMuted: Color(0xFFB597AC),
+    saffron: Color(0xFFF06BAA),
+    saffronDeep: Color(0xFFD04A8C),
+    saffronText: Color(0xFFFF8CC6),
+    onSaffron: Color(0xFF33061C),
+    coral: Color(0xFFFF9F80),
+    onCoral: Color(0xFF3A1A0E),
+    lilac: Color(0xFFC9A6FF),
+    onLilac: Color(0xFF1B0A3D),
+    lagoon: Color(0xFFA9B4FF),
+    correct: Color(0xFF4ADE80),
+    correctSoft: Color(0x2E4ADE80),
+    onCorrect: Color(0xFF052E16),
+    wrong: Color(0xFFFF8355),
+    wrongSoft: Color(0x2EFF8355),
+    onWrong: Color(0xFF2E0E05),
+    flameStart: Color(0xFFFFC53D),
+    flameMid: Color(0xFFFF7A1A),
+    flameEnd: Color(0xFFFF2D55),
+    flameText: Color(0xFFFF7A1A),
+    xp: Color(0xFFC9A6FF),
+    xpSparkle: Color(0xFFEEDDFF),
+    coin: Color(0xFFEDA445),
+    coinText: Color(0xFFF9C877),
+    coinShade: Color(0xFFAD7720),
+    coinShine: Color(0xFFFFE3AE),
+    timerSafe: Color(0xFF4ADE80),
+    timerWarn: Color(0xFFF9C877),
+    timerDanger: Color(0xFFFF8355),
+    shadow: Color(0x66000000),
+  );
+
+  static LammaColors of(LammaLook look, Brightness brightness) => switch ((look, brightness)) {
+    (LammaLook.classic, Brightness.light) => light,
+    (LammaLook.classic, Brightness.dark) => dark,
+    (LammaLook.blossom, Brightness.light) => blossomLight,
+    (LammaLook.blossom, Brightness.dark) => blossomDark,
+  };
 
   static const Map<LeagueTier, TierPalette> tiers = {
     LeagueTier.bronze: TierPalette(Color(0xFFD08A4E), Color(0xFFF0B98A), Color(0xFF7A4A22)),

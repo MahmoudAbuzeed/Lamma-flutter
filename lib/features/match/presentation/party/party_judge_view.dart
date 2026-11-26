@@ -163,7 +163,7 @@ class _AnswerPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(PaneHue.night);
+    final pane = context.pane(PaneHue.night);
     final l10n = context.l10n;
     return GlassPane(
       hue: PaneHue.night,

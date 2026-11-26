@@ -281,7 +281,7 @@ class _LeagueHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final rank = league.myRank;
     return GlassPane(
       hue: _hue,

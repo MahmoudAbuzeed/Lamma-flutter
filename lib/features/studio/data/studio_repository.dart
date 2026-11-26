@@ -81,8 +81,13 @@ class StudioRepository {
     parse: (j) => StudioDraft.fromJson(asJson(j)),
   );
 
-  Future<Map<String, dynamic>> publish(String id) =>
-      _api.post('/studio/quizzes/$id/publish', parse: asJson);
+  /// `visibility: 'private'` publishes a draft as a pack for the author's own rooms.
+  Future<Map<String, dynamic>> publish(String id, {String? visibility}) =>
+      _api.post('/studio/quizzes/$id/publish', data: {'visibility': ?visibility}, parse: asJson);
+
+  /// `private` (the author's rooms only) or `public` (listed after review).
+  Future<Map<String, dynamic>> setVisibility(String id, String visibility) =>
+      _api.post('/studio/quizzes/$id/visibility', data: {'visibility': visibility}, parse: asJson);
 
   Future<void> delete(String id) => _api.delete('/studio/quizzes/$id', parse: (_) {});
 

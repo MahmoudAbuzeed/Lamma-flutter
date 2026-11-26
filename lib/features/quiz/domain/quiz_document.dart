@@ -61,6 +61,7 @@ abstract class DocSettings with _$DocSettings {
     @Default(false) bool shuffleItems,
     @Default(true) bool shuffleOptions,
     Map<String, dynamic>? typedMatching,
+    String? layout,
   }) = _DocSettings;
 
   const DocSettings._();
@@ -68,6 +69,9 @@ abstract class DocSettings with _$DocSettings {
   factory DocSettings.fromJson(Map<String, dynamic> json) => _$DocSettingsFromJson(json);
 
   MatchOptions get matchOptions => MatchOptions.fromJson(typedMatching);
+
+  /// A CLASSIC quiz of questions rather than a list: asked one at a time.
+  bool get paged => layout == 'paged';
 
   bool allows(InputKind kind) => allowedInputs.isEmpty || allowedInputs.contains(kind);
 }

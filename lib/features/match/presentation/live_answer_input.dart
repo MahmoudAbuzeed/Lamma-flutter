@@ -9,6 +9,7 @@ import '../../play/renderers/globe_quiz_board.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../domain/match_models.dart';
+import 'party/party_format.dart' show matchMediaUrl;
 
 /// The answer control of one live item, by its `input.kind`.
 ///
@@ -80,6 +81,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           options: input.options ?? const [],
           picked: _picked,
           pickState: state,
+          mediaUrl: (id) => matchMediaUrl(widget.item, id),
           onPick: (o) {
             setState(() => _picked = o.id);
             _commit(OptionAnswer(o.id));

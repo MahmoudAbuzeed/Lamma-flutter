@@ -26,6 +26,7 @@ class SettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final locale = ref.watch(localeControllerProvider);
     final theme = ref.watch(themeModeControllerProvider);
+    final look = ref.watch(themeLookControllerProvider);
     final sound = ref.watch(soundEnabledProvider);
     final haptics = ref.watch(hapticsEnabledProvider);
     final heartbeat = ref.watch(timerHeartbeatProvider);
@@ -102,6 +103,28 @@ class SettingsScreen extends ConsumerWidget {
                       if (context.mounted) showError(context, e);
                     }
                   },
+                ),
+              ),
+              _ChoiceRow(
+                icon: LammaIcons.sparkle,
+                title: l10n.lookTitle,
+                child: SegmentedButton<LammaLook>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final (value, label) in [
+                      (LammaLook.classic, l10n.lookClassic),
+                      (LammaLook.blossom, l10n.lookBlossom),
+                    ])
+                      ButtonSegment(
+                        value: value,
+                        icon: LookDot(look: value),
+                        label: Text(label),
+                      ),
+                  ],
+                  selected: {look},
+                  onSelectionChanged: (s) => ref
+                      .read(themeLookControllerProvider.notifier)
+                      .set(s.first, source: 'settings'),
                 ),
               ),
               _ChoiceRow(

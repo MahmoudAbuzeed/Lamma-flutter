@@ -14,6 +14,7 @@
   "onboardBody3": "نقاط خبرة، سلسلة يومية، دوريات أسبوعية و١٤٠ وسامًا بانتظارك.",
   "next": "التالي",
   "skip": "تخطٍّ",
+  "typeYourAnswer": "اكتب إجابتك في الأسفل",
   "getStarted": "هيا نبدأ",
   "ageGateTitle": "هل عمرك ١٣ عامًا أو أكثر؟",
   "ageGateBody": "لمّة لمن بلغوا ١٣ عامًا أو أكثر. أكّد قبل المتابعة.",
@@ -90,6 +91,13 @@
   "themeSystem": "حسب الجهاز",
   "themeDark": "ليلي",
   "themeLight": "نهاري",
+  "lookTitle": "النمط",
+  "lookClassic": "الأصلي",
+  "lookBlossom": "وردي",
+  "lookClassicHint": "فيروزي وكهرماني",
+  "lookBlossomHint": "وردي وبنفسجي مع قلوب",
+  "lookPickTitle": "اختر نمطك",
+  "lookPickBody": "يمكنك تغييره في أي وقت من الإعدادات.",
   "sound": "الصوت",
   "haptics": "الاهتزاز",
   "timerHeartbeat": "نبض المؤقّت",
@@ -484,6 +492,17 @@
   "formatSortable": "صنّفها",
   "formatSlideshow": "عرض شرائح",
   "formatPictureBox": "سمِّ الصورة",
+  "howToPlay": "طريقة اللعب",
+  "howToClassic": "اكتب إجاباتك بأي ترتيب. تظهر الإجابة الصحيحة في مكانها بمجرد كتابتها دون الحاجة إلى ضغط زر الإدخال. اجمع أكبر عدد ممكن قبل انتهاء الوقت.",
+  "howToMultipleChoice": "سؤال تلو الآخر: اختر الإجابة الصحيحة من بين الخيارات قبل انتهاء الوقت.",
+  "howToClickable": "اختر من البطاقات الإجابة الصحيحة لكل سؤال. بعض البطاقات للتمويه، فاختر بعناية.",
+  "howToPictureClick": "كل سؤال يشير إلى مكان في الصورة. انقر المكان الصحيح، ويمكنك التكبير بإصبعين.",
+  "howToMap": "كل سؤال يذكر مكانًا. ابحث عنه على الخريطة وانقره، ويمكنك تحريك الخريطة وتكبيرها.",
+  "howToGrid": "كلمات متقاطعة: انقر مربعًا لتختار كلمته، وانقره مرة أخرى للتبديل بين الأفقي والرأسي، ثم اكتب. تُصحَّح الكلمة عندما تمتلئ كل مربعاتها.",
+  "howToOrderUp": "اسحب العناصر لترتيبها الترتيب الصحيح، ثم أرسل إجابتك مرة واحدة عندما تنتهي.",
+  "howToSortable": "اسحب كل عنصر إلى مجموعته، أو انقر العنصر ثم المجموعة. أرسل إجابتك مرة واحدة بعد تصنيف الكل.",
+  "howToSlideshow": "شريحة تلو الأخرى: صورة أو صوت أو مقطع. أجب عنها لتنتقل إلى التالية.",
+  "howToPictureBox": "كل صندوق يخفي صورة. اكتب إجابة سؤاله فتظهر الصورة.",
   "unfriend": "إزالة الصديق",
   "block": "حظر",
   "pending": "بانتظار الرد",
@@ -500,6 +519,92 @@
   "statusReview": "قيد المراجعة",
   "statusLab": "في المختبر",
   "statusUnlisted": "غير مدرج",
+  "statusPrivate": "خاص",
+  "pictureCredits": "حقوق الصور",
+  "newQuestionPack": "حزمة جديدة",
+  "editPack": "عدّل الحزمة",
+  "myPacks": "حزمي",
+  "makePack": "أنشئ حزمة",
+  "makePackBody": "أسئلتك أنت، تلعبها مع أصدقائك في الحفلة",
+  "noPacksYet": "لم تنشئ حزمًا بعد",
+  "fromLamma": "من لمّة",
+  "pickForParty": "ماذا ستلعبون؟",
+  "packTitle": "اسم الحزمة",
+  "packTitleHint": "مثلًا: سهرة العائلة",
+  "packLanguage": "لغة الأسئلة",
+  "questionN": "السؤال {n}",
+  "@questionN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "questionLabel": "السؤال",
+  "questionHint": "اكتب السؤال",
+  "removeQuestion": "احذف السؤال",
+  "typedAnswer": "إجابة مكتوبة",
+  "useChoices": "خيارات",
+  "answerLabel": "الإجابة",
+  "otherSpellings": "كتابات أخرى للإجابة",
+  "otherSpellingsHint": "افصل بينها بفاصلة",
+  "choiceN": "الخيار {n}",
+  "@choiceN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rightChoice": "هذه الإجابة الصحيحة",
+  "addChoice": "أضف خيارًا",
+  "removeChoice": "احذف الخيار",
+  "addQuestion": "أضف سؤالًا",
+  "pasteQuestions": "الصق أسئلة",
+  "pasteQuestionsHint": "كل سطر سؤال ثم الإجابة، مثلًا:\nعاصمة فرنسا؟ - باريس",
+  "pasteNothingFound": "لم نجد أسئلة في هذا النص",
+  "addQuestions": "أضفها",
+  "packDone": "{n, plural, =0{تم} one{تم (سؤال واحد جاهز)} two{تم (سؤالان جاهزان)} few{تم ({n} أسئلة جاهزة)} other{تم ({n} سؤالًا جاهزًا)}}",
+  "@packDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packNeedsName": "سمِّ الحزمة أولًا",
+  "packNeedsMore": "تحتاج {n} أسئلة جاهزة على الأقل",
+  "@packNeedsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packReady": "الحزمة جاهزة",
+  "packPrivateNote": "هذه الحزمة لك: تُلعب في الحفلات التي تكون فيها فقط، ولا يجدها أحد بالبحث.",
+  "packPublicNote": "هذه الحزمة عامة: يمكن لأي أحد أن يجدها ويلعبها.",
+  "hostWithPack": "أنشئ حفلة بها",
+  "makePublic": "انشرها للجميع",
+  "makePublicBody": "تُراجَع أولًا، ثم تظهر للجميع في لمّة.",
+  "deletePack": "احذف الحزمة",
+  "deletePackConfirm": "هل تحذف «{title}»؟ لا يمكن التراجع.",
+  "@deletePackConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "soloOnlyQuiz": "هذا الاختبار يُلعب منفردًا فقط. اختر اختبار أسئلة للحفلة.",
+  "pictureCredit": "حقوق الصورة: {credit}",
+  "@pictureCredit": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      }
+    }
+  },
   "statusRemoved": "محذوف",
   "quizTitleHint": "أعطه اسمًا",
   "chooseFormat": "اختر الشكل",
@@ -611,6 +716,7 @@
   },
   "playersBetting": "اللاعبون يضعون رهاناتهم…",
   "playWithFriends": "العب مع أصدقائك",
+  "withFriendsShort": "مع أصدقائك",
   "spectatingLabel": "أنت تشاهد",
   "joinVoice": "انضم للصوت",
   "leaveCall": "غادر المكالمة",

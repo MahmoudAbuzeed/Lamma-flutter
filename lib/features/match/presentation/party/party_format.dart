@@ -52,13 +52,21 @@ String difficultyLabel(L10n l10n, String? wire) => switch (wire) {
 };
 
 /// The picture of a prompt or an option, from the item's preload manifest.
-String? matchMediaUrl(MatchItem? item, String? mediaId) {
+String? matchMediaUrl(MatchItem? item, String? mediaId) =>
+    resolveMediaUrl(matchPreload(item, mediaId)?.imageUrl());
+
+/// The preload entry of one media reference of a live item.
+PreloadEntry? matchPreload(MatchItem? item, String? mediaId) {
   if (mediaId == null) return null;
   for (final p in item?.preload ?? const <PreloadEntry>[]) {
-    if (p.id == mediaId || p.assetId == mediaId) return resolveMediaUrl(p.imageUrl());
+    if (p.id == mediaId || p.assetId == mediaId) return p;
   }
   return null;
 }
+
+/// The picture a live item shows with its question: the prompt's, else the
+/// item's own (a slideshow slide).
+String? matchPictureId(MatchItem item) => item.item.prompt.mediaId ?? item.item.mediaId;
 
 /// The correct answer as one line of text.
 String revealText(MatchItem? item, MatchReveal? reveal) {

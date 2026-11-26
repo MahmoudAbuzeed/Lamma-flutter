@@ -10,7 +10,7 @@ part 'reveal_hold.g.dart';
 class RevealHoldPolicy {
   const RevealHoldPolicy({
     this.paged = const Duration(milliseconds: 650),
-    this.quizTimer = const Duration(milliseconds: 350),
+    this.quizTimer = const Duration(milliseconds: 550),
     this.fatal = const Duration(milliseconds: 900),
   });
 

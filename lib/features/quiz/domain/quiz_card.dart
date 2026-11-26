@@ -51,6 +51,13 @@ abstract class QuizCard with _$QuizCard {
 
   bool get isFixture => tags.any((t) => t.startsWith('fixture:'));
 
+  /// The author's description, or null when it is empty or only repeats the title.
+  String? get about {
+    final d = description?.trim();
+    if (d == null || d.isEmpty || d == title.trim()) return null;
+    return d;
+  }
+
   /// Minutes shown on the card, never below one.
   int get minutes => (estimatedSeconds / 60).ceil().clamp(1, 999);
 }

@@ -312,6 +312,29 @@ def s_correct():
     return reverb(x, 0.12, tail=0.15), -1
 
 
+# Blossom: the same cues as a music box, higher, lighter and rounder.
+
+
+def s_tap_blossom():
+    x = tone(1900, 0.08, [(1.0, 1.0, 1.0), (2.0, 0.2, 0.6)], decay=0.02, attack=0.002)
+    add(x, tone(2850, 0.05, [(1.0, 1.0, 1.0)], decay=0.012, attack=0.002), 0.012, 0.35)
+    return filt(x, "lp", 6000), -10
+
+
+def s_correct_short_blossom():
+    x = glass("E6", 0.22, decay=0.09, vel=0.8)
+    add(x, glass("B6", 0.3, decay=0.12), 0.05)
+    return reverb(x, 0.1, tail=0.12), -6
+
+
+def s_correct_blossom():
+    x = kalimba("E6", 0.4, decay=0.22, vel=0.8)
+    add(x, kalimba("G#6", 0.4, decay=0.22, vel=0.8), 0.06)
+    add(x, kalimba("B6", 0.55, decay=0.3), 0.12)
+    add(x, sparkle(["E7", "G#7", "B7"], gap=0.035, vel=0.18, decay=0.25), 0.16)
+    return reverb(x, 0.16, tail=0.2), -3
+
+
 def s_wrong():
     x = knock(170, 95, vel=0.9)
     add(x, filt(marimba("A3", 0.4, decay=0.2), "lp", 1200), 0.02, 0.7)
@@ -439,6 +462,9 @@ SOUNDS = {
     "tick": (s_tick, "wav"),
     "correct_short": (s_correct_short, "wav"),
     "correct": (s_correct, "wav"),
+    "tap_blossom": (s_tap_blossom, "wav"),
+    "correct_short_blossom": (s_correct_short_blossom, "wav"),
+    "correct_blossom": (s_correct_blossom, "wav"),
     "wrong": (s_wrong, "wav"),
     "streak": (s_streak, "wav"),
     "timer_end": (s_timer_end, "wav"),

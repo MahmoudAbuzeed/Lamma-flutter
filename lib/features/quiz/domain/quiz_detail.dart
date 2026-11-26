@@ -89,7 +89,7 @@ abstract class MyBest with _$MyBest {
   factory MyBest.fromJson(Map<String, dynamic> json) => _$MyBestFromJson(json);
 }
 
-/// Resolved media: `{ id, assetId, kind, status, url, variants, width, height, durationMs }`.
+/// Resolved media: `{ id, assetId, kind, status, url, variants, width, height, durationMs, attribution }`.
 @freezed
 abstract class PreloadEntry with _$PreloadEntry {
   const factory PreloadEntry({
@@ -102,6 +102,9 @@ abstract class PreloadEntry with _$PreloadEntry {
     int? width,
     int? height,
     int? durationMs,
+
+    /// The credit a picture's licence asks for, shown beside it; null when none.
+    String? attribution,
   }) = _PreloadEntry;
 
   const PreloadEntry._();

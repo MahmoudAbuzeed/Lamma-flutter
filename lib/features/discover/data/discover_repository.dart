@@ -25,11 +25,19 @@ class DiscoverRepository {
     required String q,
     String? lang,
     String? format,
+    String? formats,
     String? categoryId,
     int limit = 30,
   }) => _api.get(
     '/search',
-    query: {'q': q, 'lang': lang, 'format': format, 'categoryId': categoryId, 'limit': limit},
+    query: {
+      'q': q,
+      'lang': lang,
+      'format': format,
+      'formats': ?formats,
+      'categoryId': categoryId,
+      'limit': limit,
+    },
     parse: (j) {
       final list = j is List ? j : (asJson(j)['items'] as List<dynamic>? ?? const []);
       return list.map((e) => QuizCard.fromJson(e as Map<String, dynamic>)).toList();
@@ -67,6 +75,7 @@ class DiscoverRepository {
   Future<Paged<QuizCard>> byCategory({
     required String categoryId,
     String? subcategoryId,
+    String? formats,
     String? sort,
     String? cursor,
   }) => _api.get(
@@ -74,11 +83,19 @@ class DiscoverRepository {
     query: {
       'categoryId': categoryId,
       'subcategoryId': subcategoryId,
+      'formats': ?formats,
       'sort': sort ?? 'popular',
       'cursor': cursor,
       'limit': 20,
     },
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
+  );
+
+  /// Quizzes carrying [tag] in [lang]; `party` is the starter packs for parties.
+  Future<List<QuizCard>> tagged(String tag, {String? lang, int limit = 20}) => _api.get(
+    '/quizzes',
+    query: {'tag': tag, 'lang': lang, 'sort': 'popular', 'limit': limit},
+    parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
 }
 
@@ -106,20 +123,39 @@ Future<MapAsset> mapAsset(Ref ref, String mapRef) {
 }
 
 @riverpod
-Future<List<QuizCard>> searchQuizzes(Ref ref, String query, {String? format, String? categoryId}) {
+Future<List<QuizCard>> searchQuizzes(
+  Ref ref,
+  String query, {
+  String? format,
+  String? formats,
+  String? categoryId,
+}) {
   if (query.trim().isEmpty) return Future.value(const []);
   ref.cacheFor(const Duration(seconds: 30));
   return ref
       .watch(discoverRepositoryProvider)
-      .search(q: query.trim(), format: format, categoryId: categoryId);
+      .search(q: query.trim(), format: format, formats: formats, categoryId: categoryId);
 }
 
 @riverpod
-Future<Paged<QuizCard>> categoryQuizzes(Ref ref, String categoryId, {String? subcategoryId}) {
+Future<Paged<QuizCard>> categoryQuizzes(
+  Ref ref,
+  String categoryId, {
+  String? subcategoryId,
+  String? formats,
+}) {
   ref.cacheFor(const Duration(minutes: 2));
   return ref
       .watch(discoverRepositoryProvider)
-      .byCategory(categoryId: categoryId, subcategoryId: subcategoryId);
+      .byCategory(categoryId: categoryId, subcategoryId: subcategoryId, formats: formats);
+}
+
+/// The starter packs for parties, in the app's language.
+@riverpod
+Future<List<QuizCard>> partyPacks(Ref ref) {
+  ref.cacheFor(const Duration(minutes: 5));
+  final lang = ref.watch(localeControllerProvider).wire;
+  return ref.watch(discoverRepositoryProvider).tagged('party', lang: lang);
 }
 
 @riverpod

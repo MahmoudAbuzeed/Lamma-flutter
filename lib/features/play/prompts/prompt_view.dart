@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
+import '../../../shared/widgets/media_credit.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 
@@ -15,6 +16,7 @@ class PromptView extends StatelessWidget {
     required this.prompt,
     super.key,
     this.mediaUrl,
+    this.mediaCredit,
     this.compact = false,
     this.dense = false,
     this.direction,
@@ -22,6 +24,9 @@ class PromptView extends StatelessWidget {
 
   final ItemPrompt prompt;
   final String? mediaUrl;
+
+  /// The credit the picture's licence asks for (`PreloadEntry.attribution`).
+  final String? mediaCredit;
   final bool compact;
 
   /// One fixed-height list row (CLASSIC): media shrinks to a thumbnail or a
@@ -42,7 +47,7 @@ class PromptView extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ZoomableImage(url: mediaUrl, height: compact ? 140 : 220),
+            ZoomableImage(url: mediaUrl, height: compact ? 140 : 220, credit: mediaCredit),
             if (text != null && text.isNotEmpty) ...[
               const SizedBox(height: LammaSpace.sm),
               Text(text, style: textStyle, textAlign: TextAlign.center, textDirection: direction),
@@ -111,11 +116,20 @@ class PromptView extends StatelessWidget {
 }
 
 class ZoomableImage extends StatelessWidget {
-  const ZoomableImage({required this.url, super.key, this.height = 220, this.iconSize = 40});
+  const ZoomableImage({
+    required this.url,
+    super.key,
+    this.height = 220,
+    this.iconSize = 40,
+    this.credit,
+  });
 
   final String? url;
   final double height;
   final double iconSize;
+
+  /// Shown in the corner, outside the zoom, so it stays readable.
+  final String? credit;
 
   @override
   Widget build(BuildContext context) {
@@ -134,14 +148,18 @@ class ZoomableImage extends StatelessWidget {
       ),
       child: url == null
           ? placeholder
-          : InteractiveViewer(
-              minScale: 1,
-              maxScale: 4,
-              child: CachedNetworkImage(
-                imageUrl: url!,
-                fit: BoxFit.contain,
-                placeholder: (_, _) => const SizedBox.expand(),
-                errorWidget: (_, _, _) => placeholder,
+          : WithMediaCredit(
+              credit: credit,
+              fill: true,
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: CachedNetworkImage(
+                  imageUrl: url!,
+                  fit: BoxFit.contain,
+                  placeholder: (_, _) => const SizedBox.expand(),
+                  errorWidget: (_, _, _) => placeholder,
+                ),
               ),
             ),
     );

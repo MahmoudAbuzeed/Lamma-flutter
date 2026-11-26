@@ -39,6 +39,7 @@ class AppModeChooserScreen extends ConsumerWidget {
     }
 
     return LammaScaffold(
+      ambient: true,
       body: SafeArea(
         child: LayoutBuilder(
           // Fills a tall phone; scrolls when a short one at a large text size cannot hold it.
@@ -128,7 +129,7 @@ class _Door extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(hue);
+    final pane = context.pane(hue);
     return Semantics(
       button: true,
       label: '$title. $body',

@@ -32,8 +32,8 @@ abstract final class LammaShape {
   static ShapeBorder hero({BorderSide side = BorderSide.none}) =>
       squircle(LammaRadius.xl, side: side);
 
-  static ShapeBorder button({BorderSide side = BorderSide.none}) =>
-      squircle(LammaRadius.md, side: side);
+  static ShapeBorder button({BorderSide side = BorderSide.none, double boost = 0}) =>
+      squircle(LammaRadius.md + boost, side: side);
 
   static const ShapeBorder chip = StadiumBorder();
 }

@@ -34,7 +34,7 @@ class FeatureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final pane = LammaPanes.of(hue);
+    final pane = context.pane(hue);
     final texts = Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

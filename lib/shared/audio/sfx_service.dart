@@ -3,15 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/providers/core_providers.dart';
+import '../../core/theme/lamma_look.dart';
 
 part 'sfx_service.g.dart';
 
 /// Named UI sounds in `assets/sfx/`. Short hits are pooled so rapid typed
 /// answers never wait on a decode.
 enum Sfx {
-  tap('tap.wav'),
-  correct('correct.wav'),
-  correctShort('correct_short.wav'),
+  tap('tap.wav', blossom: 'tap_blossom.wav'),
+  correct('correct.wav', blossom: 'correct_blossom.wav'),
+  correctShort('correct_short.wav', blossom: 'correct_short_blossom.wav'),
   wrong('wrong.wav'),
   streak('streak.wav'),
   tick('tick.wav'),
@@ -29,18 +30,27 @@ enum Sfx {
   promote('promote.m4a'),
   bingo('bingo.m4a');
 
-  const Sfx(this.file);
+  const Sfx(this.file, {this.blossom});
 
   final String file;
 
+  /// The Blossom look's version of the cue, when it has one.
+  final String? blossom;
+
   bool get pooled => file.endsWith('.wav');
+
+  String fileFor(LammaLook look) => look == LammaLook.blossom ? blossom ?? file : file;
 }
 
 class SfxService {
-  SfxService({required this.enabled});
+  SfxService({required this.enabled, LammaLook Function()? look})
+    : look = look ?? (() => LammaLook.classic);
 
   final bool Function() enabled;
-  final Map<Sfx, AudioPool> _pools = {};
+  final LammaLook Function() look;
+
+  /// Keyed by file, so a cue's Blossom version has its own pool.
+  final Map<String, AudioPool> _pools = {};
 
   /// Plays the fanfares, which run for seconds. Nobody reads their position, and a player's
   /// default updater would ask the platform for it on every frame until the sound ends.
@@ -63,8 +73,11 @@ class SfxService {
           ),
         ),
       );
-      for (final s in Sfx.values.where((s) => s.pooled)) {
-        _pools[s] = await AudioPool.create(source: AssetSource('sfx/${s.file}'), maxPlayers: 4);
+      final files = {
+        for (final s in Sfx.values.where((s) => s.pooled)) ...[s.file, ?s.blossom],
+      };
+      for (final f in files) {
+        _pools[f] = await AudioPool.create(source: AssetSource('sfx/$f'), maxPlayers: 4);
       }
     } catch (e) {
       if (kDebugMode) debugPrint('sfx warm-up failed: $e');
@@ -74,13 +87,14 @@ class SfxService {
   Future<void> play(Sfx sfx, {double volume = 1, double rate = 1}) async {
     if (!enabled()) return;
     try {
-      final pool = _pools[sfx];
+      final file = sfx.fileFor(look());
+      final pool = _pools[file];
       if (pool != null) {
         await pool.start(volume: volume);
       } else {
         await _long.stop();
         await _long.setPlaybackRate(rate);
-        await _long.play(AssetSource('sfx/${sfx.file}'), volume: volume);
+        await _long.play(AssetSource('sfx/$file'), volume: volume);
       }
     } catch (_) {
       // Sound is decoration; never let it surface.
@@ -97,7 +111,10 @@ class SfxService {
 
 @Riverpod(keepAlive: true)
 SfxService sfxService(Ref ref) {
-  final s = SfxService(enabled: () => ref.read(soundEnabledProvider));
+  final s = SfxService(
+    enabled: () => ref.read(soundEnabledProvider),
+    look: () => ref.read(themeLookControllerProvider),
+  );
   ref.onDispose(s.dispose);
   return s;
 }

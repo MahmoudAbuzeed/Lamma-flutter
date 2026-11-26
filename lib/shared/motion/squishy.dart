@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../core/theme/lamma_feel.dart';
 import 'motion_scale.dart';
 import 'motion_tokens.dart';
 
-/// Press feedback for anything tappable: scale 0.96 on pointer down,
-/// easeOutBack release. Uses a [Listener] so it never fights gesture arenas.
+/// Press feedback for anything tappable: sinks on pointer down and comes back with the
+/// look's release (a short easeOutBack, or Blossom's jelly bounce). Uses a [Listener] so it
+/// never fights gesture arenas.
 class Squishy extends StatefulWidget {
   const Squishy({
     required this.child,
@@ -21,6 +25,8 @@ class Squishy extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool enabled;
+
+  /// The scale at full press in the classic look; [LammaFeel.pressDepth] deepens it.
   final double pressedScale;
   final String? semanticLabel;
 
@@ -38,6 +44,12 @@ class _SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
     duration: Motion.instant,
     reverseDuration: Motion.snappy,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ctrl.reverseDuration = context.feel.releaseDuration;
+  }
 
   @override
   void dispose() {
@@ -58,7 +70,14 @@ class _SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final reduced = context.motion != MotionScale.full;
-    final curved = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut, reverseCurve: Motion.back);
+    final feel = context.feel;
+    final base = 1 - widget.pressedScale;
+    final sink = math.min(base * feel.pressDepth, math.max(base, 0.08));
+    final curved = CurvedAnimation(
+      parent: _ctrl,
+      curve: Curves.easeOut,
+      reverseCurve: feel.releaseCurve,
+    );
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
@@ -75,11 +94,14 @@ class _SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
             builder: (context, child) {
               // The release curve overshoots; a value past 1 would turn the lip inset negative.
               final pressed = curved.value.clamp(0.0, 1.0);
+              // Only a dip below 0 (the jelly rebound) reaches the scale; a press never sinks
+              // deeper than pressedScale.
+              final squash = curved.value.clamp(-1.0, 1.0);
               final inner = widget.pressedBuilder?.call(context, pressed, child!) ?? child!;
               if (reduced) {
                 return Opacity(opacity: 1 - 0.15 * pressed, child: inner);
               }
-              return Transform.scale(scale: 1 - (1 - widget.pressedScale) * pressed, child: inner);
+              return Transform.scale(scale: 1 - sink * squash, child: inner);
             },
             child: widget.child,
           ),

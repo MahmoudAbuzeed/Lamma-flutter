@@ -131,7 +131,7 @@ class _SurpriseHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return GlassPane(
       hue: _hue,
       hero: true,
@@ -209,7 +209,7 @@ class _ThemeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final emoji = this.emoji;
     final hasArt = emoji != null && emoji.isNotEmpty;
     return Semantics(

@@ -73,7 +73,7 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(categoryHue(category.slug));
+    final pane = context.pane(categoryHue(category.slug));
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final scaler = MediaQuery.textScalerOf(context);
     return StaggerIn(

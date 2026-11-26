@@ -63,7 +63,7 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.colors;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final s = ref.watch(showdownControllerProvider);
     ref.listen(showdownControllerProvider.select((s) => s.roomId), (_, roomId) async {
       if (roomId == null || _joinedRoom == roomId) return;

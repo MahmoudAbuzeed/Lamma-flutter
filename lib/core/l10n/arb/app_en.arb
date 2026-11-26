@@ -14,6 +14,7 @@
   "onboardBody3": "XP, a daily streak, weekly leagues and 140 badges are waiting for you.",
   "next": "Next",
   "skip": "Skip",
+  "typeYourAnswer": "Type your answer below",
   "getStarted": "Let's go",
   "ageGateTitle": "Are you 13 or older?",
   "ageGateBody": "Lamma is for people aged 13 and up. Confirm before you continue.",
@@ -90,6 +91,13 @@
   "themeSystem": "System",
   "themeDark": "Dark",
   "themeLight": "Light",
+  "lookTitle": "Style",
+  "lookClassic": "Classic",
+  "lookBlossom": "Blossom",
+  "lookClassicHint": "Teal and amber",
+  "lookBlossomHint": "Pink and purple, with hearts",
+  "lookPickTitle": "Pick your style",
+  "lookPickBody": "You can change it any time in Settings.",
   "sound": "Sound",
   "haptics": "Haptics",
   "timerHeartbeat": "Timer heartbeat",
@@ -484,6 +492,17 @@
   "formatSortable": "Sort into groups",
   "formatSlideshow": "Slideshow",
   "formatPictureBox": "Name the picture",
+  "howToPlay": "How to play",
+  "howToClassic": "Type your answers in any order. A right answer fills its row as soon as you type it, with no need to press enter. Get as many as you can before time runs out.",
+  "howToMultipleChoice": "One question at a time: pick the right option before time runs out.",
+  "howToClickable": "Pick the right answer for each clue from the tiles. Some tiles are decoys, so choose carefully.",
+  "howToPictureClick": "Each clue points to a spot on the picture. Tap the right spot; pinch to zoom in.",
+  "howToMap": "Each clue names a place. Find it on the map and tap it; move and zoom the map to look closer.",
+  "howToGrid": "A crossword: tap a square to pick its word, tap it again to switch between across and down, then type. A word is checked once all its squares are filled.",
+  "howToOrderUp": "Drag the rows into the right order, then send your answer once you're happy with it.",
+  "howToSortable": "Drag each item into its group, or tap an item and then a group. Send your answer once everything is sorted.",
+  "howToSlideshow": "One slide at a time: a picture, a sound or a clip. Answer it to move to the next.",
+  "howToPictureBox": "Each box hides a picture. Type the answer to its clue and the picture shows.",
   "unfriend": "Remove friend",
   "block": "Block",
   "pending": "Waiting for a reply",
@@ -500,6 +519,92 @@
   "statusReview": "In review",
   "statusLab": "In the Lab",
   "statusUnlisted": "Unlisted",
+  "statusPrivate": "Private",
+  "pictureCredits": "Picture credits",
+  "newQuestionPack": "New pack",
+  "editPack": "Edit pack",
+  "myPacks": "My packs",
+  "makePack": "Make a pack",
+  "makePackBody": "Your own questions, for your parties",
+  "noPacksYet": "No packs yet",
+  "fromLamma": "From Lamma",
+  "pickForParty": "What will you play?",
+  "packTitle": "Pack name",
+  "packTitleHint": "e.g. Family night",
+  "packLanguage": "Questions language",
+  "questionN": "Question {n}",
+  "@questionN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "questionLabel": "Question",
+  "questionHint": "Type the question",
+  "removeQuestion": "Remove question",
+  "typedAnswer": "Typed answer",
+  "useChoices": "Choices",
+  "answerLabel": "Answer",
+  "otherSpellings": "Other ways to write it",
+  "otherSpellingsHint": "Separate them with commas",
+  "choiceN": "Choice {n}",
+  "@choiceN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rightChoice": "This is the right one",
+  "addChoice": "Add a choice",
+  "removeChoice": "Remove choice",
+  "addQuestion": "Add a question",
+  "pasteQuestions": "Paste questions",
+  "pasteQuestionsHint": "One question per line, then its answer, e.g.\nCapital of France? - Paris",
+  "pasteNothingFound": "No questions found in that text",
+  "addQuestions": "Add them",
+  "packDone": "{n, plural, =0{Done} other{Done ({n} ready)}}",
+  "@packDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packNeedsName": "Give the pack a name first",
+  "packNeedsMore": "At least {n} ready questions",
+  "@packNeedsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packReady": "Your pack is ready",
+  "packPrivateNote": "This pack is yours: it plays only in parties you are in, and nobody can find it.",
+  "packPublicNote": "This pack is public: anyone can find and play it.",
+  "hostWithPack": "Host a party with it",
+  "makePublic": "Make it public",
+  "makePublicBody": "It is reviewed first, then everyone on Lamma can find it.",
+  "deletePack": "Delete pack",
+  "deletePackConfirm": "Delete “{title}”? This can’t be undone.",
+  "@deletePackConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "soloOnlyQuiz": "This quiz is played solo only. Pick a question quiz for the party.",
+  "pictureCredit": "Picture credit: {credit}",
+  "@pictureCredit": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      }
+    }
+  },
   "statusRemoved": "Removed",
   "quizTitleHint": "Give it a name",
   "chooseFormat": "Pick a format",
@@ -611,6 +716,7 @@
   },
   "playersBetting": "Players are placing their bets…",
   "playWithFriends": "Play with friends",
+  "withFriendsShort": "With friends",
   "spectatingLabel": "You're watching",
   "joinVoice": "Join voice",
   "leaveCall": "Leave call",

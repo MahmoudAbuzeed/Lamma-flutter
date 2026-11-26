@@ -66,8 +66,9 @@ class MapBoard extends ConsumerWidget {
                   pointMode: current?.input.kind == InputKind.pointMap,
                   itemKey: current?.id,
                   revealPoint: revealPoint,
-                  onRegionTap: (id) => playFeedback(ref, notifier.answerRegion(id)),
-                  onConfirmPoint: (lat, lng) => playFeedback(ref, notifier.answerPoint(lat, lng)),
+                  onRegionTap: (id) => playFeedback(ref, notifier.answerRegion(id), at: context),
+                  onConfirmPoint: (lat, lng) =>
+                      playFeedback(ref, notifier.answerPoint(lat, lng), at: context),
                   fallback: (_) => FlatMapBoard(args: args),
                 ),
         ),

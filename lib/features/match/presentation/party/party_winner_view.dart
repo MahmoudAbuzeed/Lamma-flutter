@@ -117,7 +117,7 @@ class _WinnerPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return GlassPane(
       hue: _hue,
       hero: true,

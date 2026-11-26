@@ -59,10 +59,14 @@ void main() {
     when(() => rooms.mine()).thenAnswer((_) async => const []);
   });
 
-  List<Object> stubs(int items, {bool publicRooms = true}) => [
+  List<Object> stubs(int items, {bool publicRooms = true, QuizFormat? format}) => [
     roomsRepositoryProvider.overrideWithValue(rooms),
     entitlementsProvider.overrideWith((ref) async => const Entitlements()),
-    quizDetailProvider('q1').overrideWith((ref) async => _quiz(items)),
+    quizDetailProvider('q1').overrideWith(
+      (ref) async => format == null
+          ? _quiz(items)
+          : QuizDetail(card: _quiz(items).card.copyWith(format: format)),
+    ),
     if (!publicRooms) flagProvider(FlagKeys.publicRooms).overrideWithValue(false),
   ];
 
@@ -112,6 +116,22 @@ void main() {
       expect(nav, contains('/room/room1'));
     },
   );
+
+  testWidgets('a quiz a party cannot play is named and not hosted', (tester) async {
+    await pumpScreen(
+      tester,
+      const HostPartyScreen(quizId: 'q1'),
+      overrides: stubs(20, format: QuizFormat.map),
+    );
+    expect(
+      find.text('This quiz is played solo only. Pick a question quiz for the party.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<LammaButton>(find.widgetWithText(LammaButton, 'Create the party')).onPressed,
+      isNull,
+    );
+  });
 
   testWidgets('ten questions and thirty seconds unless the host says otherwise', (tester) async {
     await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
@@ -203,7 +223,7 @@ void main() {
     expect(create.onPressed, isNull);
     await tester.tap(find.text('Pick a quiz'));
     await settle(tester);
-    expect(nav, ['/room/pick-quiz']);
+    expect(nav, ['/room/pick-quiz?party=1']);
   });
 
   for (final locale in [en, arEG]) {

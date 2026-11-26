@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/config/env.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/theme/lamma_look.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/presentation/discover_screens.dart';
 import 'package:lamma/features/home/presentation/home_tab.dart';
@@ -18,6 +20,7 @@ import 'package:lamma/features/studio/data/studio_repository.dart';
 import 'package:lamma/features/studio/presentation/studio_tab.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/pump_screen.dart';
 import '../helpers/recording_auth.dart';
@@ -199,7 +202,7 @@ void main() {
       expect(find.text('Pick a quiz, invite friends and play together'), findsOneWidget);
       await tester.tap(find.text('Host a party'));
       await settle(tester);
-      expect(nav, ['/room/pick-quiz']);
+      expect(nav, ['/room/pick-quiz?party=1']);
     });
 
     testWidgets('a pasted invite link keeps its invite code', (tester) async {
@@ -332,6 +335,16 @@ void main() {
       }
       await scrollTo(tester, find.text('Delete account'));
       expect(find.text('Version 1.2.3 (7)'), findsOneWidget);
+    });
+
+    testWidgets('the style row switches the look and keeps it', (tester) async {
+      await pumpScreen(tester, const SettingsScreen(), overrides: _settingsData);
+      expect(find.text('Style'), findsOneWidget);
+      await tester.tap(find.text('Blossom'));
+      await settle(tester);
+      final container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)));
+      expect(container.read(themeLookControllerProvider), LammaLook.blossom);
+      expect((await SharedPreferences.getInstance()).getString('theme_look'), 'blossom');
     });
 
     testWidgets('links to the legal pages that are configured', (tester) async {

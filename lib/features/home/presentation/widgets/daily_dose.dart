@@ -75,7 +75,7 @@ class DailyDoseHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     final quiz = daily?.quiz;
     final played = daily?.isPlayed ?? false;
     final correct = (daily?.played?['correct'] as num?)?.toInt();
@@ -241,7 +241,7 @@ class _SealedDose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return _DosePane(
       mood: MascotMood.wow,
       onTap: onTap,
@@ -277,7 +277,7 @@ class _DosePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return GlassPane(
       hue: _hue,
       hero: true,
@@ -343,7 +343,7 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -371,7 +371,7 @@ class _Capsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pane = LammaPanes.of(_hue);
+    final pane = context.pane(_hue);
     return DecoratedBox(
       decoration: ShapeDecoration(color: pane.onFaint, shape: const StadiumBorder()),
       child: Padding(

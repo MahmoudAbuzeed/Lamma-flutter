@@ -12,6 +12,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
+import '../../../shared/motion/sparkle_burst.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../data/recognition_repository.dart';
 import 'voice_input.dart' show CandidateCheck;
@@ -150,6 +151,7 @@ class _HandwritingSheetState extends ConsumerState<_HandwritingSheet> {
       if (widget.onCandidate(text) != null) {
         ref.read(hapticsProvider).correct();
         unawaited(ref.read(sfxServiceProvider).play(Sfx.correctShort));
+        SparkleBurst.fromWidget(context);
         Navigator.pop(context, true);
         return true;
       }

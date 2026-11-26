@@ -4,6 +4,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
+import '../../quiz/domain/quiz_enums.dart';
 import '../domain/answer_payload.dart';
 import '../domain/play_models.dart';
 
@@ -94,6 +95,19 @@ abstract class PlaySessionState with _$PlaySessionState {
 
   bool get isRunning => status == PlayStatus.running;
 
+  /// One item at a time: MULTIPLE_CHOICE, SLIDESHOW, and a CLASSIC quiz of questions.
+  bool get isPaged {
+    final format = detail?.card.format;
+    if (format == null) return false;
+    return format.isPaged || format == QuizFormat.classic && (doc?.settings.paged ?? false);
+  }
+
+  /// The item on screen while it is still open, as the only typed candidate of a paged quiz.
+  List<String> get currentOpenIds {
+    final cur = currentItem;
+    return cur == null || isAnswered(cur.id) ? const [] : [cur.id];
+  }
+
   bool get isRevealing => phase == PlayPhase.reveal;
 
   /// Answers are taken only while a question is open, never during the reveal hold.
@@ -111,10 +125,7 @@ abstract class PlaySessionState with _$PlaySessionState {
 
   /// Unanswered items in play order; forced order narrows to the current one.
   List<String> get openItemIds {
-    if (rules.order == OrderKind.forced) {
-      final cur = currentItem;
-      return cur == null || isAnswered(cur.id) ? const [] : [cur.id];
-    }
+    if (rules.order == OrderKind.forced) return currentOpenIds;
     return [
       for (final i in items)
         if (!isAnswered(i.id)) i.id,

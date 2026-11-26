@@ -217,7 +217,7 @@ class _PartyStakeViewState extends ConsumerState<PartyStakeView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final pane = LammaPanes.of(PaneHue.night);
+    final pane = context.pane(PaneHue.night);
     final v = ref.watch(
       matchControllerProvider(widget.matchId).select(
         (s) => (

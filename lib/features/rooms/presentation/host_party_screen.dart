@@ -12,6 +12,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../monetization/data/subscription_repository.dart';
+import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../data/rooms_repository.dart';
@@ -64,7 +65,7 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   }
 
   Future<void> _pickQuiz() async {
-    final card = await context.push<QuizCard>(Routes.quizPicker);
+    final card = await context.push<QuizCard>(Routes.partyQuizPicker);
     if (card == null || !mounted) return;
     setState(() {
       _quizId = card.id;
@@ -129,6 +130,8 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
     final quizId = _quizId;
     final card = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value?.card;
     final quizItems = card?.itemCount ?? 0;
+    // A quiz page can send a format a party cannot play; it is named, not hosted.
+    final soloOnly = card != null && !playsInParty(card.format);
     return LammaScaffold(
       accent: c.coral,
       appBar: LammaAppBar(title: l10n.hostParty),
@@ -149,6 +152,10 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
               padding: EdgeInsets.all(LammaSpace.xl),
               child: Center(child: CircularProgressIndicator()),
             ),
+          if (soloOnly) ...[
+            const SizedBox(height: LammaSpace.sm),
+            Text(l10n.soloOnlyQuiz, style: LammaType.labelMd.copyWith(color: c.wrong)),
+          ],
           const SizedBox(height: LammaSpace.xl),
           if (publicOn) ...[
             PartyOption(
@@ -243,7 +250,9 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
             label: l10n.createParty,
             icon: const Icon(LammaIcons.confetti),
             loading: _creating,
-            onPressed: _creating || quizId == null ? null : () => _create(size, quizItems),
+            onPressed: _creating || quizId == null || soloOnly
+                ? null
+                : () => _create(size, quizItems),
           ),
         ),
       ),

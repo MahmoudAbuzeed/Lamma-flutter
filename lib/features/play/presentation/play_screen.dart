@@ -261,6 +261,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       final format = ref.watch(
         playSessionProvider(args).select((s) => s.detail?.card.format ?? QuizFormat.unknown),
       );
+      final paged = ref.watch(playSessionProvider(args).select((s) => s.isPaged));
       final lang = ref.watch(
         playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'),
       );
@@ -277,7 +278,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               Expanded(
                 child: Directionality(
                   textDirection: AppLocale.directionFor(lang),
-                  child: FormatRenderer(format: format, args: args),
+                  child: FormatRenderer(format: format, paged: paged, args: args),
                 ),
               ),
               if (needsTyped) _TypedDock(args: args),
@@ -301,12 +302,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   }
 
   static bool _needsTypedDock(PlaySessionState s) {
+    if (s.isPaged) return s.currentItem?.input.kind.isText ?? false;
     final f = s.detail?.card.format;
-    if (f == QuizFormat.classic || f == QuizFormat.pictureBox) return true;
-    if (f == QuizFormat.multipleChoice || f == QuizFormat.slideshow) {
-      return s.currentItem?.input.kind.isText ?? false;
-    }
-    return false;
+    return f == QuizFormat.classic || f == QuizFormat.pictureBox;
   }
 }
 
@@ -391,6 +389,7 @@ class _TypedDock extends ConsumerWidget {
       playSessionProvider(args).select((s) => s.rules.minefield.enabled || s.rules.suddenDeath),
     );
     final lang = ref.watch(playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'));
+    final paged = ref.watch(playSessionProvider(args).select((s) => s.isPaged));
     final handwriting =
         ref.watch(flagProvider(FlagKeys.handwritingInput)) &&
         ref.watch(
@@ -407,7 +406,7 @@ class _TypedDock extends ConsumerWidget {
     final hint = ref.watch(
       playSessionProvider(args).select((s) {
         if (!s.hintsAllowed) return null;
-        final cur = s.detail?.card.format.isPaged == true ? s.currentItem : null;
+        final cur = s.isPaged ? s.currentItem : null;
         return cur != null && s.hintsRevealed.contains(cur.id) ? cur.hint : null;
       }),
     );
@@ -456,6 +455,7 @@ class _TypedDock extends ConsumerWidget {
                     onCandidate: notifier.answerTyped,
                   ),
                 ),
+              if (paged) ...[const SizedBox(width: LammaSpace.sm), NextQuestionButton(args: args)],
             ],
           ),
         ],

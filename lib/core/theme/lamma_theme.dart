@@ -4,13 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'lamma_colors.dart';
+import 'lamma_feel.dart';
 import 'lamma_icons.dart';
+import 'lamma_look.dart';
+import 'lamma_panes.dart';
 import 'lamma_shapes.dart';
 import 'lamma_typography.dart';
 
-/// Builds the Material theme from the Sahra Glow tokens.
-ThemeData buildLammaTheme(Brightness brightness) {
-  final c = brightness == Brightness.dark ? LammaColors.dark : LammaColors.light;
+/// Builds the Material theme from the tokens of [look] ("Sahra Glow" for classic).
+ThemeData buildLammaTheme(Brightness brightness, [LammaLook look = LammaLook.classic]) {
+  final c = LammaColors.of(look, brightness);
+  final feel = LammaFeel.of(look);
+  final boost = feel.radiusBoost;
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.saffron,
@@ -56,7 +61,7 @@ ThemeData buildLammaTheme(Brightness brightness) {
     fontFamily: LammaFonts.body,
     fontFamilyFallback: LammaFonts.fallback,
     textTheme: text,
-    extensions: [c],
+    extensions: [c, LammaPaneSet(look), feel],
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     visualDensity: VisualDensity.standard,
@@ -90,7 +95,7 @@ ThemeData buildLammaTheme(Brightness brightness) {
     cardTheme: CardThemeData(
       color: c.surface,
       elevation: 0,
-      shape: LammaShape.card(side: BorderSide(color: c.outline)),
+      shape: LammaShape.squircle(LammaRadius.lg + boost, side: BorderSide(color: c.outline)),
       margin: EdgeInsets.zero,
     ),
     // Selection reads like a selected chip; the default secondaryContainer is surfaceRaised,
@@ -124,23 +129,23 @@ ThemeData buildLammaTheme(Brightness brightness) {
       errorStyle: LammaType.labelMd.copyWith(color: c.wrong),
       errorMaxLines: 2,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LammaRadius.md),
+        borderRadius: BorderRadius.circular(LammaRadius.md + boost),
         borderSide: BorderSide(color: c.outline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LammaRadius.md),
+        borderRadius: BorderRadius.circular(LammaRadius.md + boost),
         borderSide: BorderSide(color: c.outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LammaRadius.md),
+        borderRadius: BorderRadius.circular(LammaRadius.md + boost),
         borderSide: BorderSide(color: c.saffronText, width: 2),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LammaRadius.md),
+        borderRadius: BorderRadius.circular(LammaRadius.md + boost),
         borderSide: BorderSide(color: c.wrong),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LammaRadius.md),
+        borderRadius: BorderRadius.circular(LammaRadius.md + boost),
         borderSide: BorderSide(color: c.wrong, width: 2),
       ),
     ),
@@ -149,20 +154,20 @@ ThemeData buildLammaTheme(Brightness brightness) {
       contentTextStyle: LammaType.bodyMd.copyWith(color: c.textPrimary),
       actionTextColor: c.saffronText,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.md)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.md + boost)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface,
       modalBackgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(LammaRadius.xl)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(LammaRadius.xl + boost)),
       ),
       showDragHandle: true,
       dragHandleColor: c.outlineStrong,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.xl)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.xl + boost)),
       titleTextStyle: LammaType.displaySm.copyWith(color: c.textPrimary),
       contentTextStyle: LammaType.bodyLg.copyWith(color: c.textSecondary),
     ),
@@ -183,7 +188,7 @@ ThemeData buildLammaTheme(Brightness brightness) {
     listTileTheme: ListTileThemeData(
       iconColor: c.textSecondary,
       textColor: c.textPrimary,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.md)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LammaRadius.md + boost)),
     ),
     tabBarTheme: TabBarThemeData(
       labelColor: c.saffronText,

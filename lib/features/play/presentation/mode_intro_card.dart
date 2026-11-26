@@ -42,7 +42,7 @@ class ModeIntroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final pane = LammaPanes.of(card.hue);
+    final pane = context.pane(card.hue);
     final style = mode == null ? null : modeStyleOf(context, mode!);
     final effective = rules ?? mode?.parsed;
     final tags = effective == null ? const <String>[] : ruleTagsFor(effective).take(3).toList();

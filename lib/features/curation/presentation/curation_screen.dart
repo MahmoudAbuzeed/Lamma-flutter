@@ -306,7 +306,7 @@ class _QueueRowState extends ConsumerState<_QueueRow> {
               _ArtTile(
                 format.emoji,
                 color: Color.alphaBlend(
-                  LammaPanes.of(formatHue(format)).top.withValues(alpha: 0.12),
+                  context.pane(formatHue(format)).top.withValues(alpha: 0.12),
                   c.surface,
                 ),
               ),

@@ -6,4 +6,5 @@ partials, filtered-noise transients and a short Schroeder reverb, all in E major
 No third-party samples, no attribution needed.
 
 Edit a recipe and re-run the script; the app looks files up by name through `SfxService`, so
-keep the names. Short hits are `.wav` (pooled), long cues are `.m4a`.
+keep the names. Short hits are `.wav` (pooled), long cues are `.m4a`. A `*_blossom` file is
+the Blossom look's version of the cue with the same name (a music box, higher and softer).

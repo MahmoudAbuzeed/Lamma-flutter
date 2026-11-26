@@ -14,6 +14,7 @@
   "onboardBody3": "نقط خبرة، سلسلة كل يوم، دوري كل أسبوع، و١٤٠ وسام مستنيينك.",
   "next": "كمّل",
   "skip": "عدّي",
+  "typeYourAnswer": "اكتب إجابتك تحت",
   "getStarted": "يلا نبدأ",
   "ageGateTitle": "عندك ١٣ سنة أو أكتر؟",
   "ageGateBody": "لمّة للي عندهم ١٣ سنة أو أكتر. أكّد قبل ما تكمّل.",
@@ -90,6 +91,13 @@
   "themeSystem": "زي الجهاز",
   "themeDark": "غامق",
   "themeLight": "فاتح",
+  "lookTitle": "الستايل",
+  "lookClassic": "الأصلي",
+  "lookBlossom": "وردي",
+  "lookClassicHint": "تركواز ودهبي",
+  "lookBlossomHint": "بينك وموف وقلوب",
+  "lookPickTitle": "اختار الستايل بتاعك",
+  "lookPickBody": "تقدر تغيّره في أي وقت من الإعدادات.",
   "sound": "الصوت",
   "haptics": "الهزّاز",
   "timerHeartbeat": "دقّات العدّاد",
@@ -497,6 +505,17 @@
   "formatSortable": "قسّمها",
   "formatSlideshow": "عرض صور",
   "formatPictureBox": "سمّي الصورة",
+  "howToPlay": "إزاي تلعب",
+  "howToClassic": "اكتب إجاباتك بأي ترتيب. الإجابة الصح بتتحط في مكانها أول ما تكتبها من غير ما تدوس إدخال. جمّع أكتر عدد قبل ما الوقت يخلص.",
+  "howToMultipleChoice": "سؤال ورا سؤال: اختار الإجابة الصح من الاختيارات قبل ما الوقت يخلص.",
+  "howToClickable": "اختار من الكروت الإجابة الصح لكل سؤال. فيه كروت للتمويه، فركّز وانت بتختار.",
+  "howToPictureClick": "كل سؤال بيشاور على مكان في الصورة. دوس على المكان الصح، وكبّر بصباعين لو محتاج.",
+  "howToMap": "كل سؤال بيقولك على مكان. دوّر عليه في الخريطة ودوس عليه، وتقدر تحرّك الخريطة وتكبّرها.",
+  "howToGrid": "كلمات متقاطعة: دوس على مربع تختار كلمته، ودوس عليه تاني تبدّل بين أفقي ورأسي، وبعدين اكتب. الكلمة بتتصحّح لما كل مربعاتها تتملي.",
+  "howToOrderUp": "اسحب العناصر ورتّبها الترتيب الصح، وبعدين ابعت إجابتك مرة واحدة لما تخلص.",
+  "howToSortable": "اسحب كل عنصر لمجموعته، أو دوس عليه وبعدين على المجموعة. ابعت إجابتك مرة واحدة لما تقسّم الكل.",
+  "howToSlideshow": "شريحة ورا شريحة: صورة أو صوت أو مقطع. جاوب عليها عشان تروح للي بعدها.",
+  "howToPictureBox": "كل صندوق مخبّي صورة. اكتب إجابة سؤاله والصورة هتبان.",
   "unfriend": "شيله من أصحابك",
   "block": "بلوك",
   "pending": "مستني الرد",
@@ -513,6 +532,92 @@
   "statusReview": "بيتراجع",
   "statusLab": "في المعمل",
   "statusUnlisted": "مخفي",
+  "statusPrivate": "خاص",
+  "pictureCredits": "حقوق الصور",
+  "newQuestionPack": "باكدج جديد",
+  "editPack": "عدّل الباكدج",
+  "myPacks": "باكدجاتي",
+  "makePack": "اعمل باكدج",
+  "makePackBody": "أسئلتك انت، تلعبها مع صحابك في الحفلة",
+  "noPacksYet": "لسه معملتش باكدجات",
+  "fromLamma": "من لمّة",
+  "pickForParty": "تلعبوا إيه؟",
+  "packTitle": "اسم الباكدج",
+  "packTitleHint": "مثلاً: سهرة العيلة",
+  "packLanguage": "لغة الأسئلة",
+  "questionN": "سؤال {n}",
+  "@questionN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "questionLabel": "السؤال",
+  "questionHint": "اكتب السؤال",
+  "removeQuestion": "شيل السؤال",
+  "typedAnswer": "إجابة مكتوبة",
+  "useChoices": "اختيارات",
+  "answerLabel": "الإجابة",
+  "otherSpellings": "كتابات تانية للإجابة",
+  "otherSpellingsHint": "افصل بينهم بفاصلة",
+  "choiceN": "اختيار {n}",
+  "@choiceN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rightChoice": "دي الإجابة الصح",
+  "addChoice": "زوّد اختيار",
+  "removeChoice": "شيل الاختيار",
+  "addQuestion": "زوّد سؤال",
+  "pasteQuestions": "الزق أسئلة",
+  "pasteQuestionsHint": "كل سطر سؤال وبعده الإجابة، مثلاً:\nعاصمة فرنسا؟ - باريس",
+  "pasteNothingFound": "ملقيناش أسئلة في النص ده",
+  "addQuestions": "زوّدهم",
+  "packDone": "{n, plural, =0{خلّص} one{خلّص (سؤال واحد جاهز)} two{خلّص (سؤالين جاهزين)} few{خلّص ({n} أسئلة جاهزة)} other{خلّص ({n} سؤال جاهز)}}",
+  "@packDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packNeedsName": "سمّي الباكدج الأول",
+  "packNeedsMore": "محتاج {n} أسئلة جاهزة على الأقل",
+  "@packNeedsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "packReady": "الباكدج جاهز",
+  "packPrivateNote": "الباكدج ده ليك انت: يتلعب في الحفلات اللي انت فيها بس، ومحدش يقدر يدوّر عليه.",
+  "packPublicNote": "الباكدج ده عام: أي حد يقدر يلاقيه ويلعبه.",
+  "hostWithPack": "اعمل حفلة بيه",
+  "makePublic": "انشره للكل",
+  "makePublicBody": "بيتراجع الأول، وبعدها يظهر لكل الناس في لمّة.",
+  "deletePack": "امسح الباكدج",
+  "deletePackConfirm": "تمسح «{title}»؟ مش هتقدر ترجّعه.",
+  "@deletePackConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "soloOnlyQuiz": "الكويز ده يتلعب لوحدك بس. اختار كويز أسئلة للحفلة.",
+  "pictureCredit": "حقوق الصورة: {credit}",
+  "@pictureCredit": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      }
+    }
+  },
   "statusRemoved": "اتشال",
   "quizTitleHint": "سمّيه",
   "chooseFormat": "اختار الشكل",
@@ -624,6 +729,7 @@
   },
   "playersBetting": "اللاعبين بيراهنوا…",
   "playWithFriends": "العب مع صحابك",
+  "withFriendsShort": "مع صحابك",
   "spectatingLabel": "انت بتتفرّج",
   "joinVoice": "ادخل الصوت",
   "leaveCall": "اطلع من المكالمة",

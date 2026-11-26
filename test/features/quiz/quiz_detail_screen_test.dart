@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/app_mode/app_mode.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/l10n/gen/l10n.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
@@ -11,6 +16,7 @@ import 'package:lamma/features/quiz/domain/leaderboard.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/quiz/presentation/format_label.dart';
 import 'package:lamma/features/quiz/presentation/leaderboard_view.dart';
 import 'package:lamma/features/quiz/presentation/quiz_detail_screen.dart';
 import 'package:lamma/shared/motion/motion.dart';
@@ -63,7 +69,7 @@ const _board = Leaderboard(
 List<Object> _overrides() => [
   quizDetailProvider('q1').overrideWith((ref) async => _detail),
   favoriteIdsProvider.overrideWith(_NoFavorites.new),
-  // Play alone in the bottom bar: the test font is too wide for it and "Play with friends".
+  // Play alone is the only button in the bottom bar; `which button leads` turns parties on.
   flagProvider(FlagKeys.party).overrideWithValue(false),
   leaderboardProvider(quizId: 'q1', modeId: 'mode-classic').overrideWith((ref) async => _board),
 ];
@@ -120,6 +126,28 @@ void main() {
     expect(nav.single, startsWith('/quiz/q1/play?mode=classic'));
   });
 
+  testWidgets('About gives the description and how the format is played', (tester) async {
+    await pumpScreen(tester, const QuizDetailScreen(quizId: 'q1'), overrides: _overrides());
+    expect(find.text('Fifty-four countries, one capital each.'), findsOneWidget);
+    expect(find.text('How to play'), findsOneWidget);
+    expect(find.textContaining('A right answer fills its row'), findsOneWidget);
+    expectNoEmojiText(tester);
+  });
+
+  test('a description that only repeats the title is not an about text', () {
+    const card = QuizCard(id: 'q', title: 'Arab cities bingo', description: ' Arab cities bingo');
+    expect(card.about, isNull);
+    expect(const QuizCard(id: 'q', title: 't', description: '').about, isNull);
+    expect(const QuizCard(id: 'q', title: 't', description: 'Real words').about, 'Real words');
+  });
+
+  test('every known format says how it is played', () async {
+    final l10n = await L10n.delegate.load(const Locale('ar'));
+    for (final f in QuizFormat.values) {
+      expect(f.howTo(l10n), f == QuizFormat.unknown ? isNull : isNotEmpty, reason: f.name);
+    }
+  });
+
   testWidgets('the author opens the creator page', (tester) async {
     final nav = await pumpScreen(
       tester,
@@ -174,6 +202,19 @@ void main() {
   });
 
   group('which button leads', () {
+    // The real faces, so a cut label here is cut on a phone; the default test font draws every
+    // glyph a full em wide.
+    setUpAll(() async {
+      for (final (family, file) in [
+        ('Baloo', 'BalooBhaijaan2-Variable.ttf'),
+        ('Readex', 'ReadexPro-Variable.ttf'),
+        ('Cairo', 'Cairo-Variable.ttf'),
+      ]) {
+        final bytes = File('assets/fonts/$file').readAsBytesSync();
+        await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      }
+    });
+
     bool leads({
       AppMode appMode = AppMode.party,
       bool hostPartyOn = true,
@@ -199,8 +240,8 @@ void main() {
     });
 
     // The party side with hosted parties on, which the other tests turn off.
-    List<Object> partySide() => [
-      quizDetailProvider('q1').overrideWith((ref) async => _detail),
+    List<Object> partySide({QuizDetail? detail}) => [
+      quizDetailProvider('q1').overrideWith((ref) async => detail ?? _detail),
       favoriteIdsProvider.overrideWith(_NoFavorites.new),
       leaderboardProvider(quizId: 'q1', modeId: 'mode-classic').overrideWith((ref) async => _board),
     ];
@@ -232,6 +273,20 @@ void main() {
       expect(nav.single, '/room/host?quiz=q1');
     });
 
+    testWidgets('a quiz a party cannot play offers no party', (tester) async {
+      final map = QuizDetail(
+        card: _detail.card.copyWith(format: QuizFormat.map),
+        modes: _detail.modes,
+      );
+      await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        prefs: party,
+        overrides: partySide(detail: map),
+      );
+      expect(find.text('Play with friends'), findsNothing);
+    });
+
     testWidgets('the second button still plays the picked mode alone', (tester) async {
       final handle = tester.ensureSemantics();
       final nav = await pumpScreen(
@@ -260,6 +315,69 @@ void main() {
       expect(find.text('Solo'), findsNothing);
     });
 
+    bool clipped(WidgetTester tester, String label) =>
+        tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines;
+
+    testWidgets('on the solo side, Play leads whole and friends is the short second button', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        overrides: partySide(),
+      );
+      expect(tester.takeException(), isNull);
+      expect(button(tester, "Let's play!").kind, LammaButtonKind.primary);
+      expect(button(tester, 'With friends').kind, LammaButtonKind.secondary);
+      expect(clipped(tester, "Let's play!"), isFalse);
+      expect(clipped(tester, 'With friends'), isFalse);
+      // One row, the lead the wider button.
+      expect(
+        tester.getCenter(find.text("Let's play!")).dy,
+        tester.getCenter(find.text('With friends')).dy,
+      );
+      expect(
+        tester.getSize(find.widgetWithText(LammaButton, "Let's play!")).width,
+        greaterThan(tester.getSize(find.widgetWithText(LammaButton, 'With friends')).width),
+      );
+      expect(find.bySemanticsLabel('Play with friends'), findsOneWidget);
+      await tester.tap(find.text('With friends'));
+      await settle(tester);
+      expect(nav.single, '/room/host?quiz=q1');
+      handle.dispose();
+    });
+
+    for (final locale in [en, arEG]) {
+      testWidgets('neither label is cut on a narrow phone at a large text size '
+          '(${locale.languageCode}, solo side)', (tester) async {
+        await pumpScreen(
+          tester,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(size: const Size(360, 780), textScaler: const TextScaler.linear(1.3)),
+              child: const Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(width: 360, height: 780, child: QuizDetailScreen(quizId: 'q1')),
+              ),
+            ),
+          ),
+          locale: locale,
+          overrides: partySide(),
+        );
+        expect(tester.takeException(), isNull);
+        final labels = tester
+            .widgetList<LammaButton>(find.byType(LammaButton))
+            .map((b) => b.label)
+            .toList();
+        expect(labels, hasLength(2));
+        for (final label in labels) {
+          expect(clipped(tester, label), isFalse, reason: label);
+        }
+      });
+    }
+
     for (final locale in [en, arEG]) {
       testWidgets('both buttons fit a narrow phone at a large text size '
           '(${locale.languageCode})', (tester) async {
@@ -281,6 +399,9 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.byType(LammaButton), findsNWidgets(2));
+        for (final b in tester.widgetList<LammaButton>(find.byType(LammaButton))) {
+          expect(clipped(tester, b.label), isFalse, reason: b.label);
+        }
       });
     }
   });

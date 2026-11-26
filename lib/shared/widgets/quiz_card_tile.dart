@@ -5,6 +5,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../core/l10n/l10n.dart';
+import '../../core/media/media_url.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
 import '../../features/quiz/domain/quiz_card.dart';
@@ -20,7 +21,7 @@ import 'quiz_style.dart';
 
 /// The two stops of a format's pane, for surfaces that tint themselves by format.
 List<Color> formatGradient(BuildContext context, QuizFormat f) {
-  final pane = LammaPanes.of(formatHue(f));
+  final pane = context.pane(formatHue(f));
   return [pane.top, pane.bottom];
 }
 
@@ -44,7 +45,9 @@ class QuizCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = card.coverUrl;
+    // Cards carry the cover's id; its public link never expires (`GET media/:id/cover`).
+    final id = card.coverMediaId;
+    final url = card.coverUrl ?? (id == null ? null : resolveMediaUrl('/api/media/$id/cover'));
     if (url != null) {
       return ClipPath(
         clipper: ShapeBorderClipper(shape: LammaShape.squircle(radius)),
@@ -116,7 +119,7 @@ class QuizCover extends StatelessWidget {
                     height: badge,
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
-                      color: LammaPanes.of(card.hue).onFaint,
+                      color: context.pane(card.hue).onFaint,
                       shape: const CircleBorder(),
                     ),
                     child: LammaEmoji(card.format.emoji, size: badge * 0.62),

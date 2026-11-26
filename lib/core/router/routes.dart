@@ -101,6 +101,16 @@ abstract final class Routes {
   }
 
   static const quizPicker = '/room/pick-quiz';
+
+  /// The picker for a party: my packs and Lamma's party packs first, and only
+  /// the formats a party plays.
+  static const partyQuizPicker = '$quizPicker?party=1';
+
+  /// My own question packs for parties, and making or editing one (not the AI
+  /// packs under /packs).
+  static const myPacks = '/party-packs';
+  static const packNew = '/party-pack/new';
+  static String partyPack(String id) => '/party-pack/$id';
   static String roomByCode(String code, {String? invite}) =>
       '/r/$code${invite == null ? '' : '?i=$invite'}';
   static String match(String id) => '/match/$id';

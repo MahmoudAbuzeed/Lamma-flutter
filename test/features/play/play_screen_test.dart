@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/play/inputs/discrete_inputs.dart';
 import 'package:lamma/features/play/presentation/play_screen.dart';
+import 'package:lamma/features/play/renderers/question_deck.dart';
+import 'package:lamma/features/play/renderers/renderers.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
@@ -81,4 +84,56 @@ void main() {
       );
     }
   }
+
+  testWidgets('a CLASSIC quiz of questions plays one page at a time with skip and next', (
+    tester,
+  ) async {
+    final detail = fixtureDetail('classic-1', layout: 'paged');
+    final answers = fixtureAnswers('classic-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      locale: arEG,
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+      ],
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ClassicList), findsNothing);
+    expect(find.byType(PagedRenderer), findsOneWidget);
+    expect(find.text('1 من 6'), findsOneWidget);
+    expect(find.text('مصر'), findsOneWidget);
+    expect(find.text('السعودية'), findsNothing, reason: 'only the question shown');
+    expect(find.byType(QuestionCard), findsOneWidget);
+    expect(find.byType(QuestionDots), findsOneWidget);
+    expect(tester.widget<QuestionDeck>(find.byType(QuestionDeck)).waiting, 5);
+
+    // «عدّي» skips an open question.
+    await tester.tap(find.text('عدّي'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.text('2 من 6'), findsOneWidget);
+
+    // A right answer, then «كمّل» moves on without waiting for the reveal.
+    final second = answers.values.elementAt(1)['answer'] as Map;
+    await tester.enterText(find.byType(TextField), second['canonical'] as String);
+    await tester.pump();
+    expect(find.text('كمّل'), findsOneWidget);
+    await tester.tap(find.text('كمّل'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.text('3 من 6'), findsOneWidget);
+  });
 }
