@@ -18,7 +18,6 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'auth_upgrade.dart';
 import 'widgets/auth_backdrop.dart';
-import 'widgets/nour_buddy.dart';
 
 /// The welcome screen. New players never see it: the intro makes them a guest
 /// and opens the app. It is what a signed-out player lands on (after logging

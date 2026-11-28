@@ -4,7 +4,6 @@ import '../../core/l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 import 'glass_pane.dart';
-import 'mascot.dart';
 
 /// The primary colour of [look] in the current brightness, as a small round swatch.
 class LookDot extends StatelessWidget {
@@ -29,9 +28,9 @@ class LookDot extends StatelessWidget {
   }
 }
 
-/// One look drawn in its own theme, so the player sees what they are picking: its brand pane
-/// with Nour, its name and a line about it. Two of these side by side are the intro's style
-/// choice, a choice between equals.
+/// One look drawn in its own theme, so the player sees what they are picking: its brand pane,
+/// its name, a line about it and its colours. Two of these side by side are the intro's style
+/// choice, a choice between equals; Nour, above them, reacts to the pick.
 class LookChoiceCard extends StatelessWidget {
   const LookChoiceCard({
     required this.look,
@@ -91,12 +90,6 @@ class LookChoiceCard extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Mascot(
-                      size: 84,
-                      mood: selected ? MascotMood.happy : MascotMood.idle,
-                      animate: selected,
-                    ),
-                    const SizedBox(height: LammaSpace.md),
                     Text(
                       name,
                       style: LammaType.displaySm,

@@ -10,7 +10,6 @@ import '../../../../shared/audio/sfx_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import 'auth_backdrop.dart';
-import 'nour_buddy.dart';
 
 /// Nour's, the card's and the doodles' reactions, shared by every auth form screen.
 mixin AuthStageReactions<T extends ConsumerStatefulWidget> on ConsumerState<T> {

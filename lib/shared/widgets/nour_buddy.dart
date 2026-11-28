@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-import '../../../../core/theme/theme.dart';
-import '../../../../shared/motion/motion.dart';
-import '../../../../shared/widgets/widgets.dart';
+import '../../core/theme/theme.dart';
+import '../motion/motion.dart';
+import 'lamma_emoji.dart';
+import 'mascot.dart';
 
-/// What Nour is doing and saying on an auth screen. The screen calls [say] as the player
-/// focuses a box, submits, fails or succeeds; [hop] makes her jump without a new line.
+/// What Nour is doing and saying. The screen calls [say] as the player focuses a box,
+/// submits, fails, succeeds or turns a page; [hop] makes her jump without a new line.
 class NourBuddyController extends ChangeNotifier {
   NourBuddyController({this._mood = MascotMood.happy, this._line});
 
@@ -181,7 +182,7 @@ class _BubbleSwitcher extends StatelessWidget {
         layoutBuilder: (current, previous) =>
             Stack(alignment: AlignmentDirectional.bottomStart, children: [...previous, ?current]),
         transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation.drive(CurveTween(curve: const Interval(0, 0.5))),
+          opacity: animation.drive(const _EarlyFade()),
           child: context.motion.decor
               ? ScaleTransition(scale: animation, alignment: start, child: child)
               : child,
@@ -190,6 +191,15 @@ class _BubbleSwitcher extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Full opacity by the halfway point. The switch-in curve overshoots past 1, which a [Curve]
+/// refuses, so the value is clamped instead.
+class _EarlyFade extends Animatable<double> {
+  const _EarlyFade();
+
+  @override
+  double transform(double t) => (t * 2).clamp(0.0, 1.0);
 }
 
 /// A paper speech bubble whose tail points to the start side, where Nour sits.

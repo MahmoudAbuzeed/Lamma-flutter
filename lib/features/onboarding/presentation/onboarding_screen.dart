@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,9 +10,15 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'widgets/intro_art_strip.dart';
+import 'widgets/page_parallax.dart';
 
+/// The intro before anything else: three slides, the style choice, then the age gate. Nour
+/// hosts it from above the pages, with a line for each one and a joke when tapped.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -19,15 +27,115 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  static const _slideCount = 3;
+  static const _lookPage = _slideCount;
+  static const _lastPage = _slideCount + 1;
+
   final _page = PageController();
+  final _buddy = NourBuddyController();
+  final _ageShake = ShakeController();
+  final _ageBox = GlobalKey();
   int _index = 0;
   bool _ageConfirmed = false;
   bool _busy = false;
+  bool _greeted = false;
+
+  /// While Skip runs the pages past, Nour keeps quiet until it lands.
+  bool _skipping = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_greeted) {
+      _greeted = true;
+      _sayFor(0, hop: false);
+    }
+  }
 
   @override
   void dispose() {
     _page.dispose();
+    _buddy.dispose();
+    _ageShake.dispose();
     super.dispose();
+  }
+
+  void _play(Sfx sfx, {double volume = 0.7}) =>
+      unawaited(ref.read(sfxServiceProvider).play(sfx, volume: volume));
+
+  void _sayFor(int page, {bool hop = true}) {
+    final l10n = context.l10n;
+    final (line, mood) = switch (page) {
+      0 => (l10n.introNourFormats, MascotMood.happy),
+      1 => (l10n.introNourFriends, MascotMood.celebrate),
+      2 => (l10n.introNourRewards, MascotMood.wow),
+      _lookPage => (l10n.introNourLook, MascotMood.wow),
+      _ when _ageConfirmed => (l10n.introNourAgeOk, MascotMood.cheer),
+      _ => (l10n.introNourAge, MascotMood.thinking),
+    };
+    _buddy.say(line, mood: mood, hop: hop);
+  }
+
+  void _onPageChanged(int i) {
+    setState(() => _index = i);
+    if (!_skipping) _sayFor(i);
+  }
+
+  Future<void> _skip() async {
+    final target = _index < _lookPage ? _lookPage : _lastPage;
+    _skipping = true;
+    await _page.animateToPage(target, duration: Motion.enter, curve: Motion.emphasized);
+    _skipping = false;
+    if (!mounted) return;
+    if (_index == _lookPage && target == _lookPage) {
+      _buddy.say(context.l10n.introNourSkipped, mood: MascotMood.oops, hop: true);
+    } else {
+      _sayFor(_index);
+    }
+  }
+
+  void _tapBuddy() {
+    ref.read(hapticsProvider).light();
+    _play(Sfx.tap, volume: 0.5);
+  }
+
+  void _tapTile() {
+    ref.read(hapticsProvider).tap();
+    _play(Sfx.tap, volume: 0.4);
+  }
+
+  void _pickLook(LammaLook look) {
+    unawaited(ref.read(themeLookControllerProvider.notifier).set(look, source: 'intro'));
+    final l10n = context.l10n;
+    final blossom = look == LammaLook.blossom;
+    _buddy.say(
+      blossom ? l10n.introNourBlossom : l10n.introNourClassic,
+      mood: blossom ? MascotMood.celebrate : MascotMood.cheer,
+      hop: true,
+    );
+  }
+
+  void _setAge(bool confirmed) {
+    setState(() => _ageConfirmed = confirmed);
+    ref.read(hapticsProvider).tap();
+    if (confirmed) {
+      _play(Sfx.correctShort, volume: 0.6);
+      _buddy.say(context.l10n.introNourAgeOk, mood: MascotMood.cheer, hop: true);
+    } else {
+      _buddy.say(context.l10n.introNourAge, mood: MascotMood.thinking);
+    }
+  }
+
+  /// The last button tapped before the age box is ticked: the box comes into view (a short
+  /// phone at a large text size scrolls the page), shakes, and Nour points at it.
+  void _nudgeAge() {
+    ref.read(hapticsProvider).wrong();
+    final box = _ageBox.currentContext;
+    if (box != null) {
+      Scrollable.ensureVisible(box, duration: Motion.enter, alignment: 0.5);
+    }
+    _ageShake.shake();
+    _buddy.say(context.l10n.introNourAgeHint, mood: MascotMood.oops, hop: true);
   }
 
   /// Straight into the app: a guest session is made here, so nobody meets a
@@ -44,6 +152,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (mounted) context.go(Routes.auth);
       return;
     }
+    if (!mounted) return;
+    ref.read(hapticsProvider).correct();
+    _play(Sfx.correct);
+    _buddy.say(context.l10n.nourLetsGo, mood: MascotMood.celebrate, hop: true);
     try {
       await ref.read(authControllerProvider.notifier).continueAsGuest();
     } catch (e) {
@@ -60,19 +172,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final l10n = context.l10n;
     final c = context.colors;
     final slides = [
-      (
-        l10n.onboardTitle1,
-        l10n.onboardBody1,
-        MascotMood.happy,
-        const ['⌨️', '🔘', '👆', '🗺️', '🔡'],
-      ),
-      (l10n.onboardTitle2, l10n.onboardBody2, MascotMood.celebrate, const ['🎙️', '🎥', '💬']),
-      (l10n.onboardTitle3, l10n.onboardBody3, MascotMood.thinking, const ['🐈', '🏆', '🎖️']),
+      (l10n.onboardTitle1, l10n.onboardBody1, const ['⌨️', '🔘', '👆', '🗺️', '🔡']),
+      (l10n.onboardTitle2, l10n.onboardBody2, const ['🎙️', '🎥', '💬']),
+      (l10n.onboardTitle3, l10n.onboardBody3, const ['🐈', '🏆', '🎖️']),
     ];
-    // The slides, then the style choice, then the age gate.
-    final lookPage = slides.length;
-    final lastPage = slides.length + 1;
-    final isLast = _index == lastPage;
+    final isLast = _index == _lastPage;
     return LammaScaffold(
       ambient: true,
       body: SafeArea(
@@ -83,39 +187,44 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: isLast
                   ? const SizedBox(height: 48)
                   : TextButton(
-                      onPressed: () => _page.animateToPage(
-                        _index < lookPage ? lookPage : lastPage,
-                        duration: Motion.enter,
-                        curve: Motion.emphasized,
-                      ),
+                      onPressed: _skip,
                       child: Text(
                         l10n.skip,
                         style: LammaType.labelLg.copyWith(color: c.textSecondary),
                       ),
                     ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+              child: NourBuddy(
+                controller: _buddy,
+                // A short phone keeps her smaller, so the style cards still fit under her.
+                size: MediaQuery.sizeOf(context).height < 700 ? 80 : 96,
+                jokes: [l10n.nourJoke1, l10n.nourJoke2, l10n.nourJoke3, l10n.nourJoke4],
+                onTap: _tapBuddy,
+                heroTag: 'mascot',
+              ),
+            ),
             Expanded(
               child: PageView(
                 controller: _page,
-                onPageChanged: (i) => setState(() => _index = i),
+                onPageChanged: _onPageChanged,
                 children: [
-                  for (final (i, s) in slides.indexed)
+                  for (final (i, (title, body, emojis)) in slides.indexed)
                     _Slide(
+                      controller: _page,
                       index: i,
-                      title: s.$1,
-                      body: s.$2,
-                      mood: s.$3,
-                      emojis: s.$4,
-                      active: _index == i,
+                      title: title,
+                      body: body,
+                      emojis: emojis,
+                      onTileTap: _tapTile,
                     ),
-                  _LookPage(
-                    look: ref.watch(themeLookControllerProvider),
-                    onPick: (look) =>
-                        ref.read(themeLookControllerProvider.notifier).set(look, source: 'intro'),
-                  ),
+                  _LookPage(look: ref.watch(themeLookControllerProvider), onPick: _pickLook),
                   _AgeGate(
                     confirmed: _ageConfirmed,
-                    onChanged: (v) => setState(() => _ageConfirmed = v),
+                    shake: _ageShake,
+                    boxKey: _ageBox,
+                    onChanged: _setAge,
                   ),
                 ],
               ),
@@ -127,7 +236,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (var i = 0; i <= lastPage; i++)
+                      for (var i = 0; i <= _lastPage; i++)
                         AnimatedContainer(
                           duration: Motion.base,
                           curve: Motion.emphasized,
@@ -142,13 +251,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ],
                   ),
                   const SizedBox(height: LammaSpace.xl),
-                  LammaButton(
-                    label: isLast ? l10n.getStarted : l10n.next,
-                    loading: _busy,
-                    onPressed: isLast
-                        ? (_ageConfirmed && !_busy ? _finish : null)
-                        : () => _page.nextPage(duration: Motion.enter, curve: Motion.emphasized),
-                    trailing: const Icon(LammaIcons.arrowForward),
+                  // A disabled button takes no taps, so this one hears the tap that comes
+                  // before the age box is ticked.
+                  GestureDetector(
+                    onTap: isLast && !_ageConfirmed ? _nudgeAge : null,
+                    child: LammaButton(
+                      label: isLast ? l10n.getStarted : l10n.next,
+                      loading: _busy,
+                      onPressed: isLast
+                          ? (_ageConfirmed && !_busy ? _finish : null)
+                          : () => _page.nextPage(duration: Motion.enter, curve: Motion.emphasized),
+                      trailing: const Icon(LammaIcons.arrowForward),
+                    ),
                   ),
                 ],
               ),
@@ -162,20 +276,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 class _Slide extends StatelessWidget {
   const _Slide({
+    required this.controller,
     required this.index,
     required this.title,
     required this.body,
-    required this.mood,
     required this.emojis,
-    required this.active,
+    required this.onTileTap,
   });
 
+  final PageController controller;
   final int index;
   final String title;
   final String body;
-  final MascotMood mood;
   final List<String> emojis;
-  final bool active;
+  final VoidCallback onTileTap;
+
+  static const _textStep = Duration(milliseconds: 120);
 
   @override
   Widget build(BuildContext context) {
@@ -187,69 +303,35 @@ class _Slide extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Hero(
-              tag: 'mascot',
-              child: Mascot(size: 150, mood: active ? mood : MascotMood.idle),
+            PageParallax(
+              controller: controller,
+              index: index,
+              depth: 0.3,
+              child: IntroArtStrip(emojis: emojis, onTileTap: onTileTap),
             ),
-            const SizedBox(height: LammaSpace.lg),
-            _ArtStrip(emojis: emojis),
             const SizedBox(height: LammaSpace.xl),
-            Text(
-              title,
-              style: LammaType.displayLg.copyWith(color: c.textPrimary),
-              textAlign: TextAlign.center,
+            StaggerIn(
+              index: 1,
+              step: _textStep,
+              child: Text(
+                title,
+                style: LammaType.displayLg.copyWith(color: c.textPrimary),
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: LammaSpace.md),
-            Text(
-              body,
-              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
-              textAlign: TextAlign.center,
+            StaggerIn(
+              index: 2,
+              step: _textStep,
+              child: Text(
+                body,
+                style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// What a slide is about, as art on a row of paper tiles. The tiles share the width, so five
-/// fit a narrow phone and three stay a comfortable size.
-class _ArtStrip extends StatelessWidget {
-  const _ArtStrip({required this.emojis});
-
-  final List<String> emojis;
-
-  static const double _gap = LammaSpace.sm;
-  static const double _maxTile = 72;
-  static const double _minArt = 40;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final n = emojis.length;
-        final tile = ((box.maxWidth - (n - 1) * _gap) / n).clamp(_minArt + 2, _maxTile);
-        final art = (tile * 0.62).clamp(_minArt, tile - 2);
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (final (i, emoji) in emojis.indexed) ...[
-              if (i > 0) const SizedBox(width: _gap),
-              StaggerIn(
-                index: i,
-                child: SizedBox.square(
-                  dimension: tile,
-                  child: GlowCard(
-                    padding: EdgeInsets.zero,
-                    radius: LammaRadius.md,
-                    child: Center(child: LammaEmoji(emoji, size: art)),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
     );
   }
 }
@@ -310,67 +392,87 @@ class _LookPage extends StatelessWidget {
 }
 
 class _AgeGate extends StatelessWidget {
-  const _AgeGate({required this.confirmed, required this.onChanged});
+  const _AgeGate({
+    required this.confirmed,
+    required this.shake,
+    required this.boxKey,
+    required this.onChanged,
+  });
 
   final bool confirmed;
+  final ShakeController shake;
+  final GlobalKey boxKey;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Hero(
-            tag: 'mascot',
-            child: Mascot(size: 130, mood: MascotMood.thinking),
-          ),
-          const SizedBox(height: LammaSpace.xl),
-          Text(
-            l10n.ageGateTitle,
-            style: LammaType.displayLg.copyWith(color: c.textPrimary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: LammaSpace.md),
-          Text(
-            l10n.ageGateBody,
-            style: LammaType.bodyLg.copyWith(color: c.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: LammaSpace.xl),
-          GlowCard(
-            borderSide: confirmed ? BorderSide(color: c.correct, width: 2) : null,
-            onTap: () => onChanged(!confirmed),
-            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.md),
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: Motion.fast,
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: confirmed ? c.correct : c.correct.withValues(alpha: 0),
-                    borderRadius: BorderRadius.circular(LammaRadius.xs),
-                    border: Border.all(color: confirmed ? c.correct : c.outlineStrong, width: 2),
-                  ),
-                  child: confirmed
-                      ? Icon(LammaIcons.check, size: LammaIconSize.sm, color: c.onCorrect)
-                      : null,
-                ),
-                const SizedBox(width: LammaSpace.md),
-                Expanded(
-                  child: Text(
-                    l10n.ageGateConfirm,
-                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                  ),
-                ),
-              ],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.ageGateTitle,
+              style: LammaType.displayLg.copyWith(color: c.textPrimary),
+              textAlign: TextAlign.center,
             ),
-          ),
-        ],
+            const SizedBox(height: LammaSpace.md),
+            Text(
+              l10n.ageGateBody,
+              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.xl),
+            Shake(
+              key: boxKey,
+              controller: shake,
+              child: GlowCard(
+                borderSide: confirmed ? BorderSide(color: c.correct, width: 2) : null,
+                onTap: () => onChanged(!confirmed),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LammaSpace.lg,
+                  vertical: LammaSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: Motion.fast,
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: confirmed ? c.correct : c.correct.withValues(alpha: 0),
+                        borderRadius: BorderRadius.circular(LammaRadius.xs),
+                        border: Border.all(
+                          color: confirmed ? c.correct : c.outlineStrong,
+                          width: 2,
+                        ),
+                      ),
+                      child: confirmed
+                          ? PopIn(
+                              child: Icon(
+                                LammaIcons.check,
+                                size: LammaIconSize.sm,
+                                color: c.onCorrect,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: LammaSpace.md),
+                    Expanded(
+                      child: Text(
+                        l10n.ageGateConfirm,
+                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
