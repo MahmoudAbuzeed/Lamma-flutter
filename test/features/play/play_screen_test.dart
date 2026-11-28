@@ -136,4 +136,50 @@ void main() {
     }
     expect(find.text('3 من 6'), findsOneWidget);
   });
+
+  testWidgets('leaving the app mid-quiz is said on return, and the play goes on', (tester) async {
+    final detail = fixtureDetail('mcq-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(RevealHoldPolicy.none),
+      ],
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(McqOptions), findsOneWidget);
+    // A call banner is not leaving.
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+      await tester.pump();
+    }
+    expect(find.byType(SnackBar), findsNothing);
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+      await tester.pump();
+    }
+    expect(
+      find.text("You left the app during the quiz, so this play won't go on the leaderboard."),
+      findsOneWidget,
+    );
+    expect(find.byType(McqOptions), findsOneWidget);
+    verifyNever(() => repo.submitPlay(any(), any()));
+  });
 }

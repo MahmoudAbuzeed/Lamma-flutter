@@ -348,6 +348,9 @@ abstract class MatchSnapshot with _$MatchSnapshot {
     @Default(<PeerAnswer>[]) List<PeerAnswer> peerAnswers,
     MatchReveal? lastReveal,
     List<PickRecord>? myPicks,
+
+    /// The players who left the app during the current item.
+    @Default(<String>[]) List<String> leftApp,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();

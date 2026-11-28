@@ -18,6 +18,7 @@ class PlayRequest {
     required this.answers,
     this.context = PlayContext.solo,
     this.gaveUp = false,
+    this.leftApp = false,
     this.packId,
     this.cardSeed,
     this.difficulty,
@@ -28,6 +29,9 @@ class PlayRequest {
   final int durationMs;
   final bool finished;
   final bool gaveUp;
+
+  /// The app went to the background while a question was open.
+  final bool leftApp;
   final PlayContext context;
   final String? packId;
   final String? cardSeed;
@@ -42,6 +46,7 @@ class PlayRequest {
     'durationMs': durationMs,
     'finished': finished,
     if (gaveUp) 'gaveUp': true,
+    if (leftApp) 'leftApp': true,
     'context': context.name.toUpperCase(),
     if (packId != null) 'packId': packId,
     if (cardSeed != null) 'cardSeed': cardSeed,

@@ -74,6 +74,11 @@ abstract class LiveMatchState with _$LiveMatchState {
     /// without waiting for them.
     @Default(<String>{}) Set<String> away,
 
+    /// Players who left the app while the current question was open and before
+    /// answering it (`match:left_app`). A scored match takes the question from
+    /// them; a party only shows it to the host.
+    @Default(<String>{}) Set<String> leftApp,
+
     /// The reveal on screen arrived live, not from a snapshot: only then is
     /// there a moment of suspense to play before the answer.
     @Default(false) bool revealFresh,
@@ -129,8 +134,15 @@ abstract class LiveMatchState with _$LiveMatchState {
   int get myScore => standingOf(me ?? '')?.score ?? 0;
   int get finaleMax => math.max(myScore, itemCount);
 
+  /// This player left the app during the open question, and it is lost to them.
+  bool get lostToLeaving => !isParty && me != null && leftApp.contains(me);
+
   bool get canAnswer =>
-      phaseKind == MatchPhase.question && myAnswer == null && !spectating && !isReferee;
+      phaseKind == MatchPhase.question &&
+      myAnswer == null &&
+      !spectating &&
+      !isReferee &&
+      !lostToLeaving;
   int get itemCount => phase.itemCount == 0 ? (started?.itemCount ?? 0) : phase.itemCount;
   int get itemTimeMs => item?.timeLimitMs ?? started?.itemTimeMs ?? 15000;
 
@@ -222,6 +234,7 @@ class MatchController extends _$MatchController {
             },
       peerAnswers: {for (final a in snap.peerAnswers) a.userId: a},
       answeredIds: snap.answeredIds.toSet(),
+      leftApp: snap.leftApp.toSet(),
       finale: snap.finale ?? state.finale,
       myVote: snap.myVote ?? state.myVote,
       difficulty: snap.difficulty ?? state.difficulty,
@@ -317,6 +330,7 @@ class MatchController extends _$MatchController {
           draftPick: newItem ? null : state.draftPick,
           peerAnswers: newItem ? const {} : state.peerAnswers,
           answeredIds: newItem ? const {} : state.answeredIds,
+          leftApp: newItem ? const {} : state.leftApp,
           picksUsed: newItem && state.pick != null && !state.picksUsed.contains(state.pick)
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
@@ -359,6 +373,16 @@ class MatchController extends _$MatchController {
         );
       case 'match:buzz_winner':
         state = state.copyWith(buzzWinnerId: d['userId'] as String?);
+      case 'match:buzz_released':
+        // Only the player named lost the buzz; a newer winner keeps it.
+        if (_isOpenItem(d) && state.buzzWinnerId == d['lockedOutUserId']) {
+          state = state.copyWith(buzzWinnerId: null);
+        }
+      case 'match:left_app':
+        final who = d['userId'];
+        if (who is String && _isOpenItem(d) && !state.leftApp.contains(who)) {
+          state = state.copyWith(leftApp: {...state.leftApp, who});
+        }
       case 'match:player_eliminated':
         state = state.copyWith(eliminated: {...state.eliminated, d['userId'] as String? ?? ''});
       case 'match:bingo_card':
@@ -600,6 +624,29 @@ class MatchController extends _$MatchController {
         );
         return code;
     }
+  }
+
+  /// Tells the server the app went to the background ([focused] false) or came
+  /// back after [awayMs]. True when the server holds that this player left the
+  /// app during the open question.
+  Future<bool> appFocus({required bool focused, int awayMs = 0}) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || state.phaseKind.isOver || state.spectating || state.isReferee) {
+      return false;
+    }
+    final itemIdx = state.phase.itemIdx;
+    final ack = await socket.emitAck('match:focus', {
+      'matchId': matchId,
+      'focused': focused,
+      if (focused) 'awayMs': awayMs,
+    });
+    if (ack case AckOk(:final data) when data['leftApp'] == true) {
+      if (state.phase.itemIdx == itemIdx && !state.leftApp.contains(_me)) {
+        state = state.copyWith(leftApp: {...state.leftApp, _me});
+      }
+      return true;
+    }
+    return false;
   }
 
   Future<String?> buzz() async {

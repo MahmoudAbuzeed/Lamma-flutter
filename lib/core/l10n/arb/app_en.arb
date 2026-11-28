@@ -723,6 +723,10 @@
   "mic": "Mic",
   "camera": "Camera",
   "callFailed": "Couldn't join the call",
+  "micBlocked": "Couldn't turn on the mic. Check that Lamma is allowed to use it in Settings.",
+  "cameraBlocked": "Couldn't turn on the camera. Check that Lamma is allowed to use it in Settings.",
+  "callRemoved": "The host removed you from the call",
+  "callDropped": "The call dropped",
   "inCallCount": "{n} in the call",
   "@inCallCount": {
     "placeholders": {
@@ -1027,5 +1031,10 @@
   "timeUp": "Time's up",
   "beatenToIt": "Someone got there first",
   "refreshMatch": "Refresh",
-  "hostBadge": "Host"
+  "hostBadge": "Host",
+  "leftAppQuestionLost": "You left the app, so that question counts as wrong.",
+  "leftAppUnranked": "You left the app during the quiz, so this play won't go on the leaderboard.",
+  "leftAppLiveLost": "You left the app, so this question is lost.",
+  "leftAppPartySeen": "You left the app during the question. Everyone can see that, and the host decides.",
+  "leftAppMark": "Left the app"
 }

@@ -146,6 +146,23 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   if (isGuest) ...[
                     const SizedBox(height: LammaSpace.md),
                     SignInBanner(body: l10n.guestNudge),
+                  ] else if (s.leftApp && s.perItemTimeMs == null) ...[
+                    const SizedBox(height: LammaSpace.md),
+                    GlowCard(
+                      padding: const EdgeInsets.all(LammaSpace.md),
+                      child: Row(
+                        children: [
+                          Icon(LammaIcons.eyeOff, size: LammaIconSize.lg, color: c.textSecondary),
+                          const SizedBox(width: LammaSpace.md),
+                          Expanded(
+                            child: Text(
+                              l10n.leftAppUnranked,
+                              style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                   if (s.queued) ...[
                     const SizedBox(height: LammaSpace.md),

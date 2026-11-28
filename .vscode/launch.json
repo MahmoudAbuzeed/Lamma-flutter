@@ -6,7 +6,18 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "toolArgs": ["--dart-define-from-file=env/dev.json"]
+      "toolArgs": [
+        "--dart-define-from-file=env/dev.json"
+      ]
+    },
+    {
+      "name": "Lamma dev → deployed API (iOS sim)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--dart-define-from-file=env/remote.json"
+      ]
     },
     {
       "name": "Lamma profile",
@@ -14,7 +25,9 @@
       "type": "dart",
       "flutterMode": "profile",
       "program": "lib/main.dart",
-      "toolArgs": ["--dart-define-from-file=env/dev.json"]
+      "toolArgs": [
+        "--dart-define-from-file=env/dev.json"
+      ]
     }
   ]
 }

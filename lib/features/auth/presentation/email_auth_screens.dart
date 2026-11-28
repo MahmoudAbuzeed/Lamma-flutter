@@ -578,6 +578,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             validator: _validator(context, checkCode),
             textDirection: TextDirection.ltr,
             maxLength: 6,
+            inputFormatters: [const AsciiDigitsFormatter(), FilteringTextInputFormatter.digitsOnly],
             autofocus: true,
           ),
           _PasswordField(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -10,6 +11,7 @@ import '../analytics/analytics_service.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_state.dart';
 import '../auth/session_manager.dart';
+import '../auth/signup_pow.dart';
 import '../auth/social_sign_in.dart';
 import '../auth/user.dart';
 import '../flags/feature_flags.dart';
@@ -239,8 +241,16 @@ class AuthController extends _$AuthController {
       password: password,
       ageConfirmed: _prefs.ageConfirmed,
       locale: ref.read(localeControllerProvider).wire,
+      powSolution: await _signupProof(),
     );
     return await _handleAuthResult(result);
+  }
+
+  /// The proof of work `register` must carry while the server's `signup_pow`
+  /// is on; null when the server asks for none.
+  Future<String?> _signupProof() async {
+    final challenge = PowChallenge.parse(await _repo.powChallenge());
+    return challenge == null ? null : await compute(solvePow, challenge);
   }
 
   Future<RequiresVerification?> login({required String email, required String password}) async {

@@ -532,6 +532,42 @@ class PlaySession extends _$PlaySession {
     _finish(StopReason.timeUp);
   }
 
+  /// The app went to the background: hidden, not merely inactive (a call banner,
+  /// Control Center). With one clock for the quiz any time away is time to look
+  /// answers up, so the play stays off the leaderboard; under a per-item timer
+  /// the open question is lost as if its time ran out. Leaving during a reveal,
+  /// or after answering, costs nothing.
+  LeftAppCost appHidden() {
+    if (!state.isRunning) return LeftAppCost.none;
+    final now = DateTime.now();
+    if (state.perItemTimeMs == null) {
+      final first = !state.leftApp;
+      state = state.copyWith(leftApp: true, awaySince: now);
+      return first ? LeftAppCost.unranked : LeftAppCost.none;
+    }
+    state = state.copyWith(awaySince: now);
+    final cur = state.currentItem;
+    if (state.isRevealing || cur == null || state.isAnswered(cur.id)) return LeftAppCost.none;
+    state = state.copyWith(leftApp: true);
+    onTimeUp();
+    return LeftAppCost.questionLost;
+  }
+
+  /// The app is back. Under a per-item timer, a question that came up while it
+  /// was away was never seen, so its clock starts now.
+  void appShown() {
+    final since = state.awaySince;
+    if (since == null) return;
+    state = state.copyWith(awaySince: null);
+    if (!state.canAnswer || state.perItemTimeMs == null) return;
+    final cur = state.currentItem;
+    final shown = state.itemShownAt;
+    if (cur == null || state.isAnswered(cur.id) || shown == null || shown.isBefore(since)) {
+      return;
+    }
+    itemShown(state.currentIndex);
+  }
+
   void giveUp() {
     if (!state.isRunning) return;
     _cancelReveal();
@@ -589,6 +625,7 @@ class PlaySession extends _$PlaySession {
       durationMs: math.max(duration, answers.fold<int>(0, (sum, a) => sum + a.latencyMs)),
       finished: s.stopReason != StopReason.gaveUp,
       gaveUp: s.stopReason == StopReason.gaveUp,
+      leftApp: s.leftApp,
       context: args.context,
       packId: args.packId,
       cardSeed: s.bingo?.cardSeed,

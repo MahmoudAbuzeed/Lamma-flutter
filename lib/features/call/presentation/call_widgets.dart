@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
@@ -47,7 +48,7 @@ class CallBar extends ConsumerWidget {
       );
     }
     final call = ref.watch(
-      provider.select((s) => (s.micOn, s.camOn, s.canPublish, s.videoAllowed)),
+      provider.select((s) => (s.micOn, s.camOn, s.canPublish, s.videoAllowed, s.reconnecting)),
     );
     final ids = ref.watch(
       provider.select((s) => [for (final p in s.participants) '${p.identity}\u0000${p.name}']),
@@ -118,7 +119,7 @@ class CallBar extends ConsumerWidget {
               ),
             ),
           ),
-          if (status == CallStatus.connecting)
+          if (status == CallStatus.connecting || call.$5)
             const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           IconButton(
             tooltip: l10n.leaveCall,
@@ -188,6 +189,10 @@ class SpeakingRing extends ConsumerWidget {
 
 /// Video tiles of every participant with a camera on. While a question is
 /// open ([compact]) it keeps at most three small tiles, local first.
+///
+/// Every screen of a room carries the strip, while [CallBar] steps aside
+/// during a question, so the strip is also what tells the player about their
+/// call (a blocked mic, a dropped connection).
 class VideoStrip extends ConsumerWidget {
   const VideoStrip({required this.roomId, super.key, this.compact = false});
 
@@ -196,6 +201,19 @@ class VideoStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    ref.listen(callControllerProvider(roomId).select((s) => s.noticeSeq), (_, _) {
+      // The lobby stays mounted under a match: only the screen on top speaks.
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      final text = switch (ref.read(callControllerProvider(roomId)).notice) {
+        CallNotice.micBlocked => l10n.micBlocked,
+        CallNotice.cameraBlocked => l10n.cameraBlocked,
+        CallNotice.removed => l10n.callRemoved,
+        CallNotice.dropped => l10n.callDropped,
+        null => null,
+      };
+      if (text != null) showToast(context, text);
+    });
     final view = ref.watch(
       callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
     );
@@ -216,6 +234,7 @@ class VideoStrip extends ConsumerWidget {
     if (tracks.isEmpty) return const SizedBox.shrink();
     final shown = compact ? tracks.take(3).toList() : tracks;
     final size = compact ? 64.0 : 110.0;
+    final scrim = Theme.of(context).colorScheme.scrim;
     return RepaintBoundary(
       child: SizedBox(
         height: size,
@@ -232,17 +251,29 @@ class VideoStrip extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  lk.VideoTrackRenderer(shown[i].$2),
+                  // Fills the tile: a letterboxed picture would leave the name on the page.
+                  lk.VideoTrackRenderer(shown[i].$2, fit: lk.VideoViewFit.cover),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.center,
+                          end: Alignment.bottomCenter,
+                          colors: [scrim.withValues(alpha: 0), scrim],
+                        ),
+                      ),
+                    ),
+                  ),
                   PositionedDirectional(
                     start: LammaSpace.sm - 2,
+                    end: LammaSpace.sm - 2,
                     bottom: LammaSpace.xs,
                     child: Text(
                       shown[i].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       // Over video in either theme, so the pane ink rather than a text token.
-                      style: LammaType.labelSm.copyWith(
-                        color: LammaPanes.cream,
-                        shadows: const [Shadow(blurRadius: 4)],
-                      ),
+                      style: LammaType.labelSm.copyWith(color: LammaPanes.cream),
                     ),
                   ),
                 ],

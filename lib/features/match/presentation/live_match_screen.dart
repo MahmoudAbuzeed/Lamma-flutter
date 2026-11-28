@@ -22,6 +22,7 @@ import '../../quiz/domain/quiz_document.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
 import 'live_answer_input.dart';
+import 'match_focus_reporter.dart';
 import 'match_widgets.dart';
 import 'party/party_format.dart' show matchPreload;
 import 'party/party_match_view.dart';
@@ -50,11 +51,14 @@ class LiveMatchScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
-    return MatchSoundtrack(
+    return MatchFocusReporter(
       matchId: matchId,
-      child: isParty
-          ? PartyMatchView(matchId: matchId, roomId: roomId)
-          : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
+      child: MatchSoundtrack(
+        matchId: matchId,
+        child: isParty
+            ? PartyMatchView(matchId: matchId, roomId: roomId)
+            : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
+      ),
     );
   }
 }
@@ -415,6 +419,10 @@ class _PhaseBody extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (m.lostToLeaving && m.myAnswer == null) ...[
+              const SizedBox(height: LammaSpace.md),
+              _LeftAppLine(text: context.l10n.leftAppLiveLost),
+            ],
             if (m.myAnswer != null) ...[
               const SizedBox(height: LammaSpace.md),
               Center(
@@ -877,6 +885,32 @@ class _Podium extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Said in place of the answer box once the question is lost to leaving the app.
+class _LeftAppLine extends StatelessWidget {
+  const _LeftAppLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(LammaIcons.eyeOff, size: LammaIconSize.md, color: c.textSecondary),
+        const SizedBox(width: LammaSpace.sm),
+        Flexible(
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+          ),
+        ),
+      ],
     );
   }
 }

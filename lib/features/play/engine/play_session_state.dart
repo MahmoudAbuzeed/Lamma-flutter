@@ -28,6 +28,17 @@ enum StopReason { none, eliminated, suddenDeath, timeUp, bingo, gaveUp, complete
 /// Within a running play: taking answers, or holding on the last verdict for a beat.
 enum PlayPhase { question, reveal }
 
+/// What leaving the app during a play cost, for the screen to say on return.
+enum LeftAppCost {
+  none,
+
+  /// Per-item timer: the open question was lost, as if its time ran out.
+  questionLost,
+
+  /// One clock for the whole quiz: the play is kept off the leaderboard.
+  unranked,
+}
+
 /// One recorded answer.
 @freezed
 abstract class ItemAnswer with _$ItemAnswer {
@@ -82,6 +93,12 @@ abstract class PlaySessionState with _$PlaySessionState {
     /// The level this play runs at (random already drawn) and the mode's rules under it.
     DifficultyLevel? difficulty,
     ModeRules? effectiveRules,
+
+    /// The app went to the background while a question was open; sent as `leftApp`.
+    @Default(false) bool leftApp,
+
+    /// When the app last went to the background mid-play; null while it is on screen.
+    DateTime? awaySince,
   }) = _PlaySessionState;
 
   const PlaySessionState._();

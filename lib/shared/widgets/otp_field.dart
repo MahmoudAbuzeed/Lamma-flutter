@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
+import 'ascii_digits_formatter.dart';
 
 /// Six cells fed by one invisible field; auto-submits when full.
 class OtpField extends StatefulWidget {
@@ -96,6 +97,7 @@ class OtpFieldState extends State<OtpField> {
                 focusNode: _focus,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
+                  const AsciiDigitsFormatter(),
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(widget.length),
                 ],

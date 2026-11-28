@@ -57,22 +57,24 @@ class SfxService {
   final AudioPlayer _long = AudioPlayer()..positionUpdater = null;
   bool _warmed = false;
 
+  /// Sounds are decoration: they follow the silent switch and play over the
+  /// player's own music.
+  static final AudioContext _context = AudioContext(
+    iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient, options: const {}),
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.game,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+  );
+
   Future<void> warmUp() async {
     if (_warmed) return;
     _warmed = true;
     try {
-      await AudioPlayer.global.setAudioContext(
-        AudioContext(
-          iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient, options: const {}),
-          android: const AudioContextAndroid(
-            isSpeakerphoneOn: false,
-            stayAwake: false,
-            contentType: AndroidContentType.sonification,
-            usageType: AndroidUsageType.game,
-            audioFocus: AndroidAudioFocus.none,
-          ),
-        ),
-      );
+      await AudioPlayer.global.setAudioContext(_context);
       final files = {
         for (final s in Sfx.values.where((s) => s.pooled)) ...[s.file, ?s.blossom],
       };
@@ -81,6 +83,17 @@ class SfxService {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('sfx warm-up failed: $e');
+    }
+  }
+
+  /// Takes the audio session back after a call. A call switches the session
+  /// to play-and-record for the microphone and leaves it there when it ends.
+  Future<void> reclaimSession() async {
+    if (!_warmed) return;
+    try {
+      await AudioPlayer.global.setAudioContext(_context);
+    } catch (_) {
+      // Sound is decoration; never let it surface.
     }
   }
 

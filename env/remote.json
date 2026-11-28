@@ -1,0 +1,9 @@
+{
+  "API_URL": "https://api.lamma.archeticto.com/api",
+  "APP_LINK_BASE": "https://lamma.archeticto.com",
+  "FLAVOR": "dev",
+  "GOOGLE_CLIENT_ID": "",
+  "GOOGLE_SERVER_CLIENT_ID": "",
+  "PRIVACY_URL": "",
+  "TERMS_URL": ""
+}

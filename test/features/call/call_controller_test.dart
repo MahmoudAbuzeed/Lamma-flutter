@@ -1,0 +1,429 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/network/api_exception.dart';
+import 'package:lamma/core/network/error_envelope.dart';
+import 'package:lamma/features/call/data/call_controller.dart';
+import 'package:lamma/features/rooms/data/room_controller.dart';
+import 'package:lamma/features/rooms/data/rooms_repository.dart';
+import 'package:lamma/features/rooms/domain/room_models.dart';
+import 'package:lamma/shared/audio/sfx_service.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
+
+const _roomId = 'r1';
+
+class _Local extends Fake implements lk.LocalParticipant {
+  bool mic = false;
+  bool cam = false;
+  Exception? micError;
+  Exception? camError;
+
+  @override
+  String get identity => 'me';
+  @override
+  String get name => 'Mona';
+  @override
+  bool get isSpeaking => false;
+  @override
+  bool isMicrophoneEnabled() => mic;
+  @override
+  bool isCameraEnabled() => cam;
+  @override
+  List<lk.LocalTrackPublication<lk.LocalVideoTrack>> get videoTrackPublications => const [];
+
+  @override
+  Future<lk.LocalTrackPublication?> setMicrophoneEnabled(
+    bool enabled, {
+    lk.AudioCaptureOptions? audioCaptureOptions,
+  }) async {
+    if (micError != null) throw micError!;
+    mic = enabled;
+    return null;
+  }
+
+  @override
+  Future<lk.LocalTrackPublication?> setCameraEnabled(
+    bool enabled, {
+    lk.CameraCaptureOptions? cameraCaptureOptions,
+  }) async {
+    if (camError != null) throw camError!;
+    cam = enabled;
+    return null;
+  }
+}
+
+class _VideoTrack extends Fake implements lk.RemoteVideoTrack;
+
+class _Camera extends Fake implements lk.RemoteTrackPublication<lk.RemoteVideoTrack> {
+  _Camera(this.sid);
+
+  @override
+  final String sid;
+  @override
+  lk.RemoteVideoTrack? track;
+  @override
+  bool muted = false;
+  @override
+  bool get subscribed => track != null;
+}
+
+class _Remote extends Fake implements lk.RemoteParticipant {
+  _Remote(this.identity, this.name);
+
+  @override
+  final String identity;
+  @override
+  final String name;
+  final cameras = <_Camera>[];
+
+  @override
+  bool get isSpeaking => false;
+  @override
+  List<lk.RemoteTrackPublication<lk.RemoteAudioTrack>> get audioTrackPublications => const [];
+  @override
+  List<lk.RemoteTrackPublication<lk.RemoteVideoTrack>> get videoTrackPublications => cameras;
+}
+
+class _Room extends Fake implements lk.Room {
+  final emitter = lk.EventsEmitter<lk.RoomEvent>();
+  final local = _Local();
+  final remotes = <String, lk.RemoteParticipant>{};
+  Completer<void>? connectGate;
+  Exception? connectError;
+  int disconnects = 0;
+  int disposes = 0;
+
+  @override
+  lk.EventsListener<lk.RoomEvent> createListener({bool synchronized = false}) =>
+      lk.EventsListener<lk.RoomEvent>(emitter);
+
+  @override
+  Future<void> connect(
+    String url,
+    String token, {
+    lk.ConnectOptions? connectOptions,
+    lk.RoomOptions? roomOptions,
+    lk.FastConnectOptions? fastConnectOptions,
+  }) async {
+    await connectGate?.future;
+    if (connectError != null) throw connectError!;
+  }
+
+  @override
+  lk.LocalParticipant? get localParticipant => local;
+
+  @override
+  UnmodifiableMapView<String, lk.RemoteParticipant> get remoteParticipants =>
+      UnmodifiableMapView(remotes);
+
+  @override
+  Future<void> disconnect() async => disconnects++;
+
+  @override
+  Future<bool> dispose() async {
+    disposes++;
+    return true;
+  }
+}
+
+class _Rooms extends Fake implements RoomsRepository {
+  LiveKitGrant grant = const LiveKitGrant(url: 'ws://livekit.test', token: 't', videoAllowed: true);
+  Exception? error;
+
+  @override
+  Future<LiveKitGrant> livekitToken(String roomId) async {
+    if (error != null) throw error!;
+    return grant;
+  }
+}
+
+class _Members extends RoomController {
+  final sent = <(bool, bool)>[];
+
+  @override
+  RoomSession build(String roomId) => const RoomSession();
+
+  @override
+  void sendMediaState({required bool mic, required bool cam}) => sent.add((mic, cam));
+}
+
+class _Sfx extends Fake implements SfxService {
+  int reclaimed = 0;
+
+  @override
+  Future<void> reclaimSession() async => reclaimed++;
+}
+
+/// One call with everything around it faked.
+class _Call {
+  _Call() {
+    container = ProviderContainer(
+      overrides: [
+        callRoomFactoryProvider.overrideWithValue((_) => room),
+        roomsRepositoryProvider.overrideWithValue(rooms),
+        roomControllerProvider(_roomId).overrideWith(() => members),
+        sfxServiceProvider.overrideWithValue(sfx),
+      ],
+    );
+    // Stands for the lobby, which keeps the room and its call alive while the player is in it.
+    container.listen(roomControllerProvider(_roomId), (_, _) {});
+    _lobby = container.listen(callControllerProvider(_roomId), (_, _) {});
+  }
+
+  final room = _Room();
+  final rooms = _Rooms();
+  final members = _Members();
+  final sfx = _Sfx();
+  late final ProviderContainer container;
+  late final ProviderSubscription<CallState> _lobby;
+
+  CallState get state => container.read(callControllerProvider(_roomId));
+  CallController get controller => container.read(callControllerProvider(_roomId).notifier);
+
+  Future<void> emit(lk.RoomEvent event) async {
+    room.emitter.streamCtrl.add(event);
+    await pumpEventQueue();
+  }
+
+  /// What the lobby does when the player leaves the room.
+  Future<void> leaveRoom() async {
+    _lobby.close();
+    container.dispose();
+    await pumpEventQueue();
+  }
+}
+
+void main() {
+  test('joining turns the mic on and tells the room', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    expect(call.state.status, CallStatus.connected);
+    expect(call.state.micOn, isTrue);
+    expect(call.state.videoAllowed, isTrue);
+    expect(call.state.participants.single.isLocal, isTrue);
+    expect(call.members.sent, [(true, false)]);
+    await call.leaveRoom();
+  });
+
+  test('leaving the room hangs up', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    await call.leaveRoom();
+
+    expect(call.room.disconnects, 1);
+    expect(call.room.disposes, 1);
+    expect(call.sfx.reclaimed, 1, reason: 'sounds take the audio session back');
+  });
+
+  test('leaving while the call is still connecting hangs up too', () async {
+    final call = _Call();
+    call.room.connectGate = Completer<void>();
+    final connecting = call.controller.connect();
+    await pumpEventQueue();
+    expect(call.state.status, CallStatus.connecting);
+
+    await call.leaveRoom();
+    call.room.connectGate!.complete();
+    await connecting;
+
+    expect(call.room.disconnects, greaterThanOrEqualTo(1));
+    expect(call.room.local.mic, isFalse, reason: 'the mic never opens after the player left');
+  });
+
+  test('hanging up resets the call and tells the room', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    await call.controller.disconnect();
+
+    expect(call.state.status, CallStatus.off);
+    expect(call.state.participants, isEmpty);
+    expect(call.room.disconnects, 1);
+    expect(call.members.sent, [(true, false), (false, false)]);
+    await call.leaveRoom();
+    expect(call.room.disconnects, 1, reason: 'nothing left to hang up');
+  });
+
+  test('a camera shows once its track is subscribed, not when it is published', () async {
+    final call = _Call();
+    await call.controller.connect();
+    final omar = _Remote('u2', 'Omar');
+    final camera = _Camera('TR_cam');
+    omar.cameras.add(camera);
+    call.room.remotes['u2'] = omar;
+
+    await call.emit(lk.TrackPublishedEvent(participant: omar, publication: camera));
+    expect(call.state.participants.last.camOn, isTrue);
+    expect(call.state.videoTracks, isEmpty, reason: 'no picture to draw yet');
+    final before = call.state.videoSignature;
+
+    final track = _VideoTrack();
+    camera.track = track;
+    await call.emit(lk.TrackSubscribedEvent(participant: omar, publication: camera, track: track));
+    expect(call.state.videoTracks, ['TR_cam']);
+    expect(call.state.videoSignature, isNot(before), reason: 'the tiles rebuild');
+
+    camera.muted = true;
+    await call.emit(lk.TrackMutedEvent(participant: omar, publication: camera));
+    expect(call.state.videoTracks, isEmpty);
+    await call.leaveRoom();
+  });
+
+  test('everyone is listed again after a reconnect', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    await call.emit(const lk.RoomReconnectingEvent());
+    expect(call.state.reconnecting, isTrue);
+    expect(call.state.status, CallStatus.connected);
+
+    call.room.remotes['u2'] = _Remote('u2', 'Omar');
+    await call.emit(const lk.RoomReconnectedEvent());
+    expect(call.state.reconnecting, isFalse);
+    expect(call.state.participants.map((p) => p.name), ['Mona', 'Omar']);
+    await call.leaveRoom();
+  });
+
+  test('a mic that cannot start leaves the player listening and says why', () async {
+    final call = _Call();
+    call.room.local.micError = Exception('NotAllowedError');
+    await call.controller.connect();
+
+    expect(call.state.status, CallStatus.connected);
+    expect(call.state.micOn, isFalse);
+    expect(call.state.notice, CallNotice.micBlocked);
+    expect(call.state.noticeSeq, 1);
+
+    await call.controller.toggleMic();
+    expect(call.state.micOn, isFalse);
+    expect(call.state.noticeSeq, 2, reason: 'each failed tap says it again');
+    await call.leaveRoom();
+  });
+
+  test('a camera that cannot start stays off and says why', () async {
+    final call = _Call();
+    await call.controller.connect();
+    call.room.local.camError = Exception('no camera');
+
+    await call.controller.toggleCam();
+
+    expect(call.state.camOn, isFalse);
+    expect(call.state.notice, CallNotice.cameraBlocked);
+    expect(call.members.sent, [(true, false)], reason: 'nothing changed for the room');
+    await call.leaveRoom();
+  });
+
+  test('mic and camera toggles reach the room', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    await call.controller.toggleCam();
+    await call.controller.toggleMic();
+
+    expect((call.state.micOn, call.state.camOn), (false, true));
+    expect(call.members.sent, [(true, false), (true, true), (false, true)]);
+    await call.leaveRoom();
+  });
+
+  test('a host mute shows on my own toggle', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    call.room.local.mic = false;
+    await call.emit(const lk.ActiveSpeakersChangedEvent(speakers: []));
+
+    expect(call.state.micOn, isFalse);
+    expect(call.members.sent.last, (false, false));
+    await call.leaveRoom();
+  });
+
+  test('removed by the host: the call ends and the player is told', () async {
+    final call = _Call();
+    await call.controller.connect();
+
+    await call.emit(lk.RoomDisconnectedEvent(reason: lk.DisconnectReason.participantRemoved));
+
+    expect(call.state.status, CallStatus.off);
+    expect(call.state.notice, CallNotice.removed);
+    expect(call.state.micOn, isFalse);
+    expect(call.room.disposes, 1);
+    expect(call.members.sent.last, (false, false));
+
+    // The button is back, and joining again works.
+    await call.controller.connect();
+    expect(call.state.status, CallStatus.connected);
+    await call.leaveRoom();
+  });
+
+  test('a lost connection ends the call and says so; a closed room says nothing', () async {
+    final dropped = _Call();
+    await dropped.controller.connect();
+    await dropped.emit(lk.RoomDisconnectedEvent(reason: lk.DisconnectReason.unknown));
+    expect(dropped.state.status, CallStatus.off);
+    expect(dropped.state.notice, CallNotice.dropped);
+    await dropped.leaveRoom();
+
+    final closed = _Call();
+    await closed.controller.connect();
+    await closed.emit(lk.RoomDisconnectedEvent(reason: lk.DisconnectReason.roomDeleted));
+    expect(closed.state.status, CallStatus.off);
+    expect(closed.state.notice, isNull);
+    await closed.leaveRoom();
+  });
+
+  test('a role change updates what I may publish', () async {
+    final call = _Call();
+    await call.controller.connect();
+    expect(call.state.canPublish, isTrue);
+
+    await call.emit(
+      lk.ParticipantPermissionsUpdatedEvent(
+        participant: call.room.local,
+        permissions: const lk.ParticipantPermissions(canSubscribe: true),
+        oldPermissions: const lk.ParticipantPermissions(canSubscribe: true, canPublish: true),
+      ),
+    );
+    expect(call.state.canPublish, isFalse);
+    expect(call.state.videoAllowed, isFalse);
+
+    await call.emit(
+      lk.ParticipantPermissionsUpdatedEvent(
+        participant: call.room.local,
+        permissions: const lk.ParticipantPermissions(canSubscribe: true, canPublish: true),
+        oldPermissions: const lk.ParticipantPermissions(canSubscribe: true),
+      ),
+    );
+    expect(call.state.canPublish, isTrue);
+    expect(call.state.videoAllowed, isTrue);
+    await call.leaveRoom();
+  });
+
+  test('LiveKit off is a normal state; a failed token or connect can be retried', () async {
+    ApiHttpError http(String code, int status) =>
+        ApiHttpError(ErrorEnvelope(statusCode: status, code: code, message: code));
+
+    final off = _Call()..rooms.error = http('LIVEKIT_OFF', 403);
+    await off.controller.connect();
+    expect(off.state.status, CallStatus.unavailable);
+    await off.leaveRoom();
+
+    final refused = _Call()..rooms.error = http('LIVEKIT_JOIN_ROOM_FIRST', 404);
+    await refused.controller.connect();
+    expect(refused.state.status, CallStatus.failed);
+    refused.rooms.error = null;
+    await refused.controller.connect();
+    expect(refused.state.status, CallStatus.connected);
+    await refused.leaveRoom();
+
+    final unreachable = _Call()..room.connectError = Exception('no route');
+    await unreachable.controller.connect();
+    expect(unreachable.state.status, CallStatus.failed);
+    expect(unreachable.state.errorCode, 'LIVEKIT_CONNECT');
+    expect(unreachable.room.disposes, 1);
+    await unreachable.leaveRoom();
+  });
+}

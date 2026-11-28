@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
 
@@ -21,6 +22,7 @@ class LammaTextField extends StatelessWidget {
     this.prefix,
     this.suffix,
     this.maxLength,
+    this.inputFormatters,
     this.enabled = true,
   });
 
@@ -41,6 +43,7 @@ class LammaTextField extends StatelessWidget {
   final Widget? prefix;
   final Widget? suffix;
   final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
   final bool enabled;
 
   @override
@@ -62,6 +65,7 @@ class LammaTextField extends StatelessWidget {
           autofocus: autofocus,
           textDirection: textDirection,
           maxLength: maxLength,
+          inputFormatters: inputFormatters,
           enabled: enabled,
           style: LammaType.bodyLg.copyWith(color: c.textPrimary),
           decoration: InputDecoration(

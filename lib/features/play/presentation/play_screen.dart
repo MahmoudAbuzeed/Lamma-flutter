@@ -74,9 +74,17 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   /// Countdown shown on the intro: null while preloading, 3, 2, 1, then 0 for the go line.
   int? _count;
 
+  /// Hidden and shown, never inactive alone: a call banner or Control Center is
+  /// not leaving the app.
+  late final AppLifecycleListener _lifecycle;
+
+  /// What the last trip out of the app cost, said once the player is back.
+  LeftAppCost _awayCost = LeftAppCost.none;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
     ref
       ..listenManual(
         playSessionProvider(args).select((s) => s.status),
@@ -91,6 +99,29 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onStatus(ref.read(playSessionProvider(args)).status);
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _onHide() {
+    final cost = ref.read(playSessionProvider(args).notifier).appHidden();
+    if (cost != LeftAppCost.none) _awayCost = cost;
+  }
+
+  void _onShow() {
+    ref.read(playSessionProvider(args).notifier).appShown();
+    final cost = _awayCost;
+    _awayCost = LeftAppCost.none;
+    if (!mounted || cost == LeftAppCost.none) return;
+    final l10n = context.l10n;
+    showToast(
+      context,
+      cost == LeftAppCost.questionLost ? l10n.leftAppQuestionLost : l10n.leftAppUnranked,
+    );
   }
 
   void _onStatus(PlayStatus status) {

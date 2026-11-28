@@ -25,7 +25,11 @@ class _FakeProgressVersion extends ProgressVersion {
 
 class _FakeRequest extends Fake implements PlayRequest;
 
-ProviderContainer containerFor(QuizDetail detail, {QuizRepository? fakeRepo}) {
+ProviderContainer containerFor(
+  QuizDetail detail, {
+  QuizRepository? fakeRepo,
+  RevealHoldPolicy hold = RevealHoldPolicy.none,
+}) {
   registerFallbackValue(_FakeRequest());
   final repo = fakeRepo ?? _FakeQuizRepository();
   when(() => repo.submitPlay(any(), any())).thenAnswer(
@@ -36,8 +40,8 @@ ProviderContainer containerFor(QuizDetail detail, {QuizRepository? fakeRepo}) {
       quizDetailProvider(detail.id).overrideWith((ref) async => detail),
       quizRepositoryProvider.overrideWithValue(repo),
       progressVersionProvider.overrideWith(_FakeProgressVersion.new),
-      // No hold: the engine takes today's synchronous path.
-      revealHoldPolicyProvider.overrideWithValue(RevealHoldPolicy.none),
+      // No hold unless asked: the engine takes today's synchronous path.
+      revealHoldPolicyProvider.overrideWithValue(hold),
     ],
   );
   addTearDown(c.dispose);

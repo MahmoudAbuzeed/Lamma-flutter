@@ -12,8 +12,10 @@ only from the backend's `docs/MOBILE_HANDOFF.md` and the versioned `contracts/` 
 - iOS only for now (simulator "iPhone 16"); `android/` is scaffolded but no Android SDK is installed.
 - CocoaPods, not Swift Package Manager (`flutter config --no-enable-swift-package-manager` is set).
 - Config comes from `--dart-define-from-file=env/dev.json` (`API_URL`, `APP_LINK_BASE`, …). No secrets
-  live in the client. `env/prod.json` is the store build's file; `dart run tool/release/preflight.dart`
-  refuses it while anything is a placeholder (`docs/RELEASE.md`).
+  live in the client. `env/remote.json` is the dev flavor against the deployed backend
+  (`https://api.lamma.archeticto.com/api`, a dev user or guest works there too); `env/prod.json` is the
+  store build's file; `dart run tool/release/preflight.dart` refuses it while anything is a placeholder
+  (`docs/RELEASE.md`).
 
 ```bash
 flutter pub get
@@ -61,7 +63,11 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
   after reconnect `room:join` again and apply the snapshot.
 - **Auth**: refresh tokens are single-use; only the queued auth interceptor refreshes, once, and persists
-  the new pair before retrying. A refresh failure signs the user out.
+  the new pair before retrying. A refresh failure signs the user out. `register` first asks
+  `pow/challenge` and sends the solved `powSolution` (`lib/core/auth/signup_pow.dart`): the server
+  refuses a sign-up without it while `signup_pow` is on. A box for a mailed code takes
+  `AsciiDigitsFormatter` before `digitsOnly`, or an Arabic keyboard types nothing into it. The
+  server lowercases emails; the app sends them as typed, trimmed.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
   `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
 - **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
@@ -100,7 +106,24 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   guest signing up by email goes through `upgradeGuest` → `confirmGuestUpgrade` (same user id);
   `register` is for a signed-out player. A profile picture is an uploaded asset set with
   `avatarMediaId`, never a URL.
+- **Leaving the app during a question** (contracts 0.17.0) is read from `AppLifecycleListener`
+  `onHide` / `onShow` only, never from `inactive` (a call banner, Control Center). Solo:
+  `PlaySession.appHidden()` / `appShown()`; with one clock for the quiz the play is sent with
+  `leftApp` and kept off the leaderboard, under a per-item timer the open question is lost as on
+  time-up, and a question that came up while away gets its clock again. Live: `MatchFocusReporter`
+  wraps every match and sends `match:focus`; `LiveMatchState.leftApp` / `lostToLeaving` follow
+  `match:left_app` (a scored match takes the question, a party shows `LeftAppMark` and the host
+  judges). It deters, it does not prove (a second phone is invisible): never ban on it.
 - **AI, speech, LiveKit and push being unavailable (503 / flag off) are normal states**, not errors.
+- **A call ends with its room.** `CallController` (LiveKit, one per room id) hangs up in
+  `onDispose`, where its own `state` can no longer be read: `_hangUp` touches the LiveKit room
+  only. The server removes a member who leaves, is kicked or whose room closes, and a role change
+  arrives as a LiveKit permission update. Video tiles are built from `CallState.videoTracks`,
+  filled on `TrackSubscribed` (a published camera cannot be drawn yet); the participant list is
+  read again after a reconnect. A mic or camera that will not start, a removal and a dropped call
+  raise a `CallNotice`, shown by `VideoStrip` (the one call widget on every room screen). Tests
+  fake the room through `callRoomFactoryProvider` (`test/features/call/`). The simulator has no
+  camera and no real audio session: those two are checked on a phone.
 - **Uncaught errors are reported**, not just logged: `bootstrap` routes Flutter, platform and zone
   errors to `ErrorReporter`, which sends `app_error` analytics events. A new env key goes into every
   `env/*.json` (a test compares `prod.json` with the keys the app reads); a link host change goes

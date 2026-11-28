@@ -409,3 +409,29 @@ class _SecondsLeftState extends State<SecondsLeft> with SingleTickerProviderStat
     );
   }
 }
+
+/// Beside a player who left the app while the question was open: the host
+/// decides what it means.
+class LeftAppMark extends StatelessWidget {
+  const LeftAppMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(LammaIcons.eyeOff, size: LammaIconSize.sm, color: c.coinText),
+        const SizedBox(width: LammaSpace.xs),
+        Flexible(
+          child: Text(
+            context.l10n.leftAppMark,
+            style: LammaType.labelMd.copyWith(color: c.coinText),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}

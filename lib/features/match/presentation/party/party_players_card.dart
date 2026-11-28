@@ -77,6 +77,7 @@ class PlayerAnswerRow extends ConsumerWidget {
           answered: text != null || s.answeredIds.contains(userId),
           away: s.away.contains(userId) || p?.connected == false,
           closed: s.answersClosed,
+          leftApp: s.leftApp.contains(userId),
         );
       }),
     );
@@ -129,6 +130,7 @@ class PlayerAnswerRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 line,
+                if (v.leftApp) const LeftAppMark(),
               ],
             ),
           ),

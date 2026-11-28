@@ -230,6 +230,19 @@ void main() {
       expect(auth.calls, ['verify $_mona 123456']);
     });
 
+    testWidgets('a code typed on an Arabic keyboard is sent as 0-9', (tester) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      await enter(tester, '١٢٣٤٥٦');
+      expect(auth.calls, ['verify $_mona 123456']);
+    });
+
+    testWidgets('anything that is not a digit stays out of the cells', (tester) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      await enter(tester, '12 a۳-٤');
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, '1234');
+      expect(auth.calls, isEmpty);
+    });
+
     testWidgets("a guest's code turns the guest into the account", (tester) async {
       final (_, auth) = await _pump(
         tester,
@@ -296,6 +309,14 @@ void main() {
       await _press(tester, 'Save');
       expect(auth.calls, ['reset $_mona 123456']);
       expect(nav, ['/auth/login?email=$_monaQ']);
+    });
+
+    testWidgets('a reset code typed on an Arabic keyboard is sent as 0-9', (tester) async {
+      final (_, auth) = await _pump(tester, const ResetPasswordScreen(email: _mona));
+      await _type(tester, 'Code', '٦٥٤٣٢١');
+      await _type(tester, 'New password', 'Passw0rd!');
+      await _press(tester, 'Save');
+      expect(auth.calls, ['reset $_mona 654321']);
     });
   });
 

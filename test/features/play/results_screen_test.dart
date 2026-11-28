@@ -177,6 +177,18 @@ void main() {
     expectNoEmojiText(tester);
   });
 
+  testWidgets('a play the app was left during says why it does not rank', (tester) async {
+    await _pump(tester, _played(rank: null).copyWith(leftApp: true));
+    expect(
+      find.text("You left the app during the quiz, so this play won't go on the leaderboard."),
+      findsOneWidget,
+    );
+    // A scope keeps the overrides it was built with: start a new tree.
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, _played(rank: null));
+    expect(find.textContaining('You left the app'), findsNothing);
+  });
+
   testWidgets('an unlocked badge turns over in a dialog, then stays as a row', (tester) async {
     await _pump(tester, _played(), badges: const [_badge]);
     expect(tester.takeException(), isNull);

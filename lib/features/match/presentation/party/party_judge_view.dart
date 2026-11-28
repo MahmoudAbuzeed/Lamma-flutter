@@ -125,6 +125,7 @@ class _PartyJudgeViewState extends ConsumerState<PartyJudgeView> {
                     shown: shown,
                     mine: s.userId == m.me,
                     host: s.userId == m.hostUserId,
+                    leftApp: m.leftApp.contains(s.userId),
                     // A row with no answer has nothing stored to judge; outside
                     // the table flow the host's own row is not theirs to judge.
                     onJudge:
@@ -226,6 +227,7 @@ class _VerdictRow extends StatelessWidget {
     required this.mine,
     required this.host,
     required this.onJudge,
+    this.leftApp = false,
     super.key,
   });
 
@@ -240,6 +242,9 @@ class _VerdictRow extends StatelessWidget {
   final bool mine;
   final bool host;
   final ValueChanged<bool>? onJudge;
+
+  /// Left the app while the question was open: shown so the host can judge.
+  final bool leftApp;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +277,7 @@ class _VerdictRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (leftApp) const LeftAppMark(),
               ],
             ),
           ),

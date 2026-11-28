@@ -4,6 +4,7 @@
 // Commands: tap <text|key:k|tooltip:t|label:semantics> · type <text> · screenshot <file> · wait <text> · scroll <key> <dy>
 // · swipe <WidgetType> <dy> (first scrollable of that type) · field <label> (focus the LammaTextField with that label)
 // · tapin <WidgetType> <text|label:semantics> (inside the first widget of that type)
+// · longpress <text|key:k|tooltip:t|label:semantics>
 // Several commands can be chained with `--`.
 import 'dart:io';
 
@@ -40,6 +41,9 @@ Future<void> main(List<String> argv) async {
           case 'tap':
             await driver.tap(finder(), timeout: const Duration(seconds: 10));
             stdout.writeln('tapped $arg');
+          case 'longpress':
+            await driver.scroll(finder(), 0, 0, const Duration(milliseconds: 900));
+            stdout.writeln('long-pressed $arg');
           case 'type':
             await driver.enterText(arg);
             stdout.writeln('typed $arg');

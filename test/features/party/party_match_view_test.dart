@@ -358,6 +358,13 @@ void main() {
       }
     }
 
+    testWidgets('a player who left the app is marked where the host judges', (tester) async {
+      await _pump(tester, screens['judging']!(_Seat.tableHost).copyWith(leftApp: {'u2'}));
+      expect(find.text('Left the app'), findsOneWidget);
+      await _pump(tester, screens['judging']!(_Seat.tableHost));
+      expect(find.text('Left the app'), findsNothing);
+    });
+
     testWidgets('everyone else is told who the game waits for', (tester) async {
       await _pump(tester, screens['answers closed']!(_Seat.tablePlayer));
       expect(find.text('Waiting for Omar…'), findsOneWidget);
@@ -486,6 +493,15 @@ void main() {
       await _pump(tester, waiting.copyWith(away: {'u3'}));
       expect(find.text('Offline'), findsOneWidget);
       expect(find.bySemanticsLabel('Still thinking'), findsNothing);
+    });
+
+    testWidgets('a player who left the app is marked, and can still answer', (tester) async {
+      final waiting = _state(_Seat.tableHost, 'QUESTION', answered: true);
+      await _pump(tester, waiting.copyWith(leftApp: {'u3'}));
+      expect(find.text('Left the app'), findsOneWidget);
+      // Nothing is taken in a party: the host decides what it means.
+      final mine = _state(_Seat.tablePlayer, 'QUESTION').copyWith(leftApp: {'u2'});
+      expect(mine.canAnswer, isTrue);
     });
 
     testWidgets('once answers close, silence is named', (tester) async {
