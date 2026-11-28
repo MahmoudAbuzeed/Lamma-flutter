@@ -96,6 +96,8 @@ void main() {
       expect(notifyPath('room_opened_by_friend', {'roomCode': 'ABCD'}), '/r/ABCD');
       expect(notifyPath('friend_request', const {}), Routes.friends);
       expect(notifyPath('pack_ready', {'packId': 'p1'}), Routes.pack('p1'));
+      expect(notifyPath('quiz_approved', {'quizId': 'q1'}), Routes.myPacks);
+      expect(notifyPath('quiz_declined', {'quizId': 'q1', 'reason': 'x'}), Routes.myPacks);
       expect(notifyPath('invite', const {}), isNull);
       expect(notifyPath('generic', {'roomCode': 'ABCD'}), isNull);
     });

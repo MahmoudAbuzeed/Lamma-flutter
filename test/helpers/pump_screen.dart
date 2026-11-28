@@ -66,6 +66,7 @@ Future<NavLog> pumpScreen(
   Map<String, Object> prefs = const {},
   MotionScale motion = MotionScale.off,
   String location = '/',
+  LammaLook look = LammaLook.classic,
 }) async {
   // Phone width, and tall enough that every section of a tab is built, so
   // "not on this screen" assertions mean what they say.
@@ -105,7 +106,7 @@ Future<NavLog> pumpScreen(
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        theme: buildLammaTheme(Brightness.light),
+        theme: buildLammaTheme(Brightness.light, look),
         locale: locale,
         supportedLocales: L10n.supportedLocales,
         localizationsDelegates: L10n.localizationsDelegates,

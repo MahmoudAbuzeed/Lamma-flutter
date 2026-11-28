@@ -70,6 +70,21 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   server lowercases emails; the app sends them as typed, trimmed.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
   `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+- **The plan is the server's, and the store only takes the payment.** What a player may do comes
+  from `entitlementsProvider` (`GET /subscription/me`), read again when the app returns to the front
+  and on `subscription:changed`. Nothing unlocks from what a store SDK reports: after a purchase
+  `PurchaseController` calls `subscription/sync` and waits for the server to show it (a payment not
+  yet shown is checked again on the next read, `Prefs.purchasePendingSince`). On iOS a pass or Pro is
+  bought only through the App Store: `StoreClient` (`features/monetization/data/`) is the one door,
+  `revenuecat_store_client.dart` the one file that imports the SDK, and tests override
+  `storeClientProvider` with `test/helpers/fake_store_client.dart`. Never open a hosted checkout
+  page from the app, and never show a price of our own: only the store's price text. Every way to
+  the paywall (`showPaywall`, `offerUpgrade`, the Plans row, `/plans`) is behind `storeOpenProvider`:
+  a build with `REVENUECAT_IOS_KEY` and a server that lists `REVENUECAT` for this account, which it
+  does for nobody while the flags are off (an admin can open it for one account). The SDK is not
+  even started otherwise. `Entitlements.launchPerks` are paid perks open to everyone for now: they
+  change wording only (`RoomSizeRow(launchPerk:)`, the creator stats line), never access, and no
+  "plan", "Pro" or price is shown to an account the store is closed to.
 - **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
   choice at the entry: it decides which side of Home shows (`SoloHome` / `PartyHome`, flipped by
   `AppModeSwitch`) and which button a quiz page leads with. A `Mode` is a ruleset and `PlayContext`

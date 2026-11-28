@@ -12,6 +12,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../monetization/data/subscription_repository.dart';
+import '../../monetization/presentation/paywall.dart';
 import '../../play/data/play_difficulty_controller.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../data/rooms_repository.dart';
@@ -87,7 +88,10 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
         );
       if (mounted) context.pushReplacement(Routes.room(state.room.id));
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      if (!await offerUpgrade(context, ref, e, source: PaywallSource.roomSize) && mounted) {
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -100,7 +104,8 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
     final videoOn = ref.watch(flagProvider(FlagKeys.videoRooms));
     // Until the plan has loaded, offer what the free plan allows.
-    final planMax = (ref.watch(entitlementsProvider).value ?? const Entitlements()).maxPlayers;
+    final plan = ref.watch(entitlementsProvider).value ?? const Entitlements();
+    final planMax = plan.maxPlayers;
     final size = roomSizeWithin(_maxPlayers, planMax);
     final card = widget.quizId == null
         ? null
@@ -156,7 +161,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
           const SizedBox(height: LammaSpace.lg),
           RowGroup(
             children: [
-              RoomSizeRow(size: size, planMax: planMax),
+              RoomSizeRow(
+                size: size,
+                planMax: planMax,
+                launchPerk: plan.isLaunchPerk(Capability.biggerRooms),
+                onUpgrade: ref.watch(storeOpenProvider)
+                    ? () => showPaywall(context, ref, source: PaywallSource.roomSize)
+                    : null,
+              ),
               RoomSizeSlider(
                 size: size,
                 planMax: planMax,

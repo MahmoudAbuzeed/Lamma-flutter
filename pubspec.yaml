@@ -53,6 +53,8 @@ dependencies:
   record: ^7.1.2
   path_provider: ^2.1.6
   phosphor_flutter: ^2.1.0
+  # 12.x needs a native pod that is not on CocoaPods; this project builds with CocoaPods.
+  purchases_flutter: ^11.0.6
 
 dev_dependencies:
   flutter_test:

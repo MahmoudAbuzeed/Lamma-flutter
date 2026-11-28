@@ -347,7 +347,7 @@
   "plans": "الاشتراكات",
   "monthly": "شهري",
   "yearly": "سنوي",
-  "pricePerMonth": "{price} ج.م شهريًا",
+  "pricePerMonth": "{price} شهريًا",
   "@pricePerMonth": {
     "placeholders": {
       "price": {
@@ -355,7 +355,7 @@
       }
     }
   },
-  "pricePerYear": "{price} ج.م سنويًا",
+  "pricePerYear": "{price} سنويًا",
   "@pricePerYear": {
     "placeholders": {
       "price": {
@@ -368,7 +368,7 @@
   "manageSubscription": "إدارة الاشتراك",
   "notifications": "الإشعارات",
   "open": "افتح",
-  "roomSizeCap": "تسمح خطتك بما يصل إلى {n} لاعبين",
+  "roomSizeCap": "حتى {n} لاعبين",
   "@roomSizeCap": {
     "placeholders": {
       "n": {
@@ -376,6 +376,54 @@
       }
     }
   },
+  "paywallPitch": "المضيف يدفع، وكل من على الطاولة يلعب مجانًا.",
+  "passSection": "للمّة واحدة",
+  "proSection": "لكل لمّة",
+  "passNote": "دفعة واحدة، بلا تجديد.",
+  "getPass": "احصل على التذكرة",
+  "autoRenewNote": "يتجدد تلقائيًا إلى أن تلغيه من إعدادات App Store.",
+  "restorePurchases": "استعادة المشتريات",
+  "purchaseConfirming": "جارٍ تأكيد الشراء…",
+  "purchaseDelayed": "تم استلام الدفع. سيُفعَّل خلال لحظات.",
+  "purchasePending": "بانتظار الموافقة. يُفعَّل فور الموافقة على الشراء.",
+  "purchaseFailed": "لم تكتمل عملية الشراء. حاول مرة أخرى.",
+  "purchaseDone": "{plan} مفعَّل الآن. استمتع!",
+  "@purchaseDone": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreNothing": "لا توجد مشتريات لاستعادتها على حساب Apple هذا.",
+  "storeUnavailable": "تعذّر الوصول إلى المتجر الآن.",
+  "planUntil": "حتى {date}",
+  "@planUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planRenewsOn": "يتجدد في {date}",
+  "@planRenewsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roomSizeUpsell": "حتى {n} لاعبين. أكثر مع برو",
+  "@roomSizeUpsell": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountStoreNote": "اشتراكك يُحصَّل عبر Apple ويستمر في التجديد بعد حذف الحساب. ألغِه أولًا من إعدادات App Store.",
+  "launchPerkRooms": "هدية الانطلاق: بلا حد لعدد اللاعبين، مجانًا الآن",
+  "launchPerkStats": "إحصائيات كل سؤال مجانية الآن",
   "grid": "الشبكة",
   "gridSize": "الحجم",
   "gridHint": "اضغط على خانة لإغلاقها. اكتب حروف الإجابة، ثم اكتب تلميحًا لكل كلمة.",
@@ -529,6 +577,30 @@
   "noPacksYet": "لم تنشئ حزمًا بعد",
   "fromLamma": "من لمّة",
   "pickForParty": "ماذا ستلعبون؟",
+  "playersPacks": "حزم اللاعبين",
+  "playersPacksBody": "حزم صنعها لاعبو لمّة ونشروها للجميع",
+  "reviewPacks": "حزم تنتظر المراجعة",
+  "reviewQueueEmpty": "لا شيء ينتظر المراجعة",
+  "approvePack": "انشرها",
+  "declinePack": "ارفضها",
+  "declineReasonHint": "ما الذي يحتاج إلى إصلاح؟ سيراه صاحب الحزمة.",
+  "packApproved": "نُشرت لكل اللاعبين",
+  "packDeclined": "أُعيدت إلى صاحبها",
+  "aiNotes": "ملاحظات الذكاء الاصطناعي",
+  "aiPass": "يراها الذكاء الاصطناعي سليمة",
+  "aiFlag": "لدى الذكاء الاصطناعي ملاحظات",
+  "aiDuplicateOf": "تشبه «{title}» المنشورة",
+  "@aiDuplicateOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "answerIs": "الإجابة",
+  "alsoAccepted": "مقبول أيضًا",
+  "noPlayersPacks": "لم ينشر اللاعبون حزمًا بعد. اصنع حزمتك وانشرها للجميع.",
+  "byAuthor": "من صنع {name}",
   "packTitle": "اسم الحزمة",
   "packTitleHint": "مثلًا: سهرة العائلة",
   "packLanguage": "لغة الأسئلة",
@@ -586,7 +658,7 @@
   "packPublicNote": "هذه الحزمة عامة: يمكن لأي أحد أن يجدها ويلعبها.",
   "hostWithPack": "أنشئ حفلة بها",
   "makePublic": "انشرها للجميع",
-  "makePublicBody": "تُراجَع أولًا، ثم تظهر للجميع في لمّة.",
+  "makePublicBody": "يراجعها فريق لمّة أولًا، ثم تظهر للجميع.",
   "deletePack": "احذف الحزمة",
   "deletePackConfirm": "هل تحذف «{title}»؟ لا يمكن التراجع.",
   "@deletePackConfirm": {
@@ -1036,5 +1108,32 @@
   "leftAppUnranked": "خرجت من التطبيق أثناء اللعب، لذا لن تدخل هذه اللعبة الترتيب.",
   "leftAppLiveLost": "خرجت من التطبيق، فخسرت هذا السؤال.",
   "leftAppPartySeen": "خرجت من التطبيق أثناء السؤال. الجميع يرون ذلك، والحكم للمضيف.",
-  "leftAppMark": "خرج من التطبيق"
+  "leftAppMark": "خرج من التطبيق",
+  "authMethodEmail": "البريد",
+  "authMethodPhone": "الهاتف",
+  "authPhoneSoonLabel": "الدخول برقم الهاتف، قريبًا",
+  "nourPhoneSoon": "الدخول برقم الهاتف قادم قريبًا 😎 البريد يعمل جيدًا الآن!",
+  "nourHello1": "مستعد لتُريني ذكاءك؟ 🧠",
+  "nourHello2": "سرّ صغير: أعرف كل الإجابات. أمزح! 😂",
+  "nourHello3": "أهلًا بنجم الأسئلة ⭐",
+  "nourLoginHello": "اشتقنا إليك يا بطل! 🥇",
+  "nourRegisterHello": "لاعب جديد؟ رائع! 🎉",
+  "nourEmail": "بريد إلكتروني! سأحفظه جيدًا",
+  "nourPasswordHidden": "لن أنظر، أعدك 🙈",
+  "nourPasswordShown": "مهلًا، أستطيع رؤيتها! 😎",
+  "nourNiceToMeet": "تشرّفنا يا {name}! 🎉",
+  "nourChecking": "لحظة، أفكّر… 🧠",
+  "nourOops": "عذرًا! لنحاول مرة أخرى",
+  "nourFixFields": "بعض الخانات تحتاج نظرة أولًا",
+  "nourLetsGo": "رائع! هيا بنا 🚀",
+  "nourPasswordStrong": "كلمة مرور قوية! حتى أنا لن أخمّنها 💯",
+  "nourJoke1": "لماذا جلست القطة على الحاسوب؟ لتراقب الفأرة! 😂",
+  "nourJoke2": "سبعة أرواح ومئة إجابة 🐈",
+  "nourJoke3": "القطط تنام ١٦ ساعة يوميًا، وأنا أذاكر الثماني الباقية 📚",
+  "nourJoke4": "اضغط عليّ مرة أخرى وسأعطيك تلميحًا… أمزح 😂",
+  "nourCode": "تفقّد بريدك، الرمز بانتظارك 🎈",
+  "nourForgot": "يحدث لأفضلنا. حتى القطط تنسى 🐈",
+  "pwRuleLength": "٨ أحرف أو أكثر",
+  "pwRuleLetter": "حرف لاتيني",
+  "pwRuleDigit": "رقم"
 }

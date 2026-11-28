@@ -1,6 +1,6 @@
 /// Build-time configuration, injected with `--dart-define-from-file=env/<flavor>.json`.
 ///
-/// Nothing here is secret: the client never holds provider keys.
+/// Nothing here is secret: the client never holds a provider's secret key.
 abstract final class Env {
   static const String apiUrl = String.fromEnvironment(
     'API_URL',
@@ -24,6 +24,10 @@ abstract final class Env {
   /// Legal pages, opened from Settings; a row hides while its link is unset.
   static const String privacyUrl = String.fromEnvironment('PRIVACY_URL');
   static const String termsUrl = String.fromEnvironment('TERMS_URL');
+
+  /// RevenueCat's public key for the App Store app. It only names the app to
+  /// the store SDK; the build sells nothing while it is unset.
+  static const String revenueCatIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
 
   static bool get isDev => flavor == 'dev';
 

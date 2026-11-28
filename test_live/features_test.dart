@@ -323,11 +323,12 @@ void main() {
     final subs = SubscriptionRepository(t1.api);
     final me = await subs.me();
     expect(me.planSlug, 'free');
-    expect((await subs.plans()).map((p) => p.slug), contains('free'));
-    await expectApiError(
-      subs.checkout(provider: 'PAYMOB', planSlug: 'pro', billing: 'monthly'),
-      'PAYMENTS_OFF',
-    );
+    final catalogue = await subs.catalogue();
+    expect(catalogue.plans.map((p) => p.slug), contains('free'));
+    expect(catalogue.passes.map((p) => p.days), [3, 7, 14]);
+    expect(me.offersStore, isFalse, reason: 'nothing is sold while the flags are off');
+    // The server has no store key locally: the restore call answers the plan unchanged.
+    expect((await subs.sync()).planSlug, 'free');
     await expectApiError(PacksRepository(t1.api).request(lang: 'ar-EG'), 'AI_PACKS_OFF');
     await expectApiError(
       RecognitionRepository(t1.api).voice(audioBase64: base64Encode([0, 1, 2]), mime: 'audio/wav'),

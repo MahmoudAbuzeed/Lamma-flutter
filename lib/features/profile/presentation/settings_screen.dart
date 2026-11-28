@@ -16,6 +16,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../monetization/data/subscription_repository.dart';
 
 /// Settings, grouped: account, preferences, play, about; session actions last.
 class SettingsScreen extends ConsumerWidget {
@@ -32,7 +33,7 @@ class SettingsScreen extends ConsumerWidget {
     final heartbeat = ref.watch(timerHeartbeatProvider);
     final reduceMotion = ref.watch(reduceMotionSettingProvider);
     final pushOn = ref.watch(flagProvider(FlagKeys.push));
-    final plansOn = ref.watch(flagProvider(FlagKeys.subscription));
+    final storeOpen = ref.watch(storeOpenProvider);
     final version = ref.watch(packageInfoProvider).value;
     final auth = ref.watch(authControllerProvider);
     final notifier = ref.read(authControllerProvider.notifier);
@@ -71,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
                       }
                     },
                   ),
-                if (plansOn)
+                if (storeOpen)
                   LammaListRow(
                     icon: LammaIcons.crown,
                     accent: context.colors.coinText,
@@ -276,6 +277,8 @@ class SettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     const phrase = 'DELETE MY ACCOUNT';
     final ctrl = TextEditingController();
+    // The store keeps billing a subscription whose account is gone.
+    final storeSubscription = ref.read(entitlementsProvider).value?.managedInStore ?? false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -284,6 +287,13 @@ class SettingsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.deleteAccountBody(phrase)),
+            if (storeSubscription) ...[
+              const SizedBox(height: LammaSpace.md),
+              Text(
+                l10n.deleteAccountStoreNote,
+                style: LammaType.bodyMd.copyWith(color: ctx.colors.wrong),
+              ),
+            ],
             const SizedBox(height: LammaSpace.md),
             TextField(controller: ctrl, textDirection: TextDirection.ltr),
           ],

@@ -69,6 +69,28 @@ class CurationRepository {
 
   Future<Map<String, dynamic>> apply({required String subcategoryId, required String note}) => _api
       .post('/curation/apply', data: {'subcategoryId': subcategoryId, 'note': note}, parse: asJson);
+
+  /// Admins: the players' quizzes waiting for review, oldest first.
+  Future<Paged<Map<String, dynamic>>> reviewQueue({String? cursor}) => _api.get(
+    '/admin/review-queue',
+    query: {'cursor': ?cursor},
+    parse: (j) => Paged.fromJson(asJson(j), (m) => m),
+  );
+
+  /// Admins: one quiz waiting for review, with its answers and the AI's notes.
+  Future<Map<String, dynamic>> reviewItem(String quizId) =>
+      _api.get('/admin/review-queue/$quizId', parse: asJson);
+
+  /// Admins: `LAB` lists it for everyone; `PRIVATE` gives it back to its
+  /// author, who reads [reason].
+  Future<void> decide(String quizId, {required bool approve, String? reason}) => _api.post(
+    '/admin/curation/quizzes/$quizId/status',
+    data: {
+      'status': approve ? 'LAB' : 'PRIVATE',
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    },
+    parse: (_) {},
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -84,3 +106,11 @@ Future<CurationRoles> curationRoles(Ref ref) {
 @riverpod
 Future<Paged<Map<String, dynamic>>> curationQueue(Ref ref) =>
     ref.watch(curationRepositoryProvider).queue();
+
+@riverpod
+Future<Paged<Map<String, dynamic>>> reviewQueue(Ref ref) =>
+    ref.watch(curationRepositoryProvider).reviewQueue();
+
+@riverpod
+Future<Map<String, dynamic>> reviewItem(Ref ref, String quizId) =>
+    ref.watch(curationRepositoryProvider).reviewItem(quizId);

@@ -95,8 +95,9 @@ point_map `{ lat, lng }`; emoji `{ emoji }`.
 | `social:invite` | `{ invite: { code, roomId, roomCode, title, fromUser }, serverNow }` |
 | `social:friend_request` | `{ from: { id, name }, serverNow }` |
 | `social:friend_accepted` | `{ friend, serverNow }` |
+| `subscription:changed` | `{ planSlug, status, until?, serverNow }` to the user whose plan changed: a purchase, a renewal, auto-renew turned off or on, a failed payment, expiry, a transfer to or from another account, granted or refunded pass days. `status` is `ACTIVE`, `CANCELLED`, `PAST_DUE` or `EXPIRED`; `until` is when paid access ends, absent when there is none. Read `GET /subscription/me` again: this event says that something changed, not what the user may do. |
 | `showdown:matched` | `{ roomId, code, quizId, opponent, isBot, serverNow }` |
-| `notify` | `{ kind, title, body, data, serverNow }` (`title`/`body` in the recipient's locale; push delivered over the socket while online; `kind` is one of `invite`, `room_opened_by_friend`, `match_starting`, `friend_request`, `friend_accepted`, `friend_joined_app`, `pack_ready`, `pack_failed`, `generic`) |
+| `notify` | `{ kind, title, body, data, serverNow }` (`title`/`body` in the recipient's locale; push delivered over the socket while online; `kind` is one of `invite`, `room_opened_by_friend`, `match_starting`, `friend_request`, `friend_accepted`, `friend_joined_app`, `pack_ready`, `pack_failed`, `quiz_approved`, `quiz_declined`, `generic`) |
 | `badge:unlocked` | `{ badges: [{ slug, level, name, description, nameAr, nameEn, icon, xpReward }], xpGain, serverNow }` (`name`/`description` in the user's locale) |
 | `progress` | `{ streak, missions, xp, serverNow }` after a live match |
 | `server:restart` | `{ inSeconds, serverNow }` — reconnect with backoff |

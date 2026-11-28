@@ -21,6 +21,7 @@ import '../../call/presentation/call_widgets.dart';
 import '../../home/presentation/widgets/home_widgets.dart';
 import '../../match/domain/match_models.dart';
 import '../../monetization/data/subscription_repository.dart';
+import '../../monetization/presentation/paywall.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
@@ -651,7 +652,14 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   ],
                   RowGroup(
                     children: [
-                      RoomSizeRow(size: s.maxPlayers, planMax: planMax),
+                      RoomSizeRow(
+                        size: s.maxPlayers,
+                        planMax: planMax,
+                        launchPerk: plan?.isLaunchPerk(Capability.biggerRooms) ?? false,
+                        onUpgrade: ref.read(storeOpenProvider)
+                            ? () => showPaywall(context, ref, source: PaywallSource.roomSize)
+                            : null,
+                      ),
                       RoomSizeSlider(
                         size: s.maxPlayers,
                         planMax: planMax,

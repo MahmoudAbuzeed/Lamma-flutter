@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -9,9 +12,13 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'auth_upgrade.dart';
+import 'widgets/auth_backdrop.dart';
+import 'widgets/nour_buddy.dart';
 
 /// The welcome screen. New players never see it: the intro makes them a guest
 /// and opens the app. It is what a signed-out player lands on (after logging
@@ -25,17 +32,70 @@ class AuthScreen extends ConsumerStatefulWidget {
 }
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
+  final _buddy = NourBuddyController();
+  final _doodles = DoodleController();
   String? _busy;
+  Timer? _greetings;
+  int _greeting = 0;
+  bool _greeted = false;
+
+  /// Set when the player taps Nour, so her greetings stop talking over her jokes.
+  bool _chatted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_greeted) return;
+    _greeted = true;
+    _buddy.say(_greetingsOf(context).first);
+    // Nour cycles her greetings while the player looks around; a still screen keeps the first.
+    if (context.motion.decor) {
+      _greetings = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (!mounted || _chatted || _busy != null) return;
+        final lines = _greetingsOf(context);
+        _greeting = (_greeting + 1) % lines.length;
+        _buddy.say(lines[_greeting], mood: _greeting.isEven ? MascotMood.happy : MascotMood.wow);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _greetings?.cancel();
+    _buddy.dispose();
+    _doodles.dispose();
+    super.dispose();
+  }
+
+  List<String> _greetingsOf(BuildContext context) {
+    final l10n = context.l10n;
+    return [l10n.nourHello1, l10n.nourHello2, l10n.nourHello3];
+  }
 
   Future<void> _run(String key, Future<void> Function() action) async {
     setState(() => _busy = key);
+    _buddy.say(context.l10n.nourChecking, mood: MascotMood.thinking);
     try {
       await action();
+      if (mounted) {
+        _doodles.cheer();
+        _buddy.say(context.l10n.nourLetsGo, mood: MascotMood.celebrate, hop: true);
+      }
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) {
+        _doodles.startle();
+        _buddy.say(context.l10n.nourOops, mood: MascotMood.oops);
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _busy = null);
     }
+  }
+
+  void _tapBuddy() {
+    _chatted = true;
+    ref.read(hapticsProvider).light();
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.tap, volume: 0.5));
   }
 
   @override
@@ -51,22 +111,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         reason == SignOutReason.sessionExpired || reason == SignOutReason.signedOutEverywhere;
     return LammaScaffold(
       appBar: upgrade ? const LammaAppBar() : null,
-      body: SafeArea(
-        // Fills the screen when there is room and scrolls when there is not: four
-        // ways in at a large text size are taller than a short phone.
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  children: _content(context, upgrade: upgrade, guestOn: guestOn, ended: ended),
+      ambient: true,
+      body: Stack(
+        children: [
+          Positioned.fill(child: TriviaDoodles(controller: _doodles)),
+          SafeArea(
+            // Fills the screen when there is room and scrolls when there is not: four
+            // ways in at a large text size are taller than a short phone.
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _content(context, upgrade: upgrade, guestOn: guestOn, ended: ended),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -96,35 +163,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       return k;
     }
 
+    var order = 0;
+    Widget bounce(Widget child) => _BounceIn(index: order++, child: child);
+
     return [
       const Spacer(),
-      Hero(
-        tag: 'mascot',
-        child: Mascot(size: upgrade ? 110 : 150, mood: MascotMood.happy),
-      ),
       const SizedBox(height: LammaSpace.lg),
-      StaggerIn(
-        index: 0,
-        child: Text(
-          upgrade ? l10n.signInTitle : l10n.authTitle,
-          style: LammaType.displayXl.copyWith(color: c.textPrimary),
-          textAlign: TextAlign.center,
-        ),
-      ),
-      const SizedBox(height: LammaSpace.sm),
-      StaggerIn(
-        index: 1,
-        child: Text(
-          subtitle,
-          style: LammaType.bodyLg.copyWith(color: c.textSecondary),
-          textAlign: TextAlign.center,
+      _PaneEntrance(
+        child: _WelcomePane(
+          buddy: _buddy,
+          buddySize: upgrade ? 100 : 120,
+          title: upgrade ? l10n.signInTitle : l10n.authTitle,
+          subtitle: subtitle,
+          jokes: [l10n.nourJoke1, l10n.nourJoke2, l10n.nourJoke3, l10n.nourJoke4],
+          onBuddyTap: _tapBuddy,
         ),
       ),
       const Spacer(),
+      const SizedBox(height: LammaSpace.xl),
       if (social.googleAvailable) ...[
-        StaggerIn(
-          index: 2,
-          child: LammaButton(
+        bounce(
+          LammaButton(
             label: l10n.signInWithGoogle,
             kind: kind(),
             icon: const Icon(LammaIcons.google),
@@ -135,9 +194,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         const SizedBox(height: LammaSpace.md),
       ],
       if (social.appleAvailable) ...[
-        StaggerIn(
-          index: 3,
-          child: LammaButton(
+        bounce(
+          LammaButton(
             label: l10n.signInWithApple,
             kind: kind(),
             icon: const Icon(LammaIcons.apple),
@@ -147,9 +205,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         ),
         const SizedBox(height: LammaSpace.md),
       ],
-      StaggerIn(
-        index: 4,
-        child: LammaButton(
+      bounce(
+        LammaButton(
           label: l10n.signInWithEmail,
           kind: kind(),
           icon: const Icon(LammaIcons.mail),
@@ -167,9 +224,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         ),
       ] else if (guestOn) ...[
         const SizedBox(height: LammaSpace.md),
-        StaggerIn(
-          index: 5,
-          child: LammaButton(
+        bounce(
+          LammaButton(
             label: l10n.continueAsGuest,
             kind: LammaButtonKind.ghost,
             loading: _busy == 'guest',
@@ -179,5 +235,132 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       ],
       const SizedBox(height: LammaSpace.xl),
     ];
+  }
+}
+
+/// The screen's one glass pane: Nour and her bubble over the title.
+class _WelcomePane extends StatelessWidget {
+  const _WelcomePane({
+    required this.buddy,
+    required this.buddySize,
+    required this.title,
+    required this.subtitle,
+    required this.jokes,
+    required this.onBuddyTap,
+  });
+
+  final NourBuddyController buddy;
+  final double buddySize;
+  final String title;
+  final String subtitle;
+  final List<String> jokes;
+  final VoidCallback onBuddyTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pane = context.pane(PaneHue.teal);
+    return GlassPane(
+      hue: PaneHue.teal,
+      hero: true,
+      radius: LammaRadius.xl,
+      glowAt: AlignmentDirectional.topStart,
+      padding: const EdgeInsets.fromLTRB(
+        LammaSpace.lg,
+        LammaSpace.lg,
+        LammaSpace.lg,
+        LammaSpace.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NourBuddy(
+            controller: buddy,
+            size: buddySize,
+            jokes: jokes,
+            onTap: onBuddyTap,
+            heroTag: 'mascot',
+          ),
+          const SizedBox(height: LammaSpace.md),
+          _BouncyTitle(title, style: LammaType.displayXl.copyWith(color: pane.on)),
+          const SizedBox(height: LammaSpace.sm),
+          Text(
+            subtitle,
+            style: LammaType.bodyLg.copyWith(color: pane.on.withValues(alpha: 0.88)),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The title's words drop in one after another and land with a wobble. Whole words, never
+/// letters, so Arabic keeps its joined shapes.
+class _BouncyTitle extends StatelessWidget {
+  const _BouncyTitle(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.motion.decor) return Text(text, style: style, textAlign: TextAlign.center);
+    final words = text.split(RegExp(r'\s+'));
+    return Semantics(
+      header: true,
+      label: text,
+      child: ExcludeSemantics(
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: (style.fontSize ?? 40) * 0.26,
+          children: [
+            for (final (i, word) in words.indexed)
+              Text(word, style: style)
+                  .animate(delay: 250.ms + 110.ms * i)
+                  .fadeIn(duration: Motion.fast)
+                  .moveY(begin: -36, end: 0, duration: Motion.slow, curve: Curves.bounceOut)
+                  .then()
+                  .shakeX(hz: 3, amount: 2, duration: Motion.base),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The pane springs up from small.
+class _PaneEntrance extends StatelessWidget {
+  const _PaneEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.motion.structure) return child;
+    if (!context.motion.decor) return child.animate().fadeIn(duration: Motion.base);
+    return child
+        .animate()
+        .fadeIn(duration: Motion.base)
+        .scaleXY(begin: 0.82, end: 1, duration: Motion.celebrate, curve: Motion.springy);
+  }
+}
+
+/// A sign-in button bouncing up into place, a beat after the one above it.
+class _BounceIn extends StatelessWidget {
+  const _BounceIn({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = context.motion;
+    if (!motion.structure) return child;
+    if (!motion.decor) return child.animate().fadeIn(duration: Motion.base);
+    return child
+        .animate(delay: 420.ms + 90.ms * index)
+        .fadeIn(duration: Motion.base)
+        .moveY(begin: 40, end: 0, duration: Motion.slow, curve: Motion.overshoot)
+        .scaleXY(begin: 0.92, end: 1, duration: Motion.slow, curve: Motion.overshoot);
   }
 }

@@ -430,6 +430,7 @@ abstract final class LammaIcons {
     fontFamily: 'PhosphorBold',
     fontPackage: _package,
   );
+  static const IconData phone = IconData(0xe1e0, fontFamily: 'PhosphorBold', fontPackage: _package);
   static const IconData callEnd = IconData(
     0xe3bc,
     fontFamily: 'PhosphorFill',

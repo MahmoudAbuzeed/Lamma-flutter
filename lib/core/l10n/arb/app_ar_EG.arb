@@ -360,7 +360,7 @@
   "plans": "الاشتراك",
   "monthly": "شهري",
   "yearly": "سنوي",
-  "pricePerMonth": "{price} ج.م / شهر",
+  "pricePerMonth": "{price} / شهر",
   "@pricePerMonth": {
     "placeholders": {
       "price": {
@@ -368,7 +368,7 @@
       }
     }
   },
-  "pricePerYear": "{price} ج.م / سنة",
+  "pricePerYear": "{price} / سنة",
   "@pricePerYear": {
     "placeholders": {
       "price": {
@@ -381,7 +381,7 @@
   "manageSubscription": "اتحكم في اشتراكك",
   "notifications": "الإشعارات",
   "open": "افتح",
-  "roomSizeCap": "باقتك بتسمح لحد {n} لاعبين",
+  "roomSizeCap": "لحد {n} لاعبين",
   "@roomSizeCap": {
     "placeholders": {
       "n": {
@@ -389,6 +389,54 @@
       }
     }
   },
+  "paywallPitch": "اللي عازم يدفع، وكل اللي على الترابيزة يلعبوا ببلاش.",
+  "passSection": "للمّة واحدة",
+  "proSection": "لكل لمّة",
+  "passNote": "دفعة واحدة، من غير تجديد.",
+  "getPass": "خد التذكرة",
+  "autoRenewNote": "بيتجدد لوحده لحد ما تلغيه من إعدادات App Store.",
+  "restorePurchases": "رجّع مشترياتي",
+  "purchaseConfirming": "بنأكّد الشراء…",
+  "purchaseDelayed": "الدفع وصل. هيتفعّل بعد لحظات.",
+  "purchasePending": "مستنيين الموافقة. هيتفعّل أول ما الشراء يتوافق عليه.",
+  "purchaseFailed": "الشراء ما كملش. جرّب تاني.",
+  "purchaseDone": "{plan} اتفعّل. استمتع!",
+  "@purchaseDone": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreNothing": "مفيش مشتريات نرجّعها على حساب Apple ده.",
+  "storeUnavailable": "مش عارفين نوصل للمتجر دلوقتي.",
+  "planUntil": "لحد {date}",
+  "@planUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planRenewsOn": "بيتجدد يوم {date}",
+  "@planRenewsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roomSizeUpsell": "لحد {n} لاعبين. أكتر مع برو",
+  "@roomSizeUpsell": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountStoreNote": "اشتراكك بيتدفع عن طريق Apple وهيفضل يتجدد بعد حذف الحساب. الغيه الأول من إعدادات App Store.",
+  "launchPerkRooms": "هدية الافتتاح: من غير حد للاعبين، ببلاش دلوقتي",
+  "launchPerkStats": "إحصائيات كل سؤال ببلاش دلوقتي",
   "grid": "الشبكة",
   "gridSize": "المقاس",
   "gridHint": "دوس على خانة عشان تقفلها. اكتب حروف الإجابة، وبعدين اكتب تلميح لكل كلمة.",
@@ -542,6 +590,37 @@
   "noPacksYet": "لسه معملتش باكدجات",
   "fromLamma": "من لمّة",
   "pickForParty": "تلعبوا إيه؟",
+  "playersPacks": "باكدجات اللاعيبة",
+  "playersPacksBody": "باكدجات عملها لاعيبة لمّة ونشروها للكل",
+  "reviewPacks": "باكدجات مستنية المراجعة",
+  "reviewQueueEmpty": "مفيش حاجة مستنية مراجعة",
+  "approvePack": "انشرها",
+  "declinePack": "ارفضها",
+  "declineReasonHint": "إيه اللي محتاج يتصلّح؟ صاحب الباكدج هيشوفه.",
+  "packApproved": "اتنشرت لكل اللاعيبة",
+  "packDeclined": "رجعت لصاحبها",
+  "aiNotes": "ملاحظات الذكاء الاصطناعي",
+  "aiPass": "الذكاء الاصطناعي شايفها تمام",
+  "aiFlag": "الذكاء الاصطناعي عنده ملاحظات",
+  "aiDuplicateOf": "شبه «{title}» المنشورة",
+  "@aiDuplicateOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "answerIs": "الإجابة",
+  "alsoAccepted": "مقبول كمان",
+  "noPlayersPacks": "لسه محدش نشر باكدج. اعمل بتاعك وانشره للكل.",
+  "byAuthor": "من عمل {name}",
+  "@byAuthor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "packTitle": "اسم الباكدج",
   "packTitleHint": "مثلاً: سهرة العيلة",
   "packLanguage": "لغة الأسئلة",
@@ -599,7 +678,7 @@
   "packPublicNote": "الباكدج ده عام: أي حد يقدر يلاقيه ويلعبه.",
   "hostWithPack": "اعمل حفلة بيه",
   "makePublic": "انشره للكل",
-  "makePublicBody": "بيتراجع الأول، وبعدها يظهر لكل الناس في لمّة.",
+  "makePublicBody": "فريق لمّة بيراجعه الأول، وبعدها يظهر لكل الناس.",
   "deletePack": "امسح الباكدج",
   "deletePackConfirm": "تمسح «{title}»؟ مش هتقدر ترجّعه.",
   "@deletePackConfirm": {
@@ -1049,5 +1128,39 @@
   "leftAppUnranked": "خرجت من التطبيق في نص اللعب، فاللعبة دي مش هتدخل الترتيب.",
   "leftAppLiveLost": "خرجت من التطبيق، فالسؤال ده راح عليك.",
   "leftAppPartySeen": "خرجت من التطبيق وقت السؤال. الكل شايف ده، والمضيف هو اللي يحكم.",
-  "leftAppMark": "خرج من التطبيق"
+  "leftAppMark": "خرج من التطبيق",
+  "authMethodEmail": "إيميل",
+  "authMethodPhone": "موبايل",
+  "authPhoneSoonLabel": "الدخول بالموبايل، قريب أوي",
+  "nourPhoneSoon": "الدخول بالموبايل جاي قريب 😎 الإيميل شغّال تمام دلوقتي!",
+  "nourHello1": "جاهز توريني ذكاءك؟ 🧠",
+  "nourHello2": "بص… أنا عارفة كل الإجابات. بهزر! 😂",
+  "nourHello3": "نوّرت يا نجم الأسئلة ⭐",
+  "nourLoginHello": "وحشتني يا بطل! 🥇",
+  "nourRegisterHello": "لاعب جديد؟ يا سلام! 🎉",
+  "nourEmail": "إيميل! هحفظه في قلبي",
+  "nourPasswordHidden": "مش باصّة، وعد 🙈",
+  "nourPasswordShown": "يا خبر، أنا شايفة كده! 😎",
+  "nourNiceToMeet": "اتشرفنا يا {name}! 🎉",
+  "@nourNiceToMeet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nourChecking": "ثواني بفكّر… 🧠",
+  "nourOops": "أوبس! نجرب تاني؟",
+  "nourFixFields": "في خانات محتاجة نظرة الأول",
+  "nourLetsGo": "يس! يلا بينا 🚀",
+  "nourPasswordStrong": "باسورد جامد! حتى أنا مش هعرف أخمّنه 💯",
+  "nourJoke1": "ليه القطة قعدت على الكمبيوتر؟ عشان تراقب الماوس! 😂",
+  "nourJoke2": "سبع أرواح وميت إجابة 🐈",
+  "nourJoke3": "القطط بتنام ١٦ ساعة في اليوم، وأنا بذاكر الـ٨ الباقيين 📚",
+  "nourJoke4": "دوس عليّا تاني وهديك تلميحة… بهزر 😂",
+  "nourCode": "بص في الإيميل، الكود مستنيك 🎈",
+  "nourForgot": "بتحصل لأحسن الناس. حتى القطط بتنسى 🐈",
+  "pwRuleLength": "٨ حروف أو أكتر",
+  "pwRuleLetter": "حرف إنجليزي",
+  "pwRuleDigit": "رقم"
 }

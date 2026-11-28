@@ -119,21 +119,35 @@ const _friends = [
   Friend(id: 'f2', name: 'Salma', xp: 20),
 ];
 
-const _plans = [
-  Plan(slug: 'free', name: 'Free', description: 'Everything you need to play.'),
-  Plan(
-    slug: 'plus',
-    name: 'Lamma Plus ✨',
-    description: 'For hosts who play every week.',
-    price: 49,
-    annualPrice: 399,
-    features: [
-      'Rooms of up to 20 players, with video for everyone at the table',
-      'Per-question stats 📈',
-    ],
-  ),
-  Plan(slug: 'pro', name: 'Pro', price: 99, features: ['Everything in Plus']),
-];
+const _catalogue = Catalogue(
+  plans: [
+    Plan(slug: 'free', name: 'Free', description: 'Everything you need to play.'),
+    Plan(
+      slug: 'pro',
+      name: 'Lamma Pro ✨',
+      price: 79,
+      features: [
+        'Rooms with no player limit, and video for everyone at a table of twelve',
+        'Per-question stats 📈',
+      ],
+      monthlyProductId: 'pro_monthly',
+      annualProductId: 'pro_annual',
+    ),
+  ],
+  passes: [
+    PassOffer(slug: 'pass-3d', name: 'A pass for a long weekend away', days: 3, productId: 'p3'),
+    PassOffer(slug: 'pass-7d', name: '7-day pass', days: 7, productId: 'p7'),
+    PassOffer(slug: 'pass-14d', name: '14-day pass', days: 14),
+  ],
+);
+
+/// The store's own price text, long as a far-away currency can make it.
+const _storePrices = <String, StoreProductInfo>{
+  'p3': (title: 'Pass', priceText: 'EGP 1,249.99'),
+  'p7': (title: 'Pass', priceText: 'EGP 2,249.99'),
+  'pro_monthly': (title: 'Pro', priceText: 'EGP 3,999.99'),
+  'pro_annual': (title: 'Pro', priceText: 'EGP 39,999.99'),
+};
 
 final _overrides = [
   progressProvider.overrideWith((ref) async => _levelled),
@@ -143,8 +157,10 @@ final _overrides = [
   socialRepositoryProvider.overrideWithValue(_SocialRepository()),
   friendsProvider.overrideWith((ref) async => _friends),
   friendRequestsProvider.overrideWith((ref) async => requestsFixture),
-  plansProvider.overrideWith((ref) async => _plans),
-  entitlementsProvider.overrideWith((ref) async => const Entitlements(planSlug: 'pro')),
+  catalogueProvider.overrideWith((ref) async => _catalogue),
+  storeOpenProvider.overrideWithValue(true),
+  storeProductsProvider.overrideWith((ref) async => _storePrices),
+  entitlementsProvider.overrideWith((ref) async => const Entitlements(providers: ['REVENUECAT'])),
 ];
 
 /// Narrow phone width and 1.3× text, the largest scale most players use. [height] also
@@ -209,13 +225,13 @@ void main() {
     expect(find.widgetWithText(StatChip, '640'), findsOneWidget);
   });
 
-  testWidgets('one plan is the lit pane and offers the amber button', (tester) async {
+  testWidgets('the plans screen has one lit pane and sells at the store prices', (tester) async {
     await pumpScreen(tester, const PlansScreen(), overrides: _overrides);
     expect(find.byType(GlassPane), findsOneWidget);
-    final subscribe = tester.widget<LammaButton>(
-      find.descendant(of: find.byType(GlassPane), matching: find.byType(LammaButton)),
-    );
-    expect(subscribe.kind, LammaButtonKind.accent);
-    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('EGP 1,249.99'), findsOneWidget);
+    expect(find.text('EGP 3,999.99 / month'), findsOneWidget);
+    expect(find.text('14-day pass'), findsNothing, reason: 'the store does not sell it');
+    expect(find.text('Your plan'), findsNothing, reason: 'a free player holds no plan');
+    expect(tester.takeException(), isNull);
   });
 }

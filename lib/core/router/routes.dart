@@ -42,6 +42,10 @@ abstract final class Routes {
 
   static const favorites = '/me/favorites';
   static const curation = '/curation';
+
+  /// Admins: players' quizzes waiting for review, and one of them.
+  static const reviewQueue = '/admin/review';
+  static String reviewPack(String quizId) => '/admin/review/$quizId';
   static const packs = '/packs';
   static const plans = '/plans';
 
@@ -105,6 +109,13 @@ abstract final class Routes {
   /// The picker for a party: my packs and Lamma's party packs first, and only
   /// the formats a party plays.
   static const partyQuizPicker = '$quizPicker?party=1';
+
+  /// Every players' pack, most played first. [pick] pops with the chosen
+  /// card; [party] keeps the formats a party plays.
+  static String playersPacks({bool pick = false, bool party = false}) {
+    final q = <String, String>{if (pick) 'pick': '1', if (party) 'party': '1'};
+    return Uri(path: '/players-packs', queryParameters: q.isEmpty ? null : q).toString();
+  }
 
   /// My own question packs for parties, and making or editing one (not the AI
   /// packs under /packs).

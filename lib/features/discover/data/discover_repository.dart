@@ -91,6 +91,25 @@ class DiscoverRepository {
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
   );
 
+  /// Packs players made and made public, never Lamma's own; most played first
+  /// unless [sort] is `new`.
+  Future<Paged<QuizCard>> community({
+    String sort = 'popular',
+    String? formats,
+    String? cursor,
+    int limit = 20,
+  }) => _api.get(
+    '/quizzes',
+    query: {
+      'source': 'community',
+      'sort': sort,
+      'formats': ?formats,
+      'cursor': ?cursor,
+      'limit': limit,
+    },
+    parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
+  );
+
   /// Quizzes carrying [tag] in [lang]; `party` is the starter packs for parties.
   Future<List<QuizCard>> tagged(String tag, {String? lang, int limit = 20}) => _api.get(
     '/quizzes',
@@ -162,4 +181,12 @@ Future<List<QuizCard>> partyPacks(Ref ref) {
 Future<CreatorPage> creatorPage(Ref ref, String username) {
   ref.cacheFor(const Duration(minutes: 1));
   return ref.watch(discoverRepositoryProvider).creator(username);
+}
+
+/// The most played players' packs, for the picker's section.
+@riverpod
+Future<List<QuizCard>> topPlayersPacks(Ref ref, {String? formats}) async {
+  ref.cacheFor(const Duration(minutes: 2));
+  final page = await ref.watch(discoverRepositoryProvider).community(formats: formats, limit: 5);
+  return page.items;
 }

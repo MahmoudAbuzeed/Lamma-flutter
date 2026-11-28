@@ -111,6 +111,13 @@ class ProgressEvent extends GameEvent {
   const ProgressEvent(super.name, super.data);
 }
 
+/// The player's plan changed on the server (`subscription:changed`): bought,
+/// renewed, ended, moved to another account. It says that, not what the
+/// player may do now, which is read again from `GET /subscription/me`.
+class SubscriptionChangedEvent extends GameEvent {
+  const SubscriptionChangedEvent(super.name, super.data);
+}
+
 class ServerRestartEvent extends GameEvent {
   const ServerRestartEvent(super.name, super.data);
 
@@ -153,6 +160,7 @@ GameEvent parseGameEvent(String name, dynamic raw) {
     'notify' => NotifyEvent(name, data),
     'badge:unlocked' => BadgeUnlockedEvent(name, data),
     'progress' => ProgressEvent(name, data),
+    'subscription:changed' => SubscriptionChangedEvent(name, data),
     'server:restart' => ServerRestartEvent(name, data),
     'error' => SocketErrorEvent(name, data),
     _ => UnknownEvent(name, data),

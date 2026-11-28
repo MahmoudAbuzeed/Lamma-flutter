@@ -9,6 +9,7 @@ import '../../features/auth/presentation/email_auth_screens.dart';
 import '../../features/auth/presentation/otp_screen.dart';
 import '../../features/community/presentation/favorites_screen.dart';
 import '../../features/curation/presentation/curation_screen.dart';
+import '../../features/curation/presentation/pack_review_screens.dart';
 import '../../features/discover/presentation/creator_screen.dart';
 import '../../features/discover/presentation/discover_screens.dart';
 import '../../features/discover/presentation/feed_list_screen.dart';
@@ -16,6 +17,7 @@ import '../../features/home/presentation/home_tab.dart';
 import '../../features/home/presentation/main_shell.dart';
 import '../../features/match/presentation/live_match_screen.dart';
 import '../../features/modes/presentation/mode_builder_screen.dart';
+import '../../features/monetization/data/subscription_repository.dart';
 import '../../features/monetization/presentation/plans_screen.dart';
 import '../../features/onboarding/presentation/app_mode_chooser_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
@@ -23,6 +25,7 @@ import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/packs/presentation/packs_screens.dart';
 import '../../features/party_packs/presentation/my_packs_screen.dart';
 import '../../features/party_packs/presentation/pack_editor_screen.dart';
+import '../../features/party_packs/presentation/players_packs_screen.dart';
 import '../../features/play/presentation/play_screen.dart';
 import '../../features/play/presentation/results_screen.dart';
 import '../../features/playlists/presentation/playlists_screen.dart';
@@ -97,11 +100,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'login',
-            builder: (_, s) => LoginScreen(initialEmail: s.uri.queryParameters['email']),
+            builder: (_, s) => EmailAuthScreen(initialEmail: s.uri.queryParameters['email']),
           ),
           GoRoute(
             path: 'register',
-            builder: (_, s) => RegisterScreen(initialEmail: s.uri.queryParameters['email']),
+            builder: (_, s) => EmailAuthScreen(
+              initialTab: AuthTab.register,
+              initialEmail: s.uri.queryParameters['email'],
+            ),
           ),
           GoRoute(
             path: 'otp',
@@ -217,6 +223,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
+        path: '/players-packs',
+        builder: (_, s) => PlayersPacksScreen(
+          pick: s.uri.queryParameters['pick'] == '1',
+          forParty: s.uri.queryParameters['party'] == '1',
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
         path: Routes.myPacks,
         builder: (_, _) => const MyPacksScreen(),
       ),
@@ -286,12 +300,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
+        path: Routes.reviewQueue,
+        builder: (_, _) => const ReviewQueueScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/admin/review/:id',
+        builder: (_, s) => ReviewPackScreen(quizId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
         path: Routes.curation,
         builder: (_, _) => const CurationScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: Routes.plans,
+        // A link to it lands Home while the store is closed to the account.
+        redirect: (_, _) => ref.read(storeOpenProvider) ? null : Routes.home,
         builder: (_, _) => const PlansScreen(),
       ),
       GoRoute(

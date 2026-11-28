@@ -8,8 +8,10 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'widgets/auth_stage.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({required this.email, super.key, this.guestUpgrade = false});
@@ -24,12 +26,13 @@ class OtpScreen extends ConsumerStatefulWidget {
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
 }
 
-class _OtpScreenState extends ConsumerState<OtpScreen> {
+class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<OtpScreen> {
   final _otp = GlobalKey<OtpFieldState>();
   final _shake = ShakeController();
   static const _resendWait = 30;
 
   bool _busy = false;
+  bool _greeted = false;
   int _resendIn = _resendWait;
   Timer? _countdown;
 
@@ -40,8 +43,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_greeted) return;
+    _greeted = true;
+    say(context.l10n.nourCode, mood: MascotMood.thinking);
+  }
+
+  @override
   void dispose() {
     _countdown?.cancel();
+    _shake.dispose();
     super.dispose();
   }
 
@@ -56,7 +68,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _verify(String code) async {
+    final l10n = context.l10n;
     setState(() => _busy = true);
+    say(l10n.nourChecking, mood: MascotMood.thinking);
     try {
       final auth = ref.read(authControllerProvider.notifier);
       if (widget.guestUpgrade) {
@@ -64,12 +78,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       } else {
         await auth.verifyOtp(email: widget.email, otp: code);
       }
-      ref.read(hapticsProvider).correct();
+      if (mounted) stageCelebrate(l10n.nourLetsGo);
     } catch (e) {
       ref.read(hapticsProvider).wrong();
       _shake.shake();
       _otp.currentState?.clear();
-      if (mounted) showError(context, e);
+      if (mounted) {
+        doodles.startle();
+        say(l10n.nourOops, mood: MascotMood.oops);
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -84,6 +102,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         await auth.resendOtp(widget.email);
       }
       if (mounted) {
+        play(Sfx.notify, volume: 0.5);
+        say(context.l10n.nourCode, mood: MascotMood.cheer, hop: true);
         showToast(context, context.l10n.otpResent);
         setState(_startCountdown);
       }
@@ -96,45 +116,29 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.colors;
-    return LammaScaffold(
-      appBar: const LammaAppBar(),
-      body: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
-          child: Column(
-            children: [
-              const Hero(
-                tag: 'mascot',
-                child: Mascot(size: 100, mood: MascotMood.thinking),
-              ),
-              const SizedBox(height: LammaSpace.lg),
-              Text(l10n.otpTitle, style: LammaType.displayLg.copyWith(color: c.textPrimary)),
-              const SizedBox(height: LammaSpace.sm),
-              Text(
-                l10n.otpBody(widget.email),
-                style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: LammaSpace.xl),
-              OtpField(key: _otp, shake: _shake, onCompleted: _busy ? (_) {} : _verify),
-              const SizedBox(height: LammaSpace.xl),
-              if (_busy) const CircularProgressIndicator(),
-              const Spacer(),
-              TextButton(
-                onPressed: _resendIn == 0 ? _resend : null,
-                child: Text(
-                  _resendIn == 0 ? l10n.otpResend : '${l10n.otpResend} ($_resendIn)',
-                  style: LammaType.labelLg.copyWith(
-                    color: _resendIn == 0 ? c.saffronText : c.textMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: LammaSpace.lg),
-            ],
+    return AuthStage(
+      buddy: buddy,
+      cardShake: cardShake,
+      doodles: doodles,
+      jokes: jokes,
+      onBuddyTap: onBuddyTap,
+      children: [
+        AuthCardTitle(title: l10n.otpTitle, subtitle: l10n.otpBody(widget.email)),
+        const SizedBox(height: LammaSpace.xl),
+        OtpField(key: _otp, shake: _shake, onCompleted: _busy ? (_) {} : _verify),
+        const SizedBox(height: LammaSpace.lg),
+        SizedBox(
+          height: 40,
+          child: Center(child: _busy ? const CircularProgressIndicator() : null),
+        ),
+        TextButton(
+          onPressed: _resendIn == 0 ? _resend : null,
+          child: Text(
+            _resendIn == 0 ? l10n.otpResend : '${l10n.otpResend} ($_resendIn)',
+            style: LammaType.labelLg.copyWith(color: _resendIn == 0 ? c.saffronText : c.textMuted),
           ),
         ),
-      ),
+      ],
     );
   }
 }

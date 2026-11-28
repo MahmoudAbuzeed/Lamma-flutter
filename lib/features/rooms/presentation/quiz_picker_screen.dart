@@ -119,6 +119,7 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
           if (widget.forParty) ...[
             _MyPacksSection(onPick: widget.onPick),
             _LammaPacksSection(onPick: widget.onPick),
+            _PlayersPacksSection(onPick: widget.onPick, forParty: true),
             SliverToBoxAdapter(
               child: SectionHeader(
                 title: context.l10n.pickCategory,
@@ -132,6 +133,7 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
             ),
           ],
           CategoryGrid(categories: ref.watch(categoriesProvider).value, onPick: _open),
+          if (!widget.forParty) _PlayersPacksSection(onPick: widget.onPick),
         ] else ...[
           if (category.subcategories.isNotEmpty)
             SliverToBoxAdapter(
@@ -234,6 +236,47 @@ class _MyPacksSection extends ConsumerWidget {
             subtitle: packs.isEmpty ? l10n.makePackBody : null,
             onTap: () => _make(context),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «حزم اللاعبين»: the most played packs other players made public, and
+/// the way to all of them.
+class _PlayersPacksSection extends ConsumerWidget {
+  const _PlayersPacksSection({required this.onPick, this.forParty = false});
+
+  final ValueChanged<QuizCard> onPick;
+  final bool forParty;
+
+  Future<void> _seeAll(BuildContext context) async {
+    final card = await context.push<QuizCard>(Routes.playersPacks(pick: true, party: forParty));
+    if (card != null) onPick(card);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final packs =
+        ref.watch(topPlayersPacksProvider(formats: forParty ? partyFormatsQuery : null)).value ??
+        const <QuizCard>[];
+    if (packs.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, LammaSpace.lg, LammaSpace.gutter, 0),
+      sliver: SliverList.list(
+        children: [
+          SectionHeader(
+            title: l10n.playersPacks,
+            subtitle: l10n.playersPacksBody,
+            onSeeAll: () => _seeAll(context),
+            padding: EdgeInsets.zero,
+          ),
+          const SizedBox(height: LammaSpace.sm),
+          for (final card in packs) ...[
+            QuizCardTile(card: card, horizontal: true, byline: true, onTap: () => onPick(card)),
+            const SizedBox(height: LammaSpace.sm),
+          ],
         ],
       ),
     );

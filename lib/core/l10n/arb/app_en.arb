@@ -347,7 +347,7 @@
   "plans": "Plans",
   "monthly": "Monthly",
   "yearly": "Yearly",
-  "pricePerMonth": "{price} EGP / month",
+  "pricePerMonth": "{price} / month",
   "@pricePerMonth": {
     "placeholders": {
       "price": {
@@ -355,7 +355,7 @@
       }
     }
   },
-  "pricePerYear": "{price} EGP / year",
+  "pricePerYear": "{price} / year",
   "@pricePerYear": {
     "placeholders": {
       "price": {
@@ -368,7 +368,7 @@
   "manageSubscription": "Manage subscription",
   "notifications": "Notifications",
   "open": "Open",
-  "roomSizeCap": "Your plan allows up to {n} players",
+  "roomSizeCap": "Up to {n} players",
   "@roomSizeCap": {
     "placeholders": {
       "n": {
@@ -376,6 +376,54 @@
       }
     }
   },
+  "paywallPitch": "The host pays. Everyone at the table plays free.",
+  "passSection": "For one gathering",
+  "proSection": "For every gathering",
+  "passNote": "One payment. No renewal.",
+  "getPass": "Get the pass",
+  "autoRenewNote": "Renews automatically until you cancel it in your App Store settings.",
+  "restorePurchases": "Restore purchases",
+  "purchaseConfirming": "Confirming your purchase…",
+  "purchaseDelayed": "Payment received. It will turn on in a moment.",
+  "purchasePending": "Waiting for approval. It turns on once the purchase is approved.",
+  "purchaseFailed": "The purchase did not go through. Try again.",
+  "purchaseDone": "{plan} is on. Enjoy!",
+  "@purchaseDone": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreNothing": "Nothing to restore on this Apple ID.",
+  "storeUnavailable": "The store can't be reached right now.",
+  "planUntil": "Until {date}",
+  "@planUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planRenewsOn": "Renews on {date}",
+  "@planRenewsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "roomSizeUpsell": "Up to {n} players. More with Pro",
+  "@roomSizeUpsell": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountStoreNote": "Your subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in your App Store settings first.",
+  "launchPerkRooms": "Launch gift: no player limit, free for now",
+  "launchPerkStats": "Per-question stats are free for now",
   "grid": "Grid",
   "gridSize": "Size",
   "gridHint": "Tap a cell to block it. Type the answer letters, then write a clue for each word.",
@@ -529,6 +577,33 @@
   "noPacksYet": "No packs yet",
   "fromLamma": "From Lamma",
   "pickForParty": "What will you play?",
+  "playersPacks": "Players' packs",
+  "playersPacksBody": "Packs Lamma players made and shared",
+  "reviewPacks": "Packs to review",
+  "reviewQueueEmpty": "Nothing is waiting for review",
+  "approvePack": "Approve",
+  "declinePack": "Decline",
+  "declineReasonHint": "What needs fixing? The author will see this.",
+  "packApproved": "Approved: every player can find it",
+  "packDeclined": "Declined: it is back with its author",
+  "aiNotes": "AI notes",
+  "aiPass": "The AI found nothing wrong",
+  "aiFlag": "The AI has concerns",
+  "aiDuplicateOf": "Looks like “{title}”, already public",
+  "@aiDuplicateOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "answerIs": "Answer",
+  "alsoAccepted": "Also accepted",
+  "noPlayersPacks": "No players have shared a pack yet. Make yours and make it public.",
+  "byAuthor": "by {name}",
+  "@byAuthor": {
+    "placeholders": { "name": { "type": "String" } }
+  },
   "packTitle": "Pack name",
   "packTitleHint": "e.g. Family night",
   "packLanguage": "Questions language",
@@ -586,7 +661,7 @@
   "packPublicNote": "This pack is public: anyone can find and play it.",
   "hostWithPack": "Host a party with it",
   "makePublic": "Make it public",
-  "makePublicBody": "It is reviewed first, then everyone on Lamma can find it.",
+  "makePublicBody": "Lamma's team reviews it first, then everyone can find it.",
   "deletePack": "Delete pack",
   "deletePackConfirm": "Delete “{title}”? This can’t be undone.",
   "@deletePackConfirm": {
@@ -1036,5 +1111,32 @@
   "leftAppUnranked": "You left the app during the quiz, so this play won't go on the leaderboard.",
   "leftAppLiveLost": "You left the app, so this question is lost.",
   "leftAppPartySeen": "You left the app during the question. Everyone can see that, and the host decides.",
-  "leftAppMark": "Left the app"
+  "leftAppMark": "Left the app",
+  "authMethodEmail": "Email",
+  "authMethodPhone": "Phone",
+  "authPhoneSoonLabel": "Phone sign-in, coming soon",
+  "nourPhoneSoon": "Phone numbers are coming soon 😎 Email works great for now!",
+  "nourHello1": "Ready to show off that brain? 🧠",
+  "nourHello2": "Psst… I know all the answers. Kidding! 😂",
+  "nourHello3": "Welcome, trivia star ⭐",
+  "nourLoginHello": "Welcome back, champ! 🥇",
+  "nourRegisterHello": "A new player? Yay! 🎉",
+  "nourEmail": "Ooh, an email! I'll keep it safe",
+  "nourPasswordHidden": "I'm not looking, promise 🙈",
+  "nourPasswordShown": "Hey, I can see that! 😎",
+  "nourNiceToMeet": "Nice to meet you, {name}! 🎉",
+  "nourChecking": "Checking… 🧠",
+  "nourOops": "Oops! Let's try that once more",
+  "nourFixFields": "A few boxes need a look first",
+  "nourLetsGo": "Yesss! Let's go 🚀",
+  "nourPasswordStrong": "Strong password! Even I can't guess it 💯",
+  "nourJoke1": "Why did the cat sit on the computer? To keep an eye on the mouse! 😂",
+  "nourJoke2": "Nine lives, a hundred answers 🐈",
+  "nourJoke3": "Cats sleep 16 hours a day. I study the other 8 📚",
+  "nourJoke4": "Tap me again and I'll give you a hint… just kidding 😂",
+  "nourCode": "Check your inbox, the code is waiting 🎈",
+  "nourForgot": "Happens to the best of us. Even cats forget 🐈",
+  "pwRuleLength": "8+ characters",
+  "pwRuleLetter": "A letter (a-z)",
+  "pwRuleDigit": "A number (0-9)"
 }

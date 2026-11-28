@@ -3,8 +3,10 @@ import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/analytics/analytics_service.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/network/error_envelope.dart';
+import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/call/data/call_controller.dart';
 import 'package:lamma/features/rooms/data/room_controller.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
@@ -149,6 +151,13 @@ class _Members extends RoomController {
   void sendMediaState({required bool mic, required bool cam}) => sent.add((mic, cam));
 }
 
+class _Events extends Fake implements AnalyticsService {
+  final sent = <(String, Map<String, dynamic>?)>[];
+
+  @override
+  void track(String name, {Map<String, dynamic>? props}) => sent.add((name, props));
+}
+
 class _Sfx extends Fake implements SfxService {
   int reclaimed = 0;
 
@@ -165,6 +174,7 @@ class _Call {
         roomsRepositoryProvider.overrideWithValue(rooms),
         roomControllerProvider(_roomId).overrideWith(() => members),
         sfxServiceProvider.overrideWithValue(sfx),
+        analyticsProvider.overrideWithValue(events),
       ],
     );
     // Stands for the lobby, which keeps the room and its call alive while the player is in it.
@@ -176,6 +186,7 @@ class _Call {
   final rooms = _Rooms();
   final members = _Members();
   final sfx = _Sfx();
+  final events = _Events();
   late final ProviderContainer container;
   late final ProviderSubscription<CallState> _lobby;
 
@@ -313,6 +324,7 @@ void main() {
 
     expect(call.state.camOn, isFalse);
     expect(call.state.notice, CallNotice.cameraBlocked);
+    expect(call.events.sent, isEmpty, reason: 'a camera that never started is not camera use');
     expect(call.members.sent, [(true, false)], reason: 'nothing changed for the room');
     await call.leaveRoom();
   });
@@ -326,6 +338,8 @@ void main() {
 
     expect((call.state.micOn, call.state.camOn), (false, true));
     expect(call.members.sent, [(true, false), (true, true), (false, true)]);
+    expect(call.events.sent.map((e) => e.$1), ['call_camera']);
+    expect(call.events.sent.single.$2, {'on': true});
     await call.leaveRoom();
   });
 

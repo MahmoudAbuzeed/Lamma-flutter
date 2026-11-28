@@ -21,7 +21,7 @@ It exits 1 and lists every problem until:
 
 | Where | What |
 |---|---|
-| `env/prod.json` | `API_URL` (`https://api.<domain>/api`), `APP_LINK_BASE` (the same value the backend runs with), `PRIVACY_URL`, `TERMS_URL`, and the Google client ids if Google sign-in ships |
+| `env/prod.json` | `API_URL` (`https://api.<domain>/api`), `APP_LINK_BASE` (the same value the backend runs with), `PRIVACY_URL`, `TERMS_URL`, the Google client ids if Google sign-in ships, and `REVENUECAT_IOS_KEY` (RevenueCat's public App Store key, `appl_…`) once a pass or Pro is sold: without it the build sells nothing |
 | `ios/Flutter/AppLinks.xcconfig` | `APP_LINK_HOST`: the host of `APP_LINK_BASE` |
 | `pubspec.yaml` | `version:` (the store's version and build number) |
 

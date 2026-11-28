@@ -35,7 +35,8 @@ class CurationScreen extends ConsumerWidget {
           onRefresh: () async {
             ref
               ..invalidate(curationRolesProvider)
-              ..invalidate(curationQueueProvider);
+              ..invalidate(curationQueueProvider)
+              ..invalidate(reviewQueueProvider);
             await ref.read(curationRolesProvider.future);
           },
           child: ListView(
@@ -48,6 +49,7 @@ class CurationScreen extends ConsumerWidget {
             children: [
               if (r.hasRole) ...[
                 _Roles(roles: r),
+                if (r.isAdmin) ...[const SizedBox(height: LammaSpace.md), const _ReviewEntry()],
                 const SizedBox(height: LammaSpace.xxl),
                 Row(
                   children: [
@@ -70,6 +72,23 @@ class CurationScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Admins: the players' packs waiting for a decision.
+class _ReviewEntry extends ConsumerWidget {
+  const _ReviewEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(reviewQueueProvider).value?.items.length ?? 0;
+    return LammaListRow(
+      icon: LammaIcons.leaf,
+      accent: context.colors.correct,
+      title: context.l10n.reviewPacks,
+      badge: waiting,
+      onTap: () => context.push(Routes.reviewQueue),
     );
   }
 }

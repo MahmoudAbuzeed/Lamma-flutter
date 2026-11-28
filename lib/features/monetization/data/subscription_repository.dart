@@ -3,11 +3,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/socket/game_event.dart';
+import 'store_client.dart';
 
 part 'subscription_repository.g.dart';
 
+/// The capability keys the app words differently when they are a launch perk.
+abstract final class Capability {
+  static const biggerRooms = 'biggerRooms';
+  static const creatorAnalytics = 'creatorAnalytics';
+}
+
 /// `GET /subscription/me`: what the user's plan allows. Read limits from here,
-/// never from a hard-coded plan.
+/// never from a hard-coded plan, and never from what a store SDK reports.
 class Entitlements {
   const Entitlements({
     this.planSlug = 'free',
@@ -15,6 +23,8 @@ class Entitlements {
     this.aiDraftsPerDay = 3,
     this.maxVideoHeight = 360,
     this.capabilities = const {},
+    this.launchPerks = const [],
+    this.providers = const [],
     this.subscription,
   });
 
@@ -28,6 +38,11 @@ class Entitlements {
       for (final e in ((json['capabilities'] as Map<String, dynamic>?) ?? const {}).entries)
         e.key: e.value == true,
     },
+    launchPerks: (json['launchPerks'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+    providers: [
+      for (final p in json['providers'] as List<dynamic>? ?? const [])
+        if (p is Map && p['id'] != null) '${p['id']}',
+    ],
     subscription: json['subscription'] as Map<String, dynamic>?,
   );
 
@@ -41,9 +56,40 @@ class Entitlements {
   /// `videoHd`, `biggerRooms`, `unlimitedAiDrafts`, `creatorAnalytics`,
   /// `customHostVoice`, `earlyEvents`.
   final Map<String, bool> capabilities;
+
+  /// Capabilities this user holds only because they are open to everyone for
+  /// now. They are already counted in [capabilities] and the limits: this only
+  /// changes the wording, never what the user may do.
+  final List<String> launchPerks;
+
+  /// The ways this account may pay, as the server lists them (`REVENUECAT`,
+  /// `PAYMOB`); empty while nothing is sold to it.
+  final List<String> providers;
   final Map<String, dynamic>? subscription;
 
   bool has(String capability) => capabilities[capability] ?? false;
+
+  bool isLaunchPerk(String capability) => launchPerks.contains(capability);
+
+  /// The server offers this account the store purchase.
+  bool get offersStore => providers.contains('REVENUECAT');
+
+  /// The server counts the user as paying right now.
+  bool get paid => subscription?['paidAccess'] == true;
+
+  /// When paid access ends as far as the server knows; null without any.
+  DateTime? get accessUntil => DateTime.tryParse('${subscription?['accessUntil'] ?? ''}');
+
+  /// A store subscription that renews by itself, as opposed to a pass.
+  bool get renews =>
+      paid &&
+      subscription?['provider'] == 'REVENUECAT' &&
+      subscription?['billingCycle'] != 'DAYS' &&
+      subscription?['status'] == 'ACTIVE';
+
+  /// A store subscription, renewing or not: only its store can change it.
+  bool get managedInStore =>
+      paid && subscription?['provider'] == 'REVENUECAT' && subscription?['billingCycle'] != 'DAYS';
 }
 
 /// One plan in the catalogue (`GET /subscription/plans`).
@@ -53,27 +99,84 @@ class Plan {
     required this.name,
     this.description = '',
     this.price = 0,
-    this.annualPrice,
     this.features = const [],
+    this.monthlyProductId,
+    this.annualProductId,
   });
 
-  factory Plan.fromJson(Map<String, dynamic> json) => Plan(
-    slug: json['slug'] as String,
-    name: json['name']?.toString() ?? json['slug'] as String,
-    description: json['description']?.toString() ?? '',
-    price: (json['price'] as num?) ?? 0,
-    annualPrice: json['annualPrice'] as num?,
-    features: (json['features'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
-  );
+  factory Plan.fromJson(Map<String, dynamic> json) {
+    final ios = _iosProducts(json);
+    return Plan(
+      slug: json['slug'] as String,
+      name: json['name']?.toString() ?? json['slug'] as String,
+      description: json['description']?.toString() ?? '',
+      price: (json['price'] as num?) ?? 0,
+      features: (json['features'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+      monthlyProductId: ios['monthly'] as String?,
+      annualProductId: ios['annual'] as String?,
+    );
+  }
 
   final String slug;
   final String name;
   final String description;
+
+  /// The web price in the catalogue's currency. Only tells a free plan from a
+  /// paid one: the price shown is always the store's.
   final num price;
-  final num? annualPrice;
   final List<String> features;
 
+  /// The App Store products the plan is sold as, when they are configured.
+  final String? monthlyProductId;
+  final String? annualProductId;
+
   bool get isFree => price == 0;
+}
+
+/// A pass in the catalogue: Pro for a few days, paid once.
+class PassOffer {
+  const PassOffer({required this.slug, required this.name, required this.days, this.productId});
+
+  factory PassOffer.fromJson(Map<String, dynamic> json) => PassOffer(
+    slug: json['slug'] as String,
+    name: json['name']?.toString() ?? json['slug'] as String,
+    days: (json['days'] as num?)?.toInt() ?? 0,
+    productId: _iosProducts(json)['oneTime'] as String?,
+  );
+
+  final String slug;
+  final String name;
+  final int days;
+  final String? productId;
+}
+
+Map<String, dynamic> _iosProducts(Map<String, dynamic> json) =>
+    ((json['store'] as Map<String, dynamic>?)?['ios'] as Map<String, dynamic>?) ?? const {};
+
+/// What can be bought: the plans and the passes.
+class Catalogue {
+  const Catalogue({this.plans = const [], this.passes = const []});
+
+  factory Catalogue.fromJson(Map<String, dynamic> json) => Catalogue(
+    plans: (json['plans'] as List<dynamic>? ?? const [])
+        .map((e) => Plan.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    passes: (json['dayPasses'] as List<dynamic>? ?? const [])
+        .map((e) => PassOffer.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
+  final List<Plan> plans;
+  final List<PassOffer> passes;
+
+  /// The plan the paywall puts forward: the first one that is not free.
+  Plan? get paidPlan => plans.where((p) => !p.isFree).firstOrNull;
+
+  /// Every store product the catalogue names.
+  Set<String> get productIds => {
+    for (final p in plans) ...[?p.monthlyProductId, ?p.annualProductId],
+    for (final p in passes) ?p.productId,
+  };
 }
 
 class SubscriptionRepository {
@@ -84,26 +187,15 @@ class SubscriptionRepository {
   Future<Entitlements> me() =>
       _api.get('/subscription/me', parse: (j) => Entitlements.fromJson(asJson(j)));
 
-  Future<List<Plan>> plans() => _api.get(
-    '/subscription/plans',
-    parse: (j) => (asJson(j)['plans'] as List<dynamic>? ?? const [])
-        .map((e) => Plan.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+  /// The same answer, after the server checked the store itself: once the
+  /// store took a payment, and for "Restore purchases".
+  Future<Entitlements> sync() =>
+      _api.post('/subscription/sync', parse: (j) => Entitlements.fromJson(asJson(j)));
 
-  /// `PAYMENTS_OFF` (403) while the payment flags are off. Paymob answers
-  /// with a hosted `checkoutUrl`; RevenueCat purchases run in the store.
-  Future<Map<String, dynamic>> checkout({
-    required String provider,
-    required String planSlug,
-    required String billing,
-  }) => _api.post(
-    '/subscription/checkout',
-    data: {'provider': provider, 'planSlug': planSlug, 'billing': billing},
-    parse: asJson,
-  );
+  Future<Catalogue> catalogue() =>
+      _api.get('/subscription/plans', parse: (j) => Catalogue.fromJson(asJson(j)));
 
-  /// Store subscriptions answer `MANAGE_IN_STORE`; Paymob ends at period end.
+  /// Store subscriptions answer `MANAGE_IN_STORE`; a pass ends at its period end.
   Future<Map<String, dynamic>> cancel() => _api.post('/subscription/cancel', parse: asJson);
 }
 
@@ -111,12 +203,73 @@ class SubscriptionRepository {
 SubscriptionRepository subscriptionRepository(Ref ref) =>
     SubscriptionRepository(ref.watch(apiClientProvider));
 
+/// How long a payment the server has not confirmed keeps being checked.
+const purchaseRecheckFor = Duration(days: 2);
+
 @Riverpod(keepAlive: true)
-Future<Entitlements> entitlements(Ref ref) {
+Future<Entitlements> entitlements(Ref ref) async {
   final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
-  if (userId == null) return Future.value(const Entitlements());
-  return ref.watch(subscriptionRepositoryProvider).me();
+  if (userId == null) return const Entitlements();
+  final repo = ref.watch(subscriptionRepositoryProvider);
+  final prefs = ref.watch(prefsProvider);
+  final since = prefs.purchasePendingSince;
+  if (since == null) return await repo.me();
+  // The store took a payment that had not reached the server: ask it to look.
+  final plan = await repo.sync();
+  final waited = DateTime.now().millisecondsSinceEpoch - since;
+  if (plan.paid || waited > purchaseRecheckFor.inMilliseconds) {
+    await prefs.setPurchasePendingSince(null);
+  }
+  return plan;
+}
+
+/// Reads the plan again when the server says it changed: a purchase it has
+/// now confirmed, a renewal, an expiry, a transfer to another account.
+@Riverpod(keepAlive: true)
+void planRefresh(Ref ref) {
+  final socket = ref.watch(gameSocketProvider);
+  if (socket == null) return;
+  final sub = socket.events.listen((e) {
+    if (e is SubscriptionChangedEvent) ref.invalidate(entitlementsProvider);
+  });
+  ref.onDispose(sub.cancel);
 }
 
 @riverpod
-Future<List<Plan>> plans(Ref ref) => ref.watch(subscriptionRepositoryProvider).plans();
+Future<Catalogue> catalogue(Ref ref) => ref.watch(subscriptionRepositoryProvider).catalogue();
+
+/// Whether this account can buy in this build: a build with a store, and a
+/// server that offers the store to this account. Every way into the paywall
+/// watches it, so nothing about plans shows while it is false.
+@riverpod
+bool storeOpen(Ref ref) {
+  if (!ref.watch(storeClientProvider).available) return false;
+  return ref.watch(entitlementsProvider).value?.offersStore ?? false;
+}
+
+/// Keeps the store signed in as the Lamma user while the store is open to
+/// them, so a purchase that completes later (an approval, a slow bank) still
+/// reaches the server under their id. A guest has a real id and keeps it when
+/// they sign up.
+@Riverpod(keepAlive: true)
+Future<void> storeIdentity(Ref ref) async {
+  final store = ref.watch(storeClientProvider);
+  final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+  final open = ref.watch(storeOpenProvider);
+  if (userId == null || !open) return await store.reset();
+  await store.identify(userId);
+}
+
+/// The store's products for the catalogue, by product id; empty while the
+/// store is closed or cannot be reached.
+@riverpod
+Future<Map<String, StoreProductInfo>> storeProducts(Ref ref) async {
+  if (!ref.watch(storeOpenProvider)) return const {};
+  await ref.watch(storeIdentityProvider.future);
+  final ids = (await ref.watch(catalogueProvider.future)).productIds;
+  final found = await ref.watch(storeClientProvider).products(ids);
+  return {for (final p in found) p.id: (title: p.title, priceText: p.priceText)};
+}
+
+/// The store's own name and price text for a product.
+typedef StoreProductInfo = ({String title, String priceText});

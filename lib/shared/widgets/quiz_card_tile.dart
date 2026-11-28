@@ -146,12 +146,17 @@ class QuizCardTile extends StatefulWidget {
     this.horizontal = false,
     this.onTap,
     this.flippable = true,
+    this.byline = false,
   });
 
   final QuizCard card;
   final double? width;
   final bool horizontal;
   final VoidCallback? onTap;
+
+  /// A player's pack: who made it in place of the category, and how many
+  /// questions in place of the minutes.
+  final bool byline;
 
   /// Rail cards only; the horizontal list row never turns.
   final bool flippable;
@@ -209,9 +214,13 @@ class _QuizCardTileState extends State<QuizCardTile> {
           ),
         ),
         const SizedBox(width: 10),
-        Icon(LammaIcons.timer, size: LammaIconSize.xs, color: c.textMuted),
-        const SizedBox(width: 3),
-        Text('${card.minutes}′', style: LammaType.labelSm.copyWith(color: c.textMuted)),
+        if (widget.byline)
+          Text(l10n.items(card.itemCount), style: LammaType.labelSm.copyWith(color: c.textMuted))
+        else ...[
+          Icon(LammaIcons.timer, size: LammaIconSize.xs, color: c.textMuted),
+          const SizedBox(width: 3),
+          Text('${card.minutes}′', style: LammaType.labelSm.copyWith(color: c.textMuted)),
+        ],
         if (card.difficulty != null) ...[
           const Spacer(),
           Container(
@@ -237,8 +246,14 @@ class _QuizCardTileState extends State<QuizCardTile> {
         overflow: TextOverflow.ellipsis,
       ),
     );
+    final author = card.author;
+    final maker = author == null
+        ? null
+        : (author.name.trim().isNotEmpty ? author.name : author.username);
     final category = Text(
-      card.category?.localized(arabic) ?? card.format.label(l10n),
+      widget.byline && maker != null && maker.isNotEmpty
+          ? l10n.byAuthor(maker)
+          : card.category?.localized(arabic) ?? card.format.label(l10n),
       style: LammaType.labelSm.copyWith(color: c.saffronText),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,

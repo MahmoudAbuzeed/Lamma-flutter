@@ -28,6 +28,7 @@ class Prefs {
   static const _dailySeenDate = 'daily_seen_date';
   static const _playDifficulty = 'play_difficulty';
   static const _appMode = 'app_mode';
+  static const _purchasePending = 'purchase_pending_since';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
@@ -69,6 +70,13 @@ class Prefs {
   String? get appMode => _prefs.getString(_appMode);
   Future<void> setAppMode(String? v) =>
       v == null ? _prefs.remove(_appMode) : _prefs.setString(_appMode, v);
+
+  /// When the store took a payment the server had not confirmed yet (epoch
+  /// ms); null once it has. While set, the plan is read by asking the server
+  /// to check the store again.
+  int? get purchasePendingSince => _prefs.getInt(_purchasePending);
+  Future<void> setPurchasePendingSince(int? v) =>
+      v == null ? _prefs.remove(_purchasePending) : _prefs.setInt(_purchasePending, v);
 
   String? get numerals => _prefs.getString(_numerals);
   Future<void> setNumerals(String? v) =>

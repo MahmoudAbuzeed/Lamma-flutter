@@ -3,6 +3,82 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.20.0 (2026-11-28)
+Buying a pass or Pro through the store, still behind the flags. Additions only: a client that
+knows 0.19.0 keeps working. Two answers change value, not shape: `price` and `annualPrice` in
+`subscription/plans` are now EGP amounts equal to what the web checkout charges (Pro 79 / 790,
+passes 25 / 45 / 79), and Pro's `features` list names only what is enforced (four lines).
+
+- `GET /subscription/plans` gains `currency` (`EGP`, the currency of `price`), and on every plan
+  and pass `store: { ios: { monthly?, annual?, oneTime? } }`: the App Store product ids it is sold
+  as; a product that is not configured is left out. A store sets its own price per country: show
+  the store's price for these products, never `price`.
+- `GET /subscription/me`: `providers` is now decided per account (an account an admin put on the
+  payments preview is offered `REVENUECAT` while the flags are off for everyone else), and
+  `subscription` gains `passUntil` (pass or granted days held beside a store subscription, or
+  `null`) and `accessUntil` (when paid access ends as far as the server knows, or `null`).
+- `POST /subscription/sync` (bearer, 6 a minute): the server reads the caller's subscription from
+  the store and answers as `subscription/me`. Call it after a store purchase, so access does not
+  wait for the webhook, and for "Restore purchases". It changes nothing when the store cannot be
+  read, and passes are applied by their webhook alone.
+- Socket `subscription:changed { planSlug, status, until?, serverNow }` is documented in
+  `events.md`. It is now also sent when a subscription is updated, transferred or expired by the
+  hourly check.
+- Store events: an event is applied once by its id; a failed renewal keeps access to the end of
+  the store's billing grace period (`PAST_DUE`); turning auto-renew off is `CANCELLED` with
+  `cancelledAt` and access to the period end; a transfer moves the subscription to the account
+  that holds it now; a refunded pass gives its days back; pass days bought beside a subscription
+  are kept apart from its period (`passUntil`) and outlive it. A pass ends on its end, not up to
+  seven hours later.
+- `POST /subscription/webhook/{provider}` answers `{ received, type, outcome }`; `outcome` is
+  `applied`, `duplicate`, `ignored` or `skipped:<why>` (a user or product this server does not
+  know: answered 200 and kept in the log).
+- Admin: `PUT /admin/billing/users/:id/preview { enabled }`; `GET /admin/billing/events?userId&limit`
+  (every payment event as it arrived and what was done with it, newest first);
+  `POST /admin/billing/users/:id/grant-days` records its `reason`.
+
+## 0.19.0 (2026-11-28)
+Launch perks, and what the server measures before anything is sold. Additions only: a client that
+knows 0.18.0 keeps working.
+
+- `GET /subscription/me` gains `launchPerks`: the capability keys the free plan holds only because
+  an admin opened them to everyone for now (for example `biggerRooms`, `creatorAnalytics`). They
+  are already counted in `capabilities` and in the numbers: with `biggerRooms` open, `maxPlayers`
+  is `null` for a free user. Empty for a subscriber and when nothing is open. Use it only for
+  wording ("free for now"); never to decide what the user may do.
+- The numbers follow the capabilities: `maxPlayers` is `null` whenever the plan holds
+  `biggerRooms` and `maxVideoHeight` is 720 whenever it holds `videoHd`, in `subscription/me` and
+  in the `limits` of `subscription/plans`. Before, an admin override of a capability left the
+  number unchanged.
+- `POST /analytics/events`: a name that starts with `srv.` is reserved for the server. Such an
+  event is dropped and not counted in `accepted`.
+- Admin: `GET /admin/analytics/monetization?days=28` (1 to 90): hosting habits, table sizes, AI
+  use and cost by purpose, players' packs, calls, streaks and players by country.
+- Creator analytics stay open to everyone while the `subscription` flag is not explicitly on (a
+  missing flag row no longer locks them), and after it is on for whoever holds `creatorAnalytics`.
+
+## 0.18.0 (2026-11-28)
+Players' packs to browse, and an admin approves every one first. A client that knows 0.17.0 keeps
+working; what changes for it is that a player's public quiz now waits in `REVIEW` until an admin
+approves it, AI or not.
+
+- `GET /quizzes?source=community`: only quizzes players made and an admin approved, never the
+  launch catalogue (`lamma`) or AI-pack quizzes (`lamma_ai`). With `sort=popular` the most played
+  come first; every card already carries `plays`, `itemCount` and `author`. A quiz's `plays`
+  counts solo plays and every scored player of a finished match.
+- Review by the admins: a player's first public publish, `visibility: 'public'`, and a new version
+  of a `LAB` quiz all go to `REVIEW`. The AI pre-review, when on, only writes `reviewNotes`
+  (`verdict: 'pass'|'flag'`, `ai`, `duplicateOf`, `aiError`) and never lists a quiz. An admin's own
+  quiz goes straight to `LAB`. Curated statuses are kept on a re-publish.
+- A quiz in `REVIEW` plays in any room its author is in (as a `PRIVATE` pack does).
+- Admin: `GET /admin/review-queue/:id` returns the quiz waiting for review with its published
+  document (answers included) and `reviewNotes`; the queue's rows gain `itemCount` and
+  `coverMediaId`. `POST /admin/curation/quizzes/:id/status` takes `PRIVATE` too, to decline a
+  player's quiz back to its author's rooms (400 `QUIZ_CURATED` from a curated status), and an
+  optional `reason`.
+- `notify` / push kinds `quiz_approved` and `quiz_declined` to the author when a quiz leaves
+  `REVIEW` (`data.quizId`, `data.status`, `data.reason?`; the reason is the body of a decline).
+
 ## 0.17.0 (2026-11-27)
 Leaving the app during a question, and sign-up that works on a shared network. Additions only: a
 client that knows 0.16.0 keeps working (it never sends `match:focus` or `leftApp`, so nothing

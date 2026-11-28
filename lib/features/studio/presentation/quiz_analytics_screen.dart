@@ -8,6 +8,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../monetization/data/subscription_repository.dart';
 import '../data/studio_repository.dart';
 
 /// `GET /studio/quizzes/:id/analytics`: lifetime totals, the last N days,
@@ -30,6 +31,8 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
     final c = context.colors;
     final l10n = context.l10n;
     final data = ref.watch(quizAnalyticsProvider(widget.quizId, days: _days));
+    final launchPerk =
+        ref.watch(entitlementsProvider).value?.isLaunchPerk(Capability.creatorAnalytics) ?? false;
     return LammaScaffold(
       accent: c.lilac,
       appBar: LammaAppBar(title: widget.title ?? l10n.analytics),
@@ -112,12 +115,29 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen> {
                     ],
                   ),
                 )
-              else
+              else ...[
+                if (launchPerk)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: LammaSpace.md),
+                    child: Row(
+                      children: [
+                        const LammaEmoji('🎁', size: LammaIconSize.md),
+                        const SizedBox(width: LammaSpace.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.launchPerkStats,
+                            style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 for (final (i, it) in items.indexed)
                   StaggerIn(
                     index: i,
                     child: _ItemRow(item: it, index: i),
                   ),
+              ],
             ],
           );
         },

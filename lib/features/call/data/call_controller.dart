@@ -5,6 +5,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/data/rooms_repository.dart';
@@ -292,8 +293,11 @@ class CallController extends _$CallController {
   Future<void> toggleCam() async {
     final local = _room?.localParticipant;
     if (local == null || !state.videoAllowed || !state.canPublish) return;
+    final on = !state.camOn;
     try {
-      await local.setCameraEnabled(!state.camOn);
+      await local.setCameraEnabled(on);
+      // The server sees who joins a call, not who shows their face in it.
+      ref.read(analyticsProvider).track('call_camera', props: {'on': on});
     } catch (_) {
       _notify(CallNotice.cameraBlocked);
     }

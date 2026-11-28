@@ -13,6 +13,7 @@ import '../../shared/audio/haptics_service.dart';
 import '../../shared/audio/sfx_service.dart';
 import '../../shared/motion/motion.dart';
 import '../../shared/widgets/widgets.dart';
+import '../studio/data/studio_repository.dart';
 
 /// Where a `notify` event (or a push with the same `data`) leads, or null
 /// when it only informs.
@@ -26,6 +27,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
     'match_starting' when roomCode != null => Routes.roomByCode(roomCode, invite: inviteCode),
     'friend_request' || 'friend_accepted' || 'friend_joined_app' => Routes.friends,
     'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
+    'quiz_approved' || 'quiz_declined' => Routes.myPacks,
     _ => null,
   };
 }
@@ -36,6 +38,8 @@ String _emojiFor(String kind) => switch (kind) {
   'friend_request' || 'friend_accepted' || 'friend_joined_app' => '🤝',
   'pack_ready' => '🎁',
   'pack_failed' => '😕',
+  'quiz_approved' => '🎉',
+  'quiz_declined' => '📝',
   _ => '🏮',
 };
 
@@ -65,6 +69,10 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
       _sub = socket?.events.listen((e) {
         switch (e) {
           case NotifyEvent():
+            // The admins decided on one of my packs: its status changed.
+            if (e.kind == 'quiz_approved' || e.kind == 'quiz_declined') {
+              ref.invalidate(myDraftsProvider);
+            }
             _enqueue(e);
           case SocialInviteEvent():
             _enqueue(_fromInvite(e));

@@ -1,6 +1,8 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/domain/discover.dart';
+import 'package:lamma/features/party_packs/data/party_packs.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/features/rooms/presentation/quiz_picker_screen.dart';
@@ -31,11 +33,24 @@ const _lamma = [
   QuizCard(id: 'gk-1', title: 'General knowledge 1', format: QuizFormat.classic, itemCount: 18),
 ];
 
+const _players = [
+  QuizCard(
+    id: 'nour-1',
+    title: 'New films',
+    format: QuizFormat.classic,
+    itemCount: 28,
+    plays: 6249,
+    author: Author(id: 'u9', name: 'Nor94'),
+  ),
+];
+
 void main() {
-  List<Object> overrides() => [
+  List<Object> overrides({List<QuizCard> players = _players}) => [
     myDraftsProvider.overrideWith((ref) async => _mine),
     partyPacksProvider.overrideWith((ref) async => _lamma),
     categoriesProvider.overrideWith((ref) async => const <Category>[]),
+    topPlayersPacksProvider(formats: partyFormatsQuery).overrideWith((ref) async => players),
+    topPlayersPacksProvider().overrideWith((ref) async => players),
   ];
 
   testWidgets('for a party: my published packs, then Lamma’s, then the categories', (tester) async {
@@ -60,9 +75,47 @@ void main() {
     expect(picked?.id, 'gk-1');
   });
 
-  testWidgets('for any other room the picker is the categories alone', (tester) async {
+  testWidgets('players’ packs show who made them, how often they were played and their size', (
+    tester,
+  ) async {
+    QuizCard? picked;
+    await pumpScreen(
+      tester,
+      QuizPickerBody(forParty: true, onPick: (c) => picked = c),
+      overrides: overrides(),
+    );
+    await tester.scrollUntilVisible(
+      find.text('New films'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text("Players' packs"), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
+    expect(find.text('by Nor94'), findsOneWidget);
+    expect(find.text('6249 plays'), findsOneWidget);
+    expect(find.text('28 questions'), findsOneWidget);
+    await tester.tap(find.text('New films'));
+    expect(picked?.id, 'nour-1');
+  });
+
+  testWidgets('no players’ packs yet: no empty section', (tester) async {
+    await pumpScreen(
+      tester,
+      QuizPickerBody(forParty: true, onPick: (_) {}),
+      overrides: overrides(players: const []),
+    );
+    expect(find.text("Players' packs"), findsNothing);
+  });
+
+  testWidgets('for any other room: the categories, then players’ packs', (tester) async {
     await pumpScreen(tester, QuizPickerBody(onPick: (_) {}), overrides: overrides());
     expect(find.text('My packs'), findsNothing);
     expect(find.text('From Lamma'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('New films'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('by Nor94'), findsOneWidget);
   });
 }

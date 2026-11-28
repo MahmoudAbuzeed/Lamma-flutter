@@ -12,6 +12,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../monetization/data/subscription_repository.dart';
+import '../../monetization/presentation/paywall.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_card.dart';
@@ -109,7 +110,10 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
         );
       if (mounted) context.pushReplacement(Routes.room(state.room.id));
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      if (!await offerUpgrade(context, ref, e, source: PaywallSource.roomSize) && mounted) {
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -125,7 +129,8 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
     final videoOn = ref.watch(flagProvider(FlagKeys.videoRooms));
     // Until the plan has loaded, offer what the free plan allows.
-    final planMax = (ref.watch(entitlementsProvider).value ?? const Entitlements()).maxPlayers;
+    final plan = ref.watch(entitlementsProvider).value ?? const Entitlements();
+    final planMax = plan.maxPlayers;
     final size = roomSizeWithin(_maxPlayers, planMax);
     final quizId = _quizId;
     final card = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value?.card;
@@ -207,7 +212,14 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
                     textInputAction: TextInputAction.done,
                   ),
                 ),
-                RoomSizeRow(size: size, planMax: planMax),
+                RoomSizeRow(
+                  size: size,
+                  planMax: planMax,
+                  launchPerk: plan.isLaunchPerk(Capability.biggerRooms),
+                  onUpgrade: ref.watch(storeOpenProvider)
+                      ? () => showPaywall(context, ref, source: PaywallSource.roomSize)
+                      : null,
+                ),
                 RoomSizeSlider(
                   size: size,
                   planMax: planMax,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -13,10 +14,16 @@ import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/audio/haptics_service.dart';
+import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../domain/auth_validators.dart';
 import 'auth_upgrade.dart';
+import 'widgets/auth_method_switch.dart';
+import 'widgets/auth_stage.dart';
+import 'widgets/auth_tab_toggle.dart';
+import 'widgets/password_meter.dart';
 
 /// A field check, in the words the form shows under the box.
 FormFieldValidator<String> _validator(
@@ -40,93 +47,37 @@ FormFieldValidator<String> _validator(
 AutovalidateMode _validateAfter(bool submitted) =>
     submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled;
 
-class _AuthFormScaffold extends StatelessWidget {
-  const _AuthFormScaffold({
-    required this.title,
-    required this.children,
-    this.subtitle,
-    this.mood = MascotMood.idle,
-  });
-
-  final String title;
-  final String? subtitle;
-  final List<Widget> children;
-  final MascotMood mood;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return LammaScaffold(
-      appBar: const LammaAppBar(),
-      body: SafeArea(
-        top: false,
-        // One group, so the keyboard offers the saved email and password together
-        // and the system can offer to save a new pair.
-        child: AutofillGroup(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              LammaSpace.xl,
-              LammaSpace.sm,
-              LammaSpace.xl,
-              LammaSpace.xxl,
-            ),
-            children: [
-              Center(
-                child: Hero(
-                  tag: 'mascot',
-                  child: Mascot(size: 96, mood: mood),
-                ),
-              ),
-              const SizedBox(height: LammaSpace.md),
-              Text(
-                title,
-                style: LammaType.displayLg.copyWith(color: c.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: LammaSpace.sm),
-                Text(
-                  subtitle!,
-                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-              const SizedBox(height: LammaSpace.xl),
-              for (final (i, w) in children.indexed)
-                StaggerIn(
-                  index: i,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: LammaSpace.lg),
-                    child: w,
-                  ),
-                ),
-            ],
-          ),
-        ),
+/// Spaces a form's rows and lets them arrive one after another.
+List<Widget> _rows(List<Widget> children) => [
+  for (final (i, w) in children.indexed)
+    StaggerIn(
+      index: i,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: i == children.length - 1 ? 0 : LammaSpace.lg),
+        child: w,
       ),
-    );
-  }
-}
+    ),
+];
 
-/// A password box with a way to check what was typed.
+/// A password box with a way to check what was typed; the eye blinks when it changes.
 class _PasswordField extends StatefulWidget {
   const _PasswordField({
     required this.label,
     required this.controller,
     required this.validator,
     required this.autofillHints,
-    this.helper,
-    this.autofocus = false,
+    this.focusNode,
     this.onSubmitted,
+    this.onHiddenChanged,
   });
 
   final String label;
   final TextEditingController controller;
   final FormFieldValidator<String> validator;
   final Iterable<String> autofillHints;
-  final String? helper;
-  final bool autofocus;
+  final FocusNode? focusNode;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<bool>? onHiddenChanged;
 
   @override
   State<_PasswordField> createState() => _PasswordFieldState();
@@ -138,12 +89,16 @@ class _PasswordFieldState extends State<_PasswordField> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final eye = Icon(
+      _hidden ? LammaIcons.eye : LammaIcons.eyeOff,
+      size: LammaIconSize.md,
+      color: context.colors.textSecondary,
+    );
     return LammaTextField(
       label: widget.label,
       controller: widget.controller,
+      focusNode: widget.focusNode,
       obscure: _hidden,
-      helper: widget.helper,
-      autofocus: widget.autofocus,
       textInputAction: TextInputAction.done,
       autofillHints: widget.autofillHints,
       validator: widget.validator,
@@ -151,187 +106,204 @@ class _PasswordFieldState extends State<_PasswordField> {
       onSubmitted: widget.onSubmitted,
       suffix: IconButton(
         tooltip: _hidden ? l10n.showPassword : l10n.hidePassword,
-        onPressed: () => setState(() => _hidden = !_hidden),
-        icon: Icon(
-          _hidden ? LammaIcons.eye : LammaIcons.eyeOff,
-          size: LammaIconSize.md,
-          color: context.colors.textSecondary,
-        ),
+        onPressed: () {
+          setState(() => _hidden = !_hidden);
+          widget.onHiddenChanged?.call(_hidden);
+        },
+        icon: context.motion.decor
+            ? eye
+                  .animate(key: ValueKey(_hidden))
+                  .scaleY(begin: 0.1, end: 1, duration: Motion.enter, curve: Motion.overshoot)
+            : eye,
       ),
     );
   }
 }
 
-class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key, this.initialEmail});
+enum AuthTab { login, register }
+
+/// Logging in and making an account, one screen with a toggle between the two. The email
+/// typed on one side goes along to the other. Phone sign-in shows, but is not ready yet.
+class EmailAuthScreen extends ConsumerStatefulWidget {
+  const EmailAuthScreen({super.key, this.initialTab = AuthTab.login, this.initialEmail});
+
+  final AuthTab initialTab;
 
   /// Typed on the screen the player came from.
   final String? initialEmail;
 
   @override
-  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<EmailAuthScreen> createState() => _EmailAuthScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _form = GlobalKey<FormState>();
-  late final _email = TextEditingController(text: widget.initialEmail ?? '');
-  final _password = TextEditingController();
+class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
+    with AuthStageReactions<EmailAuthScreen> {
+  late var _tab = widget.initialTab;
 
-  /// The email came with the player, so the cursor starts on the password.
-  late final _hasEmail = (widget.initialEmail ?? '').isNotEmpty;
-  bool _busy = false;
-  bool _submitted = false;
+  final _loginForm = GlobalKey<FormState>();
+  late final _loginEmail = TextEditingController(text: widget.initialEmail ?? '');
+  final _loginPassword = TextEditingController();
+  final _loginEmailFocus = FocusNode();
+  final _loginPasswordFocus = FocusNode();
+  bool _loginHidden = true;
+  bool _loginSubmitted = false;
 
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    setState(() => _submitted = true);
-    if (!(_form.currentState?.validate() ?? false)) return;
-    setState(() => _busy = true);
-    try {
-      final result = await ref
-          .read(authControllerProvider.notifier)
-          .login(email: _email.text.trim(), password: _password.text);
-      TextInput.finishAutofillContext();
-      if (result is RequiresVerification && mounted) {
-        unawaited(context.push(authLocation(context, Routes.otp, email: result.email)));
-      }
-    } catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final c = context.colors;
-    // A guest logging in leaves the guest behind; say so before they do.
-    final leavesGuest =
-        inAuthUpgrade(context) && ref.watch(authControllerProvider.select((s) => s.isGuest));
-    return Form(
-      key: _form,
-      autovalidateMode: _validateAfter(_submitted),
-      child: _AuthFormScaffold(
-        title: l10n.login,
-        subtitle: leavesGuest ? l10n.loginSwitchNote : null,
-        children: [
-          LammaTextField(
-            label: l10n.email,
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.username, AutofillHints.email],
-            validator: _validator(context, checkEmail),
-            textDirection: TextDirection.ltr,
-            autofocus: !_hasEmail,
-          ),
-          _PasswordField(
-            label: l10n.password,
-            controller: _password,
-            autofillHints: const [AutofillHints.password],
-            validator: _validator(context, checkLoginPassword),
-            autofocus: _hasEmail,
-            onSubmitted: (_) => _submit(),
-          ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: () =>
-                  context.push(authLocation(context, Routes.forgot, email: _email.text)),
-              child: Text(
-                l10n.forgotPassword,
-                style: LammaType.labelLg.copyWith(color: c.saffronText),
-              ),
-            ),
-          ),
-          LammaButton(label: l10n.login, loading: _busy, onPressed: _busy ? null : _submit),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  l10n.noAccountYet,
-                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.pushReplacement(
-                  authLocation(context, Routes.register, email: _email.text),
-                ),
-                child: Text(l10n.register),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key, this.initialEmail});
-
-  final String? initialEmail;
-
-  @override
-  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
-}
-
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _form = GlobalKey<FormState>();
+  final _registerForm = GlobalKey<FormState>();
   final _name = TextEditingController();
-  late final _email = TextEditingController(text: widget.initialEmail ?? '');
-  final _password = TextEditingController();
-  bool _busy = false;
-  bool _submitted = false;
+  late final _registerEmail = TextEditingController(text: widget.initialEmail ?? '');
+  final _registerPassword = TextEditingController();
+  final _registerEmailFocus = FocusNode();
+  final _registerPasswordFocus = FocusNode();
+  bool _registerHidden = true;
+  bool _registerSubmitted = false;
 
   /// The address the server said already has an account, until it is edited.
   String? _takenEmail;
+  Timer? _nameGreeting;
+  bool _busy = false;
+  bool _greeted = false;
 
   @override
   void initState() {
     super.initState();
-    _email.addListener(_forgetTaken);
+    _registerEmail.addListener(_forgetTaken);
+    _name.addListener(_onName);
+    for (final focus in [_loginEmailFocus, _registerEmailFocus]) {
+      focus.addListener(() {
+        if (focus.hasFocus) say(context.l10n.nourEmail, mood: MascotMood.thinking);
+      });
+    }
+    _loginPasswordFocus.addListener(() {
+      if (_loginPasswordFocus.hasFocus) _sayPassword(_loginHidden);
+    });
+    _registerPasswordFocus.addListener(() {
+      if (_registerPasswordFocus.hasFocus) _sayPassword(_registerHidden);
+    });
   }
 
-  void _forgetTaken() {
-    if (_takenEmail != null && _email.text.trim() != _takenEmail) {
-      setState(() => _takenEmail = null);
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_greeted) return;
+    _greeted = true;
+    _greet(hop: false);
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _password.dispose();
+    _nameGreeting?.cancel();
+    for (final c in [_loginEmail, _loginPassword, _name, _registerEmail, _registerPassword]) {
+      c.dispose();
+    }
+    for (final f in [
+      _loginEmailFocus,
+      _loginPasswordFocus,
+      _registerEmailFocus,
+      _registerPasswordFocus,
+    ]) {
+      f.dispose();
+    }
     super.dispose();
+  }
+
+  void _greet({bool hop = true}) {
+    final l10n = context.l10n;
+    _tab == AuthTab.login
+        ? say(l10n.nourLoginHello, mood: MascotMood.happy, hop: hop)
+        : say(l10n.nourRegisterHello, mood: MascotMood.cheer, hop: hop);
+  }
+
+  void _sayPassword(bool hidden) {
+    final l10n = context.l10n;
+    hidden
+        ? say(l10n.nourPasswordHidden, mood: MascotMood.idle)
+        : say(l10n.nourPasswordShown, mood: MascotMood.wow, hop: true);
+  }
+
+  void _forgetTaken() {
+    if (_takenEmail != null && _registerEmail.text.trim() != _takenEmail) {
+      setState(() => _takenEmail = null);
+    }
+  }
+
+  /// Nour greets the player by name once they pause typing it.
+  void _onName() {
+    _nameGreeting?.cancel();
+    final name = _name.text.trim();
+    if (name.length < 2) return;
+    _nameGreeting = Timer(const Duration(milliseconds: 700), () {
+      if (mounted) say(context.l10n.nourNiceToMeet(name), mood: MascotMood.happy, hop: true);
+    });
+  }
+
+  void _switchTab(AuthTab tab) {
+    if (tab == _tab || _busy) return;
+    if (tab == AuthTab.register) {
+      _registerEmail.text = _loginEmail.text;
+    } else {
+      _loginEmail.text = _registerEmail.text;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
+    ref.read(hapticsProvider).tap();
+    play(Sfx.tap, volume: 0.5);
+    _greet();
+  }
+
+  void _phoneTapped() {
+    ref.read(hapticsProvider).light();
+    say(context.l10n.nourPhoneSoon, mood: MascotMood.oops, hop: true);
   }
 
   /// A guest making an account keeps their id and everything on it.
   bool get _claimsGuest => inAuthUpgrade(context) && ref.read(authControllerProvider).isGuest;
 
-  Future<void> _submit() async {
-    setState(() => _submitted = true);
-    if (!(_form.currentState?.validate() ?? false)) return;
+  Future<void> _login() async {
+    final l10n = context.l10n;
+    setState(() => _loginSubmitted = true);
+    if (!(_loginForm.currentState?.validate() ?? false)) return stageFail(l10n.nourFixFields);
+    setState(() => _busy = true);
+    say(l10n.nourChecking, mood: MascotMood.thinking);
+    try {
+      final result = await ref
+          .read(authControllerProvider.notifier)
+          .login(email: _loginEmail.text.trim(), password: _loginPassword.text);
+      TextInput.finishAutofillContext();
+      if (!mounted) return;
+      if (result is RequiresVerification) {
+        say(l10n.nourCode, mood: MascotMood.thinking);
+        unawaited(context.push(authLocation(context, Routes.otp, email: result.email)));
+      } else {
+        stageCelebrate(l10n.nourLetsGo);
+      }
+    } catch (e) {
+      if (mounted) {
+        stageFail(l10n.nourOops);
+        showError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _register() async {
+    final l10n = context.l10n;
+    setState(() => _registerSubmitted = true);
+    if (!(_registerForm.currentState?.validate() ?? false)) return stageFail(l10n.nourFixFields);
     final auth = ref.read(authControllerProvider.notifier);
     final name = _name.text.trim();
-    final email = _email.text.trim();
+    final email = _registerEmail.text.trim();
     final claim = _claimsGuest;
+    _nameGreeting?.cancel();
     setState(() => _busy = true);
+    say(l10n.nourChecking, mood: MascotMood.thinking);
     try {
       final result = claim
-          ? await auth.upgradeGuest(name: name, email: email, password: _password.text)
-          : await auth.register(name: name, email: email, password: _password.text);
+          ? await auth.upgradeGuest(name: name, email: email, password: _registerPassword.text)
+          : await auth.register(name: name, email: email, password: _registerPassword.text);
       TextInput.finishAutofillContext();
       if (result != null && mounted) {
+        say(l10n.nourCode, mood: MascotMood.cheer, hop: true);
         unawaited(
           context.push(
             authLocation(
@@ -344,13 +316,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
     } on ApiHttpError catch (e) {
       if (!mounted) return;
+      stageFail(l10n.nourOops);
       if (e.code == ErrorCodes.emailAlreadyRegistered) {
         setState(() => _takenEmail = email);
       } else {
         showError(context, e);
       }
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) {
+        stageFail(l10n.nourOops);
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -360,86 +336,200 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.colors;
-    final claim =
-        inAuthUpgrade(context) && ref.watch(authControllerProvider.select((s) => s.isGuest));
-    return Form(
-      key: _form,
-      autovalidateMode: _validateAfter(_submitted),
-      child: _AuthFormScaffold(
-        title: l10n.register,
-        subtitle: claim ? l10n.registerKeepsProgress : null,
-        mood: MascotMood.happy,
-        children: [
-          LammaTextField(
-            label: l10n.name,
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.name],
-            validator: _validator(context, checkName),
-            maxLength: 60,
-            autofocus: true,
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LammaTextField(
-                label: l10n.email,
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.username, AutofillHints.email],
-                validator: _validator(context, checkEmail),
-                textDirection: TextDirection.ltr,
-              ),
-              if (_takenEmail != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.emailTaken,
-                          style: LammaType.labelMd.copyWith(color: c.wrong),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.pushReplacement(
-                          authLocation(context, Routes.login, email: _email.text),
-                        ),
-                        child: Text(l10n.loginInstead),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          _PasswordField(
-            label: l10n.password,
-            controller: _password,
-            helper: l10n.passwordRule,
-            autofillHints: const [AutofillHints.newPassword],
-            validator: _validator(context, checkNewPassword),
-            onSubmitted: (_) => _submit(),
-          ),
-          LammaButton(label: l10n.register, loading: _busy, onPressed: _busy ? null : _submit),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  l10n.haveAccount,
-                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.pushReplacement(
-                  authLocation(context, Routes.login, email: _email.text),
-                ),
-                child: Text(l10n.login),
-              ),
-            ],
+    final upgrade = inAuthUpgrade(context);
+    final guest = upgrade && ref.watch(authControllerProvider.select((s) => s.isGuest));
+    // A guest logging in leaves the guest behind; one signing up keeps it. Say which first.
+    final note = !guest
+        ? null
+        : _tab == AuthTab.login
+        ? l10n.loginSwitchNote
+        : l10n.registerKeepsProgress;
+    final form = KeyedSubtree(
+      key: ValueKey(_tab),
+      child: _tab == AuthTab.login ? _loginBody(context) : _registerBody(context),
+    );
+    return AuthStage(
+      buddy: buddy,
+      cardShake: cardShake,
+      doodles: doodles,
+      jokes: jokes,
+      onBuddyTap: onBuddyTap,
+      children: [
+        AuthTabToggle(
+          labels: (l10n.login, l10n.register),
+          index: _tab.index,
+          onChanged: (i) => _switchTab(AuthTab.values[i]),
+        ),
+        const SizedBox(height: LammaSpace.md),
+        AuthMethodSwitch(onPhoneTap: _phoneTapped),
+        if (note != null) ...[
+          const SizedBox(height: LammaSpace.md),
+          Text(
+            note,
+            style: LammaType.bodySm.copyWith(color: c.textSecondary),
+            textAlign: TextAlign.center,
           ),
         ],
+        const SizedBox(height: LammaSpace.xl),
+        if (context.motion.structure)
+          AnimatedSize(
+            duration: Motion.enter,
+            curve: Motion.emphasized,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: Motion.base,
+              layoutBuilder: (current, previous) =>
+                  Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+              child: form,
+            ),
+          )
+        else
+          form,
+      ],
+    );
+  }
+
+  Widget _loginBody(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.colors;
+    return Form(
+      key: _loginForm,
+      autovalidateMode: _validateAfter(_loginSubmitted),
+      // One group, so the keyboard offers the saved email and password together.
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _rows([
+            LammaTextField(
+              label: l10n.email,
+              controller: _loginEmail,
+              focusNode: _loginEmailFocus,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username, AutofillHints.email],
+              validator: _validator(context, checkEmail),
+              textDirection: TextDirection.ltr,
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PasswordField(
+                  label: l10n.password,
+                  controller: _loginPassword,
+                  focusNode: _loginPasswordFocus,
+                  autofillHints: const [AutofillHints.password],
+                  validator: _validator(context, checkLoginPassword),
+                  onSubmitted: (_) => _login(),
+                  onHiddenChanged: (hidden) {
+                    _loginHidden = hidden;
+                    _sayPassword(hidden);
+                  },
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () =>
+                        context.push(authLocation(context, Routes.forgot, email: _loginEmail.text)),
+                    child: Text(
+                      l10n.forgotPassword,
+                      style: LammaType.labelLg.copyWith(color: c.saffronText),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            LammaButton(label: l10n.login, loading: _busy, onPressed: _busy ? null : _login),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _registerBody(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.colors;
+    return Form(
+      key: _registerForm,
+      autovalidateMode: _validateAfter(_registerSubmitted),
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _rows([
+            LammaTextField(
+              label: l10n.name,
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.name],
+              validator: _validator(context, checkName),
+              maxLength: 60,
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LammaTextField(
+                  label: l10n.email,
+                  controller: _registerEmail,
+                  focusNode: _registerEmailFocus,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username, AutofillHints.email],
+                  validator: _validator(context, checkEmail),
+                  textDirection: TextDirection.ltr,
+                ),
+                if (_takenEmail != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.emailTaken,
+                            style: LammaType.labelMd.copyWith(color: c.wrong),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _switchTab(AuthTab.login),
+                          child: Text(l10n.loginInstead),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PasswordField(
+                  label: l10n.password,
+                  controller: _registerPassword,
+                  focusNode: _registerPasswordFocus,
+                  autofillHints: const [AutofillHints.newPassword],
+                  validator: _validator(context, checkNewPassword),
+                  onSubmitted: (_) => _register(),
+                  onHiddenChanged: (hidden) {
+                    _registerHidden = hidden;
+                    _sayPassword(hidden);
+                  },
+                ),
+                const SizedBox(height: LammaSpace.sm),
+                PasswordMeter(
+                  controller: _registerPassword,
+                  onStrong: () {
+                    ref.read(hapticsProvider).light();
+                    play(Sfx.correctShort, volume: 0.5);
+                    say(l10n.nourPasswordStrong, mood: MascotMood.cheer, hop: true);
+                  },
+                ),
+              ],
+            ),
+            LammaButton(
+              label: l10n.register,
+              icon: const Icon(LammaIcons.userAdd),
+              loading: _busy,
+              onPressed: _busy ? null : _register,
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -454,11 +544,21 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
   ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen>
+    with AuthStageReactions<ForgotPasswordScreen> {
   final _form = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.initialEmail ?? '');
   bool _busy = false;
   bool _submitted = false;
+  bool _greeted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_greeted) return;
+    _greeted = true;
+    say(context.l10n.nourForgot, mood: MascotMood.thinking);
+  }
 
   @override
   void dispose() {
@@ -467,10 +567,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = context.l10n;
     setState(() => _submitted = true);
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!(_form.currentState?.validate() ?? false)) return stageFail(l10n.nourFixFields);
     final email = _email.text.trim();
     setState(() => _busy = true);
+    say(l10n.nourChecking, mood: MascotMood.thinking);
     try {
       await ref.read(authControllerProvider.notifier).forgotPassword(email);
       if (mounted) {
@@ -478,7 +580,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         context.pushReplacement(authLocation(context, Routes.reset, email: email));
       }
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) {
+        stageFail(l10n.nourOops);
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -487,27 +592,44 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Form(
-      key: _form,
-      autovalidateMode: _validateAfter(_submitted),
-      child: _AuthFormScaffold(
-        title: l10n.forgotPassword,
-        mood: MascotMood.thinking,
-        children: [
-          LammaTextField(
-            label: l10n.email,
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.username, AutofillHints.email],
-            validator: _validator(context, checkEmail),
-            textDirection: TextDirection.ltr,
-            autofocus: true,
-            onSubmitted: (_) => _submit(),
+    return AuthStage(
+      buddy: buddy,
+      cardShake: cardShake,
+      doodles: doodles,
+      jokes: jokes,
+      onBuddyTap: onBuddyTap,
+      children: [
+        AuthCardTitle(title: l10n.forgotPassword),
+        const SizedBox(height: LammaSpace.xl),
+        Form(
+          key: _form,
+          autovalidateMode: _validateAfter(_submitted),
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _rows([
+                LammaTextField(
+                  label: l10n.email,
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.username, AutofillHints.email],
+                  validator: _validator(context, checkEmail),
+                  textDirection: TextDirection.ltr,
+                  autofocus: true,
+                  onSubmitted: (_) => _submit(),
+                ),
+                LammaButton(
+                  label: l10n.sendResetCode,
+                  icon: const Icon(LammaIcons.send),
+                  loading: _busy,
+                  onPressed: _busy ? null : _submit,
+                ),
+              ]),
+            ),
           ),
-          LammaButton(label: l10n.sendResetCode, loading: _busy, onPressed: _busy ? null : _submit),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -521,12 +643,22 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
   ConsumerState<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
-class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen>
+    with AuthStageReactions<ResetPasswordScreen> {
   final _form = GlobalKey<FormState>();
   final _code = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
   bool _submitted = false;
+  bool _greeted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_greeted) return;
+    _greeted = true;
+    say(context.l10n.nourCode, mood: MascotMood.thinking);
+  }
 
   @override
   void dispose() {
@@ -536,9 +668,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = context.l10n;
     setState(() => _submitted = true);
-    if (!(_form.currentState?.validate() ?? false)) return;
+    if (!(_form.currentState?.validate() ?? false)) return stageFail(l10n.nourFixFields);
     setState(() => _busy = true);
+    say(l10n.nourChecking, mood: MascotMood.thinking);
     try {
       await ref
           .read(authControllerProvider.notifier)
@@ -553,7 +687,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         context.go(authLocation(context, Routes.login, email: widget.email));
       }
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) {
+        stageFail(l10n.nourOops);
+        showError(context, e);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -562,36 +699,64 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Form(
-      key: _form,
-      autovalidateMode: _validateAfter(_submitted),
-      child: _AuthFormScaffold(
-        title: l10n.resetTitle,
-        subtitle: l10n.resetBody,
-        children: [
-          LammaTextField(
-            label: l10n.resetCode,
-            controller: _code,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            validator: _validator(context, checkCode),
-            textDirection: TextDirection.ltr,
-            maxLength: 6,
-            inputFormatters: [const AsciiDigitsFormatter(), FilteringTextInputFormatter.digitsOnly],
-            autofocus: true,
+    return AuthStage(
+      buddy: buddy,
+      cardShake: cardShake,
+      doodles: doodles,
+      jokes: jokes,
+      onBuddyTap: onBuddyTap,
+      children: [
+        AuthCardTitle(title: l10n.resetTitle, subtitle: l10n.resetBody),
+        const SizedBox(height: LammaSpace.xl),
+        Form(
+          key: _form,
+          autovalidateMode: _validateAfter(_submitted),
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _rows([
+                LammaTextField(
+                  label: l10n.resetCode,
+                  controller: _code,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  validator: _validator(context, checkCode),
+                  textDirection: TextDirection.ltr,
+                  maxLength: 6,
+                  inputFormatters: [
+                    const AsciiDigitsFormatter(),
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  autofocus: true,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PasswordField(
+                      label: l10n.newPassword,
+                      controller: _password,
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: _validator(context, checkNewPassword),
+                      onSubmitted: (_) => _submit(),
+                      onHiddenChanged: (hidden) => hidden
+                          ? say(l10n.nourPasswordHidden, mood: MascotMood.idle)
+                          : say(l10n.nourPasswordShown, mood: MascotMood.wow, hop: true),
+                    ),
+                    const SizedBox(height: LammaSpace.sm),
+                    PasswordMeter(
+                      controller: _password,
+                      onStrong: () =>
+                          say(l10n.nourPasswordStrong, mood: MascotMood.cheer, hop: true),
+                    ),
+                  ],
+                ),
+                LammaButton(label: l10n.save, loading: _busy, onPressed: _busy ? null : _submit),
+              ]),
+            ),
           ),
-          _PasswordField(
-            label: l10n.newPassword,
-            controller: _password,
-            helper: l10n.passwordRule,
-            autofillHints: const [AutofillHints.newPassword],
-            validator: _validator(context, checkNewPassword),
-            onSubmitted: (_) => _submit(),
-          ),
-          LammaButton(label: l10n.save, loading: _busy, onPressed: _busy ? null : _submit),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

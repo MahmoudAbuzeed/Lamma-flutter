@@ -79,6 +79,7 @@ ICONS = [
     ("micOff", "microphoneSlash", FILL), ("video", "videoCamera", FILL),
     ("videoOff", "videoCameraSlash", FILL), ("headset", "headset", BOLD),
     ("waveform", "waveform", BOLD), ("phoneOff", "phoneSlash", BOLD),
+    ("phone", "deviceMobile", BOLD),
     ("callEnd", "phoneDisconnect", FILL),
 ]  # fmt: skip
 

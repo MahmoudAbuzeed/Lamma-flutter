@@ -5,6 +5,8 @@ import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/network/error_envelope.dart';
 import 'package:lamma/features/auth/presentation/email_auth_screens.dart';
 import 'package:lamma/features/auth/presentation/otp_screen.dart';
+import 'package:lamma/features/auth/presentation/widgets/auth_tab_toggle.dart';
+import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
 import '../../helpers/pump_screen.dart';
@@ -24,8 +26,20 @@ Future<(NavLog, RecordingAuth)> _pump(
     authController: () => auth,
     locale: locale,
     location: upgrade ? '/?upgrade=1' : '/',
+    overrides: [soundEnabledProvider.overrideWith(_SoundOff.new)],
   );
   return (nav, auth);
+}
+
+class _SoundOff extends SoundEnabled {
+  @override
+  bool build() => false;
+}
+
+/// A side of the log-in / create-account toggle.
+Future<void> _tab(WidgetTester tester, String label) async {
+  await tester.tap(find.descendant(of: find.byType(AuthTabToggle), matching: find.text(label)));
+  await settle(tester);
 }
 
 Finder _input(String label) => find.descendant(
@@ -58,7 +72,7 @@ void main() {
     testWidgets('says what is missing instead of only turning red, and sends nothing', (
       tester,
     ) async {
-      final (_, auth) = await _pump(tester, const LoginScreen());
+      final (_, auth) = await _pump(tester, const EmailAuthScreen());
       await _press(tester, 'Log in');
       expect(find.text('This is required.'), findsNWidgets(2));
       await _type(tester, 'Email', 'mona@');
@@ -67,7 +81,7 @@ void main() {
     });
 
     testWidgets('is quiet until the first try', (tester) async {
-      await _pump(tester, const LoginScreen());
+      await _pump(tester, const EmailAuthScreen());
       await _type(tester, 'Email', 'mo');
       expect(find.text('Enter a valid email address.'), findsNothing);
     });
@@ -75,7 +89,7 @@ void main() {
     testWidgets('logs in with the trimmed email; an old short password is the server call', (
       tester,
     ) async {
-      final (_, auth) = await _pump(tester, const LoginScreen());
+      final (_, auth) = await _pump(tester, const EmailAuthScreen());
       await _type(tester, 'Email', '  $_mona ');
       await _type(tester, 'Password', 'old');
       await _press(tester, 'Log in');
@@ -83,7 +97,7 @@ void main() {
     });
 
     testWidgets('the password can be shown and hidden again', (tester) async {
-      await _pump(tester, const LoginScreen());
+      await _pump(tester, const EmailAuthScreen());
       bool hidden() => tester.widget<EditableText>(_input('Password')).obscureText;
       expect(hidden(), isTrue);
       await tester.tap(find.byTooltip('Show password'));
@@ -97,44 +111,54 @@ void main() {
     testWidgets('the typed email goes along to sign-up and to the forgotten password', (
       tester,
     ) async {
-      final (nav, _) = await _pump(tester, const LoginScreen());
+      final (nav, _) = await _pump(tester, const EmailAuthScreen());
       await _type(tester, 'Email', _mona);
       await tester.tap(find.text('Forgot your password?'));
       await settle(tester);
       expect(nav, ['/auth/forgot?email=$_monaQ']);
     });
 
-    testWidgets('"Create account" keeps the email', (tester) async {
-      final (nav, _) = await _pump(tester, const LoginScreen());
+    testWidgets('"Create account" turns the form over and keeps the email', (tester) async {
+      final (nav, _) = await _pump(tester, const EmailAuthScreen());
       await _type(tester, 'Email', _mona);
-      await tester.tap(find.widgetWithText(TextButton, 'Create account'));
-      await settle(tester);
-      expect(nav, ['/auth/register?email=$_monaQ']);
+      await _tab(tester, 'Create account');
+      expect(find.widgetWithText(LammaTextField, 'Your name'), findsOneWidget);
+      expect(tester.widget<EditableText>(_input('Email')).controller.text, _mona);
+      await _tab(tester, 'Log in');
+      expect(find.widgetWithText(LammaTextField, 'Your name'), findsNothing);
+      expect(tester.widget<EditableText>(_input('Email')).controller.text, _mona);
+      expect(nav, isEmpty);
     });
 
     testWidgets('arrives with the email filled in', (tester) async {
-      await _pump(tester, const LoginScreen(initialEmail: _mona));
+      await _pump(tester, const EmailAuthScreen(initialEmail: _mona));
       expect(tester.widget<EditableText>(_input('Email')).controller.text, _mona);
     });
 
     testWidgets('tells a guest that logging in leaves the guest behind', (tester) async {
       const note =
           'Logging in opens that account. What you did as a guest stays behind on this device.';
-      final (nav, _) = await _pump(tester, const LoginScreen(), state: guestAuth(), upgrade: true);
+      final (nav, _) = await _pump(
+        tester,
+        const EmailAuthScreen(),
+        state: guestAuth(),
+        upgrade: true,
+      );
       expect(find.text(note), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Create account'));
-      await settle(tester);
-      expect(nav, ['/auth/register?upgrade=1']);
+      await _tab(tester, 'Create account');
+      expect(find.text(note), findsNothing);
+      expect(find.text('Your guest progress moves into the new account.'), findsOneWidget);
+      expect(nav, isEmpty);
     });
 
     testWidgets('says nothing of the kind to someone signed out', (tester) async {
-      await _pump(tester, const LoginScreen());
+      await _pump(tester, const EmailAuthScreen());
       expect(find.textContaining('as a guest'), findsNothing);
     });
 
     testWidgets('an unverified email goes to the code screen', (tester) async {
       final auth = _Unverified();
-      final nav = await pumpScreen(tester, const LoginScreen(), authController: () => auth);
+      final nav = await pumpScreen(tester, const EmailAuthScreen(), authController: () => auth);
       await _type(tester, 'Email', _mona);
       await _type(tester, 'Password', 'Passw0rd!');
       await _press(tester, 'Log in');
@@ -150,8 +174,10 @@ void main() {
     }
 
     testWidgets('shows the password rule up front and each unmet part of it', (tester) async {
-      final (_, auth) = await _pump(tester, const RegisterScreen());
-      expect(find.text('At least 8 characters, with a letter and a number.'), findsOneWidget);
+      final (_, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
+      for (final rule in ['8+ characters', 'A letter (a-z)', 'A number (0-9)']) {
+        expect(find.text(rule), findsOneWidget);
+      }
       await fill(tester, password: 'abc12');
       await _press(tester, 'Create account');
       expect(find.text('Use at least 8 characters.'), findsOneWidget);
@@ -165,7 +191,7 @@ void main() {
     });
 
     testWidgets('someone signed out registers, then enters the code', (tester) async {
-      final (nav, auth) = await _pump(tester, const RegisterScreen());
+      final (nav, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
       await fill(tester);
       await _press(tester, 'Create account');
       expect(auth.calls, ['register Mona $_mona']);
@@ -175,7 +201,7 @@ void main() {
     testWidgets('a guest keeps their account: the sign-up claims it', (tester) async {
       final (nav, auth) = await _pump(
         tester,
-        const RegisterScreen(),
+        const EmailAuthScreen(initialTab: AuthTab.register),
         state: guestAuth(),
         upgrade: true,
       );
@@ -187,7 +213,7 @@ void main() {
     });
 
     testWidgets('an email that has an account offers logging in with it', (tester) async {
-      final (nav, auth) = await _pump(tester, const RegisterScreen());
+      final (nav, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
       auth.fail = _taken();
       await fill(tester);
       await _press(tester, 'Create account');
@@ -195,11 +221,13 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       await tester.tap(find.widgetWithText(TextButton, 'Log in instead'));
       await settle(tester);
-      expect(nav, ['/auth/login?email=$_monaQ']);
+      expect(find.widgetWithText(LammaButton, 'Log in'), findsOneWidget);
+      expect(tester.widget<EditableText>(_input('Email')).controller.text, _mona);
+      expect(nav, isEmpty);
     });
 
     testWidgets('the offer goes away once the email is changed', (tester) async {
-      final (_, auth) = await _pump(tester, const RegisterScreen());
+      final (_, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
       auth.fail = _taken();
       await fill(tester);
       await _press(tester, 'Create account');
@@ -210,7 +238,7 @@ void main() {
     });
 
     testWidgets('other failures are said in a message', (tester) async {
-      final (_, auth) = await _pump(tester, const RegisterScreen());
+      final (_, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
       auth.fail = const ApiNetworkError();
       await fill(tester);
       await _press(tester, 'Create account');
@@ -322,8 +350,8 @@ void main() {
 
   for (final locale in [arEG, en]) {
     for (final (name, screen) in [
-      ('log in', const LoginScreen() as Widget),
-      ('create account', const RegisterScreen()),
+      ('log in', const EmailAuthScreen() as Widget),
+      ('create account', const EmailAuthScreen(initialTab: AuthTab.register)),
       ('new password', const ResetPasswordScreen(email: _mona)),
     ]) {
       testWidgets('$name shows every message without overflow (${locale.languageCode})', (

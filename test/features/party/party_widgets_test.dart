@@ -329,8 +329,27 @@ void main() {
         ],
       );
       expect(tester.widget<Slider>(find.byType(Slider)).max, 8);
-      expect(find.text('Your plan allows up to 8 players'), findsOneWidget);
+      expect(find.text('Up to 8 players'), findsOneWidget);
+      expect(find.textContaining('plan'), findsNothing, reason: 'nothing can be bought');
       expect(find.text('No limit'), findsNothing);
+    });
+
+    testWidgets('no limit as a launch perk is offered to a free host and says it is free for now', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        const CreateRoomScreen(),
+        overrides: [
+          roomsRepositoryProvider.overrideWithValue(rooms),
+          entitlementsProvider.overrideWith(
+            (ref) async => const Entitlements(maxPlayers: null, launchPerks: ['biggerRooms']),
+          ),
+        ],
+      );
+      expect(find.text('Launch gift: no player limit, free for now'), findsOneWidget);
+      expect(find.textContaining('Up to'), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).max, 13);
     });
 
     testWidgets('a plan with no limit opens a room with no limit, audio-only', (tester) async {
@@ -344,7 +363,8 @@ void main() {
           ),
         ],
       );
-      expect(find.textContaining('Your plan allows'), findsNothing);
+      expect(find.textContaining('Up to'), findsNothing);
+      expect(find.textContaining('Launch gift'), findsNothing, reason: 'a subscriber owns it');
       expect(tester.widget<Slider>(find.byType(Slider)).max, 13);
       expect(find.text('8'), findsOneWidget);
       expect(find.text('Rooms with no player limit are audio-only'), findsNothing);

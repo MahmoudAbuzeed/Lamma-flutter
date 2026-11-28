@@ -24,6 +24,7 @@ class LammaTextField extends StatelessWidget {
     this.maxLength,
     this.inputFormatters,
     this.enabled = true,
+    this.focusNode,
   });
 
   final String label;
@@ -45,6 +46,7 @@ class LammaTextField extends StatelessWidget {
   final int? maxLength;
   final List<TextInputFormatter>? inputFormatters;
   final bool enabled;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +58,7 @@ class LammaTextField extends StatelessWidget {
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           obscureText: obscure,
           keyboardType: keyboardType,
           textInputAction: textInputAction,

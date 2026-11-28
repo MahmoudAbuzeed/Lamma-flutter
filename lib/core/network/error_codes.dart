@@ -22,7 +22,6 @@ abstract final class ErrorCodes {
 
   static const roomSizePlan = 'ROOM_SIZE_PLAN';
   static const aiDraftQuota = 'AI_DRAFT_QUOTA';
-  static const upgradeUnavailable = 'UPGRADE_UNAVAILABLE';
 
   static const aiUnavailable = 'AI_UNAVAILABLE';
   static const speechUnavailable = 'SPEECH_UNAVAILABLE';
@@ -45,6 +44,7 @@ abstract final class ErrorCodes {
   /// Codes that mean the provider is off: a normal state, show the manual path.
   static const Set<String> providerOff = {aiUnavailable, speechUnavailable};
 
-  /// Codes that mean "upgrade to Pro".
-  static const Set<String> upgrade = {roomSizePlan, aiDraftQuota, upgradeUnavailable};
+  /// Codes that mean "this needs a bigger plan": the paywall is offered in
+  /// their place while the store is open to the account.
+  static const Set<String> upgrade = {roomSizePlan, aiDraftQuota};
 }

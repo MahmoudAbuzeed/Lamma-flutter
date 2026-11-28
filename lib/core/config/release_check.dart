@@ -36,6 +36,12 @@ List<String> releaseProblems(Map<String, Object?> env, {String? iosAppLinkHost})
   if (api is String && liveUrlProblem('API_URL', api) == null && !api.endsWith('/api')) {
     problems.add('API_URL must end with /api: $api');
   }
+  // Optional: the build sells nothing without it. A secret key would let
+  // anyone who unpacks the app read every customer.
+  final storeKey = env['REVENUECAT_IOS_KEY'];
+  if (storeKey is String && storeKey.startsWith('sk_')) {
+    problems.add('REVENUECAT_IOS_KEY is a secret key: the app takes the public App Store key');
+  }
   final linkBase = env['APP_LINK_BASE'];
   if (iosAppLinkHost != null &&
       linkBase is String &&

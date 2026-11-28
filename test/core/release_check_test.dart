@@ -12,6 +12,7 @@ const _live = <String, Object?>{
   'GOOGLE_SERVER_CLIENT_ID': '',
   'PRIVACY_URL': 'https://lamma.game/privacy',
   'TERMS_URL': 'https://lamma.game/terms',
+  'REVENUECAT_IOS_KEY': '',
 };
 
 Map<String, Object?> _with(Map<String, Object?> changes) => {..._live, ...changes};
@@ -45,12 +46,18 @@ void main() {
     'no privacy policy': {'PRIVACY_URL': ''},
     'no terms': {'TERMS_URL': null},
     'terms that are not a link': {'TERMS_URL': 'terms'},
+    'a secret store key': {'REVENUECAT_IOS_KEY': 'sk_live_abc'},
   };
   for (final MapEntry(key: label, value: changes) in refused.entries) {
     test('refuses $label', () {
       expect(releaseProblems(_with(changes)), hasLength(1));
     });
   }
+
+  test('the public store key is accepted, and so is selling nothing', () {
+    expect(releaseProblems(_with({'REVENUECAT_IOS_KEY': 'appl_AbCdEf'})), isEmpty);
+    expect(releaseProblems(_with({'REVENUECAT_IOS_KEY': null})), isEmpty);
+  });
 
   test('lists every problem at once', () {
     expect(releaseProblems(const {}), hasLength(5));

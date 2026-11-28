@@ -17,6 +17,7 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/recorder_sheet.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../media/data/media_repository.dart';
+import '../../monetization/presentation/paywall.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/format_label.dart';
 import '../data/draft_cache.dart';
@@ -187,7 +188,10 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
         _dirty = false;
       });
     } on ApiHttpError catch (e) {
-      if (mounted) showToast(context, e.isProviderOff ? context.l10n.featureOff : e.message);
+      if (!mounted) return;
+      // The day's drafts are used up: a plan that lifts the limit, if one is sold.
+      if (await offerUpgrade(context, ref, e, source: PaywallSource.aiDraft) || !mounted) return;
+      showToast(context, e.isProviderOff ? context.l10n.featureOff : e.message);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

@@ -127,7 +127,7 @@ void main() {
     );
     await tester.pump();
     await openSettings(tester);
-    expect(find.text('Your plan allows up to 8 players'), findsOneWidget);
+    expect(find.text('Up to 8 players'), findsOneWidget);
     expect(tester.widget<Slider>(find.byType(Slider)).max, 8);
     expect(find.text('No limit'), findsNothing);
 

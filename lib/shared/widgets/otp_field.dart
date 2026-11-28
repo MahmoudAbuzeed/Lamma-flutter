@@ -52,31 +52,34 @@ class OtpFieldState extends State<OtpField> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          // Cells narrow to share a tight width (a card, a small phone), never past 46.
           for (var i = 0; i < widget.length; i++)
-            StaggerIn(
-              index: i,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: AnimatedContainer(
-                  duration: Motion.fast,
-                  width: 46,
-                  height: 56,
-                  decoration: ShapeDecoration(
-                    color: c.surface,
-                    shape: LammaShape.squircle(
-                      LammaRadius.md,
-                      side: BorderSide(
-                        color: i == text.length
-                            ? c.saffronText
-                            : (i < text.length ? c.outlineStrong : c.outline),
-                        width: i == text.length ? 2 : 1,
+            Flexible(
+              child: StaggerIn(
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: AnimatedContainer(
+                    duration: Motion.fast,
+                    constraints: const BoxConstraints(maxWidth: 46),
+                    height: 56,
+                    decoration: ShapeDecoration(
+                      color: c.surface,
+                      shape: LammaShape.squircle(
+                        LammaRadius.md,
+                        side: BorderSide(
+                          color: i == text.length
+                              ? c.saffronText
+                              : (i < text.length ? c.outlineStrong : c.outline),
+                          width: i == text.length ? 2 : 1,
+                        ),
                       ),
                     ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    i < text.length ? text[i] : '',
-                    style: LammaType.displayMd.copyWith(color: c.textPrimary),
+                    alignment: Alignment.center,
+                    child: Text(
+                      i < text.length ? text[i] : '',
+                      style: LammaType.displayMd.copyWith(color: c.textPrimary),
+                    ),
                   ),
                 ),
               ),
