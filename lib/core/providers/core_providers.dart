@@ -18,6 +18,7 @@ import '../flags/feature_flags.dart';
 import '../l10n/app_locale.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
+import '../push/push_notification_service.dart';
 import '../socket/game_socket.dart';
 import '../socket/socket_state.dart';
 import '../storage/prefs.dart';
@@ -28,7 +29,8 @@ part 'core_providers.g.dart';
 
 /// Overridden at bootstrap with the loaded instances.
 @Riverpod(keepAlive: true)
-Prefs prefs(Ref ref) => throw UnimplementedError('override prefsProvider in bootstrap');
+Prefs prefs(Ref ref) =>
+    throw UnimplementedError('override prefsProvider in bootstrap');
 
 @Riverpod(keepAlive: true)
 TokenStore tokenStore(Ref ref) =>
@@ -39,7 +41,10 @@ SessionManager sessionManager(Ref ref) {
   // Reading apiClientProvider here would be circular: it depends on this provider.
   final dio = buildRefreshDio();
   ref.onDispose(dio.close);
-  return SessionManager(tokens: ref.watch(tokenStoreProvider), refreshClient: () => dio);
+  return SessionManager(
+    tokens: ref.watch(tokenStoreProvider),
+    refreshClient: () => dio,
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -54,7 +59,8 @@ ApiClient apiClient(Ref ref) {
 }
 
 @Riverpod(keepAlive: true)
-AuthRepository authRepository(Ref ref) => AuthRepository(ref.watch(apiClientProvider));
+AuthRepository authRepository(Ref ref) =>
+    AuthRepository(ref.watch(apiClientProvider));
 
 @Riverpod(keepAlive: true)
 SocialSignIn socialSignIn(Ref ref) => SocialSignIn();
@@ -70,6 +76,10 @@ AnalyticsService analytics(Ref ref) {
   return service;
 }
 
+@Riverpod(keepAlive: true)
+PushNotificationService pushNotificationService(Ref ref) =>
+    PushNotificationService();
+
 /// UI locale: device → persisted choice → the signed-in user's `locale`.
 @Riverpod(keepAlive: true)
 class LocaleController extends _$LocaleController {
@@ -77,7 +87,9 @@ class LocaleController extends _$LocaleController {
   AppLocale build() {
     final saved = ref.watch(prefsProvider).locale;
     if (saved != null) return AppLocale.fromWire(saved);
-    return AppLocale.fromDevice(WidgetsBinding.instance.platformDispatcher.locale);
+    return AppLocale.fromDevice(
+      WidgetsBinding.instance.platformDispatcher.locale,
+    );
   }
 
   Future<void> set(AppLocale locale) async {
@@ -111,7 +123,9 @@ class ThemeLookController extends _$ThemeLookController {
   Future<void> set(LammaLook look, {required String source}) async {
     if (look == state) return;
     state = look;
-    ref.read(analyticsProvider).track('look_changed', props: {'look': look.name, 'source': source});
+    ref
+        .read(analyticsProvider)
+        .track('look_changed', props: {'look': look.name, 'source': source});
     await ref.read(prefsProvider).setThemeLook(look.name);
   }
 }
@@ -121,7 +135,8 @@ class FeatureFlagsController extends _$FeatureFlagsController {
   final Map<String, bool> _overrides = {};
 
   @override
-  FeatureFlags build() => FeatureFlags.fromCache(ref.watch(prefsProvider).flagsCache);
+  FeatureFlags build() =>
+      FeatureFlags.fromCache(ref.watch(prefsProvider).flagsCache);
 
   Future<void> refresh() async {
     try {
@@ -142,7 +157,9 @@ class FeatureFlagsController extends _$FeatureFlagsController {
     } else {
       _overrides[key] = value;
     }
-    state = _applyOverrides(FeatureFlags.fromCache(ref.read(prefsProvider).flagsCache));
+    state = _applyOverrides(
+      FeatureFlags.fromCache(ref.read(prefsProvider).flagsCache),
+    );
   }
 
   FeatureFlags _applyOverrides(FeatureFlags base) {
@@ -162,7 +179,9 @@ class AuthController extends _$AuthController {
   @override
   AuthState build() {
     final session = ref.watch(sessionManagerProvider);
-    final sub = session.expired.listen((_) => _expire(SignOutReason.sessionExpired));
+    final sub = session.expired.listen(
+      (_) => _expire(SignOutReason.sessionExpired),
+    );
     ref.onDispose(sub.cancel);
     return const AuthUnknown();
   }
@@ -182,7 +201,11 @@ class AuthController extends _$AuthController {
     try {
       final user = await _repo.me();
       await _adopt(
-        Session(user: user, accessToken: tokens.accessToken!, refreshToken: tokens.refreshToken!),
+        Session(
+          user: user,
+          accessToken: tokens.accessToken!,
+          refreshToken: tokens.refreshToken!,
+        ),
       );
     } on ApiHttpError catch (e) {
       if (e.isUnauthorized) {
@@ -225,7 +248,10 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> continueAsGuest({String? name}) async {
-    final session = await _repo.guest(name: name, locale: ref.read(localeControllerProvider).wire);
+    final session = await _repo.guest(
+      name: name,
+      locale: ref.read(localeControllerProvider).wire,
+    );
     await _adopt(session);
   }
 
@@ -253,7 +279,10 @@ class AuthController extends _$AuthController {
     return challenge == null ? null : await compute(solvePow, challenge);
   }
 
-  Future<RequiresVerification?> login({required String email, required String password}) async {
+  Future<RequiresVerification?> login({
+    required String email,
+    required String password,
+  }) async {
     final result = await _repo.login(email: email, password: password);
     return await _handleAuthResult(result);
   }
@@ -296,7 +325,8 @@ class AuthController extends _$AuthController {
 
   Future<void> resendGuestUpgrade() => _repo.resendGuestUpgrade();
 
-  String? get _guestCarryOver => state.isGuest ? state.user!.id : _prefs.guestUserId;
+  String? get _guestCarryOver =>
+      state.isGuest ? state.user!.id : _prefs.guestUserId;
 
   /// Returns false when the provider is not configured or the user cancelled.
   Future<bool> signInWithGoogle() async {
@@ -366,7 +396,10 @@ class AuthController extends _$AuthController {
     final tokens = ref.read(tokenStoreProvider);
     try {
       await ref.read(analyticsProvider).flush();
-      await _repo.logout(refreshToken: tokens.refreshToken, everywhere: everywhere);
+      await _repo.logout(
+        refreshToken: tokens.refreshToken,
+        everywhere: everywhere,
+      );
     } on ApiException {
       // Local sign-out proceeds regardless.
     }
@@ -391,12 +424,16 @@ class AuthController extends _$AuthController {
   }
 
   /// Debug: corrupt the access token so the next request exercises refresh.
-  void debugCorruptAccessToken() => ref.read(tokenStoreProvider).corruptAccessToken();
+  void debugCorruptAccessToken() =>
+      ref.read(tokenStoreProvider).corruptAccessToken();
 
   /// Debug: replace the refresh token with a used one so refresh fails.
   Future<void> debugBreakRefreshToken() async {
     final tokens = ref.read(tokenStoreProvider);
-    await tokens.save(accessToken: 'corrupt', refreshToken: '${tokens.refreshToken}x');
+    await tokens.save(
+      accessToken: 'corrupt',
+      refreshToken: '${tokens.refreshToken}x',
+    );
   }
 }
 
@@ -404,15 +441,21 @@ class AuthController extends _$AuthController {
 /// on reconnect attempts; a signed-out-everywhere error signs the user out.
 @Riverpod(keepAlive: true)
 GameSocket? gameSocket(Ref ref) {
-  final signedIn = ref.watch(authControllerProvider.select((s) => s.isSignedIn));
+  final signedIn = ref.watch(
+    authControllerProvider.select((s) => s.isSignedIn),
+  );
   if (!signedIn) return null;
-  final socket = GameSocket(tokenProvider: () => ref.read(sessionManagerProvider).accessToken);
+  final socket = GameSocket(
+    tokenProvider: () => ref.read(sessionManagerProvider).accessToken,
+  );
   DateTime? lastRetry;
   void onState() {
     final s = socket.state.value;
     if (s is! SocketFailed) return;
     if (s.reason == 'session signed out') {
-      ref.read(authControllerProvider.notifier)._expire(SignOutReason.signedOutEverywhere);
+      ref
+          .read(authControllerProvider.notifier)
+          ._expire(SignOutReason.signedOutEverywhere);
       return;
     }
     // The server drops a socket whose access token expired or was rotated
@@ -424,7 +467,9 @@ GameSocket? gameSocket(Ref ref) {
       return;
     }
     final now = DateTime.now();
-    if (lastRetry != null && now.difference(lastRetry!) < const Duration(minutes: 1)) return;
+    if (lastRetry != null &&
+        now.difference(lastRetry!) < const Duration(minutes: 1))
+      return;
     lastRetry = now;
     unawaited(
       ref.read(sessionManagerProvider).refreshAccessToken().then((token) {

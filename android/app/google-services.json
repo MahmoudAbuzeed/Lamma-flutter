@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1076695723508",
+    "project_id": "lamma-1af5c",
+    "storage_bucket": "lamma-1af5c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1076695723508:android:677a415f93019168569da1",
+        "android_client_info": {
+          "package_name": "app.lamma.lamma"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3grR_7i4_Q3WA_p7cIsmxGCITA-xi4zk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
