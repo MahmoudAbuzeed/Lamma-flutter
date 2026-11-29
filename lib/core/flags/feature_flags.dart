@@ -65,6 +65,9 @@ class FeatureFlags {
 abstract final class FlagKeys {
   static const rooms = 'rooms';
   static const videoRooms = 'video_rooms';
+
+  /// Computed by the server: false while it has no LiveKit, so no call can be joined.
+  static const voiceCalls = 'voice_calls';
   static const publicRooms = 'public_rooms';
   static const showdown = 'showdown';
 

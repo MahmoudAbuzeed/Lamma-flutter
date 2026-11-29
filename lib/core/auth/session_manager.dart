@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../storage/token_store.dart';
+import 'jwt_expiry.dart';
 import 'user.dart';
 
 /// Owns the token pair and the single-flight refresh. Everything that needs a
@@ -36,6 +37,17 @@ class SessionManager {
   }
 
   Future<Session?> refresh() => _inFlight ??= _doRefresh().whenComplete(() => _inFlight = null);
+
+  /// Refreshes the access token when it has expired or is about to. For calls
+  /// the interceptor never refreshes after, because their 401 means bad
+  /// credentials rather than a stale token.
+  Future<void> refreshIfExpired({Duration leeway = const Duration(seconds: 30)}) async {
+    final token = tokens.accessToken;
+    if (token == null) return;
+    final expiry = jwtExpiry(token);
+    if (expiry != null && expiry.isAfter(DateTime.now().toUtc().add(leeway))) return;
+    await refresh();
+  }
 
   Future<Session?> _doRefresh() async {
     final refreshToken = tokens.refreshToken;

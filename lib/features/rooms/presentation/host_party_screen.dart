@@ -77,6 +77,7 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   Future<void> _create(int? size, int quizItems) async {
     final quizId = _quizId;
     if (quizId == null) return;
+    if (!await ensureGuestName(context, ref) || !mounted) return;
     setState(() => _creating = true);
     final count = ItemCountOption.within(_countFor(quizItems), quizItems);
     try {

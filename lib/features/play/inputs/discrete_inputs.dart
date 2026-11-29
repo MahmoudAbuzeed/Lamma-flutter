@@ -211,6 +211,10 @@ class _OptionTile extends StatelessWidget {
 }
 
 /// Swipe right = true, left = false, plus two buttons for accessibility.
+///
+/// The swipe is physical, so the hint and the buttons are laid out left to
+/// right in every locale: false on the left, true on the right, as the host's
+/// verdict switch does.
 class TrueFalseInput extends StatefulWidget {
   const TrueFalseInput({
     required this.onPick,
@@ -257,72 +261,71 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
     };
     final yes = Icon(LammaIcons.checkCircle, size: _markSize, color: c.correct);
     final no = Icon(LammaIcons.cancelCircle, size: _markSize, color: c.wrong);
-    return Column(
-      children: [
-        GestureDetector(
-          onHorizontalDragUpdate: done
-              ? null
-              : (d) => setState(() => _dx = (_dx + d.delta.dx).clamp(-140, 140)),
-          onHorizontalDragEnd: done
-              ? null
-              : (_) {
-                  if (_dx.abs() > 80) _pick(_dx > 0);
-                  setState(() => _dx = 0);
-                },
-          child: AnimatedContainer(
-            duration: _dx == 0 ? Motion.base : Duration.zero,
-            curve: Motion.back,
-            transform: Matrix4.translationValues(_dx, 0, 0)..rotateZ(_dx / 900),
-            height: 120,
-            decoration: ShapeDecoration(
-              color: done ? color.withValues(alpha: 0.15) : c.surface,
-              shape: LammaShape.squircle(
-                LammaRadius.lg,
-                side: BorderSide(color: done ? color : c.outlineStrong, width: 2),
+    final ambient = Directionality.of(context);
+    Widget button({required bool value}) => Expanded(
+      child: Directionality(
+        textDirection: ambient,
+        child: LammaButton(
+          label: value ? l10n.answerTrue : l10n.answerFalse,
+          icon: value
+              ? Icon(LammaIcons.checkCircle, color: c.correct)
+              : Icon(LammaIcons.cancelCircle, color: c.wrong),
+          kind: LammaButtonKind.secondary,
+          onPressed: done ? null : () => _pick(value),
+        ),
+      ),
+    );
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        children: [
+          GestureDetector(
+            onHorizontalDragUpdate: done
+                ? null
+                : (d) => setState(() => _dx = (_dx + d.delta.dx).clamp(-140, 140)),
+            onHorizontalDragEnd: done
+                ? null
+                : (_) {
+                    if (_dx.abs() > 80) _pick(_dx > 0);
+                    setState(() => _dx = 0);
+                  },
+            child: AnimatedContainer(
+              duration: _dx == 0 ? Motion.base : Duration.zero,
+              curve: Motion.back,
+              transform: Matrix4.translationValues(_dx, 0, 0)..rotateZ(_dx / 900),
+              height: 120,
+              decoration: ShapeDecoration(
+                color: done ? color.withValues(alpha: 0.15) : c.surface,
+                shape: LammaShape.squircle(
+                  LammaRadius.lg,
+                  side: BorderSide(color: done ? color : c.outlineStrong, width: 2),
+                ),
               ),
+              alignment: Alignment.center,
+              child: switch (done
+                  ? widget.picked!
+                  : (_dx > 30 ? true : (_dx < -30 ? false : null))) {
+                true => yes,
+                false => no,
+                null => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const LammaEmoji('👈', size: _markSize),
+                    const SizedBox(width: LammaSpace.sm),
+                    no,
+                    const SizedBox(width: LammaSpace.xl),
+                    yes,
+                    const SizedBox(width: LammaSpace.sm),
+                    const LammaEmoji('👉', size: _markSize),
+                  ],
+                ),
+              },
             ),
-            alignment: Alignment.center,
-            child: switch (done ? widget.picked! : (_dx > 30 ? true : (_dx < -30 ? false : null))) {
-              true => yes,
-              false => no,
-              null => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const LammaEmoji('👈', size: _markSize),
-                  const SizedBox(width: LammaSpace.sm),
-                  no,
-                  const SizedBox(width: LammaSpace.xl),
-                  yes,
-                  const SizedBox(width: LammaSpace.sm),
-                  const LammaEmoji('👉', size: _markSize),
-                ],
-              ),
-            },
           ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: LammaButton(
-                label: l10n.wrong.split('…').first,
-                icon: Icon(LammaIcons.cancelCircle, color: c.wrong),
-                kind: LammaButtonKind.secondary,
-                onPressed: done ? null : () => _pick(false),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: LammaButton(
-                label: l10n.correct,
-                icon: Icon(LammaIcons.checkCircle, color: c.correct),
-                kind: LammaButtonKind.secondary,
-                onPressed: done ? null : () => _pick(true),
-              ),
-            ),
-          ],
-        ),
-      ],
+          const SizedBox(height: 14),
+          Row(children: [button(value: false), const SizedBox(width: 10), button(value: true)]),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/features/match/data/match_controller.dart';
+import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/match/presentation/match_focus_reporter.dart';
 
 import '../../helpers/pump_screen.dart';
@@ -16,12 +17,18 @@ class _Match extends MatchController {
   @override
   LiveMatchState build(String matchId) => LiveMatchState(
     me: 'u1',
+    standings: const [
+      Standing(userId: 'u1', name: 'Mona'),
+      Standing(userId: 'u2', name: 'Karim'),
+    ],
     rules: party
         ? const {
             'party': {'enabled': true},
           }
         : const {},
   );
+
+  void othersLeft(Set<String> ids) => state = state.copyWith(leftApp: ids);
 
   @override
   Future<bool> appFocus({required bool focused, int awayMs = 0}) async {
@@ -85,5 +92,30 @@ void main() {
     await _to(tester, [..._away, ..._back]);
     await tester.pump();
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('the others are told who left the app, once per question', (tester) async {
+    final match = await _pump(tester, _Match(party: true));
+    match.othersLeft({'u2'});
+    await tester.pump();
+    expect(find.text('Karim left the app during the question. The host decides.'), findsOneWidget);
+    ScaffoldMessenger.of(tester.element(find.byType(SizedBox).first)).clearSnackBars();
+    await tester.pumpAndSettle();
+    // The same news again (a snapshot after a reconnect) is not repeated.
+    match.othersLeft({'u2'});
+    await tester.pump();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('a scored match says the question is lost to them; your own leaving is not news', (
+    tester,
+  ) async {
+    final match = await _pump(tester, _Match());
+    match.othersLeft({'u1'});
+    await tester.pump();
+    expect(find.byType(SnackBar), findsNothing);
+    match.othersLeft({'u1', 'u2'});
+    await tester.pump();
+    expect(find.text('Karim left the app during the question and loses it.'), findsOneWidget);
   });
 }

@@ -181,12 +181,15 @@ class _FlyerState extends State<_Flyer> with SingleTickerProviderStateMixin {
         final p = _bezier(t);
         final scale = 1 - 0.4 * t;
         return Positioned(
-          left: p.dx - 12,
-          top: p.dy - 12,
-          child: Transform.scale(scale: scale, child: child),
+          left: 0,
+          top: 0,
+          child: Transform.translate(
+            offset: Offset(p.dx - 12, p.dy - 12),
+            child: Transform.scale(scale: scale, child: child),
+          ),
         );
       },
-      child: widget.sprite,
+      child: RepaintBoundary(child: widget.sprite),
     );
   }
 }

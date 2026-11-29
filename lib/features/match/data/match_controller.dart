@@ -76,7 +76,7 @@ abstract class LiveMatchState with _$LiveMatchState {
 
     /// Players who left the app while the current question was open and before
     /// answering it (`match:left_app`). A scored match takes the question from
-    /// them; a party only shows it to the host.
+    /// them; a party marks them for everyone and lets the host judge.
     @Default(<String>{}) Set<String> leftApp,
 
     /// The reveal on screen arrived live, not from a snapshot: only then is
@@ -136,6 +136,18 @@ abstract class LiveMatchState with _$LiveMatchState {
 
   /// This player left the app during the open question, and it is lost to them.
   bool get lostToLeaving => !isParty && me != null && leftApp.contains(me);
+
+  /// Table flow: the value sent with this item's answer can still be swapped
+  /// for another unspent one until the question closes.
+  bool get canChangePick =>
+      isTable &&
+      !isFinaleItem &&
+      phaseKind == MatchPhase.question &&
+      myAnswer != null &&
+      pick != null &&
+      (answerStatus == 'accepted' || answerStatus == 'dup') &&
+      !spectating &&
+      !isReferee;
 
   bool get canAnswer =>
       phaseKind == MatchPhase.question &&
@@ -561,6 +573,34 @@ class MatchController extends _$MatchController {
     if (!state.canAnswer || state.isFinaleItem) return;
     if (value < 1 || value > state.itemCount || state.picksUsed.contains(value)) return;
     state = state.copyWith(draftPick: value, answerStatus: null);
+  }
+
+  /// Table flow: swaps the value riding on the answer already sent. Shown at
+  /// once and taken back if the server refuses it.
+  Future<bool> changePick(int value) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || !state.canChangePick) return false;
+    final before = state.pick;
+    if (value == before) return true;
+    if (value < 1 || value > state.itemCount || state.picksUsed.contains(value)) return false;
+    final itemIdx = state.phase.itemIdx;
+    state = state.copyWith(pick: value);
+    final ack = await socket.emitAck('match:wager', {
+      'matchId': matchId,
+      'itemIdx': itemIdx,
+      'points': value,
+    });
+    if (state.phase.itemIdx != itemIdx) return false;
+    if (ack case AckOk(:final data) when data['accepted'] != false) {
+      final stake = (data['wager'] as num?)?.toInt() ?? value;
+      state = state.copyWith(
+        pick: stake,
+        picksUsed: _spentFrom(data['remaining'], stake) ?? state.picksUsed,
+      );
+      return true;
+    }
+    if (state.pick == value) state = state.copyWith(pick: before);
+    return false;
   }
 
   /// Sends the answer with a stable `answerId` so a retry is idempotent. In a

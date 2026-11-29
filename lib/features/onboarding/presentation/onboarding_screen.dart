@@ -14,6 +14,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../auth/domain/auth_validators.dart';
 import 'widgets/intro_art_strip.dart';
 import 'widgets/page_parallax.dart';
 
@@ -35,8 +36,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _buddy = NourBuddyController();
   final _ageShake = ShakeController();
   final _ageBox = GlobalKey();
+  final _name = TextEditingController();
+  final _nameShake = ShakeController();
+  final _nameBox = GlobalKey();
   int _index = 0;
   bool _ageConfirmed = false;
+  bool _nameOk = false;
   bool _busy = false;
   bool _greeted = false;
 
@@ -53,10 +58,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _name.addListener(() {
+      final ok = checkName(_name.text) == null;
+      if (ok != _nameOk) setState(() => _nameOk = ok);
+    });
+  }
+
+  @override
   void dispose() {
     _page.dispose();
     _buddy.dispose();
     _ageShake.dispose();
+    _name.dispose();
+    _nameShake.dispose();
     super.dispose();
   }
 
@@ -126,10 +142,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  /// The last button tapped before the age box is ticked: the box comes into view (a short
-  /// phone at a large text size scrolls the page), shakes, and Nour points at it.
+  /// The last button tapped before a name is written or the age box is ticked: the one
+  /// still missing comes into view (a short phone at a large text size scrolls the page),
+  /// shakes, and Nour points at it.
   void _nudgeAge() {
     ref.read(hapticsProvider).wrong();
+    if (!_nameOk) {
+      final box = _nameBox.currentContext;
+      if (box != null) {
+        Scrollable.ensureVisible(box, duration: Motion.enter, alignment: 0.5);
+      }
+      _nameShake.shake();
+      _buddy.say(context.l10n.guestNameTitle, mood: MascotMood.thinking, hop: true);
+      return;
+    }
     final box = _ageBox.currentContext;
     if (box != null) {
       Scrollable.ensureVisible(box, duration: Motion.enter, alignment: 0.5);
@@ -157,7 +183,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _play(Sfx.correct);
     _buddy.say(context.l10n.nourLetsGo, mood: MascotMood.celebrate, hop: true);
     try {
-      await ref.read(authControllerProvider.notifier).continueAsGuest();
+      await ref.read(authControllerProvider.notifier).continueAsGuest(name: _name.text.trim());
     } catch (e) {
       if (!mounted) return;
       showError(context, e);
@@ -225,6 +251,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     shake: _ageShake,
                     boxKey: _ageBox,
                     onChanged: _setAge,
+                    name: _name,
+                    nameShake: _nameShake,
+                    nameBox: _nameBox,
                   ),
                 ],
               ),
@@ -254,12 +283,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   // A disabled button takes no taps, so this one hears the tap that comes
                   // before the age box is ticked.
                   GestureDetector(
-                    onTap: isLast && !_ageConfirmed ? _nudgeAge : null,
+                    onTap: isLast && !(_ageConfirmed && _nameOk) ? _nudgeAge : null,
                     child: LammaButton(
                       label: isLast ? l10n.getStarted : l10n.next,
                       loading: _busy,
                       onPressed: isLast
-                          ? (_ageConfirmed && !_busy ? _finish : null)
+                          ? (_ageConfirmed && _nameOk && !_busy ? _finish : null)
                           : () => _page.nextPage(duration: Motion.enter, curve: Motion.emphasized),
                       trailing: const Icon(LammaIcons.arrowForward),
                     ),
@@ -391,18 +420,25 @@ class _LookPage extends StatelessWidget {
   }
 }
 
+/// The last page: the name the others will see, and the age box.
 class _AgeGate extends StatelessWidget {
   const _AgeGate({
     required this.confirmed,
     required this.shake,
     required this.boxKey,
     required this.onChanged,
+    required this.name,
+    required this.nameShake,
+    required this.nameBox,
   });
 
   final bool confirmed;
   final ShakeController shake;
   final GlobalKey boxKey;
   final ValueChanged<bool> onChanged;
+  final TextEditingController name;
+  final ShakeController nameShake;
+  final GlobalKey nameBox;
 
   @override
   Widget build(BuildContext context) {
@@ -415,8 +451,26 @@ class _AgeGate extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              l10n.ageGateTitle,
+              l10n.guestNameTitle,
               style: LammaType.displayLg.copyWith(color: c.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.xs),
+            Text(
+              l10n.guestNameBody,
+              style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LammaSpace.md),
+            Shake(
+              key: nameBox,
+              controller: nameShake,
+              child: GuestNameField(controller: name),
+            ),
+            const SizedBox(height: LammaSpace.xl),
+            Text(
+              l10n.ageGateTitle,
+              style: LammaType.displaySm.copyWith(color: c.textPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: LammaSpace.md),

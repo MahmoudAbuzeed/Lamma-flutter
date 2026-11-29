@@ -91,6 +91,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
+  /// A guest is asked for a name first, so friends playing together can tell who is who.
+  Future<void> _continueAsGuest() async {
+    final name = await askGuestName(context);
+    if (name == null || !mounted) return;
+    await _run(
+      'guest',
+      () => ref.read(authControllerProvider.notifier).continueAsGuest(name: name),
+    );
+  }
+
   void _tapBuddy() {
     _chatted = true;
     ref.read(hapticsProvider).light();
@@ -182,10 +192,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       const SizedBox(height: LammaSpace.xl),
       if (social.googleAvailable) ...[
         bounce(
-          LammaButton(
-            label: l10n.signInWithGoogle,
-            kind: kind(),
-            icon: const Icon(LammaIcons.google),
+          GoogleSignInButton(
             loading: _busy == 'google',
             onPressed: _busy != null ? null : () => _run('google', auth.signInWithGoogle),
           ),
@@ -228,7 +235,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             label: l10n.continueAsGuest,
             kind: LammaButtonKind.ghost,
             loading: _busy == 'guest',
-            onPressed: _busy != null ? null : () => _run('guest', auth.continueAsGuest),
+            onPressed: _busy != null ? null : _continueAsGuest,
           ),
         ),
       ],

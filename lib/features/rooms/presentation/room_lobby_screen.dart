@@ -119,8 +119,18 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _room.join(code: widget.code, inviteCode: widget.inviteCode);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // The others see this name in the lobby, the game and the call.
+      if (!await ensureGuestName(context, ref)) {
+        if (!mounted) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(Routes.home);
+        }
+        return;
+      }
+      if (mounted) unawaited(_room.join(code: widget.code, inviteCode: widget.inviteCode));
     });
   }
 
@@ -131,8 +141,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final session = ref.watch(roomControllerProvider(widget.roomId));
     final myId = ref.watch(authControllerProvider.select((s) => s.user?.id));
     final callOff =
+        !ref.watch(flagProvider(FlagKeys.voiceCalls)) ||
         ref.watch(callControllerProvider(widget.roomId).select((s) => s.status)) ==
-        CallStatus.unavailable;
+            CallStatus.unavailable;
     ref
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.matchId), (prev, next) {
         if (next != null && next != prev && mounted) unawaited(_openMatch(next));

@@ -14,7 +14,6 @@
   "onboardBody3": "نقط خبرة، سلسلة كل يوم، دوري كل أسبوع، و١٤٠ وسام مستنيينك.",
   "next": "كمّل",
   "skip": "عدّي",
-  "typeYourAnswer": "اكتب إجابتك تحت",
   "getStarted": "يلا نبدأ",
   "ageGateTitle": "عندك ١٣ سنة أو أكتر؟",
   "ageGateBody": "لمّة للي عندهم ١٣ سنة أو أكتر. أكّد قبل ما تكمّل.",
@@ -44,6 +43,7 @@
   },
   "otpResend": "ابعت الكود تاني",
   "otpResent": "بعتنالك كود جديد",
+  "otpSpamHint": "الكود ممكن ياخد دقيقة عشان يوصل. مش لاقيه؟ بص في الـ Spam أو الـ Junk.",
   "verify": "أكّد",
   "resetTitle": "باسورد جديد",
   "resetBody": "اكتب الكود اللي وصلك والباسورد الجديد.",
@@ -1045,7 +1045,7 @@
   },
   "sendAnswer": "ابعت",
   "answerFieldHint": "اكتب إجابتك",
-  "wagerHelpBody": "كل رقم بيتلعب مرة واحدة. الإجابة الصح بتزوّده على نتيجتك والغلط بيخصمه. الأخضر كسبته والأحمر خسرته.",
+  "wagerHelpBody": "كل رقم بيتلعب مرة واحدة. الإجابة الصح بتزوّده على نتيجتك، والغلط مش بيخصم حاجة بس الرقم بيتحرق. في السؤال الأخير الرهان يا بيتكسب يا بيتخصم. الأخضر كسبته والأحمر راح.",
   "wagerSpent": "الرقم ده اتلعب قبل كده",
   "playersTitle": "اللاعبين",
   "stillThinking": "لسه بيفكر",
@@ -1172,5 +1172,26 @@
   "introNourAgeOk": "أهلًا بيك في النادي! 🎉",
   "pwRuleLength": "٨ حروف أو أكتر",
   "pwRuleLetter": "حرف إنجليزي",
-  "pwRuleDigit": "رقم"
+  "pwRuleDigit": "رقم",
+  "changeValueHint": "تقدر تغيّر النقاط لحد ما السؤال يقفل",
+  "othersLeftAppParty": "{name} برّه التطبيق وقت السؤال. المضيف هو اللي يحكم.",
+  "@othersLeftAppParty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "othersLeftAppLive": "{name} برّه التطبيق وقت السؤال، فالسؤال ده مش محسوب.",
+  "@othersLeftAppLive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNameTitle": "اسمك إيه؟",
+  "guestNameBody": "عشان صحابك يعرفوك وانتوا بتلعبوا سوا",
+  "changeName": "غيّر اسمك",
+  "callsUnavailable": "المكالمات الصوتية لسه مش متاحة"
 }

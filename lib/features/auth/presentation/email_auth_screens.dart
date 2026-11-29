@@ -24,6 +24,7 @@ import 'widgets/auth_method_switch.dart';
 import 'widgets/auth_stage.dart';
 import 'widgets/auth_tab_toggle.dart';
 import 'widgets/password_meter.dart';
+import 'widgets/resend_code_button.dart';
 
 /// A field check, in the words the form shows under the box.
 FormFieldValidator<String> _validator(
@@ -755,6 +756,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen>
               ]),
             ),
           ),
+        ),
+        const SizedBox(height: LammaSpace.md),
+        ResendCodeButton(
+          onResend: () => ref.read(authControllerProvider.notifier).forgotPassword(widget.email),
         ),
       ],
     );

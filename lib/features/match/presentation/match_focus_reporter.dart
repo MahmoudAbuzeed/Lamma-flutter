@@ -8,7 +8,8 @@ import '../../../core/l10n/l10n.dart';
 import '../data/match_controller.dart';
 
 /// Tells the server when the app leaves and comes back during a live match
-/// (`match:focus`), and tells the player on return what leaving cost.
+/// (`match:focus`), tells the player on return what leaving cost, and tells
+/// everyone else when another player left during the question.
 ///
 /// Listens for hidden and shown, never inactive alone: a call banner or
 /// Control Center is not leaving the app.
@@ -31,6 +32,10 @@ class _MatchFocusReporterState extends ConsumerState<MatchFocusReporter> {
   Future<bool>? _leaving;
   bool _markedBefore = false;
 
+  /// Who has been announced for which item, so a snapshot after a reconnect
+  /// does not announce them again.
+  final Set<String> _announced = {};
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +43,22 @@ class _MatchFocusReporterState extends ConsumerState<MatchFocusReporter> {
     // Keeps the match alive for the trip out and back, whatever the screen
     // under this one watches.
     ref.listenManual(matchControllerProvider(widget.matchId).select((s) => s.me), (_, _) {});
+    ref.listenManual(
+      matchControllerProvider(widget.matchId).select((s) => (s.phase.itemIdx, s.leftApp)),
+      (_, next) => _announce(next.$1, next.$2),
+    );
+  }
+
+  void _announce(int itemIdx, Set<String> leftApp) {
+    if (!mounted || leftApp.isEmpty) return;
+    final m = ref.read(matchControllerProvider(widget.matchId));
+    final l10n = context.l10n;
+    for (final userId in leftApp) {
+      if (userId == m.me || !_announced.add('$itemIdx:$userId')) continue;
+      final name = m.standingOf(userId)?.name;
+      if (name == null || name.isEmpty) continue;
+      showToast(context, m.isParty ? l10n.othersLeftAppParty(name) : l10n.othersLeftAppLive(name));
+    }
   }
 
   @override

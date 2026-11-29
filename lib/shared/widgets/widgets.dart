@@ -9,6 +9,8 @@ export 'flip_button.dart';
 export 'glass_pane.dart';
 export 'globe/globe.dart';
 export 'glow_card.dart';
+export 'google_sign_in_button.dart';
+export 'guest_name_sheet.dart';
 export 'lamma_app_bar.dart';
 export 'lamma_button.dart';
 export 'lamma_emoji.dart';

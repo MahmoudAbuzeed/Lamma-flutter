@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../../core/errors/error_reporter.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/theme.dart';
@@ -17,6 +13,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../data/recognition_repository.dart';
+import '../data/voice_capture.dart';
 
 /// Tries one heard candidate as a typed answer; returns the item id on a hit.
 typedef CandidateCheck = String? Function(String text);
@@ -37,7 +34,21 @@ Future<bool> showVoiceInput(
   return hit ?? false;
 }
 
-enum _Phase { starting, listening, sending, heard, unavailable }
+enum _Phase { starting, listening, sending, heard, failed }
+
+enum _Failure {
+  /// No recognizer on the device and none on the server: nothing to retry.
+  unavailable,
+
+  /// The microphone or speech recognition is not allowed: fixed in Settings.
+  blocked,
+  rateLimited,
+  offline,
+  timeout,
+  error;
+
+  bool get canRetry => this != unavailable && this != blocked;
+}
 
 class _VoiceSheet extends ConsumerStatefulWidget {
   const _VoiceSheet({required this.lang, required this.onCandidate, this.quizId});
@@ -53,103 +64,201 @@ class _VoiceSheet extends ConsumerStatefulWidget {
 class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
   static const _maxRecording = Duration(seconds: 5);
 
-  final _speech = SpeechToText();
-  final _recorder = AudioRecorder();
-  _Phase _phase = _Phase.starting;
-  String _heard = '';
-  Timer? _stopTimer;
+  /// Past the engine's own limits (6 s of listening, 2 s for a final result):
+  /// a session that never reports its end is ended here.
+  static const _maxListening = Duration(seconds: 10);
 
-  /// Speech locale ids per content language.
-  String get _localeId => switch (widget.lang) {
-    'en' => 'en_US',
-    'ar' => 'ar_SA',
-    _ => 'ar_EG',
-  };
+  late final SpeechEngine _speech;
+  late final VoiceRecorder _recorder;
+  late final ErrorReporter _reporter;
+  late final SfxService _sfx;
+
+  _Phase _phase = _Phase.starting;
+  _Failure? _failure;
+
+  /// Listening on the device rather than recording for the server.
+  bool _onDevice = false;
+
+  /// Speech recognition was refused, so a missing server fallback is a
+  /// permission to grant rather than a missing feature.
+  bool _speechBlocked = false;
+  String _heard = '';
+  List<String> _best = const [];
+  Timer? _stopTimer;
+  Timer? _watchdog;
+
+  /// Bumped by every start and by dispose: callbacks of an older attempt see
+  /// a different number and do nothing.
+  int _session = 0;
 
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechEngineProvider);
+    _recorder = ref.read(voiceRecorderFactoryProvider)();
+    _reporter = ref.read(errorReporterProvider);
+    _sfx = ref.read(sfxServiceProvider);
     unawaited(_start());
   }
 
   @override
   void dispose() {
+    _session++;
     _stopTimer?.cancel();
-    unawaited(_speech.cancel());
-    unawaited(_recorder.dispose());
+    _watchdog?.cancel();
+    unawaited(_releaseAudio(disposing: true));
     super.dispose();
   }
 
+  bool _current(int session) => session == _session && mounted;
+
+  Future<void> _quietly(Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (e, st) {
+      _reporter.record(e, st, source: 'voice');
+    }
+  }
+
+  /// Lets go of the microphone and gives the audio session back to the
+  /// game's sounds, which a recognizer or recorder leaves set for recording.
+  Future<void> _releaseAudio({bool disposing = false}) async {
+    await _quietly(_speech.cancel);
+    await _quietly(disposing ? _recorder.dispose : _recorder.stop);
+    await _quietly(_sfx.reclaimSession);
+  }
+
   Future<void> _start() async {
+    final session = ++_session;
+    _stopTimer?.cancel();
+    _watchdog?.cancel();
     setState(() {
       _phase = _Phase.starting;
+      _failure = null;
       _heard = '';
+      _best = const [];
     });
-    var onDevice = false;
     try {
-      onDevice = await _speech.initialize(onError: (_) => _finishOnDevice(const []));
-      if (onDevice) {
-        final locales = await _speech.locales();
-        onDevice = locales.any((l) => l.localeId == _localeId);
+      Object? refused;
+      StackTrace? refusedStack;
+      for (final localeId in await _deviceLocales()) {
+        if (!_current(session)) return;
+        try {
+          await _speech.listen(
+            localeId: localeId,
+            onResult: (heard) => _onHeard(session, heard),
+            onError: (error) => _onSpeechError(session, error),
+            onDone: () => _finishListening(session),
+          );
+        } catch (e, st) {
+          // The platform lists the device's own locale even when it has no
+          // recognizer for it: try the next one.
+          refused = e;
+          refusedStack = st;
+          continue;
+        }
+        if (!_current(session)) {
+          // Closed while the recognizer was starting; the recorder is gone.
+          unawaited(_quietly(_speech.cancel).then((_) => _quietly(_sfx.reclaimSession)));
+          return;
+        }
+        setState(() {
+          _phase = _Phase.listening;
+          _onDevice = true;
+        });
+        _watchdog = Timer(_maxListening, () => _finishListening(session));
+        return;
       }
-    } catch (_) {
-      onDevice = false;
+      if (refused != null) _reporter.record(refused, refusedStack, source: 'voice');
+      if (!_current(session)) return;
+      await _record(session);
+    } catch (e, st) {
+      _fail(session, _Failure.error, e, st);
     }
-    if (!mounted) return;
-    if (onDevice) {
-      setState(() => _phase = _Phase.listening);
-      await _speech.listen(
-        listenOptions: SpeechListenOptions(
-          localeId: _localeId,
-          listenFor: const Duration(seconds: 6),
-          pauseFor: const Duration(seconds: 2),
-          partialResults: true,
-          cancelOnError: true,
-        ),
-        onResult: _onResult,
+  }
+
+  /// The recognizer locales to try for this content, best first; empty when
+  /// the device cannot recognize speech.
+  Future<List<String>> _deviceLocales() async {
+    try {
+      if (!await _speech.initialize()) {
+        _speechBlocked = !await _speech.hasPermission();
+        return const [];
+      }
+      return speechLocaleCandidates(
+        widget.lang,
+        await _speech.localeIds(),
+        systemLocale: await _speech.systemLocaleId(),
       );
+    } catch (e, st) {
+      _reporter.record(e, st, source: 'voice');
+      return const [];
+    }
+  }
+
+  void _onHeard(int session, SpeechHeard heard) {
+    if (!_current(session) || _phase != _Phase.listening) return;
+    final words = [
+      for (final w in heard.words)
+        if (w.trim().isNotEmpty) w,
+    ];
+    if (words.isNotEmpty) {
+      setState(() {
+        _best = words;
+        _heard = words.first;
+      });
+    }
+    if (heard.isFinal) _finishListening(session);
+  }
+
+  void _onSpeechError(int session, String error) {
+    if (!_current(session) || _phase != _Phase.listening) return;
+    if (error.contains('permission')) {
+      _fail(session, _Failure.blocked);
     } else {
-      await _record();
+      _finishListening(session);
     }
   }
 
-  void _onResult(SpeechRecognitionResult r) {
-    if (!mounted) return;
-    setState(() => _heard = r.recognizedWords);
-    if (r.finalResult) {
-      _finishOnDevice([r.recognizedWords, for (final a in r.alternates) a.recognizedWords]);
+  /// Ends on-device listening and tries the best of what was heard so far.
+  void _finishListening(int session) {
+    if (!_current(session) || _phase != _Phase.listening || !_onDevice) return;
+    _watchdog?.cancel();
+    try {
+      _tryCandidates(_best, released: _releaseAudio());
+    } catch (e, st) {
+      _fail(session, _Failure.error, e, st);
     }
-  }
-
-  void _finishOnDevice(List<String> candidates) {
-    if (!mounted || _phase != _Phase.listening) return;
-    _tryCandidates(candidates);
   }
 
   /// Server fallback: record up to five seconds of WAV and send it.
-  Future<void> _record() async {
+  Future<void> _record(int session) async {
     if (!await _recorder.hasPermission()) {
-      if (mounted) setState(() => _phase = _Phase.unavailable);
+      _fail(session, _Failure.blocked);
       return;
     }
-    final dir = await getTemporaryDirectory();
-    final path = '${dir.path}/lamma_voice.wav';
-    await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1),
-      path: path,
-    );
-    if (!mounted) return;
-    setState(() => _phase = _Phase.listening);
-    _stopTimer = Timer(_maxRecording, _sendRecording);
+    if (!_current(session)) return;
+    await _recorder.start();
+    if (!_current(session)) return;
+    setState(() {
+      _phase = _Phase.listening;
+      _onDevice = false;
+    });
+    _stopTimer = Timer(_maxRecording, () => unawaited(_sendRecording(session)));
   }
 
-  Future<void> _sendRecording() async {
+  Future<void> _sendRecording(int session) async {
+    if (!_current(session) || _phase != _Phase.listening || _onDevice) return;
     _stopTimer?.cancel();
-    final path = await _recorder.stop();
-    if (path == null || !mounted) return;
     setState(() => _phase = _Phase.sending);
     try {
-      final bytes = await File(path).readAsBytes();
+      final bytes = await _recorder.stop();
+      final released = _releaseAudio();
+      if (!_current(session)) return;
+      if (bytes == null || bytes.isEmpty) {
+        _tryCandidates(const [], released: released);
+        return;
+      }
       final r = await ref
           .read(recognitionRepositoryProvider)
           .voice(
@@ -158,28 +267,44 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
             lang: widget.lang,
             quizId: widget.quizId,
           );
-      _tryCandidates([?r.matchedText, ...r.candidates]);
+      if (!_current(session)) return;
+      _tryCandidates([?r.matchedText, ...r.candidates], released: released);
     } on ApiHttpError catch (e) {
-      if (!mounted) return;
-      if (e.isProviderOff || e.isFlagOff) {
-        setState(() => _phase = _Phase.unavailable);
-      } else {
-        setState(() {
-          _phase = _Phase.heard;
-          _heard = e.message;
-        });
-      }
-    } on ApiException {
-      if (mounted) setState(() => _phase = _Phase.unavailable);
+      final failure = e.isProviderOff || e.isFlagOff
+          ? (_speechBlocked ? _Failure.blocked : _Failure.unavailable)
+          : (e.isRateLimited ? _Failure.rateLimited : _Failure.error);
+      _fail(session, failure);
+    } on ApiNetworkError {
+      _fail(session, _Failure.offline);
+    } on ApiTimeout {
+      _fail(session, _Failure.timeout);
+    } catch (e, st) {
+      _fail(session, _Failure.error, e, st);
     }
   }
 
-  void _tryCandidates(List<String> candidates) {
+  /// [error] is reported when the failure was not expected.
+  void _fail(int session, _Failure failure, [Object? error, StackTrace? stack]) {
+    if (error != null) _reporter.record(error, stack, source: 'voice');
+    if (!_current(session)) return;
+    _stopTimer?.cancel();
+    _watchdog?.cancel();
+    unawaited(_releaseAudio());
+    setState(() {
+      _phase = _Phase.failed;
+      _failure = failure;
+    });
+  }
+
+  /// [released] completes once the audio session is the game's again, so
+  /// the hit sound plays through it.
+  void _tryCandidates(List<String> candidates, {required Future<void> released}) {
     for (final text in candidates) {
       if (text.trim().isEmpty) continue;
       if (widget.onCandidate(text) != null) {
         ref.read(hapticsProvider).correct();
-        unawaited(ref.read(sfxServiceProvider).play(Sfx.correctShort));
+        final sfx = _sfx;
+        unawaited(released.then((_) => sfx.play(Sfx.correctShort)));
         SparkleBurst.fromWidget(context);
         Navigator.pop(context, true);
         return;
@@ -191,11 +316,25 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
     });
   }
 
+  void _done() {
+    if (_onDevice) {
+      _finishListening(_session);
+    } else {
+      unawaited(_sendRecording(_session));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
     final listening = _phase == _Phase.listening;
+    final failure = _failure;
+    final close = LammaButton(
+      label: l10n.cancel,
+      kind: LammaButtonKind.secondary,
+      onPressed: () => Navigator.pop(context, false),
+    );
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, LammaSpace.md, LammaSpace.gutter, 20),
@@ -207,11 +346,17 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
             const SizedBox(height: LammaSpace.md),
             Text(
               switch (_phase) {
-                _Phase.starting => l10n.loading,
+                _Phase.starting || _Phase.sending => l10n.loading,
                 _Phase.listening => l10n.voiceListening,
-                _Phase.sending => l10n.loading,
                 _Phase.heard => _heard.isEmpty ? l10n.voiceNothing : l10n.voiceHeard(_heard),
-                _Phase.unavailable => l10n.featureOff,
+                _Phase.failed => switch (failure) {
+                  _Failure.unavailable => l10n.featureOff,
+                  _Failure.blocked => l10n.micBlocked,
+                  _Failure.rateLimited => l10n.rateLimited,
+                  _Failure.offline => l10n.errorNetwork,
+                  _Failure.timeout => l10n.errorTimeout,
+                  _Failure.error || null => l10n.errorGeneric,
+                },
               },
               textAlign: TextAlign.center,
               style: LammaType.titleLg.copyWith(color: c.textPrimary),
@@ -219,27 +364,32 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
             if (listening && _heard.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(_heard, style: LammaType.bodyLg.copyWith(color: c.textSecondary)),
+                child: Text(
+                  _heard,
+                  textAlign: TextAlign.center,
+                  style: LammaType.bodyLg.copyWith(color: c.textSecondary),
+                ),
               ),
             const SizedBox(height: LammaSpace.lg),
-            if (_phase == _Phase.heard)
-              LammaButton(
+            switch (_phase) {
+              _Phase.starting || _Phase.sending => close,
+              _Phase.listening => LammaButton(label: l10n.done, onPressed: _done),
+              _Phase.heard => LammaButton(
                 label: l10n.retry,
                 icon: const Icon(LammaIcons.mic),
                 onPressed: () => unawaited(_start()),
-              )
-            else if (listening && _stopTimer != null)
-              LammaButton(
-                label: l10n.ok,
-                kind: LammaButtonKind.secondary,
-                onPressed: () => unawaited(_sendRecording()),
-              )
-            else if (_phase == _Phase.unavailable)
-              LammaButton(
+              ),
+              _Phase.failed when failure?.canRetry ?? true => LammaButton(
+                label: l10n.retry,
+                icon: const Icon(LammaIcons.mic),
+                onPressed: () => unawaited(_start()),
+              ),
+              _Phase.failed => LammaButton(
                 label: l10n.ok,
                 kind: LammaButtonKind.secondary,
                 onPressed: () => Navigator.pop(context, false),
               ),
+            },
           ],
         ),
       ),

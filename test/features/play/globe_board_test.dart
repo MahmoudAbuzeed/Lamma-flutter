@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/domain/discover.dart';
+import 'package:lamma/features/match/domain/match_models.dart';
+import 'package:lamma/features/match/presentation/live_answer_input.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
@@ -16,6 +19,7 @@ import 'package:lamma/features/play/renderers/globe_quiz_board.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_document.dart';
+import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -83,6 +87,34 @@ Future<void> _pumpFor(WidgetTester tester, int frames, [int ms = 100]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(Duration(milliseconds: ms));
   }
+}
+
+GlobeController _controllerOf(WidgetTester tester) {
+  final paint = find
+      .descendant(of: find.byType(GlobeView), matching: find.byType(CustomPaint))
+      .first;
+  return (tester.widget<CustomPaint>(paint).painter! as GlobePainter).controller;
+}
+
+const _arabRegions = [Region(id: 'EG', svgId: 'EG'), Region(id: 'SA', svgId: 'SA')];
+
+MatchItem _mapItem(int idx) => MatchItem(
+  item: QuizItem(
+    id: 'q$idx',
+    prompt: const ItemPrompt(kind: PromptKind.text, text: 'Where?'),
+    input: const ItemInput(kind: InputKind.tapRegion),
+  ),
+  itemIdx: idx,
+  mapAssetId: 'map-arab-world',
+  regions: _arabRegions,
+);
+
+class _NoPaint extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {}
+
+  @override
+  bool shouldRepaint(_NoPaint old) => false;
 }
 
 void main() {
@@ -306,5 +338,177 @@ void main() {
     await settle(tester);
     expect(find.text('flat'), findsOneWidget);
     expect(find.byType(GlobeView), findsNothing);
+  });
+
+  testWidgets('the governorates map zooms far past the world limit, and no further', (
+    tester,
+  ) async {
+    final egypt = _globe('egypt-governorates');
+    await pumpScreen(
+      tester,
+      SizedBox(
+        height: 520,
+        child: GlobeQuizBoard(
+          mapAssetId: 'map-egypt-governorates',
+          regions: [for (final r in egypt.regions) Region(id: r.id, svgId: r.id)],
+          fallback: (_) => const Text('flat'),
+        ),
+      ),
+      overrides: [
+        ..._globeOverrides(),
+        globeDataProvider('egypt-governorates').overrideWith((ref) async => egypt),
+        mapAssetProvider('map-egypt-governorates').overrideWith(
+          (ref) async => const MapAsset(id: 'map-egypt-governorates', slug: 'egypt-governorates'),
+        ),
+      ],
+    );
+    await settle(tester);
+    final ctrl = _controllerOf(tester);
+    final opening = ctrl.camera;
+    expect(opening.zoom, greaterThan(2));
+    expect(ctrl.maxZoom, GlobeCamera.zoomLimitFor(opening.zoom));
+    expect(ctrl.maxZoom, greaterThanOrEqualTo(20));
+
+    // The + button (×1.6 a press; with motion off each press lands at once).
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byIcon(LammaIcons.add));
+      await tester.pump();
+    }
+    expect(ctrl.camera.zoom, closeTo(opening.zoom * 6.5536, 1e-6));
+    expect(ctrl.camera.zoom, greaterThan(GlobeCamera.maxZoom));
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byIcon(LammaIcons.add));
+      await tester.pump();
+    }
+    expect(ctrl.camera.zoom, ctrl.maxZoom);
+
+    // A wide pinch from the opening view stops at the same limit.
+    ctrl.set(opening);
+    final center = tester.getCenter(find.byType(GlobeView));
+    final a = await tester.startGesture(center - const Offset(10, 0), pointer: 1);
+    final b = await tester.startGesture(center + const Offset(10, 0), pointer: 2);
+    await tester.pump();
+    for (var i = 1; i <= 20; i++) {
+      await a.moveTo(center - Offset(10.0 + 30 * i, 0));
+      await b.moveTo(center + Offset(10.0 + 30 * i, 0));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(ctrl.camera.zoom, ctrl.maxZoom);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a quick second tap zooms in around it and never answers again', (tester) async {
+    final answers = <String>[];
+    await pumpScreen(
+      tester,
+      SizedBox(
+        height: 520,
+        child: GlobeQuizBoard(
+          mapAssetId: 'map-arab-world',
+          regions: _arabRegions,
+          onRegionTap: answers.add,
+          fallback: (_) => const Text('flat'),
+        ),
+      ),
+      overrides: _globeOverrides(),
+    );
+    await settle(tester);
+    final ctrl = _controllerOf(tester);
+    final before = ctrl.camera.zoom;
+    final at = _screenPointOf(tester, 27, 30);
+
+    await tester.tapAt(at);
+    // Answered on the tap itself: nothing waits to see whether a second one follows.
+    expect(answers, ['EG']);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tapAt(at + const Offset(6, -4));
+    await tester.pump();
+    expect(answers, ['EG']);
+    expect(ctrl.camera.zoom, closeTo(before * 2, 1e-6));
+    // Egypt stays under the finger.
+    expect((_screenPointOf(tester, 27, 30) - at).distance, lessThan(12));
+
+    // Past the window a tap is a tap again.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tapAt(at);
+    await tester.pump();
+    expect(answers, ['EG', 'EG']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a live match keeps the camera from one map question to the next', (tester) async {
+    final shown = ValueNotifier((idx: 0, match: 'm1'));
+    addTearDown(shown.dispose);
+    await pumpScreen(
+      tester,
+      Scaffold(
+        body: ValueListenableBuilder(
+          valueListenable: shown,
+          builder: (_, v, _) => LiveAnswerInput(
+            key: ValueKey('input-${v.match}-${v.idx}'),
+            item: _mapItem(v.idx),
+            matchId: v.match,
+            answered: false,
+            onAnswer: (_) async {},
+          ),
+        ),
+      ),
+      overrides: _globeOverrides(),
+    );
+    await settle(tester);
+    final first = _controllerOf(tester);
+    final opening = first.camera;
+    final limit = first.maxZoom;
+    expect(opening.zoom, greaterThan(1));
+    first
+      ..zoomTo(opening.zoom * 3)
+      ..rotateBy(dLat: 1, dLng: -2);
+    final left = first.camera;
+
+    // The next question builds a new board: it opens where the player left off.
+    shown.value = (idx: 1, match: 'm1');
+    await tester.pump();
+    final second = _controllerOf(tester);
+    expect(second, isNot(same(first)));
+    expect(second.camera, left);
+    await settle(tester);
+    expect(second.camera, left);
+    expect(second.maxZoom, limit);
+
+    // Another match frames the map afresh.
+    shown.value = (idx: 0, match: 'm2');
+    await tester.pump();
+    await settle(tester);
+    expect(_controllerOf(tester).camera, opening);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap on the zoomed, panned flat map lands under the finger', (tester) async {
+    final viewer = TransformationController();
+    addTearDown(viewer.dispose);
+    Offset? got;
+    await pumpScreen(
+      tester,
+      Center(
+        child: FlatMapViewport(
+          viewBox: const Rect.fromLTWH(10, 20, 200, 100),
+          scale: 1.5,
+          controller: viewer,
+          painter: _NoPaint(),
+          onTap: (p) => got = p,
+        ),
+      ),
+    );
+    viewer.value = Matrix4.diagonal3Values(2, 2, 1)..setTranslationRaw(-60, -30, 0);
+    await tester.pump();
+    final origin = tester.getTopLeft(find.byType(FlatMapViewport));
+    await tester.tapAt(origin + const Offset(100, 50));
+    // (100, 50) on screen is (80, 40) of the unzoomed map, which is drawn at ×1.5 from (10, 20).
+    expect(got, isNotNull);
+    expect(got!.dx, closeTo(80 / 1.5 + 10, 1e-6));
+    expect(got!.dy, closeTo(40 / 1.5 + 20, 1e-6));
   });
 }

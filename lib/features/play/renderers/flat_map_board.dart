@@ -125,40 +125,28 @@ class _FlatMapBoardState extends ConsumerState<FlatMapBoard> {
                 constraints.maxHeight / svg.viewBox.height,
               );
               return Center(
-                child: SizedBox(
-                  width: svg.viewBox.width * scale,
-                  height: svg.viewBox.height * scale,
-                  child: InteractiveViewer(
-                    transformationController: _viewer,
-                    maxScale: 6,
-                    child: GestureDetector(
-                      onTapUp: (d) {
-                        final scene = _viewer.toScene(d.localPosition);
-                        final p = Offset(
-                          scene.dx / scale + svg.viewBox.left,
-                          scene.dy / scale + svg.viewBox.top,
-                        );
-                        for (final r in regions) {
-                          final path = svg.paths[r.svgId ?? r.id];
-                          if (path != null && path.contains(p)) {
-                            playFeedback(ref, notifier.answerRegion(r.id), at: context);
-                            return;
-                          }
-                        }
-                      },
-                      child: CustomPaint(
-                        painter: _MapPainter(
-                          svg: svg,
-                          scale: scale,
-                          regions: regions,
-                          answered: answered,
-                          fill: c.surfaceRaised,
-                          stroke: c.outlineStrong,
-                          correct: c.correct,
-                          wrong: c.wrong,
-                        ),
-                      ),
-                    ),
+                child: FlatMapViewport(
+                  viewBox: svg.viewBox,
+                  scale: scale,
+                  controller: _viewer,
+                  onTap: (p) {
+                    for (final r in regions) {
+                      final path = svg.paths[r.svgId ?? r.id];
+                      if (path != null && path.contains(p)) {
+                        playFeedback(ref, notifier.answerRegion(r.id), at: context);
+                        return;
+                      }
+                    }
+                  },
+                  painter: _MapPainter(
+                    svg: svg,
+                    scale: scale,
+                    regions: regions,
+                    answered: answered,
+                    fill: c.surfaceRaised,
+                    stroke: c.outlineStrong,
+                    correct: c.correct,
+                    wrong: c.wrong,
                   ),
                 ),
               );
@@ -168,6 +156,46 @@ class _FlatMapBoardState extends ConsumerState<FlatMapBoard> {
       },
     );
   }
+}
+
+/// The map drawn at [scale] inside a pinch-zoom viewer; reports taps in the
+/// SVG's own units, wherever the viewer is zoomed or panned.
+class FlatMapViewport extends StatelessWidget {
+  const FlatMapViewport({
+    required this.viewBox,
+    required this.scale,
+    required this.controller,
+    required this.painter,
+    required this.onTap,
+    super.key,
+  });
+
+  final Rect viewBox;
+  final double scale;
+  final TransformationController controller;
+  final CustomPainter painter;
+  final ValueChanged<Offset> onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: viewBox.width * scale,
+    height: viewBox.height * scale,
+    child: InteractiveViewer(
+      transformationController: controller,
+      maxScale: 6,
+      child: GestureDetector(
+        // Hit testing has already undone the viewer's transform: the position
+        // is in the unzoomed child's space, so `toScene` would apply it twice.
+        onTapUp: (d) => onTap(
+          Offset(
+            d.localPosition.dx / scale + viewBox.left,
+            d.localPosition.dy / scale + viewBox.top,
+          ),
+        ),
+        child: CustomPaint(painter: painter),
+      ),
+    ),
+  );
 }
 
 class _RegionChip extends StatelessWidget {

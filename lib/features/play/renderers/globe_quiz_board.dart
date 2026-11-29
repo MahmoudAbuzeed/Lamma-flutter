@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
@@ -11,11 +12,34 @@ import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../quiz/domain/quiz_document.dart';
 
+part 'globe_quiz_board.g.dart';
+
 /// How a tap on a tappable region answers.
 enum GlobeTapMode { immediate, confirm }
 
 /// Decided with Mahmoud (2026-11-17): a tap answers at once, as on the flat map.
 const GlobeTapMode kGlobeTapMode = GlobeTapMode.immediate;
+
+/// Where each keyed board left its camera, so the board built for the next
+/// question of a live match opens there instead of flying in again. A few
+/// entries only: one per match and map.
+class GlobeCameraMemory {
+  static const _capacity = 8;
+
+  final _cameras = <String, GlobeCamera>{};
+
+  GlobeCamera? operator [](String key) => _cameras[key];
+
+  void operator []=(String key, GlobeCamera camera) {
+    _cameras
+      ..remove(key)
+      ..[key] = camera;
+    if (_cameras.length > _capacity) _cameras.remove(_cameras.keys.first);
+  }
+}
+
+@Riverpod(keepAlive: true)
+GlobeCameraMemory globeCameraMemory(Ref ref) => GlobeCameraMemory();
 
 /// The globe with the quiz's regions highlighted and a small dock under it
 /// (the picked name, or the pin hint with its Confirm button). Shared by solo
@@ -35,6 +59,7 @@ class GlobeQuizBoard extends ConsumerStatefulWidget {
     this.onRegionTap,
     this.onConfirmPoint,
     this.tapMode = kGlobeTapMode,
+    this.cameraKey,
   });
 
   final String mapAssetId;
@@ -55,18 +80,39 @@ class GlobeQuizBoard extends ConsumerStatefulWidget {
   final WidgetBuilder fallback;
   final GlobeTapMode tapMode;
 
+  /// Boards with the same key open where the last one on the same map was
+  /// left. A live match builds a new board for every question; solo play
+  /// keeps one board for the whole quiz and needs none.
+  final String? cameraKey;
+
   @override
   ConsumerState<GlobeQuizBoard> createState() => _GlobeQuizBoardState();
 }
 
 class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
   final _controller = GlobeController();
+  late final GlobeCameraMemory _memory;
+  String? _memoryKey;
   String? _framedFor;
   String? _selectedId;
   GlobePoint? _pin;
   String? _flash;
   Timer? _flashTimer;
   bool _tracked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _memory = ref.read(globeCameraMemoryProvider);
+    _controller.addListener(_remember);
+  }
+
+  /// Mid-flight cameras are skipped: a board replaced during its fly-in
+  /// leaves the opening view, not a point halfway to it.
+  void _remember() {
+    final key = _memoryKey;
+    if (key != null && !_controller.isFlying) _memory[key] = _controller.camera;
+  }
 
   @override
   void didUpdateWidget(GlobeQuizBoard old) {
@@ -81,7 +127,9 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
   @override
   void dispose() {
     _flashTimer?.cancel();
-    _controller.dispose();
+    _controller
+      ..removeListener(_remember)
+      ..dispose();
     super.dispose();
   }
 
@@ -138,10 +186,21 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
       final bounds =
           GlobeData.boundsOf([for (final id in svgIds) resolve(id)!]) ??
           const GlobeBounds(lat: 20, lng: 20, radiusDeg: 90);
-      final animate = context.motion.structure;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.flyTo(GlobeCamera.framing(bounds), animate: animate);
-      });
+      final opening = GlobeCamera.framing(bounds);
+      _controller.maxZoom = GlobeCamera.zoomLimitFor(opening.zoom);
+      final cameraKey = widget.cameraKey;
+      final memoryKey = cameraKey == null ? null : '$cameraKey|$frameKey';
+      _memoryKey = memoryKey;
+      final kept = memoryKey == null ? null : _memory[memoryKey];
+      if (kept != null) {
+        _controller.set(kept);
+      } else {
+        if (memoryKey != null) _memory[memoryKey] = opening;
+        final animate = context.motion.structure;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _controller.flyTo(opening, animate: animate);
+        });
+      }
     }
 
     final program = ref.watch(globeShaderProvider).value;

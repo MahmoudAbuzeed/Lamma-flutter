@@ -1,0 +1,4 @@
+// Google sign-in hands the player back to the app through this URL scheme: GOOGLE_CLIENT_ID
+// (env/<flavor>.json) reversed, REVERSED_CLIENT_ID in GoogleService-Info.plist. One iOS client
+// serves every flavor. dart run tool/release/preflight.dart checks the two agree.
+GOOGLE_REVERSED_CLIENT_ID =

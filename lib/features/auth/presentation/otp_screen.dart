@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -12,6 +10,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'widgets/auth_stage.dart';
+import 'widgets/resend_code_button.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({required this.email, super.key, this.guestUpgrade = false});
@@ -29,18 +28,9 @@ class OtpScreen extends ConsumerStatefulWidget {
 class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<OtpScreen> {
   final _otp = GlobalKey<OtpFieldState>();
   final _shake = ShakeController();
-  static const _resendWait = 30;
 
   bool _busy = false;
   bool _greeted = false;
-  int _resendIn = _resendWait;
-  Timer? _countdown;
-
-  @override
-  void initState() {
-    super.initState();
-    _startCountdown();
-  }
 
   @override
   void didChangeDependencies() {
@@ -52,19 +42,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<O
 
   @override
   void dispose() {
-    _countdown?.cancel();
     _shake.dispose();
     super.dispose();
-  }
-
-  /// Counts the wait before another code can be asked for, then stops.
-  void _startCountdown() {
-    _countdown?.cancel();
-    _resendIn = _resendWait;
-    _countdown = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendIn <= 1) timer.cancel();
-      setState(() => _resendIn--);
-    });
   }
 
   Future<void> _verify(String code) async {
@@ -94,28 +73,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<O
   }
 
   Future<void> _resend() async {
-    try {
-      final auth = ref.read(authControllerProvider.notifier);
-      if (widget.guestUpgrade) {
-        await auth.resendGuestUpgrade();
-      } else {
-        await auth.resendOtp(widget.email);
-      }
-      if (mounted) {
-        play(Sfx.notify, volume: 0.5);
-        say(context.l10n.nourCode, mood: MascotMood.cheer, hop: true);
-        showToast(context, context.l10n.otpResent);
-        setState(_startCountdown);
-      }
-    } catch (e) {
-      if (mounted) showError(context, e);
+    final auth = ref.read(authControllerProvider.notifier);
+    if (widget.guestUpgrade) {
+      await auth.resendGuestUpgrade();
+    } else {
+      await auth.resendOtp(widget.email);
     }
+    if (!mounted) return;
+    play(Sfx.notify, volume: 0.5);
+    say(context.l10n.nourCode, mood: MascotMood.cheer, hop: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final c = context.colors;
     return AuthStage(
       buddy: buddy,
       cardShake: cardShake,
@@ -131,13 +102,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<O
           height: 40,
           child: Center(child: _busy ? const CircularProgressIndicator() : null),
         ),
-        TextButton(
-          onPressed: _resendIn == 0 ? _resend : null,
-          child: Text(
-            _resendIn == 0 ? l10n.otpResend : '${l10n.otpResend} ($_resendIn)',
-            style: LammaType.labelLg.copyWith(color: _resendIn == 0 ? c.saffronText : c.textMuted),
-          ),
-        ),
+        ResendCodeButton(onResend: _resend),
       ],
     );
   }

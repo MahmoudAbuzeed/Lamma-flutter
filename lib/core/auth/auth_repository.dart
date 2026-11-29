@@ -87,13 +87,15 @@ class AuthRepository {
 
   Future<void> resendGuestUpgrade() => _api.post('/auth/guest/upgrade/resend', parse: (_) {});
 
+  /// The server takes over [guestUserId] only when the call carries that
+  /// guest's bearer, so it is authorised exactly when a guest is named.
   Future<SocialSignInResult> google({
     required String idToken,
     String? guestUserId,
     bool? ageConfirmed,
   }) => _api.post(
     '/auth/google/mobile',
-    auth: false,
+    auth: guestUserId != null,
     data: {'idToken': idToken, 'guestUserId': ?guestUserId, 'ageConfirmed': ?ageConfirmed},
     parse: SocialSignInResult.parse,
   );
@@ -105,7 +107,7 @@ class AuthRepository {
     bool? ageConfirmed,
   }) => _api.post(
     '/auth/apple/mobile',
-    auth: false,
+    auth: guestUserId != null,
     data: {
       'identityToken': identityToken,
       if (fullName != null && fullName.isNotEmpty) 'fullName': fullName,

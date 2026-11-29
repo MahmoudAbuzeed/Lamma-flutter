@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_style.dart';
@@ -15,6 +17,9 @@ import '../engine/play_session_state.dart';
 import '../hud/play_hud.dart';
 import '../hud/score_fly.dart';
 import '../inputs/discrete_inputs.dart';
+import '../inputs/handwriting_input.dart';
+import '../inputs/typed_answer_field.dart';
+import '../inputs/voice_input.dart';
 import '../prompts/prompt_view.dart';
 import 'common.dart';
 import 'question_deck.dart';
@@ -34,9 +39,17 @@ class PagedRenderer extends ConsumerStatefulWidget {
 class _PagedRendererState extends ConsumerState<PagedRenderer> {
   final _scroll = ScrollController();
 
+  /// The one answer field of a typed question. It moves to the next typed card with its
+  /// state, so the keyboard stays up from one question to the next.
+  final _field = GlobalKey<TypedAnswerFieldState>();
+
+  /// The answer field has the keyboard: the card's picture makes room for it.
+  final _typing = ValueNotifier<bool>(false);
+
   @override
   void dispose() {
     _scroll.dispose();
+    _typing.dispose();
     super.dispose();
   }
 
@@ -87,7 +100,14 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
         RepaintBoundary(
           child: QuestionDeck(
             waiting: waiting,
-            child: _Card(key: ValueKey(item.id), args: args, item: item, index: index),
+            child: _Card(
+              key: ValueKey(item.id),
+              args: args,
+              item: item,
+              index: index,
+              field: _field,
+              typing: _typing,
+            ),
           ),
         ),
         // Room for the waiting cards that peek out under the deck.
@@ -148,14 +168,23 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
   }
 }
 
-/// The question's card: emblem, number, level, prompt, and for a typed question its answer
-/// slot and hint.
+/// The question's card: emblem, number, level, prompt, and for a typed question the field
+/// the answer is typed in, then the answer, and the hint.
 class _Card extends ConsumerWidget {
-  const _Card({required this.args, required this.item, required this.index, super.key});
+  const _Card({
+    required this.args,
+    required this.item,
+    required this.index,
+    required this.field,
+    required this.typing,
+    super.key,
+  });
 
   final PlayArgs args;
   final QuizItem item;
   final int index;
+  final GlobalKey<TypedAnswerFieldState> field;
+  final ValueNotifier<bool> typing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -178,6 +207,8 @@ class _Card extends ConsumerWidget {
       audio: item.prompt.kind == PromptKind.audio || item.prompt.kind == PromptKind.tts,
     );
     final typed = item.input.kind.isText;
+    // Only the card on top holds the field; one leaving shows what was answered.
+    final current = ref.watch(provider.select((s) => s.currentItem?.id == item.id));
     final hint = hintsAllowed && item.hint != null
         ? HintPill(
             hint: item.hint!,
@@ -193,17 +224,41 @@ class _Card extends ConsumerWidget {
       art: card?.art,
       hue: card?.hue,
       difficulty: item.difficulty,
-      prompt: PromptView(
-        prompt: item.prompt,
-        mediaUrl: mediaUrl,
-        mediaCredit: ref.mediaCredit(args, promptMedia),
-      ),
+      prompt: typed && item.prompt.kind == PromptKind.image
+          ? ValueListenableBuilder<bool>(
+              valueListenable: typing,
+              builder: (context, up, _) => TweenAnimationBuilder<double>(
+                tween: Tween(end: up ? 150 : 220),
+                duration: context.motion.structure ? Motion.base : Duration.zero,
+                curve: Motion.standard,
+                builder: (context, height, _) => PromptView(
+                  prompt: item.prompt,
+                  mediaUrl: mediaUrl,
+                  mediaCredit: ref.mediaCredit(args, promptMedia),
+                  mediaHeight: height,
+                ),
+              ),
+            )
+          : PromptView(
+              prompt: item.prompt,
+              mediaUrl: mediaUrl,
+              mediaCredit: ref.mediaCredit(args, promptMedia),
+            ),
       footer: typed || hint != null
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (typed)
+                if (typed && current)
+                  _CardAnswerField(
+                    args: args,
+                    field: field,
+                    typing: typing,
+                    answered: answer != null
+                        ? AnswerLine(text: answer.payload.toJson()['text'] as String?, state: state)
+                        : null,
+                  )
+                else if (typed)
                   AnswerLine(text: answer?.payload.toJson()['text'] as String?, state: state),
                 if (typed && hint != null) const SizedBox(height: LammaSpace.md),
                 if (hint != null) Center(child: hint),
@@ -214,8 +269,100 @@ class _Card extends ConsumerWidget {
   }
 }
 
+/// A typed question's answer, typed on its card: the field, a way to write or say it when
+/// the quiz allows, and «عدّي». Once answered the result takes the field's place, and the
+/// field stays in the tree out of sight so the keyboard is still up for the next question.
+class _CardAnswerField extends ConsumerWidget {
+  const _CardAnswerField({
+    required this.args,
+    required this.field,
+    required this.typing,
+    required this.answered,
+  });
+
+  final PlayArgs args;
+  final GlobalKey<TypedAnswerFieldState> field;
+  final ValueNotifier<bool> typing;
+
+  /// The result, once the question is answered.
+  final Widget? answered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final provider = playSessionProvider(args);
+    final notifier = ref.read(provider.notifier);
+    final explicit = ref.watch(
+      provider.select((s) => s.rules.minefield.enabled || s.rules.suddenDeath),
+    );
+    final lang = ref.watch(provider.select((s) => s.detail?.card.lang ?? 'ar-EG'));
+    final allowed = ref.watch(
+      provider.select((s) => s.doc?.settings.allowedInputs ?? const <InputKind>[]),
+    );
+    final handwriting =
+        ref.watch(flagProvider(FlagKeys.handwritingInput)) &&
+        allowed.contains(InputKind.handwriting);
+    final voice = ref.watch(flagProvider(FlagKeys.voiceInput)) && allowed.contains(InputKind.voice);
+    final row = Row(
+      children: [
+        Expanded(
+          child: Focus(
+            skipTraversal: true,
+            canRequestFocus: false,
+            onFocusChange: (has) => typing.value = has,
+            child: TypedAnswerField(
+              key: field,
+              hint: l10n.answerFieldHint,
+              textDirection: AppLocale.directionFor(lang),
+              onText: (text) => notifier.answerTyped(text),
+              onSubmitMiss: explicit ? notifier.submitTypedMiss : null,
+            ),
+          ),
+        ),
+        if (handwriting)
+          IconButton(
+            tooltip: l10n.answerByHand,
+            icon: const Icon(LammaIcons.draw),
+            onPressed: () => showHandwritingInput(
+              context,
+              lang: lang,
+              quizId: args.quizId,
+              onCandidate: notifier.answerTyped,
+            ),
+          ),
+        if (voice)
+          IconButton(
+            tooltip: l10n.answerByVoice,
+            icon: const Icon(LammaIcons.mic),
+            onPressed: () => showVoiceInput(
+              context,
+              lang: lang,
+              quizId: args.quizId,
+              onCandidate: notifier.answerTyped,
+            ),
+          ),
+      ],
+    );
+    final result = answered;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result != null) ...[result, Offstage(child: row)] else row,
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsets.only(top: LammaSpace.sm),
+            child: NextQuestionButton(args: args),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The input under the card for choices, true/false, sliders and emoji, then the
-/// explanation of a wrong answer and the next button. A typed question answers in the dock,
+/// explanation of a wrong answer and the next button. A typed question answers on its card,
 /// which carries its own next button.
 class _Input extends ConsumerWidget {
   const _Input({required this.args, required this.item, super.key});

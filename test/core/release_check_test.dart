@@ -67,4 +67,52 @@ void main() {
     final problems = releaseProblems(_live, iosAppLinkHost: 'app.example.com');
     expect(problems.single, contains('APP_LINK_HOST'));
   });
+
+  group('Google sign-in', () {
+    const id = '1076695723508-abc123.apps.googleusercontent.com';
+    const scheme = 'com.googleusercontent.apps.1076695723508-abc123';
+
+    test('the URL scheme is the client id reversed', () {
+      expect(googleReversedClientId(id), scheme);
+      for (final notIos in ['', '.apps.googleusercontent.com', '1076695723508-abc123']) {
+        expect(googleReversedClientId(notIos), isNull, reason: notIos);
+      }
+    });
+
+    test('a client id needs its scheme registered on iOS', () {
+      expect(releaseProblems(_with({'GOOGLE_CLIENT_ID': id}), iosGoogleUrlScheme: scheme), isEmpty);
+      for (final wrong in ['', 'com.googleusercontent.apps.other']) {
+        final problems = releaseProblems(
+          _with({'GOOGLE_CLIENT_ID': id}),
+          iosGoogleUrlScheme: wrong,
+        );
+        expect(problems.single, contains('GOOGLE_REVERSED_CLIENT_ID'), reason: wrong);
+      }
+    });
+
+    test('a web client id is refused, and no client id hides the button', () {
+      expect(
+        releaseProblems(_with({'GOOGLE_CLIENT_ID': 'not-a-client'}), iosGoogleUrlScheme: '').single,
+        contains('not an iOS OAuth client id'),
+      );
+      expect(releaseProblems(_live, iosGoogleUrlScheme: ''), isEmpty);
+    });
+
+    test('every env file agrees with ios/Flutter/GoogleSignIn.xcconfig', () {
+      final xcconfig = File('ios/Flutter/GoogleSignIn.xcconfig').readAsStringSync();
+      final registered = xcconfigSetting(xcconfig, 'GOOGLE_REVERSED_CLIENT_ID');
+      expect(registered, isNotNull, reason: 'the xcconfig must set GOOGLE_REVERSED_CLIENT_ID');
+      for (final name in ['dev', 'remote', 'prod', 'ci']) {
+        expect(googleClientProblem(_envFile(name), registered!), isNull, reason: 'env/$name.json');
+      }
+    });
+
+    test('reads a setting from xcconfig text', () {
+      const text =
+          '// GOOGLE_REVERSED_CLIENT_ID = commented\nGOOGLE_REVERSED_CLIENT_ID = $scheme\n';
+      expect(xcconfigSetting(text, 'GOOGLE_REVERSED_CLIENT_ID'), scheme);
+      expect(xcconfigSetting('GOOGLE_REVERSED_CLIENT_ID =\n', 'GOOGLE_REVERSED_CLIENT_ID'), '');
+      expect(xcconfigSetting('APP_LINK_HOST = a.b\n', 'GOOGLE_REVERSED_CLIENT_ID'), isNull);
+    });
+  });
 }

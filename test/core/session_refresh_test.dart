@@ -133,6 +133,43 @@ void main() {
     await expired;
   });
 
+  group('refreshIfExpired', () {
+    String jwt(DateTime exp) {
+      String part(Map<String, Object> m) =>
+          base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
+      return '${part({'alg': 'RS256'})}.${part({'exp': exp.millisecondsSinceEpoch ~/ 1000})}.sig';
+    }
+
+    test('refreshes an access token past its exp', () async {
+      final tokens = _Tokens(
+        access: jwt(DateTime.now().subtract(const Duration(minutes: 1))),
+        refresh: 'r1',
+      );
+      final adapter = _Adapter(201, {..._toSession('a2', 'r2')});
+      await _manager(tokens, adapter).refreshIfExpired();
+      expect(adapter.calls, 1);
+      expect(tokens.accessToken, 'a2');
+    });
+
+    test('refreshes one about to expire and one it cannot read', () async {
+      for (final access in [jwt(DateTime.now().add(const Duration(seconds: 5))), 'opaque']) {
+        final tokens = _Tokens(access: access, refresh: 'r1');
+        final adapter = _Adapter(201, {..._toSession('a2', 'r2')});
+        await _manager(tokens, adapter).refreshIfExpired();
+        expect(adapter.calls, 1, reason: access);
+      }
+    });
+
+    test('leaves a live token and a missing one alone', () async {
+      final live = jwt(DateTime.now().add(const Duration(hours: 5)));
+      for (final tokens in [_Tokens(access: live, refresh: 'r1'), _Tokens()]) {
+        final adapter = _Adapter(201, {..._toSession('a2', 'r2')});
+        await _manager(tokens, adapter).refreshIfExpired();
+        expect(adapter.calls, 0);
+      }
+    });
+  });
+
   test('an unreadable answer expires the session instead of throwing', () async {
     final tokens = _Tokens(access: 'old', refresh: 'r1');
     final m = _manager(tokens, _Adapter(201, {'unexpected': true}));

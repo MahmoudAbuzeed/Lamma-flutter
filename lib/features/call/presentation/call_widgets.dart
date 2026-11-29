@@ -3,7 +3,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/errors/error_presenter.dart';
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -23,7 +25,9 @@ class CallBar extends ConsumerWidget {
     final provider = callControllerProvider(roomId);
     final status = ref.watch(provider.select((s) => s.status));
     final n = ref.read(provider.notifier);
-    if (status == CallStatus.unavailable) return const SizedBox.shrink();
+    if (status == CallStatus.unavailable || !ref.watch(flagProvider(FlagKeys.voiceCalls))) {
+      return const SizedBox.shrink();
+    }
     if (status == CallStatus.off || status == CallStatus.failed) {
       return Row(
         children: [
@@ -210,6 +214,7 @@ class VideoStrip extends ConsumerWidget {
         CallNotice.cameraBlocked => l10n.cameraBlocked,
         CallNotice.removed => l10n.callRemoved,
         CallNotice.dropped => l10n.callDropped,
+        CallNotice.unavailable => l10n.callsUnavailable,
         null => null,
       };
       if (text != null) showToast(context, text);

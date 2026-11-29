@@ -235,11 +235,6 @@ abstract final class LammaIcons {
   );
   static const IconData pulse = IconData(0xe000, fontFamily: 'PhosphorBold', fontPackage: _package);
   static const IconData leaf = IconData(0xe2da, fontFamily: 'PhosphorBold', fontPackage: _package);
-  static const IconData google = IconData(
-    0xe292,
-    fontFamily: 'PhosphorBold',
-    fontPackage: _package,
-  );
   static const IconData apple = IconData(0xe516, fontFamily: 'PhosphorFill', fontPackage: _package);
   static const IconData warning = IconData(
     0xe4e0,

@@ -4,8 +4,8 @@ import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 
 /// [accent] is the amber button for a primary action that sits on a glass pane, where the
-/// teal [primary] would vanish.
-enum LammaButtonKind { primary, accent, secondary, ghost, danger }
+/// teal [primary] would vanish. [google] is only for `GoogleSignInButton`.
+enum LammaButtonKind { primary, accent, secondary, ghost, danger, google }
 
 /// The squishy 3D button: a darker lip under the face collapses on press.
 class LammaButton extends StatelessWidget {
@@ -79,9 +79,27 @@ class LammaButton extends StatelessWidget {
         c.wrong,
         c.wrong.withValues(alpha: 0.5),
       ),
+      LammaButtonKind.google =>
+        dark
+            ? (
+                GoogleBrand.darkFace,
+                // The stroke's grey would read as a lit edge under a near-black face.
+                Color.lerp(GoogleBrand.darkFace, Colors.black, 0.7)!,
+                GoogleBrand.darkText,
+                GoogleBrand.darkStroke,
+              )
+            : (
+                GoogleBrand.lightFace,
+                GoogleBrand.lightStroke,
+                GoogleBrand.lightText,
+                GoogleBrand.lightStroke,
+              ),
     };
     final lipHeight = switch (kind) {
-      LammaButtonKind.primary || LammaButtonKind.accent || LammaButtonKind.secondary => 4.0,
+      LammaButtonKind.primary ||
+      LammaButtonKind.accent ||
+      LammaButtonKind.secondary ||
+      LammaButtonKind.google => 4.0,
       _ => 0.0,
     };
     final height = size.height;

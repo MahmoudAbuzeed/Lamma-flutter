@@ -14,7 +14,6 @@
   "onboardBody3": "XP, a daily streak, weekly leagues and 140 badges are waiting for you.",
   "next": "Next",
   "skip": "Skip",
-  "typeYourAnswer": "Type your answer below",
   "getStarted": "Let's go",
   "ageGateTitle": "Are you 13 or older?",
   "ageGateBody": "Lamma is for people aged 13 and up. Confirm before you continue.",
@@ -44,6 +43,7 @@
   },
   "otpResend": "Resend code",
   "otpResent": "A new code is on its way",
+  "otpSpamHint": "Codes can take a minute to arrive. Not there? Check Spam or Junk.",
   "verify": "Verify",
   "resetTitle": "New password",
   "resetBody": "Enter the code you received and your new password.",
@@ -1028,7 +1028,7 @@
   },
   "sendAnswer": "Send",
   "answerFieldHint": "Type your answer",
-  "wagerHelpBody": "Each number can be played once. A right answer adds it to your score, a wrong one takes it away. Green numbers are the ones you won, red the ones you lost.",
+  "wagerHelpBody": "Each number can be played once. A right answer adds it to your score; a wrong one costs nothing, but the number is used up. On the final question the bet is won or lost. Green numbers are the ones you won, red the ones that went.",
   "wagerSpent": "That number is already played",
   "playersTitle": "Players",
   "stillThinking": "Still thinking",
@@ -1148,5 +1148,26 @@
   "introNourAgeOk": "Welcome to the club! 🎉",
   "pwRuleLength": "8+ characters",
   "pwRuleLetter": "A letter (a-z)",
-  "pwRuleDigit": "A number (0-9)"
+  "pwRuleDigit": "A number (0-9)",
+  "changeValueHint": "You can change the points until the question closes",
+  "othersLeftAppParty": "{name} left the app during the question. The host decides.",
+  "@othersLeftAppParty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "othersLeftAppLive": "{name} left the app during the question and loses it.",
+  "@othersLeftAppLive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNameTitle": "What's your name?",
+  "guestNameBody": "So your friends know who's who when you play together",
+  "changeName": "Change your name",
+  "callsUnavailable": "Voice calls aren't available yet"
 }

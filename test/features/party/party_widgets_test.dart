@@ -114,7 +114,7 @@ void main() {
       expect(tester.getCenter(find.text('12')).dx, tester.getCenter(find.text('2')).dx);
     });
 
-    testWidgets('as one line it scrolls and still takes a pick', (tester) async {
+    testWidgets('twenty values fit in rows of five, every one tappable', (tester) async {
       final picked = <int>[];
       await pumpScreen(
         tester,
@@ -126,18 +126,14 @@ void main() {
               outcomes: const {1: true},
               chosen: null,
               enabled: true,
-              singleRow: true,
               onPick: picked.add,
             ),
           ),
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(WagerGrid)).height, lessThan(60));
-      expect(find.text('20'), findsNothing);
+      expect(find.byType(ListView), findsNothing);
       await tester.tap(find.text('2'));
-      await tester.drag(find.byType(ListView), const Offset(-900, 0));
-      await settle(tester);
       await tester.tap(find.text('20'));
       expect(picked, [2, 20]);
     });

@@ -1,5 +1,12 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../providers/core_providers.dart';
+
+part 'error_reporter.g.dart';
+
 /// Turns uncaught errors into `app_error` analytics events, so a build in
-/// players' hands still says what broke.
+/// players' hands still says what broke. Code that catches an error it did
+/// not expect reports it here too, with its own [record] source.
 ///
 /// Reports are capped per session and one per distinct error, because a
 /// broken frame can throw sixty times a second.
@@ -13,7 +20,8 @@ class ErrorReporter {
   static const _maxMessage = 300;
   static const _maxFrames = 8;
 
-  /// [source] is where it surfaced: `flutter`, `platform` or `zone`.
+  /// [source] is where it surfaced: `flutter`, `platform` or `zone` when
+  /// uncaught, the feature's name (`voice`) when caught.
   void record(Object error, StackTrace? stack, {required String source}) {
     if (_seen.length >= maxPerSession) return;
     final frames = _frames(stack);
@@ -42,3 +50,7 @@ class ErrorReporter {
         .toList();
   }
 }
+
+/// The one reporter: bootstrap routes uncaught errors to it as well.
+@Riverpod(keepAlive: true)
+ErrorReporter errorReporter(Ref ref) => ErrorReporter(ref.watch(analyticsProvider).track);

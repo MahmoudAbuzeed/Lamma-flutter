@@ -16,13 +16,25 @@ class GlobeCamera {
   /// Frames a set of regions: their extent fills [fill] of the disc radius.
   factory GlobeCamera.framing(GlobeBounds b, {double fill = 0.6}) {
     final theta = b.radiusDeg.clamp(0.5, 90.0) * _deg;
-    final zoom = (fill / math.sin(theta)).clamp(minZoom, maxZoom);
-    return GlobeCamera(lat: b.lat, lng: b.lng, zoom: zoom).clamped();
+    final zoom = (fill / math.sin(theta)).clamp(minZoom, zoomCeiling);
+    return GlobeCamera(lat: b.lat, lng: b.lng, zoom: zoom).clamped(maxZoom: zoomCeiling);
   }
 
   static const double minZoom = 1;
+
+  /// How far in the whole-world view goes, and how much closer than its
+  /// opening view a framed map may get ([zoomLimitFor]).
   static const double maxZoom = 8;
+
+  /// The map files store degrees in 0.01° steps: past this zoom a step is
+  /// wider than a pixel on a phone and borders turn into stairs.
+  static const double zoomCeiling = 40;
   static const double maxLat = 85;
+
+  /// The zoom limit of a map that opens at [openingZoom]: [maxZoom] times
+  /// closer, never less than the world view's own limit.
+  static double zoomLimitFor(double openingZoom) =>
+      (openingZoom * maxZoom).clamp(maxZoom, zoomCeiling);
 
   final double lat;
   final double lng;
@@ -31,7 +43,7 @@ class GlobeCamera {
   GlobeCamera copyWith({double? lat, double? lng, double? zoom}) =>
       GlobeCamera(lat: lat ?? this.lat, lng: lng ?? this.lng, zoom: zoom ?? this.zoom);
 
-  GlobeCamera clamped() => GlobeCamera(
+  GlobeCamera clamped({double maxZoom = GlobeCamera.maxZoom}) => GlobeCamera(
     lat: lat.clamp(-maxLat, maxLat),
     lng: wrapLng(lng),
     zoom: zoom.clamp(minZoom, maxZoom),
@@ -131,10 +143,59 @@ class GlobeProjection {
     return (lat: math.asin(z.clamp(-1.0, 1.0)) / _deg, lng: math.atan2(y, x) / _deg);
   }
 
-  /// Whether any part of a region can face the viewer.
-  bool mayShow(GlobeRegion r) {
-    if (r.fullRadiusDeg >= 90) return true;
-    return depth(r.cx, r.cy, r.cz) >= -math.sin(r.fullRadiusDeg * _deg);
+  /// Whether the disc covers the whole viewport (zoomed far in), so nothing
+  /// around it can be seen.
+  bool get fillsViewport {
+    final dx = math.max(cx, size.width - cx);
+    final dy = math.max(cy, size.height - cy);
+    return dx * dx + dy * dy < radius * radius;
+  }
+
+  /// Whether any part of a region can be drawn inside the viewport.
+  bool mayShow(GlobeRegion r) =>
+      r.fullRadiusDeg >= 90 || _capMayShow(r.cx, r.cy, r.cz, r.fullRadiusDeg * _deg);
+
+  /// Whether any part of a ring can be drawn inside the viewport.
+  bool mayShowRing(GlobeRing ring) {
+    final c = ring.cap;
+    return _capMayShow(c.x, c.y, c.z, c.radius);
+  }
+
+  /// Whether a spherical cap (centre unit vector, angular radius [rho] in
+  /// radians) can put anything inside the viewport, as [appendRing] draws it.
+  bool _capMayShow(double x, double y, double z, double rho) {
+    if (rho >= math.pi / 2) return true;
+    final d = depth(x, y, z);
+    if (d < -math.sin(rho)) return false;
+    // An orthographic projection never lengthens a distance, so the whole cap
+    // projects within the chord 2·sin(ρ/2) of its projected centre.
+    final u = m10 * x + m11 * y;
+    final v = m20 * x + m21 * y + m22 * z;
+    final reach = 2 * math.sin(rho / 2);
+    var left = u - reach;
+    var right = u + reach;
+    var bottom = v - reach;
+    var top = v + reach;
+    if (d < math.sin(rho)) {
+      // Part of the cap is behind the limb, and appendRing draws those
+      // vertices on the limb in the direction they project to: an arc around
+      // the centre's direction, held by a disc on the limb.
+      final len = math.sqrt(u * u + v * v);
+      if (len <= reach) return true;
+      const limb = 1.002;
+      final half = 2 * limb * math.sin(math.asin(reach / len) / 2);
+      final mu = u / len * limb;
+      final mv = v / len * limb;
+      left = math.min(left, mu - half);
+      right = math.max(right, mu + half);
+      bottom = math.min(bottom, mv - half);
+      top = math.max(top, mv + half);
+    }
+    const pad = 4.0;
+    return cx + radius * right + pad >= 0 &&
+        cx + radius * left - pad <= size.width &&
+        cy - radius * bottom + pad >= 0 &&
+        cy - radius * top - pad <= size.height;
   }
 
   /// Appends a ring to [path]. Hidden vertices snap to the limb so the visible

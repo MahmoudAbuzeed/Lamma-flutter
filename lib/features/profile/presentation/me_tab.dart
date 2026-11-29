@@ -26,6 +26,7 @@ class MeTab extends ConsumerWidget {
     final c = context.colors;
     final user = ref.watch(authControllerProvider.select((s) => s.user));
     final isGuest = user?.isGuest ?? true;
+    final unnamed = user == null || (isGuest && isDefaultGuestName(user.name));
     final canEdit =
         user != null && !needsAccount(ref.watch(authControllerProvider), AccountAction.editProfile);
     final progress = ref.watch(progressProvider);
@@ -59,12 +60,17 @@ class MeTab extends ConsumerWidget {
             child: StaggerIn(
               index: 0,
               child: _IdentityPane(
-                name: isGuest ? '' : user!.displayName,
-                title: isGuest ? l10n.guest : user!.displayName,
+                name: unnamed ? '' : user.displayName,
+                title: unnamed ? l10n.guest : user.displayName,
                 username: user?.username,
                 avatarUrl: user?.avatarUrl,
                 progress: p,
-                onEdit: canEdit ? () => context.push(Routes.editProfile) : null,
+                // A guest changes only the name the others see; the rest of a profile needs
+                // an account.
+                onEdit: canEdit
+                    ? () => context.push(Routes.editProfile)
+                    : (isGuest && user != null ? () => renameGuest(context, ref) : null),
+                editLabel: isGuest ? l10n.changeName : null,
               ),
             ),
           ),
@@ -214,6 +220,7 @@ class _IdentityPane extends StatelessWidget {
     this.avatarUrl,
     this.progress,
     this.onEdit,
+    this.editLabel,
   });
 
   /// Empty for a guest: the avatar shows an icon.
@@ -223,6 +230,9 @@ class _IdentityPane extends StatelessWidget {
   final String? avatarUrl;
   final Progress? progress;
   final VoidCallback? onEdit;
+
+  /// What the edit chip says; Edit profile when null.
+  final String? editLabel;
 
   static const PaneHue _hue = PaneHue.teal;
 
@@ -296,7 +306,7 @@ class _IdentityPane extends StatelessWidget {
                               const SizedBox(width: LammaSpace.xs),
                               Flexible(
                                 child: Text(
-                                  l10n.editProfile,
+                                  editLabel ?? l10n.editProfile,
                                   style: LammaType.labelMd.copyWith(color: pane.on),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

@@ -108,6 +108,44 @@ void main() {
       final wide = GlobeCamera.framing(const GlobeBounds(lat: 20, lng: 20, radiusDeg: 90));
       expect(wide.zoom, GlobeCamera.minZoom);
     });
+
+    test('framing a tiny extent is not held to the world view limit', () {
+      final tiny = GlobeCamera.framing(const GlobeBounds(lat: 26, lng: 50.5, radiusDeg: 1));
+      expect(tiny.zoom, greaterThan(GlobeCamera.maxZoom));
+      expect(tiny.zoom, lessThanOrEqualTo(GlobeCamera.zoomCeiling));
+    });
+
+    test('a framed map may zoom eight times past its opening view', () {
+      final egyptLike = GlobeCamera.framing(
+        const GlobeBounds(lat: 26.8, lng: 30.8, radiusDeg: 5.7),
+      );
+      expect(GlobeCamera.zoomLimitFor(egyptLike.zoom), greaterThanOrEqualTo(20));
+      // The governorates quiz opens around ×3 (its bounds reach Sinai and the far south).
+      expect(GlobeCamera.zoomLimitFor(3.03), closeTo(24.24, 1e-9));
+      expect(GlobeCamera.zoomLimitFor(1), GlobeCamera.maxZoom);
+      expect(GlobeCamera.zoomLimitFor(30), GlobeCamera.zoomCeiling);
+    });
+  });
+
+  group('GlobeProjection far in', () {
+    const phone = Size(393, 420);
+
+    test('the disc fills the viewport only when zoomed far in', () {
+      expect(GlobeProjection(camera: cairoCam, size: phone).fillsViewport, isFalse);
+      final near = GlobeProjection(camera: cairoCam.copyWith(zoom: 24), size: phone);
+      expect(near.fillsViewport, isTrue);
+    });
+
+    test('a point and its neighbour 0.01° away stay apart, and unproject still inverts', () {
+      final p = GlobeProjection(camera: cairoCam.copyWith(zoom: 30), size: phone);
+      final (a, _) = p.projectLatLng(cairoLat, cairoLng);
+      final (b, _) = p.projectLatLng(cairoLat, cairoLng + 0.01);
+      expect((b - a).distance, greaterThan(0.5));
+      final back = p.unproject(const Offset(120, 300))!;
+      final (pos, depth) = p.projectLatLng(back.lat, back.lng);
+      expect(depth, greaterThan(0));
+      expect((pos - const Offset(120, 300)).distance, lessThan(1e-6));
+    });
   });
 
   group('GlobeController', () {
@@ -139,6 +177,52 @@ void main() {
       ).projectLatLng(under.lat, under.lng);
       // The correction is a first-order drag; without it the point would sit ~80 px away.
       expect((pos - focal).distance, lessThan(12));
+    });
+
+    test('the world camera stops at the world limit', () {
+      final c = GlobeController(camera: cairoCam)..zoomTo(30);
+      expect(c.camera.zoom, GlobeCamera.maxZoom);
+    });
+
+    test('every way in honours the instance limit', () {
+      final c = GlobeController(camera: cairoCam, maxZoom: 24);
+      c.zoomTo(30, focal: const Offset(260, 170), viewport: size);
+      expect(c.camera.zoom, 24);
+      c.set(cairoCam.copyWith(zoom: 50));
+      expect(c.camera.zoom, 24);
+      c.flyTo(cairoCam.copyWith(zoom: 50), animate: true);
+      expect(c.camera.zoom, 24);
+      expect(c.zoomedTo(100).zoom, 24);
+      c.zoomTo(12);
+      expect(c.camera.zoom, 12);
+    });
+
+    test('the limit never passes the ceiling', () {
+      expect(GlobeController(maxZoom: 500).maxZoom, GlobeCamera.zoomCeiling);
+    });
+
+    test('lowering the limit pulls the camera back and notifies', () {
+      final c = GlobeController(camera: cairoCam.copyWith(zoom: 20), maxZoom: 24);
+      var n = 0;
+      c.addListener(() => n++);
+      expect(c.camera.zoom, 20);
+      c.maxZoom = 8;
+      expect(c.camera.zoom, 8);
+      expect(n, 1);
+      c.maxZoom = 8;
+      expect(n, 1);
+    });
+
+    test('zooming far in keeps the geography under the finger', () {
+      final c = GlobeController(camera: cairoCam.copyWith(zoom: 10), maxZoom: 24);
+      const focal = Offset(300, 120);
+      final under = GlobeProjection(camera: c.camera, size: size).unproject(focal)!;
+      c.zoomTo(20, focal: focal, viewport: size);
+      final (pos, _) = GlobeProjection(
+        camera: c.camera,
+        size: size,
+      ).projectLatLng(under.lat, under.lng);
+      expect((pos - focal).distance, lessThan(2));
     });
   });
 }

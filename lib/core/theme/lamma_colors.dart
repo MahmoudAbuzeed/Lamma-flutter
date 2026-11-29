@@ -26,6 +26,17 @@ abstract final class LammaBrand {
   static const Color cream = Color(0xFFFFF6E5);
 }
 
+/// The Sign in with Google button's colours, fixed by Google's branding rules
+/// in every look: white in the light theme, near-black in the dark one.
+abstract final class GoogleBrand {
+  static const Color lightFace = Color(0xFFFFFFFF);
+  static const Color lightStroke = Color(0xFF747775);
+  static const Color lightText = Color(0xFF1F1F1F);
+  static const Color darkFace = Color(0xFF131314);
+  static const Color darkStroke = Color(0xFF8E918F);
+  static const Color darkText = Color(0xFFE3E3E3);
+}
+
 /// "Sahra Glow" tokens, drawn from the Lamma mark: brand teal and the friend
 /// greens on white, a deep-teal dark theme, and amber for coins, the lantern and
 /// warnings. Light is the default. Teal never means "right": correct is its own

@@ -386,6 +386,38 @@ void main() {
       expect(read().draftPick, isNull);
     });
 
+    test('after Send the value can be swapped until the question closes', () async {
+      socket.acks['match:answer'] = (_) => const AckOk({
+        'ok': true,
+        'status': 'accepted',
+        'wager': 3,
+        'remaining': [1, 2],
+      });
+      socket.acks['match:wager'] = (p) => AckOk({
+        'ok': true,
+        'accepted': p['points'] != 2,
+        'wager': p['points'] == 2 ? null : p['points'],
+        if (p['points'] != 2) 'remaining': [2, 3],
+      });
+      await open();
+      expect(read().canChangePick, isFalse);
+      ctl().choosePick(3);
+      await ctl().answer(const TextAnswer('giza'), wager: 3);
+      expect(read().canChangePick, isTrue);
+      expect(await ctl().changePick(1), isTrue);
+      expect(socket.payloadsOf('match:wager').single, {'matchId': 'm1', 'itemIdx': 0, 'points': 1});
+      expect(read().pick, 1);
+      expect(read().remaining, [2, 3]);
+      // A value the server refuses puts the old one back.
+      expect(await ctl().changePick(2), isFalse);
+      expect(read().pick, 1);
+      socket.push('match:phase', _phase('LOCKED', 0, 3));
+      await flush();
+      expect(read().canChangePick, isFalse);
+      expect(await ctl().changePick(3), isFalse);
+      expect(socket.payloadsOf('match:wager'), hasLength(2));
+    });
+
     test('a value that is spent or out of range is never chosen', () async {
       await open();
       ctl().applySnapshot(

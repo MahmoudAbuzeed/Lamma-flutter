@@ -7,6 +7,7 @@ import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/match/presentation/live_match_screen.dart';
 import 'package:lamma/features/match/presentation/party/party_judge_view.dart';
 import 'package:lamma/features/match/presentation/party/party_parts.dart';
+import 'package:lamma/features/match/presentation/party/party_players_card.dart';
 import 'package:lamma/features/match/presentation/party/wager_grid.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
@@ -27,6 +28,7 @@ class _Match extends MatchController {
   final verdicts = <(String, bool)>[];
   final votes = <String>[];
   final bets = <int>[];
+  final changedTo = <int>[];
   int nexts = 0;
 
   @override
@@ -37,6 +39,13 @@ class _Match extends MatchController {
     answers.add((payload, wager));
     state = state.copyWith(myAnswer: payload, answerStatus: 'accepted', pick: wager);
     return 'accepted';
+  }
+
+  @override
+  Future<bool> changePick(int value) async {
+    changedTo.add(value);
+    state = state.copyWith(pick: value);
+    return true;
   }
 
   @override
@@ -422,19 +431,29 @@ void main() {
       expect(match.answers.single.$2, 2);
     });
 
-    testWidgets('while typing, the values move to one line above Send', (tester) async {
+    testWidgets('while typing, the same grid moves above Send', (tester) async {
       final match = await _pump(tester, _state(_Seat.tablePlayer, 'QUESTION'));
-      expect(tester.widget<WagerGrid>(find.byType(WagerGrid)).singleRow, isFalse);
+      final before = tester.getSize(find.byKey(const ValueKey('wager-1')));
       await tester.tap(find.byType(TextField));
       await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('Confidence points'), findsNothing);
-      expect(tester.widget<WagerGrid>(find.byType(WagerGrid)).singleRow, isTrue);
+      expect(find.byType(WagerGrid), findsOneWidget);
+      // Same cells, every value on screen in one row of five: nothing scrolls sideways.
+      expect(tester.getSize(find.byKey(const ValueKey('wager-1'))), before);
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('wager-1'))).dy,
+        tester.getCenter(find.byKey(const ValueKey('wager-5'))).dy,
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('wager-5'))).right,
+        lessThanOrEqualTo(tester.getSize(find.byType(MaterialApp)).width),
+      );
       expect(
         tester.getBottomLeft(find.byType(WagerGrid)).dy,
         lessThan(tester.getTopLeft(find.widgetWithText(LammaButton, 'Send')).dy),
       );
-      // A value picked from the line and the keyboard's send key send the answer.
+      // A value picked from the grid and the keyboard's send key send the answer.
       await tester.enterText(find.byType(TextField), 'El Limby');
       await tester.tap(find.byKey(const ValueKey('wager-2')));
       await tester.pump();
@@ -483,9 +502,30 @@ void main() {
       expect(find.text('El Limby'), findsOneWidget);
       expect(find.bySemanticsLabel('Still thinking'), findsOneWidget);
       // My value, Omar's value, and a question mark for Salma.
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      final rows = find.byType(PartyPlayersCard);
+      expect(find.descendant(of: rows, matching: find.text('4')), findsOneWidget);
+      expect(find.descendant(of: rows, matching: find.text('2')), findsOneWidget);
       expect(find.text('?'), findsOneWidget);
+    });
+
+    testWidgets('until the question closes, the value sent can be swapped for another', (
+      tester,
+    ) async {
+      final match = await _pump(tester, _state(_Seat.tableHost, 'QUESTION', answered: true));
+      expect(find.text('You can change the points until the question closes'), findsOneWidget);
+      final grid = tester.widget<WagerGrid>(find.byType(WagerGrid));
+      expect(grid.chosen, 4);
+      // 5 and 1 are spent: a tap there does nothing.
+      await tester.tap(find.byKey(const ValueKey('wager-5')));
+      await tester.tap(find.byKey(const ValueKey('wager-3')));
+      await settle(tester);
+      expect(match.changedTo, [3]);
+      expect(tester.widget<WagerGrid>(find.byType(WagerGrid)).chosen, 3);
+    });
+
+    testWidgets('once answers close, the value is final', (tester) async {
+      await _pump(tester, _state(_Seat.tableHost, 'LOCKED', answered: true));
+      expect(find.byType(WagerGrid), findsNothing);
     });
 
     testWidgets('a player who dropped is offline, not thinking', (tester) async {

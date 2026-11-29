@@ -10,6 +10,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
+import 'google_sign_in_button.dart';
 import 'lamma_button.dart';
 import 'mascot.dart';
 
@@ -129,10 +130,7 @@ class _AccountGateSheetState extends ConsumerState<AccountGateSheet> {
             ],
             const SizedBox(height: LammaSpace.lg),
             if (social.googleAvailable) ...[
-              LammaButton(
-                label: l10n.signInWithGoogle,
-                kind: kind(),
-                icon: const Icon(LammaIcons.google),
+              GoogleSignInButton(
                 loading: _busy == 'google',
                 onPressed: _busy != null ? null : () => _signIn('google', auth.signInWithGoogle),
               ),

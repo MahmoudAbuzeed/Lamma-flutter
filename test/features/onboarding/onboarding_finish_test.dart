@@ -24,9 +24,11 @@ Future<void> _toAgeGate(WidgetTester tester) async {
   await settle(tester);
 }
 
-/// Skips the slides, ticks the age box and taps the last button.
+/// Skips the slides, writes a name, ticks the age box and taps the last button.
 Future<void> _finish(WidgetTester tester) async {
   await _toAgeGate(tester);
+  await tester.enterText(find.byType(TextFormField), 'Mona');
+  await settle(tester);
   await tester.tap(find.text('I confirm I am 13 or older'));
   await settle(tester);
   await tester.tap(find.text("Let's go"));
@@ -98,7 +100,7 @@ void main() {
     final (nav, auth) = await _pump(tester);
     await _finish(tester);
 
-    expect(auth.calls, ['guest']);
+    expect(auth.calls, ['guest Mona']);
     final container = ProviderScope.containerOf(tester.element(find.byType(OnboardingScreen)));
     expect(container.read(authControllerProvider).isGuest, isTrue);
     // The router takes it from here (auth_redirect_test); this screen sends nobody to /auth.
@@ -108,17 +110,33 @@ void main() {
     expect(prefs.getBool('age_confirmed'), isTrue);
   });
 
-  testWidgets('the age box comes first: the button does nothing until it is ticked', (
+  testWidgets('a name and the age box come first: the button does nothing until both', (
     tester,
   ) async {
     final (nav, auth) = await _pump(tester);
     await _toAgeGate(tester);
     expect(_nour("I'm 3"), findsOneWidget);
+    await tester.tap(find.text('I confirm I am 13 or older'));
+    await settle(tester);
     await tester.tap(find.text("Let's go"));
     await settle(tester);
     expect(auth.calls, isEmpty);
     expect(nav, isEmpty);
-    // Nour points at the box instead.
+    // Nour asks for the name, which the others will see.
+    expect(_nour("What's your name?"), findsWidgets);
+    await tester.enterText(find.byType(TextFormField), 'M');
+    await settle(tester);
+    await tester.tap(find.text("Let's go"));
+    await settle(tester);
+    expect(auth.calls, isEmpty, reason: 'one letter is not a name');
+    await tester.enterText(find.byType(TextFormField), 'Mona');
+    await settle(tester);
+    await tester.tap(find.text('I confirm I am 13 or older'));
+    await settle(tester);
+    await tester.tap(find.text("Let's go"));
+    await settle(tester);
+    expect(auth.calls, isEmpty);
+    // With a name, Nour points at the box instead.
     expect(_nour('Tick the box first'), findsOneWidget);
 
     await tester.tap(find.text('I confirm I am 13 or older'));
@@ -192,15 +210,20 @@ void main() {
         await settle(tester);
         final ageBox = find.descendant(of: find.byType(Shake), matching: find.byType(GlowCard));
         expect(ageBox, findsOneWidget);
-        // The locked button brings the box into view (this short page scrolls) with Nour's
-        // hint; ticking it opens the button and the party starts.
+        // The locked button brings the name, then the box, into view (this short page
+        // scrolls) with Nour's hint; a name and a tick open the button and the party starts.
         await tester.tap(next);
         await settle(tester);
+        await tester.enterText(find.byType(TextFormField), 'Mona');
+        await settle(tester);
+        await tester.tap(next);
+        await settle(tester);
+        await tester.ensureVisible(ageBox);
         await tester.tap(ageBox);
         await settle(tester);
         await tester.tap(next);
         await settle(tester);
-        expect(auth.calls, ['guest']);
+        expect(auth.calls, ['guest Mona']);
         expect(tester.takeException(), isNull);
         // Unmount while the loops run, so a leaked ticker or timer fails here.
         await tester.pumpWidget(const SizedBox());
@@ -211,7 +234,7 @@ void main() {
   testWidgets('with no network the welcome screen takes over and says why', (tester) async {
     final (nav, auth) = await _pump(tester, fail: const ApiNetworkError());
     await _finish(tester);
-    expect(auth.calls, ['guest']);
+    expect(auth.calls, ['guest Mona']);
     expect(nav, ['/auth']);
     expect(find.text("You're offline. Check your connection and try again."), findsOneWidget);
   });

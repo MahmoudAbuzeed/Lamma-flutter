@@ -6,6 +6,8 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/audio/haptics_service.dart';
+import '../../../../shared/audio/sfx_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../data/match_controller.dart';
@@ -58,7 +60,11 @@ class _PartyJudgeViewState extends ConsumerState<PartyJudgeView> {
 
   void _startBeat() {
     _beat ??= Timer(PartyJudgeView.suspense, () {
-      if (mounted) setState(() => _shown = true);
+      if (!mounted) return;
+      // The reveal sound waits for the answer itself, not the phase change.
+      ref.read(sfxServiceProvider).play(Sfx.reveal);
+      ref.read(hapticsProvider).tap();
+      setState(() => _shown = true);
     });
   }
 
@@ -112,13 +118,14 @@ class _PartyJudgeViewState extends ConsumerState<PartyJudgeView> {
               ? () => showPartyHelp(context, title: l10n.judgeHelpTitle, body: l10n.judgeHelpBody)
               : null,
           children: [
-            for (final s in m.standings)
+            for (final (i, s) in m.standings.indexed)
               if (reveal?.forUser(s.userId) case final row?)
                 _corrected(
                   m,
                   s.userId,
                   _VerdictRow(
                     key: ValueKey('verdict-${s.userId}'),
+                    order: i,
                     standing: s,
                     row: row,
                     answer: describeAnswer(item, row.payload),
@@ -171,55 +178,61 @@ class _AnswerPane extends StatelessWidget {
       hero: true,
       glowAt: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg, vertical: LammaSpace.xl),
-      child: SizedBox(
-        width: double.infinity,
-        child: AnimatedSwitcher(
-          duration: context.motion.structure ? Motion.enter : Duration.zero,
-          // Until the answer is in there is nothing to show but the wait for it.
-          child: shown && answer.isNotEmpty
-              ? Column(
-                  key: const ValueKey('answer'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmojiText(
-                      answer,
-                      style: LammaType.displayMd.copyWith(color: pane.on),
-                      textAlign: TextAlign.center,
-                      textDirection: direction,
-                    ),
-                    if (level != null) ...[
-                      const SizedBox(height: LammaSpace.xs),
-                      Text(
-                        level!,
-                        style: LammaType.labelLg.copyWith(color: pane.onMuted),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (explanation != null && explanation!.isNotEmpty) ...[
-                      const SizedBox(height: LammaSpace.sm),
-                      Text(
-                        explanation!,
-                        style: LammaType.bodyMd.copyWith(color: pane.onMuted),
+      child: AnimatedSize(
+        duration: context.motion.structure ? Motion.enter : Duration.zero,
+        curve: Motion.standard,
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: double.infinity,
+          child: AnimatedSwitcher(
+            duration: context.motion.structure ? Motion.enter : Duration.zero,
+            // Until the answer is in there is nothing to show but the wait for it.
+            child: shown && answer.isNotEmpty
+                ? Column(
+                    key: const ValueKey('answer'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      EmojiText(
+                        answer,
+                        style: LammaType.displayMd.copyWith(color: pane.on),
                         textAlign: TextAlign.center,
                         textDirection: direction,
                       ),
+                      if (level != null) ...[
+                        const SizedBox(height: LammaSpace.xs),
+                        Text(
+                          level!,
+                          style: LammaType.labelLg.copyWith(color: pane.onMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                      if (explanation != null && explanation!.isNotEmpty) ...[
+                        const SizedBox(height: LammaSpace.sm),
+                        Text(
+                          explanation!,
+                          style: LammaType.bodyMd.copyWith(color: pane.onMuted),
+                          textAlign: TextAlign.center,
+                          textDirection: direction,
+                        ),
+                      ],
                     ],
-                  ],
-                )
-              : Text(
-                  l10n.andTheAnswerIs,
-                  key: const ValueKey('suspense'),
-                  style: LammaType.displaySm.copyWith(color: pane.on),
-                  textAlign: TextAlign.center,
-                ),
+                  )
+                : Text(
+                    l10n.andTheAnswerIs,
+                    key: const ValueKey('suspense'),
+                    style: LammaType.displaySm.copyWith(color: pane.on),
+                    textAlign: TextAlign.center,
+                  ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _VerdictRow extends StatelessWidget {
+class _VerdictRow extends StatefulWidget {
   const _VerdictRow({
+    required this.order,
     required this.standing,
     required this.row,
     required this.answer,
@@ -231,6 +244,8 @@ class _VerdictRow extends StatelessWidget {
     super.key,
   });
 
+  /// The row's place in the list: verdicts land one row after another.
+  final int order;
   final Standing standing;
   final PlayerReveal row;
 
@@ -247,18 +262,60 @@ class _VerdictRow extends StatelessWidget {
   final bool leftApp;
 
   @override
+  State<_VerdictRow> createState() => _VerdictRowState();
+}
+
+class _VerdictRowState extends State<_VerdictRow> {
+  static const Duration _step = Duration(milliseconds: 70);
+
+  /// The verdict is on this row; it follows [_VerdictRow.shown] after the
+  /// row's turn in the stagger.
+  late bool _landed = widget.shown;
+  bool _pop = false;
+  Timer? _turn;
+
+  @override
+  void didUpdateWidget(_VerdictRow old) {
+    super.didUpdateWidget(old);
+    if (widget.shown == _landed) return;
+    _turn?.cancel();
+    if (!widget.shown || !context.motion.decor) {
+      _landed = widget.shown;
+      return;
+    }
+    _turn = Timer(_step * widget.order, () {
+      if (!mounted) return;
+      setState(() {
+        _landed = true;
+        _pop = true;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _turn?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l10n = context.l10n;
+    final standing = widget.standing;
+    final row = widget.row;
+    final answer = widget.answer;
+    final onJudge = widget.onJudge;
+    final shown = _landed;
     final silent = answer == null;
     final judged = shown && !silent;
     final tone = !judged ? c.textPrimary : (row.isCorrect ? c.correct : c.wrong);
     return RepaintBoundary(
       child: PartyRow(
-        mine: mine,
+        mine: widget.mine,
         tint: judged ? (row.isCorrect ? c.correctSoft : c.wrongSoft) : null,
         children: [
-          PlayerFace(name: standing.name, avatarUrl: standing.avatarUrl, host: host),
+          PlayerFace(name: standing.name, avatarUrl: standing.avatarUrl, host: widget.host),
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(
@@ -277,21 +334,25 @@ class _VerdictRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (leftApp) const LeftAppMark(),
+                if (widget.leftApp) const LeftAppMark(),
               ],
             ),
           ),
           const SizedBox(width: LammaSpace.sm),
           if (onJudge != null)
-            VerdictSwitch(correct: row.isCorrect, onChanged: onJudge!)
+            VerdictSwitch(correct: row.isCorrect, onChanged: onJudge)
           else if (judged)
-            Icon(row.isCorrect ? LammaIcons.checkCircle : LammaIcons.cancelCircle, color: tone)
+            _popped(
+              Icon(row.isCorrect ? LammaIcons.checkCircle : LammaIcons.cancelCircle, color: tone),
+            )
           else
             ValueBadge(value: row.wager, forfeit: shown && silent),
         ],
       ),
     );
   }
+
+  Widget _popped(Widget icon) => _pop ? PopIn(child: icon) : icon;
 }
 
 /// The host's call on one answer: wrong on the left, right on the right, in

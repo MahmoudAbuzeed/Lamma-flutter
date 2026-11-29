@@ -21,11 +21,50 @@ String? liveUrlProblem(String key, Object? value) {
   return null;
 }
 
+/// What [key] is set to in the text of an `.xcconfig` file (empty when set to
+/// nothing); null when the file does not set it.
+String? xcconfigSetting(String xcconfig, String key) => RegExp(
+  '^[ \\t]*${RegExp.escape(key)}[ \\t]*=[ \\t]*(\\S*)',
+  multiLine: true,
+).firstMatch(xcconfig)?.group(1);
+
+const _googleClientSuffix = '.apps.googleusercontent.com';
+
+/// The URL scheme Google sign-in returns to the app through: an iOS client id
+/// with its two halves swapped. Null when [clientId] is not one.
+String? googleReversedClientId(String clientId) {
+  if (!clientId.endsWith(_googleClientSuffix) || clientId.length == _googleClientSuffix.length) {
+    return null;
+  }
+  final prefix = clientId.substring(0, clientId.length - _googleClientSuffix.length);
+  return 'com.googleusercontent.apps.$prefix';
+}
+
+/// Why the Google client id in [env] and the URL scheme iOS registers
+/// ([iosGoogleUrlScheme], `GOOGLE_REVERSED_CLIENT_ID` in
+/// `ios/Flutter/GoogleSignIn.xcconfig`) disagree; null when they agree or no
+/// client id is set (the button is hidden then). Without the scheme the Google
+/// SDK throws as the player taps the button.
+String? googleClientProblem(Map<String, Object?> env, String iosGoogleUrlScheme) {
+  final clientId = env['GOOGLE_CLIENT_ID'];
+  if (clientId is! String || clientId.isEmpty) return null;
+  final expected = googleReversedClientId(clientId);
+  if (expected == null) return 'GOOGLE_CLIENT_ID is not an iOS OAuth client id: $clientId';
+  if (iosGoogleUrlScheme == expected) return null;
+  return 'GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/GoogleSignIn.xcconfig is '
+      '"$iosGoogleUrlScheme", but GOOGLE_CLIENT_ID needs "$expected"';
+}
+
 /// Every reason [env] (a decoded `env/prod.json`) cannot go live; empty when it can.
 ///
 /// [iosAppLinkHost] is `APP_LINK_HOST` from `ios/Flutter/AppLinks.xcconfig`: iOS only
-/// opens invite links for the host its entitlement names.
-List<String> releaseProblems(Map<String, Object?> env, {String? iosAppLinkHost}) {
+/// opens invite links for the host its entitlement names. [iosGoogleUrlScheme] is
+/// `GOOGLE_REVERSED_CLIENT_ID` from `ios/Flutter/GoogleSignIn.xcconfig`.
+List<String> releaseProblems(
+  Map<String, Object?> env, {
+  String? iosAppLinkHost,
+  String? iosGoogleUrlScheme,
+}) {
   final problems = <String>[];
   if (env['FLAVOR'] != 'prod') problems.add('FLAVOR must be "prod", found ${env['FLAVOR']}');
   for (final key in const ['API_URL', 'APP_LINK_BASE', 'PRIVACY_URL', 'TERMS_URL']) {
@@ -51,6 +90,10 @@ List<String> releaseProblems(Map<String, Object?> env, {String? iosAppLinkHost})
       'APP_LINK_HOST in ios/Flutter/AppLinks.xcconfig is $iosAppLinkHost, '
       'but APP_LINK_BASE is on ${Uri.parse(linkBase).host}',
     );
+  }
+  if (iosGoogleUrlScheme != null) {
+    final problem = googleClientProblem(env, iosGoogleUrlScheme);
+    if (problem != null) problems.add(problem);
   }
   return problems;
 }

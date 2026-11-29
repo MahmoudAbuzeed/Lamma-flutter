@@ -23,7 +23,6 @@ class WagerGrid extends ConsumerWidget {
     required this.enabled,
     required this.onPick,
     super.key,
-    this.singleRow = false,
   });
 
   static const int columns = 5;
@@ -38,9 +37,6 @@ class WagerGrid extends ConsumerWidget {
   final int? chosen;
   final bool enabled;
   final ValueChanged<int> onPick;
-
-  /// One scrolling line, for the strip above the keyboard.
-  final bool singleRow;
 
   WagerCell cellOf(int value) {
     if (value == chosen) return WagerCell.chosen;
@@ -72,40 +68,27 @@ class WagerGrid extends ConsumerWidget {
       );
     }
 
-    final Widget body;
-    if (singleRow) {
-      body = SizedBox(
-        height: _cell,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: count,
-          separatorBuilder: (_, _) => const SizedBox(width: _gap),
-          itemBuilder: (_, i) => cell(i + 1),
-        ),
-      );
-    } else {
-      final rows = (count / columns).ceil();
-      body = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var r = 0; r < rows; r++) ...[
-            if (r > 0) const SizedBox(height: _gap),
-            Row(
-              children: [
-                for (var col = 0; col < columns; col++)
-                  Expanded(
-                    child: Center(
-                      child: r * columns + col < count
-                          ? cell(r * columns + col + 1)
-                          : const SizedBox(width: _cell, height: _cell),
-                    ),
+    final rows = (count / columns).ceil();
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var r = 0; r < rows; r++) ...[
+          if (r > 0) const SizedBox(height: _gap),
+          Row(
+            children: [
+              for (var col = 0; col < columns; col++)
+                Expanded(
+                  child: Center(
+                    child: r * columns + col < count
+                        ? cell(r * columns + col + 1)
+                        : const SizedBox(width: _cell, height: _cell),
                   ),
-              ],
-            ),
-          ],
+                ),
+            ],
+          ),
         ],
-      );
-    }
+      ],
+    );
     return RepaintBoundary(
       child: Directionality(textDirection: TextDirection.ltr, child: body),
     );

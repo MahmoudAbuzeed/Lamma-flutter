@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/play/inputs/discrete_inputs.dart';
+import 'package:lamma/features/play/inputs/typed_answer_field.dart';
 import 'package:lamma/features/play/presentation/play_screen.dart';
 import 'package:lamma/features/play/renderers/question_deck.dart';
 import 'package:lamma/features/play/renderers/renderers.dart';
@@ -118,12 +119,25 @@ void main() {
     expect(find.byType(QuestionDots), findsOneWidget);
     expect(tester.widget<QuestionDeck>(find.byType(QuestionDeck)).waiting, 5);
 
+    // The answer is typed on the card; no dock sits above the keyboard.
+    expect(
+      find.descendant(of: find.byType(QuestionCard), matching: find.byType(TextField)),
+      findsOneWidget,
+    );
+    final field = tester.state<TypedAnswerFieldState>(find.byType(TypedAnswerField));
+
     // «عدّي» skips an open question.
     await tester.tap(find.text('عدّي'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
     expect(find.text('2 من 6'), findsOneWidget);
+    // The same field moved to the next card, so the keyboard never went down.
+    expect(tester.state<TypedAnswerFieldState>(find.byType(TypedAnswerField)), same(field));
+    expect(
+      find.descendant(of: find.byType(QuestionCard), matching: find.byType(TextField)),
+      findsOneWidget,
+    );
 
     // A right answer, then «كمّل» moves on without waiting for the reveal.
     final second = answers.values.elementAt(1)['answer'] as Map;

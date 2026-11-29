@@ -4,6 +4,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/errors/error_reporter.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../shared/audio/sfx_service.dart';
@@ -29,6 +30,9 @@ enum CallNotice {
 
   /// The connection was lost and could not be restored.
   dropped,
+
+  /// This server has no calls (yet): said once, then the call bar goes.
+  unavailable,
 }
 
 @freezed
@@ -118,10 +122,13 @@ class CallController extends _$CallController {
       grant = await ref.read(roomsRepositoryProvider).livekitToken(roomId);
     } on ApiHttpError catch (e) {
       if (!ref.mounted) return;
+      final off = e.isFlagOff || e.code == 'LIVEKIT_OFF';
       state = state.copyWith(
-        status: e.isFlagOff || e.code == 'LIVEKIT_OFF' ? CallStatus.unavailable : CallStatus.failed,
+        status: off ? CallStatus.unavailable : CallStatus.failed,
         errorCode: e.code,
       );
+      // The button was tapped: saying why it goes is better than letting it vanish.
+      if (off) _notify(CallNotice.unavailable);
       return;
     } on ApiException catch (e) {
       if (!ref.mounted) return;
@@ -167,7 +174,9 @@ class CallController extends _$CallController {
       ..on<lk.RoomDisconnectedEvent>((e) => unawaited(_onDisconnected(room, e.reason)));
     try {
       await room.connect(grant.url, grant.token);
-    } catch (_) {
+    } catch (e, stack) {
+      // A failed connect leaves the player with "couldn't join" alone; the reason is kept.
+      ref.read(errorReporterProvider).record(e, stack, source: 'call_connect');
       await _hangUp();
       if (ref.mounted) {
         state = state.copyWith(status: CallStatus.failed, errorCode: 'LIVEKIT_CONNECT');

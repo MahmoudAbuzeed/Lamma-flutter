@@ -181,6 +181,17 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             .map((p) => resolveMediaUrl(p.imageUrl()))
             .whereType<String>() ??
         const Iterable<String>.empty();
+    // The cat that marks a streak, and Nour's moods: both would otherwise be decoded in the
+    // frame of a right answer. They load during the countdown; nothing waits for them.
+    if (decor) {
+      unawaited(
+        precacheImage(
+          AssetImage('assets/emoji/animated/${LammaEmoji.keyOf('🐈')}.png'),
+          context,
+        ).catchError((_) {}),
+      );
+    }
+    unawaited(Mascot.precacheAll());
     final futures = urls
         .take(12)
         .map((u) => precacheImage(CachedNetworkImageProvider(u), context).catchError((_) {}));
@@ -332,8 +343,10 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     );
   }
 
+  /// The dock serves the list formats, where one field answers any open row; a paged
+  /// quiz types on the question's card.
   static bool _needsTypedDock(PlaySessionState s) {
-    if (s.isPaged) return s.currentItem?.input.kind.isText ?? false;
+    if (s.isPaged) return false;
     final f = s.detail?.card.format;
     return f == QuizFormat.classic || f == QuizFormat.pictureBox;
   }

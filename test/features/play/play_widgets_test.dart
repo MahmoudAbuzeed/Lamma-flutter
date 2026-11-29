@@ -47,6 +47,30 @@ void main() {
     });
   }
 
+  testWidgets('true/false in Arabic: false on the left, true on the right, '
+      'and a swipe to the right is true', (tester) async {
+    bool? picked;
+    await pumpScreen(
+      tester,
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TrueFalseInput(picked: null, pickState: PickState.none, onPick: (v) => picked = v),
+      ),
+      locale: arEG,
+    );
+    final falseButton = tester.getCenter(find.text('غلط'));
+    final trueButton = tester.getCenter(find.text('صح'));
+    expect(falseButton.dx, lessThan(trueButton.dx));
+    final hintFalse = tester.getCenter(find.byIcon(LammaIcons.cancelCircle).first);
+    final hintTrue = tester.getCenter(find.byIcon(LammaIcons.checkCircle).first);
+    expect(hintFalse.dx, lessThan(hintTrue.dx));
+    final left = tester.widgetList<LammaEmoji>(find.byType(LammaEmoji)).first;
+    expect(left.emoji, '👈');
+    await tester.drag(find.byIcon(LammaIcons.checkCircle).first, const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(picked, isTrue);
+  });
+
   testWidgets('true/false: an answered card shows the pick alone', (tester) async {
     await pumpScreen(
       tester,

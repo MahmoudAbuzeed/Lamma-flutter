@@ -16,6 +16,7 @@ import '../core/storage/token_store.dart';
 import '../features/push/notify_banner.dart';
 import '../firebase_options.dart';
 import '../shared/audio/sfx_service.dart';
+import '../shared/widgets/mascot.dart';
 import 'lamma_app.dart';
 
 Future<void> bootstrap() async {
@@ -41,7 +42,7 @@ Future<void> bootstrap() async {
           tokenStoreProvider.overrideWithValue(tokens),
         ],
       );
-      reporter = ErrorReporter(container.read(analyticsProvider).track);
+      reporter = container.read(errorReporterProvider);
       if (tokens.loadError case final error?)
         reporter?.record(error, null, source: 'keychain');
       final presentFlutterError = FlutterError.onError;
@@ -77,6 +78,8 @@ Future<void> bootstrap() async {
           child: const LammaApp(),
         ),
       );
+      // After launch has settled, so the first frames are not competing with it.
+      unawaited(Future<void>.delayed(const Duration(seconds: 3), Mascot.precacheAll));
     },
     (error, stack) {
       developer.log('uncaught', error: error, stackTrace: stack, name: 'app');

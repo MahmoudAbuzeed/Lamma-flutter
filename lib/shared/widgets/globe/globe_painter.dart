@@ -215,40 +215,45 @@ class GlobePainter extends CustomPainter {
     final p = GlobeProjection(camera: controller.camera, size: size);
     final c = p.center;
     final r = p.radius;
+    // Zoomed far in the disc is thousands of pixels wide: the glow, the clip
+    // and the limb all lie off screen, and the sphere is drawn as the viewport.
+    final full = p.fillsViewport;
     var vertices = 0;
 
-    final glowR = r + 12;
-    canvas.drawCircle(
-      c,
-      glowR,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          c,
-          glowR,
-          [
-            style.atmosphere.withValues(alpha: style.atmosphere.a * 0.35),
-            style.atmosphere.withValues(alpha: 0),
-          ],
-          [r / glowR, 1],
-        ),
-    );
+    if (!full) {
+      final glowR = r + 12;
+      canvas.drawCircle(
+        c,
+        glowR,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            c,
+            glowR,
+            [
+              style.atmosphere.withValues(alpha: style.atmosphere.a * 0.35),
+              style.atmosphere.withValues(alpha: 0),
+            ],
+            [r / glowR, 1],
+          ),
+      );
+    }
 
-    canvas
-      ..save()
-      ..clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    canvas.save();
+    if (!full) canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
     final textured = shader != null && surface != null;
     if (textured) {
       _paintSphere(canvas, p);
     } else {
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = ui.Gradient.radial(Offset(c.dx - r * 0.3, c.dy - r * 0.3), r * 1.4, [
-            style.ocean,
-            style.oceanDeep,
-          ]),
-      );
+      final ocean = Paint()
+        ..shader = ui.Gradient.radial(Offset(c.dx - r * 0.3, c.dy - r * 0.3), r * 1.4, [
+          style.ocean,
+          style.oceanDeep,
+        ]);
+      if (full) {
+        canvas.drawRect(Offset.zero & size, ocean);
+      } else {
+        canvas.drawCircle(c, r, ocean);
+      }
     }
 
     if (showGraticule) {
@@ -266,7 +271,7 @@ class GlobePainter extends CustomPainter {
       final drawnAsMark = marked(region.id) && overlayIds?[region.id] == null;
       if (drawnAsMark || !p.mayShow(region)) continue;
       for (final ring in region.rings) {
-        if (p.appendRing(base, ring.xyz)) vertices += ring.length;
+        if (p.mayShowRing(ring) && p.appendRing(base, ring.xyz)) vertices += ring.length;
       }
     }
     if (!textured) canvas.drawPath(base, Paint()..color = style.land);
@@ -278,7 +283,7 @@ class GlobePainter extends CustomPainter {
       for (final region in ov.regions) {
         if (marked(region.id) || !p.mayShow(region)) continue;
         for (final ring in region.rings) {
-          if (p.appendRing(path, ring.xyz)) vertices += ring.length;
+          if (p.mayShowRing(ring) && p.appendRing(path, ring.xyz)) vertices += ring.length;
         }
       }
       if (!textured) canvas.drawPath(path, Paint()..color = style.land);
@@ -297,7 +302,7 @@ class GlobePainter extends CustomPainter {
       ];
       var any = false;
       for (final ring in region.rings) {
-        if (p.appendRing(path, ring.xyz, b)) {
+        if (p.mayShowRing(ring) && p.appendRing(path, ring.xyz, b)) {
           any = true;
           vertices += ring.length;
         }
@@ -318,9 +323,8 @@ class GlobePainter extends CustomPainter {
         canvas.drawCircle(at, 3, Paint()..color = style.selectedStroke);
       }
     }
-    canvas
-      ..restore()
-      ..drawCircle(c, r, _stroke(style.limb, 1.5));
+    canvas.restore();
+    if (!full) canvas.drawCircle(c, r, _stroke(style.limb, 1.5));
 
     _dot(canvas, p, marks.revealPoint, style.reveal, style.pinRing, 7);
     _dot(canvas, p, marks.pin, style.pin, style.pinRing, 6);
@@ -369,7 +373,12 @@ class GlobePainter extends CustomPainter {
       ..setFloat(23, tex.width.toDouble())
       ..setFloat(24, tex.height.toDouble())
       ..setImageSampler(0, tex);
-    canvas.drawCircle(p.center, p.radius + 1, Paint()..shader = s);
+    final paint = Paint()..shader = s;
+    if (p.fillsViewport) {
+      canvas.drawRect(Offset.zero & p.size, paint);
+    } else {
+      canvas.drawCircle(p.center, p.radius + 1, paint);
+    }
   }
 
   @override

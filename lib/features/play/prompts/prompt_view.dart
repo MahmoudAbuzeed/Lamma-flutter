@@ -20,6 +20,7 @@ class PromptView extends StatelessWidget {
     this.compact = false,
     this.dense = false,
     this.direction,
+    this.mediaHeight,
   });
 
   final ItemPrompt prompt;
@@ -34,6 +35,9 @@ class PromptView extends StatelessWidget {
   final bool dense;
   final TextDirection? direction;
 
+  /// The picture's height when the layout sets it (a card that makes room for the keyboard).
+  final double? mediaHeight;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -47,7 +51,11 @@ class PromptView extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ZoomableImage(url: mediaUrl, height: compact ? 140 : 220, credit: mediaCredit),
+            ZoomableImage(
+              url: mediaUrl,
+              height: mediaHeight ?? (compact ? 140 : 220),
+              credit: mediaCredit,
+            ),
             if (text != null && text.isNotEmpty) ...[
               const SizedBox(height: LammaSpace.sm),
               Text(text, style: textStyle, textAlign: TextAlign.center, textDirection: direction),

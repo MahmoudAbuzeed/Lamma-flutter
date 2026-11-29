@@ -14,7 +14,32 @@ class GlobeRing {
   final Float32List xyz;
   final bool isHole;
 
+  /// A cap holding every vertex: the mean direction and the angle (radians)
+  /// to the farthest vertex. Lets a zoomed-in view skip rings off screen.
+  late final ({double x, double y, double z, double radius}) cap = _capOf(xyz);
+
   int get length => lngLat.length ~/ 2;
+
+  static ({double x, double y, double z, double radius}) _capOf(Float32List xyz) {
+    var x = 0.0;
+    var y = 0.0;
+    var z = 0.0;
+    for (var i = 0; i < xyz.length; i += 3) {
+      x += xyz[i];
+      y += xyz[i + 1];
+      z += xyz[i + 2];
+    }
+    final n = math.sqrt(x * x + y * y + z * z);
+    if (n < 1e-9) return (x: 0, y: 0, z: 1, radius: math.pi);
+    x /= n;
+    y /= n;
+    z /= n;
+    var nearest = 1.0;
+    for (var i = 0; i < xyz.length; i += 3) {
+      nearest = math.min(nearest, x * xyz[i] + y * xyz[i + 1] + z * xyz[i + 2]);
+    }
+    return (x: x, y: y, z: z, radius: math.acos(nearest.clamp(-1.0, 1.0)));
+  }
 
   static Float32List _unitVectors(Float32List lngLat) {
     final n = lngLat.length ~/ 2;

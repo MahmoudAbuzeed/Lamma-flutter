@@ -19,7 +19,6 @@ class Prefs {
   static const _reduceMotion = 'reduce_motion';
   static const _numerals = 'numerals';
   static const _flagsCache = 'flags_cache';
-  static const _guestUserId = 'guest_user_id';
   static const _analyticsQueue = 'analytics_queue';
   static const _userCache = 'user_cache';
   static const _pendingPlays = 'pending_plays';
@@ -84,10 +83,6 @@ class Prefs {
 
   String? get flagsCache => _prefs.getString(_flagsCache);
   Future<void> setFlagsCache(String v) => _prefs.setString(_flagsCache, v);
-
-  String? get guestUserId => _prefs.getString(_guestUserId);
-  Future<void> setGuestUserId(String? v) =>
-      v == null ? _prefs.remove(_guestUserId) : _prefs.setString(_guestUserId, v);
 
   String? get userCache => _prefs.getString(_userCache);
   Future<void> setUserCache(String? v) =>

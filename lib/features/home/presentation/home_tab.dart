@@ -12,6 +12,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/guest_name_sheet.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../rooms/data/pending_invites.dart';
@@ -38,7 +39,9 @@ class HomeTab extends ConsumerWidget {
     ref.watch(pendingInvitesProvider);
     final invites = roomsOn ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
     final isGuest = user?.isGuest ?? true;
-    final name = user == null ? '' : (isGuest ? l10n.guest : user.displayName.split(' ').first);
+    // A guest who chose a name is greeted by it, as a member is.
+    final unnamed = user == null || (isGuest && isDefaultGuestName(user.name));
+    final name = user == null ? '' : (unnamed ? l10n.guest : user.displayName.split(' ').first);
     ref
       // A finished play bumps progress; the Continue rail should follow, whichever side shows.
       ..listen(progressVersionProvider, (_, _) => ref.invalidate(playHistoryProvider))
@@ -67,7 +70,7 @@ class HomeTab extends ConsumerWidget {
         slivers: [
           SliverToBoxAdapter(
             child: HomeHeader(
-              name: isGuest ? '' : user!.displayName,
+              name: unnamed ? '' : user.displayName,
               greeting: l10n.hello(name),
               avatarUrl: user?.avatarUrl,
               progress: progress.value,

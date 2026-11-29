@@ -111,57 +111,73 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final shape = LammaShape.squircle(LammaRadius.md);
     return RepaintBoundary(
       child: Shake(
         controller: _shake,
-        child: AnimatedBuilder(
-          animation: _flash,
-          builder: (context, child) {
-            final t = 1 - _flash.value;
-            final border = Color.lerp(c.saffronText, c.correct, t)!;
-            return DecoratedBox(
-              decoration: ShapeDecoration(
-                color: Color.lerp(c.surface, c.correctSoft, t * 0.8),
-                shape: LammaShape.squircle(
-                  LammaRadius.md,
-                  side: BorderSide(color: border, width: 2),
+        child: Stack(
+          children: [
+            // The glow is painted once and only faded: an animated blur is repainted on
+            // every frame of a right answer.
+            Positioned.fill(
+              child: FadeTransition(
+                opacity: ReverseAnimation(_flash),
+                child: RepaintBoundary(
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: shape,
+                      shadows: [
+                        BoxShadow(color: c.correct.withValues(alpha: 0.35), blurRadius: 16),
+                      ],
+                    ),
+                  ),
                 ),
-                shadows: t > 0
-                    ? [BoxShadow(color: c.correct.withValues(alpha: 0.35 * t), blurRadius: 16)]
-                    : const [],
               ),
-              child: child,
-            );
-          },
-          child: TextField(
-            controller: _ctrl,
-            focusNode: _focus,
-            enabled: widget.enabled,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
-            smartDashesType: SmartDashesType.disabled,
-            smartQuotesType: SmartQuotesType.disabled,
-            textInputAction: widget.onSubmitMiss == null
-                ? TextInputAction.done
-                : TextInputAction.send,
-            keyboardType: TextInputType.text,
-            textCapitalization: TextCapitalization.none,
-            textDirection: widget.textDirection,
-            onSubmitted: _submitted,
-            style: LammaType.titleLg.copyWith(color: c.textPrimary),
-            decoration: InputDecoration(
-              hintText: widget.hint ?? '…',
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              prefixIcon: Icon(LammaIcons.keyboard, color: c.textMuted),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             ),
-          ),
+            _field(c),
+          ],
         ),
       ),
     );
   }
+
+  Widget _field(LammaColors c) => AnimatedBuilder(
+    animation: _flash,
+    builder: (context, child) {
+      final t = 1 - _flash.value;
+      final border = Color.lerp(c.saffronText, c.correct, t)!;
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          color: Color.lerp(c.surface, c.correctSoft, t * 0.8),
+          shape: LammaShape.squircle(LammaRadius.md, side: BorderSide(color: border, width: 2)),
+        ),
+        child: child,
+      );
+    },
+    child: TextField(
+      controller: _ctrl,
+      focusNode: _focus,
+      enabled: widget.enabled,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      textInputAction: widget.onSubmitMiss == null ? TextInputAction.done : TextInputAction.send,
+      keyboardType: TextInputType.text,
+      textCapitalization: TextCapitalization.none,
+      textDirection: widget.textDirection,
+      onSubmitted: _submitted,
+      style: LammaType.titleLg.copyWith(color: c.textPrimary),
+      decoration: InputDecoration(
+        hintText: widget.hint ?? '…',
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        prefixIcon: Icon(LammaIcons.keyboard, color: c.textMuted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    ),
+  );
 }

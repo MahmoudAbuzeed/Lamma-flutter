@@ -85,14 +85,15 @@ class PartyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fill = tint ?? (mine ? c.coin.withValues(alpha: c.coin.a * 0.16) : null);
-    return Container(
+    final fill =
+        tint ?? (mine ? c.coin.withValues(alpha: c.coin.a * 0.16) : c.surface.withValues(alpha: 0));
+    return AnimatedContainer(
+      duration: context.motion.structure ? Motion.base : Duration.zero,
+      curve: Motion.standard,
       margin: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.sm),
       constraints: const BoxConstraints(minHeight: 56),
-      decoration: fill == null
-          ? null
-          : ShapeDecoration(color: fill, shape: LammaShape.squircle(LammaRadius.md)),
+      decoration: ShapeDecoration(color: fill, shape: LammaShape.squircle(LammaRadius.md)),
       child: Row(children: children),
     );
   }

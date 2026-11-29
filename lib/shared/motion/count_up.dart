@@ -45,17 +45,29 @@ class FixedDigits extends StatelessWidget {
   final String text;
   final TextStyle style;
 
-  @override
-  Widget build(BuildContext context) {
-    final dir = Directionality.of(context);
+  /// Slot widths by style and scale: a count rebuilds this every frame, and
+  /// laying out a painter each time costs more than the digits themselves.
+  static final Map<(TextStyle, TextScaler, TextDirection), double> _slots = {};
+
+  static double _slotFor(TextStyle style, TextScaler scaler, TextDirection dir) {
+    final key = (style, scaler, dir);
+    final cached = _slots[key];
+    if (cached != null) return cached;
     final painter = TextPainter(
       text: TextSpan(text: '8', style: style),
       textDirection: dir,
       // Same scale the digits render at, or each slot is narrower than its digit.
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: scaler,
     )..layout();
-    final slot = painter.width;
+    final width = painter.width;
     painter.dispose();
+    if (_slots.length >= 64) _slots.clear();
+    return _slots[key] = width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = _slotFor(style, MediaQuery.textScalerOf(context), Directionality.of(context));
     return Row(
       mainAxisSize: MainAxisSize.min,
       textDirection: TextDirection.ltr,

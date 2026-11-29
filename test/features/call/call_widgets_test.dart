@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/call/data/call_controller.dart';
 import 'package:lamma/features/call/presentation/call_widgets.dart';
 
@@ -37,7 +39,7 @@ const _inCall = CallState(
   ],
 );
 
-Future<_Call> _pump(WidgetTester tester, CallState state) async {
+Future<_Call> _pump(WidgetTester tester, CallState state, {bool callsOn = true}) async {
   final call = _Call(state);
   await pumpScreen(
     tester,
@@ -47,7 +49,10 @@ Future<_Call> _pump(WidgetTester tester, CallState state) async {
         VideoStrip(roomId: 'r1'),
       ],
     ),
-    overrides: [callControllerProvider('r1').overrideWith(() => call)],
+    overrides: [
+      callControllerProvider('r1').overrideWith(() => call),
+      if (!callsOn) flagProvider(FlagKeys.voiceCalls).overrideWithValue(false),
+    ],
   );
   return call;
 }
@@ -66,6 +71,21 @@ void main() {
     call.set(const CallState(status: CallStatus.unavailable));
     await tester.pump();
     expect(find.text('Join voice'), findsNothing);
+  });
+
+  testWidgets('a server with no calls offers no button to join one', (tester) async {
+    await _pump(tester, const CallState(), callsOn: false);
+    expect(find.text('Join voice'), findsNothing);
+  });
+
+  testWidgets('a tap that finds calls off says so once, then the bar goes', (tester) async {
+    final call = await _pump(tester, const CallState());
+    call
+      ..set(const CallState(status: CallStatus.unavailable))
+      ..raise(CallNotice.unavailable);
+    await tester.pump();
+    expect(find.text('Join voice'), findsNothing);
+    expect(find.text("Voice calls aren't available yet"), findsOneWidget);
   });
 
   testWidgets('in the call: mic, camera when allowed, everyone in it, a way out', (tester) async {

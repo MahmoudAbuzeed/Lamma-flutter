@@ -58,6 +58,8 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `contracts/VERSION`, re-vendor the folder and bump `version.dart` (a test guards the pair).
 - **Typed answers run on every keystroke**: `normalize` → `hashKey(salt:key)` → index lookup, no isolate,
   no debounce, no provider rebuild from the text controller. Never show negative feedback per keystroke.
+  A paged quiz types on the question's card: one `TypedAnswerField` under a GlobalKey moves to the
+  next typed card with its state, so the keyboard stays up; the dock is only for the list formats.
 - **Server is authoritative** for scores; the local scorer only drives the HUD.
 - **Socket**: namespace `/game`, websocket transport only, `auth.token` = access JWT, wait for `hello`
   before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
@@ -67,9 +69,15 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `pow/challenge` and sends the solved `powSolution` (`lib/core/auth/signup_pow.dart`): the server
   refuses a sign-up without it while `signup_pow` is on. A box for a mailed code takes
   `AsciiDigitsFormatter` before `digitsOnly`, or an Arabic keyboard types nothing into it. The
-  server lowercases emails; the app sends them as typed, trimmed.
+  server lowercases emails; the app sends them as typed, trimmed. Google and Apple sign-in carry
+  a guest over only with the guest's bearer on the call (contracts 0.21.1): `AuthRepository`
+  sends it exactly when `guestUserId` is set, and `refreshIfExpired` runs first, because a 401
+  on those routes means a bad provider token, so the interceptor never refreshes after it. The
+  Google button is `GoogleSignInButton` (Google's colours and G, `GoogleBrand`), shown only
+  while `GOOGLE_CLIENT_ID` is set.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
   `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+  `voice_calls` is computed by the server (false while it has no LiveKit): no call UI then.
 - **The plan is the server's, and the store only takes the payment.** What a player may do comes
   from `entitlementsProvider` (`GET /subscription/me`), read again when the app returns to the front
   and on `subscription:changed`. Nothing unlocks from what a store SDK reports: after a purchase
@@ -104,6 +112,9 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   repeats the game. A party with no `flow` is the older referee game: it renders in the same view
   with less data, so never assume the answer feed (`peerAnswers`) or the stakes table is there.
   Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
+  From contracts 0.21.0 a wrong answer on a main question scores 0 (its value is still spent) and
+  only the final question loses its bet; a player can swap the value riding on a sent answer
+  until the question closes (`changePick` → `match:wager`).
 - **Content is the launch catalogue; packs are players' own.** Every database (local, CI,
   production) seeds the backend's `content/catalog`; the golden fixtures with placeholder pictures
   arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only
@@ -120,7 +131,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `lib/core/auth/account_gate.dart`; add a value there, never an `isGuest` check in a widget. A
   guest signing up by email goes through `upgradeGuest` → `confirmGuestUpgrade` (same user id);
   `register` is for a signed-out player. A profile picture is an uploaded asset set with
-  `avatarMediaId`, never a URL.
+  `avatarMediaId`, never a URL. A guest has a name the others can tell apart: the intro's last
+  page and the `/auth` guest button ask for it (`continueAsGuest(name:)`), and
+  `ensureGuestName` asks a guest still on the server's default (`isDefaultGuestName`) before
+  hosting or joining a room.
 - **Leaving the app during a question** (contracts 0.17.0) is read from `AppLifecycleListener`
   `onHide` / `onShow` only, never from `inactive` (a call banner, Control Center). Solo:
   `PlaySession.appHidden()` / `appShown()`; with one clock for the quiz the play is sent with
@@ -142,7 +156,9 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Uncaught errors are reported**, not just logged: `bootstrap` routes Flutter, platform and zone
   errors to `ErrorReporter`, which sends `app_error` analytics events. A new env key goes into every
   `env/*.json` (a test compares `prod.json` with the keys the app reads); a link host change goes
-  into `ios/Flutter/AppLinks.xcconfig` too.
+  into `ios/Flutter/AppLinks.xcconfig` too, and a Google client change into
+  `ios/Flutter/GoogleSignIn.xcconfig` (`GOOGLE_REVERSED_CLIENT_ID`; a test compares it with every
+  env file), or the Google SDK throws when the button is tapped.
 - **RTL**: `MaterialApp.locale` drives direction; quiz content wraps its own `Directionality` by `lang`;
   mirror chevrons/arrows/progress sweeps, never media controls, clocks, ✓/✗ or numbers. `letterSpacing: 0`
   on Arabic, no uppercase transforms, body line-height ≥ 1.5.

@@ -26,6 +26,7 @@ class LiveAnswerInput extends StatefulWidget {
     this.onDraft,
     this.onSubmitDraft,
     this.hint,
+    this.matchId,
   });
 
   final MatchItem item;
@@ -40,6 +41,11 @@ class LiveAnswerInput extends StatefulWidget {
 
   /// Placeholder of the typed field.
   final String? hint;
+
+  /// The match this item belongs to. Every item gets a new input; with the
+  /// match known, the globe opens where the player left it on the last
+  /// question of the same map.
+  final String? matchId;
 
   @override
   State<LiveAnswerInput> createState() => _LiveAnswerInputState();
@@ -144,6 +150,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           child: GlobeQuizBoard(
             mapAssetId: mapId,
             regions: widget.item.regions ?? const <Region>[],
+            cameraKey: widget.matchId,
             answered: {?_picked: null},
             enabled: !answered,
             onRegionTap: (id) {

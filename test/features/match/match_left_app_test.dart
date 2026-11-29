@@ -113,7 +113,7 @@ void main() {
     expect(read().leftApp, isEmpty);
   });
 
-  test('in a party nothing is taken: the mark is for the host', () async {
+  test('in a party nothing is taken: everyone sees the mark and the host judges', () async {
     await question(_party);
     socket.push('match:left_app', {..._leftApp('u1'), 'forfeited': false});
     await flush();

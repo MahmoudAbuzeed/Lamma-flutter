@@ -15,6 +15,7 @@ class ItemScoreInput {
     this.closeness,
     this.timeLimitMs,
     this.wager,
+    this.finale = false,
   });
 
   final bool isCorrect;
@@ -32,6 +33,9 @@ class ItemScoreInput {
 
   /// Wager placed for this item (wager modes).
   final int? wager;
+
+  /// Party: the final question, where a wrong answer loses the bet.
+  final bool finale;
 }
 
 class ItemScoreResult {
@@ -76,12 +80,19 @@ int clampWager(num points, WagerRule cfg, int score) {
   return math.min(math.max(jsRound(points), cfg.min), hi);
 }
 
+/// Party points for one answer: a right answer earns its value, a wrong one on a main
+/// question earns nothing (the value is still spent), and a wrong final answer loses the bet.
+int partyPoints(bool isCorrect, num stake, {bool finale = false}) {
+  final s = math.max(0, jsRound(stake));
+  if (isCorrect) return s;
+  return finale ? -s : 0;
+}
+
 ItemScoreResult scoreItem(ItemScoreInput input, ModeRules rules) {
   final cfg = rules.scoring;
   if (rules.party.enabled) {
-    final stake = math.max(0, jsRound(input.wager ?? 0));
     return ItemScoreResult(
-      points: input.isCorrect ? stake : -stake,
+      points: partyPoints(input.isCorrect, input.wager ?? 0, finale: input.finale),
       speedMult: 1,
       streakMult: 0,
       streakAfter: 0,

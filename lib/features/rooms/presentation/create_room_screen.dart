@@ -59,6 +59,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   }
 
   Future<void> _create(int? size) async {
+    if (!await ensureGuestName(context, ref) || !mounted) return;
     setState(() => _creating = true);
     try {
       final state = await ref

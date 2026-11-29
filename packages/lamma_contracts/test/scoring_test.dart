@@ -307,6 +307,27 @@ void main() {
       expect(off.party.isTable, isFalse);
     });
 
+    test('a wrong answer costs nothing on a main question and the bet on the final one', () {
+      ItemScoreResult score(bool correct, {bool finale = false}) => scoreItem(
+        ItemScoreInput(
+          isCorrect: correct,
+          latencyMs: 900,
+          difficulty: Difficulty.medium,
+          streak: 4,
+          wager: 7,
+          finale: finale,
+        ),
+        party,
+      );
+      expect(score(true).points, 7);
+      expect(score(false).points, 0);
+      expect(score(true, finale: true).points, 7);
+      expect(score(false, finale: true).points, -7);
+      expect(score(true).streakAfter, 0);
+      expect(partyPoints(false, 0, finale: true), 0);
+      expect(partyPoints(true, 2.6), 3);
+    });
+
     test('combination checks mirror the server', () {
       expect(party.validateCombination(['CLASSIC']), isEmpty);
       final broken = ModeRules.fromJson({
@@ -329,27 +350,30 @@ void main() {
       );
     });
 
-    test('scores the stake up or down with no speed or streak bonus', () {
-      ItemScoreResult score(bool ok, int? wager) => scoreItem(
-        ItemScoreInput(
-          isCorrect: ok,
-          latencyMs: 9000,
-          timeLimitMs: 30000,
-          difficulty: Difficulty.hard,
-          streak: 4,
-          wager: wager,
-        ),
-        party,
-      );
-      expect(score(true, 7).points, 7);
-      expect(score(false, 7).points, -7);
-      expect(score(true, null).points, 0);
-      expect(score(false, null).points, 0);
-      expect(score(true, 7).streakAfter, 0);
-      expect(maxItemPoints(Difficulty.hard, party), 0);
-    });
+    test(
+      'scores the stake on a right answer, nothing on a wrong one, no speed or streak bonus',
+      () {
+        ItemScoreResult score(bool ok, int? wager) => scoreItem(
+          ItemScoreInput(
+            isCorrect: ok,
+            latencyMs: 9000,
+            timeLimitMs: 30000,
+            difficulty: Difficulty.hard,
+            streak: 4,
+            wager: wager,
+          ),
+          party,
+        );
+        expect(score(true, 7).points, 7);
+        expect(score(false, 7).points, 0);
+        expect(score(true, null).points, 0);
+        expect(score(false, null).points, 0);
+        expect(score(true, 7).streakAfter, 0);
+        expect(maxItemPoints(Difficulty.hard, party), 0);
+      },
+    );
 
-    test('a play total may go negative', () {
+    test('a play total counts only what was won on main questions', () {
       final play = scorePlay(const [
         PlayScoreItem(
           itemId: 'a',
@@ -366,7 +390,7 @@ void main() {
           wager: 1,
         ),
       ], party);
-      expect(play.score, -2);
+      expect(play.score, 1);
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -16,7 +17,8 @@ const double _deg = math.pi / 180;
 
 /// The interactive earth: drag rotates (with a fling), pinch zooms around the
 /// fingers, a tap resolves to a tappable region (with a finger-sized halo) or
-/// to a point. Pure UI: no engine, no socket, no Riverpod.
+/// to a point, and a quick second tap on the same spot zooms in around it.
+/// Pure UI: no engine, no socket, no Riverpod.
 class GlobeView extends StatefulWidget {
   const GlobeView({
     required this.data,
@@ -59,7 +61,16 @@ class GlobeView extends StatefulWidget {
 class _GlobeViewState extends State<GlobeView>
     with TickerProviderStateMixin
     implements GlobeAnimator {
+  /// A tap this soon after the last one, and this close to it, zooms instead
+  /// of tapping. The first tap is never held back to wait for a second: a tap
+  /// on a region answers at once.
+  static const _secondTapWindow = Duration(milliseconds: 250);
+  static const _secondTapSlop = 40.0;
+  static const _secondTapZoom = 2.0;
+
   GlobeController? _own;
+  Timer? _tapWindow;
+  Offset? _lastTap;
   Size _size = Size.zero;
   late final AnimationController _fling = AnimationController.unbounded(vsync: this)
     ..addListener(_onFling);
@@ -93,6 +104,7 @@ class _GlobeViewState extends State<GlobeView>
   @override
   void dispose() {
     _ctrl.detach(this);
+    _tapWindow?.cancel();
     _fling.dispose();
     _fly.dispose();
     _shader?.dispose();
@@ -127,6 +139,9 @@ class _GlobeViewState extends State<GlobeView>
     _fling.stop();
     _fly.stop();
   }
+
+  @override
+  bool get isFlying => _fly.isAnimating;
 
   void _onFly() {
     final a = _flyFrom;
@@ -183,8 +198,18 @@ class _GlobeViewState extends State<GlobeView>
 
   void _tapUp(TapUpDetails d) {
     if (_size.isEmpty) return;
+    final at = d.localPosition;
+    final last = _lastTap;
+    final second = (_tapWindow?.isActive ?? false) && last != null;
+    _tapWindow?.cancel();
+    _lastTap = at;
+    _tapWindow = Timer(_secondTapWindow, () => _lastTap = null);
+    if (second && (at - last).distance <= _secondTapSlop) {
+      _zoomAround(at, _secondTapZoom);
+      return;
+    }
     final p = _projection;
-    final hit = p.unproject(d.localPosition);
+    final hit = p.unproject(at);
     if (hit == null) {
       widget.onMiss?.call();
       return;
@@ -214,6 +239,11 @@ class _GlobeViewState extends State<GlobeView>
   void _zoomBy(double factor) {
     final cam = _ctrl.camera;
     _ctrl.flyTo(cam.copyWith(zoom: cam.zoom * factor), animate: context.motion.structure);
+  }
+
+  void _zoomAround(Offset focal, double factor) {
+    final target = _ctrl.zoomedTo(_ctrl.camera.zoom * factor, focal: focal, viewport: _size);
+    _ctrl.flyTo(target, animate: context.motion.structure);
   }
 
   @override

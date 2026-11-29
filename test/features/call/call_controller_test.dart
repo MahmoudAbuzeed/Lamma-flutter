@@ -423,6 +423,7 @@ void main() {
     final off = _Call()..rooms.error = http('LIVEKIT_OFF', 403);
     await off.controller.connect();
     expect(off.state.status, CallStatus.unavailable);
+    expect(off.state.notice, CallNotice.unavailable);
     await off.leaveRoom();
 
     final refused = _Call()..rooms.error = http('LIVEKIT_JOIN_ROOM_FIRST', 404);

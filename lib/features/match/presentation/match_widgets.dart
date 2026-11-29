@@ -40,14 +40,16 @@ class _MatchSoundtrackState extends ConsumerState<MatchSoundtrack> {
     super.dispose();
   }
 
-  void _onPhase(MatchPhase phase) {
+  void _onPhase(MatchPhase phase, {required bool party}) {
     if (phase == _lastPhase) return;
     _lastPhase = phase;
     final sfx = ref.read(sfxServiceProvider);
     switch (phase) {
       case MatchPhase.question:
         sfx.play(Sfx.go, volume: 0.5);
-      case MatchPhase.reveal:
+      // A party holds a beat of suspense first; its judge view plays the
+      // sound when the answer appears.
+      case MatchPhase.reveal when !(party && context.motion.decor):
         sfx.play(Sfx.reveal);
       case MatchPhase.finaleVote:
         sfx.play(Sfx.hint);
@@ -66,11 +68,11 @@ class _MatchSoundtrackState extends ConsumerState<MatchSoundtrack> {
 
   @override
   Widget build(BuildContext context) {
-    final (phase, lineSeq, audioUrl) = ref.watch(
+    final (phase, lineSeq, audioUrl, party) = ref.watch(
       matchControllerProvider(widget.matchId)
-          .select((s) => (s.phaseKind, s.hostLineSeq, s.hostLine?.audioUrl)),
+          .select((s) => (s.phaseKind, s.hostLineSeq, s.hostLine?.audioUrl, s.isParty)),
     );
-    _onPhase(phase);
+    _onPhase(phase, party: party);
     if (audioUrl != null && lineSeq != _spokenSeq) {
       _spokenSeq = lineSeq;
       _voice.setUrl(resolveMediaUrl(audioUrl)!).then((_) => _voice.play()).catchError((_) {});

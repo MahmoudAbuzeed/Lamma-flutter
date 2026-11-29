@@ -54,8 +54,10 @@ void main() {
     );
     final order = [_google, _apple, _email, _guest].map((l) => _top(tester, l)).toList();
     expect(order, [...order]..sort());
-    expect(_kind(tester, _google), LammaButtonKind.primary);
-    expect(_kind(tester, _apple), LammaButtonKind.secondary);
+    // Google keeps its own colours, so the teal lead passes to the next way in.
+    expect(find.byType(GoogleSignInButton), findsOne);
+    expect(_kind(tester, _google), LammaButtonKind.google);
+    expect(_kind(tester, _apple), LammaButtonKind.primary);
     expect(_kind(tester, _email), LammaButtonKind.secondary);
     expect(_kind(tester, _guest), LammaButtonKind.ghost);
     expectNoEmojiText(tester);
@@ -70,12 +72,39 @@ void main() {
     expect(_kind(tester, _email), LammaButtonKind.primary);
   });
 
-  testWidgets('continuing without an account makes a guest', (tester) async {
+  Future<void> nameGuest(WidgetTester tester, String name) async {
+    await tester.tap(_button(_guest));
+    await settle(tester);
+    expect(find.text("What's your name?"), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), name);
+    await tester.tap(find.widgetWithText(LammaButton, 'OK'));
+    await settle(tester);
+  }
+
+  testWidgets('continuing without an account asks a name, then makes a guest', (tester) async {
     final (nav, auth) = await _pump(tester);
     await tester.tap(_button(_guest));
     await settle(tester);
-    expect(auth.calls, ['guest']);
+    // One letter is not a name.
+    await tester.enterText(find.byType(TextFormField), 'M');
+    await tester.tap(find.widgetWithText(LammaButton, 'OK'));
+    await settle(tester);
+    expect(find.text('Use at least 2 characters.'), findsOneWidget);
+    expect(auth.calls, isEmpty);
+    await tester.enterText(find.byType(TextFormField), '  Mona  ');
+    await tester.tap(find.widgetWithText(LammaButton, 'OK'));
+    await settle(tester);
+    expect(auth.calls, ['guest Mona']);
     expect(nav, isEmpty);
+  });
+
+  testWidgets('closing the name sheet makes no guest', (tester) async {
+    final (_, auth) = await _pump(tester);
+    await tester.tap(_button(_guest));
+    await settle(tester);
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
+    expect(auth.calls, isEmpty);
   });
 
   testWidgets('email opens log-in for someone signed out', (tester) async {
@@ -139,15 +168,13 @@ void main() {
   testWidgets('a failure is said, and the buttons work again', (tester) async {
     final (_, auth) = await _pump(tester);
     auth.fail = const ApiNetworkError();
-    await tester.tap(_button(_guest));
-    await settle(tester);
+    await nameGuest(tester, 'Mona');
     expect(find.text("You're offline. Check your connection and try again."), findsOneWidget);
     // The message floats over the bottom of the screen until it leaves.
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
-    await tester.tap(_button(_guest));
-    await settle(tester);
-    expect(auth.calls, ['guest', 'guest']);
+    await nameGuest(tester, 'Mona');
+    expect(auth.calls, ['guest Mona', 'guest Mona']);
     expect(auth.state.isGuest, isTrue);
   });
 

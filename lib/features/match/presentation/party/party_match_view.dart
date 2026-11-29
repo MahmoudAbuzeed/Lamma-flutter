@@ -23,6 +23,7 @@ import 'party_players_card.dart';
 import 'party_question_view.dart';
 import 'party_scores_view.dart';
 import 'party_winner_view.dart';
+import 'wager_grid.dart';
 
 /// A party from the countdown to the winner. Every screen has the same three
 /// parts: the header, the stage in the middle, and the sheet at the foot with
@@ -135,21 +136,27 @@ class PartyMatchView extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
                   child: RepaintBoundary(child: CallBar(roomId: room)),
                 ),
-              if (v.line != null && v.stage != PartyStage.answering)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    LammaSpace.gutter,
-                    LammaSpace.xs,
-                    LammaSpace.gutter,
-                    0,
-                  ),
-                  child: HostBubble(
-                    key: ValueKey(v.lineSeq),
-                    text: v.line!.text,
-                    mood: HostBubble.moodOf(v.line!.mood),
-                    direction: direction,
-                  ),
-                ),
+              AnimatedSize(
+                duration: context.motion.structure ? Motion.base : Duration.zero,
+                curve: Motion.standard,
+                alignment: Alignment.topCenter,
+                child: v.line != null && v.stage != PartyStage.answering
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          LammaSpace.gutter,
+                          LammaSpace.xs,
+                          LammaSpace.gutter,
+                          0,
+                        ),
+                        child: HostBubble(
+                          key: ValueKey(v.lineSeq),
+                          text: v.line!.text,
+                          mood: HostBubble.moodOf(v.line!.mood),
+                          direction: direction,
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: context.motion.structure ? Motion.enter : Duration.zero,
@@ -262,8 +269,9 @@ class _WaitingStage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (item, total, finale) = ref.watch(
-      matchControllerProvider(matchId).select((s) => (s.item, s.itemCount, s.isFinaleItem)),
+    final (item, total, finale, canChange) = ref.watch(
+      matchControllerProvider(matchId)
+          .select((s) => (s.item, s.itemCount, s.isFinaleItem, s.canChangePick)),
     );
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
@@ -278,8 +286,57 @@ class _WaitingStage extends ConsumerWidget {
           ),
           const SizedBox(height: LammaSpace.md),
         ],
+        if (canChange) ...[
+          _ChangeValueCard(matchId: matchId),
+          const SizedBox(height: LammaSpace.md),
+        ],
         PartyPlayersCard(matchId: matchId),
       ],
+    );
+  }
+}
+
+/// The values again after Send: the one riding on the answer is lit, and any
+/// other unspent one takes its place until the question closes.
+class _ChangeValueCard extends ConsumerStatefulWidget {
+  const _ChangeValueCard({required this.matchId});
+
+  final String matchId;
+
+  @override
+  ConsumerState<_ChangeValueCard> createState() => _ChangeValueCardState();
+}
+
+class _ChangeValueCardState extends ConsumerState<_ChangeValueCard> {
+  bool _busy = false;
+
+  Future<void> _change(int value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l10n = context.l10n;
+    final ok = await ref.read(matchControllerProvider(widget.matchId).notifier).changePick(value);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) showToastShort(context, l10n.wagerSpent);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = ref.watch(
+      matchControllerProvider(widget.matchId).select(
+        (s) => (total: s.itemCount, used: s.picksUsed, outcomes: s.pickOutcomes, pick: s.pick),
+      ),
+    );
+    return WagerCard(
+      grid: WagerGrid(
+        count: q.total,
+        used: q.used,
+        outcomes: q.outcomes,
+        chosen: q.pick,
+        enabled: !_busy,
+        onPick: _change,
+      ),
+      hint: context.l10n.changeValueHint,
     );
   }
 }

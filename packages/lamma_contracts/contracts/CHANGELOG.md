@@ -3,6 +3,42 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.21.1 (2026-11-29)
+Google and Apple sign-in. No shape changes; two behaviours change.
+
+- `POST /auth/google/mobile` and `/auth/apple/mobile` carry a guest over (`guestUserId`) only
+  when the request's bearer is that guest's valid access token. Otherwise `guestUserId` is
+  ignored and the sign-in makes a new account, as if it had not been sent. Send the guest's
+  bearer on these two calls; refresh it first when it has expired.
+- When the provider's email matches an email sign-up whose code was never confirmed, that
+  account is marked verified and its password is replaced with a random one: whoever typed it
+  may not own the address. The owner signs in with the provider or resets the password.
+
+## 0.21.0 (2026-11-29)
+What testers asked for after a party around a table. Additions only: a client that knows 0.20.0
+keeps working. Two answers change value, not shape: a wrong answer on a party question (not the
+finale) now scores 0 instead of `−pick`, and a guest created without a name is called
+`ضيف NNNN` or `Guest NNNN` instead of `Guest`.
+
+- Party scoring, both flows: a right answer scores `+pick`, a wrong one 0, and the value is spent
+  either way. The finale keeps `±bet`, so a score can still go negative there. `match:override`
+  scores the row again by the same rule (`points` is the stake or 0, `±bet` on the finale), and
+  `match:reveal.perPlayer[].points`, `match:answer_corrected` and the standings follow.
+- Table flow: `match:wager` after answering, while QUESTION is open, moves the answer to another
+  unspent value. The answer keeps its verdict and is scored against the new value; the ack is
+  `accepted: true` with `wager` and `remaining` (the new value counted as spent), and
+  `match:peer_answer` is sent again with the new `wager` to the players who hold that answer
+  (those who have answered, and a refereeing host; nobody above 12 players). The value the
+  answer already carries is accepted and changes nothing. A spent or out-of-range value, the
+  finale item and anything from LOCKED on are `accepted: false`. The referee flow still refuses
+  a pick after answering.
+- `GET /feature-flags` gains `voice_calls` (category `modules`), worked out on every read: `false`
+  when the server has no LiveKit. Hide the call UI when it is `false`.
+- `POST /auth/guest` without a `name` (or with a blank one): `ضيف` plus four random digits when
+  the guest's locale (`locale`, else `Accept-Language`, else `ar-EG`) is Arabic, `Guest` plus
+  four digits otherwise. Ask the player for a name and send it.
+- `events.md`: `match:left_app` goes to the whole room; in a party, show the mark to everyone.
+
 ## 0.20.0 (2026-11-28)
 Buying a pass or Pro through the store, still behind the flags. Additions only: a client that
 knows 0.19.0 keeps working. Two answers change value, not shape: `price` and `annualPrice` in

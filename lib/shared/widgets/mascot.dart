@@ -40,6 +40,17 @@ enum MascotMood {
 class Mascot extends StatelessWidget {
   const Mascot({super.key, this.mood = MascotMood.idle, this.size = 120, this.animate = true});
 
+  /// Parses every mood off the UI thread into Lottie's shared cache. A mood
+  /// met for the first time is otherwise parsed on the UI thread in the frame
+  /// it appears (a right answer, a host line), with a blank frame before it.
+  static Future<void> precacheAll() async {
+    final assets = {for (final m in MascotMood.values) m.asset};
+    await Future.wait([
+      for (final a in assets)
+        AssetLottie(a, backgroundLoading: true).load().then((_) {}, onError: (_) {}),
+    ]);
+  }
+
   final MascotMood mood;
   final double size;
   final bool animate;

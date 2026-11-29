@@ -121,6 +121,7 @@ class _ClassicMatch extends ConsumerWidget {
                     duration: Motion.enter,
                     child: _PhaseBody(
                       key: ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
+                      matchId: matchId,
                       m: m,
                       myId: myId,
                       showdown: showdown,
@@ -316,6 +317,7 @@ class _PlayersStrip extends StatelessWidget {
 
 class _PhaseBody extends ConsumerWidget {
   const _PhaseBody({
+    required this.matchId,
     required this.m,
     required this.myId,
     required this.showdown,
@@ -327,6 +329,7 @@ class _PhaseBody extends ConsumerWidget {
     super.key,
   });
 
+  final String matchId;
   final LiveMatchState m;
   final String myId;
   final bool showdown;
@@ -414,6 +417,7 @@ class _PhaseBody extends ConsumerWidget {
                   child: LiveAnswerInput(
                     key: ValueKey('input-${item.itemIdx}'),
                     item: item,
+                    matchId: matchId,
                     answered: m.myAnswer != null,
                     onAnswer: onAnswer,
                   ),
@@ -460,29 +464,33 @@ class _PhaseBody extends ConsumerWidget {
                 mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
               ),
             const SizedBox(height: LammaSpace.md),
-            PopIn(
-              child: GlowCard(
-                glow: GlowLevel.card,
-                accent: c.correct,
-                child: Row(
-                  children: [
-                    const LammaEmoji('🎯', size: LammaIconSize.xl),
-                    const SizedBox(width: LammaSpace.sm + 2),
-                    Expanded(
-                      child: Text(
-                        revealText,
-                        style: LammaType.displaySm.copyWith(color: c.correct),
-                      ),
-                    ),
-                    if (mine != null)
-                      Text(
-                        mine.isCorrect ? '+${mine.points}' : '✗',
-                        style: LammaType.displaySm.copyWith(
-                          color: mine.isCorrect ? c.saffronText : c.wrong,
+            // Slides in rather than scaling: a glow repainted every frame drops frames.
+            StaggerIn(
+              index: 0,
+              child: RepaintBoundary(
+                child: GlowCard(
+                  glow: GlowLevel.card,
+                  accent: c.correct,
+                  child: Row(
+                    children: [
+                      const LammaEmoji('🎯', size: LammaIconSize.xl),
+                      const SizedBox(width: LammaSpace.sm + 2),
+                      Expanded(
+                        child: Text(
+                          revealText,
+                          style: LammaType.displaySm.copyWith(color: c.correct),
                         ),
-                        textDirection: TextDirection.ltr,
                       ),
-                  ],
+                      if (mine != null)
+                        Text(
+                          mine.isCorrect ? '+${mine.points}' : '✗',
+                          style: LammaType.displaySm.copyWith(
+                            color: mine.isCorrect ? c.saffronText : c.wrong,
+                          ),
+                          textDirection: TextDirection.ltr,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

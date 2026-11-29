@@ -52,6 +52,12 @@ Future<void> _type(WidgetTester tester, String label, String text) async {
   await tester.pump();
 }
 
+/// Seconds left before "Resend code" can be tapped; 0 once it can.
+int _resendLeft(WidgetTester tester) {
+  final label = tester.widget<Text>(find.textContaining('Resend code')).data!;
+  return int.parse(RegExp(r'\((\d+)\)').firstMatch(label)?.group(1) ?? '0');
+}
+
 Future<void> _press(WidgetTester tester, String label) async {
   await tester.tap(find.widgetWithText(LammaButton, label));
   await settle(tester);
@@ -291,10 +297,60 @@ void main() {
         state: guestAuth(),
         upgrade: true,
       );
-      await tester.pump(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 61));
       await tester.tap(find.text('Resend code'));
       await settle(tester);
       expect(auth.calls, ['resendUpgrade']);
+    });
+
+    testWidgets('resend waits out the minute the server allows, then mails a new code', (
+      tester,
+    ) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      expect(
+        find.text('Codes can take a minute to arrive. Not there? Check Spam or Junk.'),
+        findsOne,
+      );
+      final left = _resendLeft(tester);
+      expect(left, inInclusiveRange(55, 60));
+      await tester.pump(Duration(seconds: left - 1));
+      expect(_resendLeft(tester), 1);
+      await tester.tap(find.textContaining('Resend code'));
+      await tester.pump();
+      expect(auth.calls, isEmpty);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Resend code'));
+      await settle(tester);
+      expect(auth.calls, ['resend $_mona']);
+      expect(find.text('A new code is on its way'), findsOneWidget);
+      expect(_resendLeft(tester), inInclusiveRange(55, 60));
+    });
+
+    testWidgets('a resend the server refuses as too soon starts the wait again', (tester) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      await tester.pump(const Duration(seconds: 61));
+      auth.fail = ApiHttpError(
+        ErrorEnvelope.fromJson(const {'code': 'RATE_LIMITED'}, fallbackStatus: 429),
+      );
+      await tester.tap(find.text('Resend code'));
+      await settle(tester);
+      expect(auth.calls, ['resend $_mona']);
+      expect(find.text('Slow down a little and try again.'), findsOneWidget);
+      expect(_resendLeft(tester), inInclusiveRange(55, 60));
+    });
+
+    testWidgets('a resend that fails for another reason can be tried again at once', (
+      tester,
+    ) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      await tester.pump(const Duration(seconds: 61));
+      auth.fail = const ApiNetworkError();
+      await tester.tap(find.text('Resend code'));
+      await settle(tester);
+      await tester.tap(find.text('Resend code'));
+      await settle(tester);
+      expect(auth.calls, ['resend $_mona', 'resend $_mona']);
     });
 
     testWidgets('a wrong code is said and the cells empty for another try', (tester) async {
@@ -345,6 +401,16 @@ void main() {
       await _type(tester, 'New password', 'Passw0rd!');
       await _press(tester, 'Save');
       expect(auth.calls, ['reset $_mona 654321']);
+    });
+
+    testWidgets('a reset code that never came can be asked for again', (tester) async {
+      final (_, auth) = await _pump(tester, const ResetPasswordScreen(email: _mona));
+      expect(_resendLeft(tester), inInclusiveRange(55, 60));
+      await tester.pump(const Duration(seconds: 61));
+      await tester.tap(find.text('Resend code'));
+      await settle(tester);
+      expect(auth.calls, ['forgot $_mona']);
+      expect(find.text('A new code is on its way'), findsOneWidget);
     });
   });
 

@@ -20,16 +20,19 @@ void main(List<String> args) {
   }
   final env = (jsonDecode(envFile.readAsStringSync()) as Map).cast<String, Object?>();
 
-  final xcconfig = File('ios/Flutter/AppLinks.xcconfig');
-  final host = xcconfig.existsSync()
-      ? RegExp(
-          r'^\s*APP_LINK_HOST\s*=\s*(\S+)',
-          multiLine: true,
-        ).firstMatch(xcconfig.readAsStringSync())?.group(1)
-      : null;
-  if (host == null) problems.add('ios/Flutter/AppLinks.xcconfig does not set APP_LINK_HOST');
+  final host = _xcconfigValue('ios/Flutter/AppLinks.xcconfig', 'APP_LINK_HOST');
+  if (host == null || host.isEmpty) {
+    problems.add('ios/Flutter/AppLinks.xcconfig does not set APP_LINK_HOST');
+  }
 
-  problems.addAll(releaseProblems(env, iosAppLinkHost: host));
+  problems.addAll(
+    releaseProblems(
+      env,
+      iosAppLinkHost: host == null || host.isEmpty ? null : host,
+      iosGoogleUrlScheme:
+          _xcconfigValue('ios/Flutter/GoogleSignIn.xcconfig', 'GOOGLE_REVERSED_CLIENT_ID') ?? '',
+    ),
+  );
 
   final entitlements = File('ios/Runner/Runner.entitlements');
   final granted = entitlements.existsSync() ? entitlements.readAsStringSync() : '';
@@ -63,4 +66,9 @@ void main(List<String> args) {
     stderr.writeln('note: $note');
   }
   exit(1);
+}
+
+String? _xcconfigValue(String path, String key) {
+  final file = File(path);
+  return file.existsSync() ? xcconfigSetting(file.readAsStringSync(), key) : null;
 }

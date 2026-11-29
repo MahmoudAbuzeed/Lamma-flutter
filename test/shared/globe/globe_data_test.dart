@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/shared/widgets/globe/globe.dart';
@@ -117,6 +118,77 @@ void main() {
       expect(b.radiusDeg, inInclusiveRange(4, 10));
       expect(world.covers(const ['EG', 'SA']), isTrue);
       expect(world.covers(const ['EG', 'ZZ']), isFalse);
+    });
+
+    test('the governorates quiz may zoom in past ×20', () {
+      final egypt = loadGlobe('egypt-governorates');
+      final opening = GlobeCamera.framing(GlobeData.boundsOf(egypt.regions)!);
+      expect(opening.zoom, inInclusiveRange(2, 4));
+      expect(GlobeCamera.zoomLimitFor(opening.zoom), greaterThanOrEqualTo(20));
+    });
+
+    test('culling never drops a ring that reaches the screen', () {
+      final world = loadGlobe('world');
+      final egypt = loadGlobe('egypt-governorates');
+      const size = Size(393, 420);
+      final screen = Offset.zero & size;
+      final probes = [
+        for (final fx in [0.02, 0.5, 0.98])
+          for (final fy in [0.02, 0.5, 0.98]) Offset(size.width * fx, size.height * fy),
+      ];
+      final cameras = [
+        for (final zoom in [1.0, 3.0, 8.0, 24.0, 40.0])
+          for (final (lat, lng) in [
+            (26.8, 30.8),
+            (31.2, 32.3),
+            (0.0, 0.0),
+            (60.0, -150.0),
+            (62.0, 95.0),
+            (-25.0, 134.0),
+          ])
+            GlobeCamera(lat: lat, lng: lng, zoom: zoom),
+      ];
+      for (final camera in cameras) {
+        final p = GlobeProjection(camera: camera, size: size);
+        final under = [for (final at in probes) ?p.unproject(at)];
+        for (final region in [...world.regions, ...egypt.regions]) {
+          for (final ring in region.rings) {
+            var reaches = false;
+            final v = ring.xyz;
+            for (var i = 0; i < v.length && !reaches; i += 3) {
+              if (p.depth(v[i], v[i + 1], v[i + 2]) <= 0) continue;
+              reaches = screen.contains(p.project(v[i], v[i + 1], v[i + 2]));
+            }
+            // A ring around the whole viewport has no vertex on it but fills it.
+            reaches = reaches || under.any((ll) => !ring.isHole && ring.contains(ll.lng, ll.lat));
+            if (!reaches) continue;
+            final why = '${region.id} at $camera';
+            expect(p.mayShow(region), isTrue, reason: why);
+            expect(p.mayShowRing(ring), isTrue, reason: why);
+          }
+        }
+      }
+    });
+
+    test('zoomed in on Cairo, most of the world is culled', () {
+      final world = loadGlobe('world');
+      const size = Size(393, 420);
+      int drawn(double zoom) {
+        final p = GlobeProjection(
+          camera: GlobeCamera(lat: 30.04, lng: 31.24, zoom: zoom),
+          size: size,
+        );
+        var n = 0;
+        for (final region in world.regions.where(p.mayShow)) {
+          for (final ring in region.rings.where(p.mayShowRing)) {
+            n += ring.length;
+          }
+        }
+        return n;
+      }
+
+      expect(drawn(24), lessThan(drawn(1) ~/ 10));
+      expect(drawn(24), greaterThan(0));
     });
   });
 

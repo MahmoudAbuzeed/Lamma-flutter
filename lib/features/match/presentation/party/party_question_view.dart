@@ -32,7 +32,8 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
   final _draft = ValueNotifier<AnswerPayload?>(null);
 
   /// The answer field has the keyboard. The scaffold hides the keyboard's
-  /// inset from its body, so focus is what tells the grid to make room.
+  /// inset from its body, so focus is what moves the grid above Send, where
+  /// the keyboard cannot cover it.
   bool _typing = false;
 
   @override
@@ -84,13 +85,12 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
     );
     final item = q.item;
     if (item == null) return const Center(child: CircularProgressIndicator());
-    WagerGrid grid({required bool singleRow}) => WagerGrid(
+    final grid = WagerGrid(
       count: q.total,
       used: q.used,
       outcomes: q.outcomes,
       chosen: q.chosen,
       enabled: !q.sending,
-      singleRow: singleRow,
       onPick: ref.read(provider.notifier).choosePick,
     );
     return Column(
@@ -116,6 +116,7 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
                     child: LiveAnswerInput(
                       key: ValueKey('input-${item.itemIdx}'),
                       item: item,
+                      matchId: widget.matchId,
                       answered: false,
                       hint: l10n.answerFieldHint,
                       onAnswer: (_) async {},
@@ -129,16 +130,13 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
               if (q.finale)
                 FinaleBadge(difficulty: q.level, bet: q.bet)
               else if (!_typing)
-                WagerCard(
-                  grid: grid(singleRow: false),
-                  hint: q.chosen == null ? l10n.pickValueHint : null,
-                ),
+                WagerCard(grid: grid, hint: q.chosen == null ? l10n.pickValueHint : null),
             ],
           ),
         ),
         _SendBar(
           draft: _draft,
-          strip: q.finale || !_typing ? null : grid(singleRow: true),
+          grid: q.finale || !_typing ? null : grid,
           ready: q.finale || q.chosen != null,
           sending: q.sending,
           onSend: _send,
@@ -152,7 +150,7 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
 class _SendBar extends StatelessWidget {
   const _SendBar({
     required this.draft,
-    required this.strip,
+    required this.grid,
     required this.ready,
     required this.sending,
     required this.onSend,
@@ -160,8 +158,8 @@ class _SendBar extends StatelessWidget {
 
   final ValueNotifier<AnswerPayload?> draft;
 
-  /// The values in one line while the keyboard covers the grid.
-  final Widget? strip;
+  /// The values, laid out as in their card, while the keyboard is up.
+  final Widget? grid;
   final bool ready;
   final bool sending;
   final VoidCallback onSend;
@@ -186,7 +184,7 @@ class _SendBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (strip != null) ...[strip!, const SizedBox(height: LammaSpace.sm)],
+              if (grid != null) ...[grid!, const SizedBox(height: LammaSpace.sm)],
               ValueListenableBuilder<AnswerPayload?>(
                 valueListenable: draft,
                 builder: (context, value, _) => LammaButton(

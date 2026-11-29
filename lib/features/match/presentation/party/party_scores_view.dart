@@ -11,10 +11,13 @@ import 'party_parts.dart';
 
 /// A player's running total.
 class ScorePill extends StatelessWidget {
-  const ScorePill({required this.score, super.key, this.animate = false});
+  const ScorePill({required this.score, super.key, this.animate = false, this.from});
 
   final int score;
   final bool animate;
+
+  /// Where the count starts: the total before the last question.
+  final int? from;
 
   /// A score below zero with a true minus sign: the hyphen sits too low
   /// beside tabular digits.
@@ -35,7 +38,13 @@ class ScorePill extends StatelessWidget {
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: animate
-            ? CountUp(value: score, style: style, duration: Motion.slow, format: signed)
+            ? CountUp(
+                value: score,
+                from: from ?? score,
+                style: style,
+                duration: Motion.slow,
+                format: signed,
+              )
             : Text(signed(score), style: style, textAlign: TextAlign.center),
       ),
     );
@@ -140,7 +149,7 @@ class _ScoreRow extends StatelessWidget {
         ),
         if (delta != null) ...[const SizedBox(width: LammaSpace.sm), ScoreDelta(points: delta!)],
         const SizedBox(width: LammaSpace.md),
-        ScorePill(score: standing.score, animate: true),
+        ScorePill(score: standing.score, animate: true, from: standing.score - (delta ?? 0)),
       ],
     );
   }

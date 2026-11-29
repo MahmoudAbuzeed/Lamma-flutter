@@ -119,7 +119,10 @@ class _PopState extends State<_Pop> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => ScaleTransition(scale: _scale, child: widget.child);
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: _scale,
+    child: RepaintBoundary(child: widget.child),
+  );
 }
 
 /// The card's badge: the quiz's picture on its category colour, turning into a ✓ or ✗ once
@@ -247,8 +250,11 @@ class QuestionDeck extends StatelessWidget {
           switchOutCurve: Motion.exit,
           layoutBuilder: (current, previous) =>
               Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-          transitionBuilder: (card, anim) {
-            final incoming = card.key == child.key;
+          transitionBuilder: (moving, anim) {
+            final incoming = moving.key == child.key;
+            // The card keeps its raster while it moves and fades: the picture and its
+            // shadow are not painted again on every frame of the swap.
+            final card = RepaintBoundary(child: moving);
             if (!motion.decor) {
               return IgnorePointer(
                 ignoring: !incoming,
@@ -372,8 +378,8 @@ class QuestionDots extends StatelessWidget {
   }
 }
 
-/// A typed question's answer on its card: a wide line pointing at the dock while open, then
-/// the accepted answer in green, or the right one in rose once it was missed.
+/// A typed question's answer on a card that is not taking it: an empty line while still
+/// open, then the accepted answer in green, or the right one in rose once it was missed.
 class AnswerLine extends StatelessWidget {
   const AnswerLine({required this.text, required this.state, super.key});
 
@@ -412,7 +418,7 @@ class AnswerLine extends StatelessWidget {
           ],
           Flexible(
             child: Text(
-              filled ? value : context.l10n.typeYourAnswer,
+              filled ? value : context.l10n.answerFieldHint,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: filled

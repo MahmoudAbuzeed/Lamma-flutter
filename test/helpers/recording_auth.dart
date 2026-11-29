@@ -26,7 +26,7 @@ class RecordingAuth extends FixedAuth {
 
   @override
   Future<void> continueAsGuest({String? name}) async {
-    calls.add('guest');
+    calls.add(name == null ? 'guest' : 'guest $name');
     _reach();
     state = guestAuth();
   }
