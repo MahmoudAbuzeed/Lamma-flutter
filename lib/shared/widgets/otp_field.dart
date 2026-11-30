@@ -26,12 +26,32 @@ class OtpFieldState extends State<OtpField> {
     setState(() {});
   }
 
+  /// Fills the cells from a code copied out of the mail (Arabic digits and a
+  /// spaced-out code included); false when the clipboard holds no code.
+  Future<bool> pasteFromClipboard() async {
+    final copied = toAsciiDigits((await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '');
+    final run = RegExp('\\d{${widget.length}}');
+    final code =
+        run.firstMatch(copied)?.group(0) ??
+        run.matchAsPrefix(copied.replaceAll(RegExp(r'[\s-]'), ''))?.group(0);
+    if (code == null || !mounted) return false;
+    _ctrl.value = TextEditingValue(
+      text: code,
+      selection: TextSelection.collapsed(offset: code.length),
+    );
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
+    var last = '';
     _ctrl.addListener(() {
+      // The controller also notifies for cursor moves; only a new code is sent.
+      if (_ctrl.text == last) return;
+      last = _ctrl.text;
       setState(() {});
-      if (_ctrl.text.length == widget.length) widget.onCompleted(_ctrl.text);
+      if (last.length == widget.length) widget.onCompleted(last);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }

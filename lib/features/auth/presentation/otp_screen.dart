@@ -72,6 +72,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<O
     }
   }
 
+  Future<void> _paste() async {
+    final pasted = await _otp.currentState?.pasteFromClipboard() ?? false;
+    if (!pasted && mounted) showToast(context, context.l10n.otpPasteEmpty);
+  }
+
   Future<void> _resend() async {
     final auth = ref.read(authControllerProvider.notifier);
     if (widget.guestUpgrade) {
@@ -97,7 +102,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> with AuthStageReactions<O
         AuthCardTitle(title: l10n.otpTitle, subtitle: l10n.otpBody(widget.email)),
         const SizedBox(height: LammaSpace.xl),
         OtpField(key: _otp, shake: _shake, onCompleted: _busy ? (_) {} : _verify),
-        const SizedBox(height: LammaSpace.lg),
+        const SizedBox(height: LammaSpace.sm),
+        Center(
+          child: TextButton.icon(
+            onPressed: _busy ? null : _paste,
+            icon: const Icon(LammaIcons.paste, size: 18),
+            label: Text(l10n.otpPaste, style: LammaType.labelLg),
+          ),
+        ),
         SizedBox(
           height: 40,
           child: Center(child: _busy ? const CircularProgressIndicator() : null),

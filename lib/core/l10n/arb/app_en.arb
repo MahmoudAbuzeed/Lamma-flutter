@@ -44,6 +44,8 @@
   "otpResend": "Resend code",
   "otpResent": "A new code is on its way",
   "otpSpamHint": "Codes can take a minute to arrive. Not there? Check Spam or Junk.",
+  "otpPaste": "Paste code",
+  "otpPasteEmpty": "No code copied yet. Copy it from the email first.",
   "verify": "Verify",
   "resetTitle": "New password",
   "resetBody": "Enter the code you received and your new password.",

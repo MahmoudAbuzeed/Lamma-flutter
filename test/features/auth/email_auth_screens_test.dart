@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/auth/auth_state.dart';
 import 'package:lamma/core/network/api_exception.dart';
@@ -364,6 +365,48 @@ void main() {
       await enter(tester, '000000');
       expect(find.text('That code is not right.'), findsOneWidget);
       expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
+    });
+
+    /// Puts [text] on the clipboard the way the platform would answer for it.
+    void clipboardHolds(WidgetTester tester, String? text) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+        call,
+      ) async {
+        if (call.method == 'Clipboard.getData') return text == null ? null : {'text': text};
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    for (final (label, copied) in [
+      ('just the code', '494120'),
+      (
+        'a whole line of the Arabic mail',
+        'كود التفعيل بتاعك في لمّة هو: ٤٩٤١٢٠. صالح لمدة ١٠ دقايق.',
+      ),
+      ('a spaced-out code', '494 120'),
+    ]) {
+      testWidgets('Paste code fills every cell from $label and sends it', (tester) async {
+        final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+        clipboardHolds(tester, copied);
+        await tester.tap(find.text('Paste code'));
+        await settle(tester);
+        expect(auth.calls, ['verify $_mona 494120']);
+      });
+    }
+
+    testWidgets('Paste code with nothing copied says how to get the code', (tester) async {
+      final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
+      clipboardHolds(tester, 'see you at 9');
+      await tester.tap(find.text('Paste code'));
+      await settle(tester);
+      expect(auth.calls, isEmpty);
+      expect(find.text('No code copied yet. Copy it from the email first.'), findsOneWidget);
     });
   });
 
