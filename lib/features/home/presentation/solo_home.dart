@@ -13,6 +13,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../play/domain/play_models.dart';
 import '../../progress/data/progress_repository.dart';
+import '../../progress/domain/progress.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_card.dart';
 import 'widgets/home_widgets.dart';
@@ -60,7 +61,11 @@ class SoloHome extends ConsumerWidget {
       }
     }
 
-    final missions = daily.value?.missions ?? const [];
+    // A Solo player isn't sent to win a showdown or play a live match from here.
+    final missions = [
+      for (final m in daily.value?.missions ?? const <Mission>[])
+        if (!m.isPartySide) m,
+    ];
     final forYou = feed.value?.forYou ?? const <QuizCard>[];
     final recent = _recentPlays(history.value?.page.items);
     return SliverMainAxisGroup(

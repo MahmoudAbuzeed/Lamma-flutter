@@ -229,13 +229,40 @@ class SpeechBubble extends StatelessWidget {
           LammaSpace.md,
           LammaSpace.sm,
         ),
-        child: EmojiText(
-          text,
-          style: LammaType.labelLg.copyWith(color: c.textPrimary, fontWeight: FontWeight.w600),
-        ),
+        child: () {
+          final style = LammaType.labelLg.copyWith(
+            color: c.textPrimary,
+            fontWeight: FontWeight.w600,
+          );
+          final (body, tail) = splitTrailingEmoji(text);
+          if (tail == null) return EmojiText(text, style: style);
+          // A closing emoji sits beside the last line instead of wrapping onto one of its own.
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(child: EmojiText(body, style: style)),
+              const SizedBox(width: LammaSpace.xs),
+              EmojiText(tail, style: style),
+            ],
+          );
+        }(),
       ),
     );
   }
+}
+
+final _letter = RegExp(r'\p{L}|\p{N}', unicode: true);
+
+/// The words of [text] and its closing emoji, when it ends with one after a space.
+@visibleForTesting
+(String, String?) splitTrailingEmoji(String text) {
+  final t = text.trimRight();
+  final at = t.lastIndexOf(' ');
+  if (at <= 0) return (text, null);
+  final tail = t.substring(at + 1);
+  if (_letter.hasMatch(tail)) return (text, null);
+  return (t.substring(0, at).trimRight(), tail);
 }
 
 /// A rounded rectangle with a small tail at the bottom of one side. The tail lives inside the

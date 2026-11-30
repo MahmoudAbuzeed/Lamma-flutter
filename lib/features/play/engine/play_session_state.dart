@@ -151,6 +151,21 @@ abstract class PlaySessionState with _$PlaySessionState {
 
   bool get allAnswered => items.every((i) => isAnswered(i.id));
 
+  /// How long the clock runs, in seconds: the whole quiz, or each question
+  /// under a per-item timer; null without a clock. The quiz's own limit wins
+  /// over the mode's, and the level scales it the same way.
+  int? get clockSeconds {
+    final docLimit = doc?.settings.timeLimitSec;
+    return switch (rules.timer.kind) {
+      TimerKind.quiz =>
+        docLimit == null
+            ? rules.timer.seconds
+            : scaleSeconds(docLimit, difficulty ?? DifficultyLevel.medium),
+      TimerKind.perItem => rules.timer.seconds,
+      TimerKind.none => null,
+    };
+  }
+
   /// Per-item budget in ms for the scorer; null with a whole-quiz timer.
   int? get perItemTimeMs =>
       rules.timer.kind == TimerKind.perItem ? rules.timer.seconds * 1000 : null;

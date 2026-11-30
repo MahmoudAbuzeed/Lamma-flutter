@@ -85,6 +85,16 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
     );
     final item = q.item;
     if (item == null) return const Center(child: CircularProgressIndicator());
+    // One value left is no choice: it rides on this answer without a tap.
+    final free = [
+      for (var v = 1; v <= q.total; v++)
+        if (!q.used.contains(v)) v,
+    ];
+    if (!q.finale && q.chosen == null && free.length == 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(provider.notifier).choosePick(free.single);
+      });
+    }
     final grid = WagerGrid(
       count: q.total,
       used: q.used,

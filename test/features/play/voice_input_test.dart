@@ -283,6 +283,17 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
     });
 
+    testWidgets('after hearing nothing, Cancel closes the sheet without an answer', (tester) async {
+      final speech = _Speech();
+      final sheet = await _open(tester, speech: speech);
+      speech.onDone!();
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(find.text("Didn't catch that"), findsNothing);
+      expect(sheet.result(), isFalse);
+    });
+
     testWidgets('a session that never reports its end is ended by the sheet', (tester) async {
       final speech = _Speech();
       await _open(tester, speech: speech);

@@ -121,7 +121,7 @@
   "xp": "XP",
   "coins": "Coins",
   "streak": "Streak",
-  "streakDays": "{n} days",
+  "streakDays": "{n, plural, =1{1 day} other{{n} days}}",
   "@streakDays": {
     "placeholders": {
       "n": {
@@ -139,7 +139,7 @@
   "difficultyMedium": "Medium",
   "difficultyHard": "Hard",
   "difficultyExpert": "Expert",
-  "difficultyLevel": "Level",
+  "difficultyLevel": "Play level",
   "difficultyRandom": "Random",
   "difficultyRandomHint": "Drawn when the game starts",
   "badgeCatPlay": "Play",
@@ -184,7 +184,7 @@
   "peopleYouCanAdd": "People you can add",
   "random": "Random quiz",
   "play": "Play",
-  "plays": "{n} plays",
+  "plays": "{n, plural, =1{1 play} other{{n} plays}}",
   "@plays": {
     "placeholders": {
       "n": {
@@ -192,7 +192,7 @@
       }
     }
   },
-  "items": "{n} questions",
+  "items": "{n, plural, =1{1 question} other{{n} questions}}",
   "@items": {
     "placeholders": {
       "n": {
@@ -1105,7 +1105,7 @@
   "youAreHostNow": "You're the new host",
   "timeUp": "Time's up",
   "beatenToIt": "Someone got there first",
-  "refreshMatch": "Refresh",
+  "refreshMatch": "Screen stuck? Refresh",
   "hostBadge": "Host",
   "leftAppQuestionLost": "You left the app, so that question counts as wrong.",
   "leftAppUnranked": "You left the app during the quiz, so this play won't go on the leaderboard.",
@@ -1169,5 +1169,116 @@
   "guestNameTitle": "What's your name?",
   "guestNameBody": "So your friends know who's who when you play together",
   "changeName": "Change your name",
-  "callsUnavailable": "Voice calls aren't available yet"
+  "callsUnavailable": "Voice calls aren't available yet",
+  "quitPartyBody": "You'll leave the room and the game goes on without you.",
+  "quitPartyBodyHost": "You'll leave the room, the game goes on without you, and another player becomes the host.",
+  "hostChanged": "{name} is the host now",
+  "@hostChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pushAskTitle": "Want a heads-up when you're invited?",
+  "pushAskBody": "We'll let you know when a friend invites you or a game is about to start. Nothing else.",
+  "pushAskYes": "Turn on notifications",
+  "notificationsSubtitle": "Invites and game starts",
+  "notificationsOffInSystem": "Notifications are off in your phone's Settings. Turn them on there.",
+  "openPhoneSettings": "Open Settings",
+  "globeTapPlace": "Tap it on the map",
+  "quizTitleLabel": "Quiz name",
+  "editorQuestion": "Question",
+  "editorQuestionHint": "Write the question",
+  "editorAnswer": "Right answer",
+  "editorSuggestSpellings": "Suggest other spellings",
+  "editorHint": "Hint (optional)",
+  "editorExplanation": "Explanation after the answer (optional)",
+  "editorOption": "Option {n}",
+  "@editorOption": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "editorPickCorrect": "Mark the right answer with its circle",
+  "editorKindTyped": "Typed answer",
+  "editorKindMcq": "Multiple choice",
+  "editorKindTrueFalse": "True or false",
+  "editorKindSlider": "Number",
+  "editorKindEmoji": "Emoji",
+  "editorAnswerType": "How players answer",
+  "editorSliderMin": "From",
+  "editorSliderMax": "To",
+  "editorSliderAnswer": "Right number",
+  "editorImageAdded": "Picture added",
+  "editorAddImage": "Add a picture",
+  "editorErrQuestion": "Write the question first",
+  "editorErrAnswer": "Write the right answer",
+  "editorErrOptions": "Fill in every option",
+  "editorErrSlider": "Keep the right number between From and To",
+  "editorPublish": "Publish",
+  "editorEmptyTitle": "No questions yet",
+  "editorEmptyBody": "Tap “Add a question” to write the first one.",
+  "editorIncomplete": "Some questions are missing parts. Finish them to publish.",
+  "editorChoicesList": "Choices list",
+  "editorGroups": "Groups",
+  "commentHint": "Write a comment…",
+  "sendComment": "Send comment",
+  "rateStars1": "Didn't like it",
+  "rateStars2": "Not really",
+  "rateStars3": "It's fine",
+  "rateStars4": "Really good",
+  "rateStars5": "Loved it!",
+  "rateSend": "Send rating",
+  "rateTapStars": "Tap the stars",
+  "quizDifficultyPill": "{level} quiz",
+  "@quizDifficultyPill": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesShort": "{n} min",
+  "@minutesShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitPlayTooltip": "Leave the quiz",
+  "previousClue": "Previous clue",
+  "nextClue": "Next clue",
+  "dialectEgyptian": "Egyptian",
+  "dialectStandard": "Standard Arabic",
+  "searchTryOther": "Try another word, or pick a category",
+  "giveUpClockRuns": "The clock is still running.",
+  "badgesEmptyTitle": "No badges yet",
+  "badgesEmptyBody": "Play to earn your first. See how to earn them.",
+  "leagueNotPlaced": "Play any quiz this week to join a league with players at your level.",
+  "leagueGuest": "Leagues are for accounts. Make one and start climbing.",
+  "leagueOff": "You turned leagues off. Turn them back on?",
+  "leagueTurnOn": "Turn leagues on",
+  "leagueOffShort": "Off",
+  "gateLeague": "Create an account to join a league.",
+  "joinLeague": "Join a league",
+  "youSkipped": "Not answered",
+  "onboardBody2NoCalls": "Make a room, share the link on WhatsApp, and play together.",
+  "playTogetherBodyNoCalls": "Rooms and one-on-one challenges",
+  "guestNameRule": "2 to 24 characters",
+  "lockInTitle": "Is this your final answer?",
+  "lockInBody": "The whole quiz goes in at once, and you can't change it after.",
+  "lockInKeep": "Keep checking",
+  "finaleWagerUpTo": "Bet up to {max} points on the final question",
+  "@finaleWagerUpTo": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "showAnswer": "Show the answer"
 }

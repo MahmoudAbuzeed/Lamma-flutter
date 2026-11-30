@@ -12,14 +12,9 @@ import '../storage/prefs.dart';
 /// Flushes at 50 queued, every 20 s, on pause and on sign-out; unsent events
 /// survive a kill through prefs.
 class AnalyticsService {
-  AnalyticsService({
-    required this._api,
-    required this._prefs,
-    bool Function()? canSend,
-  }) : _canSend = canSend ?? (() => true) {
-    _queue.addAll(
-      _prefs.analyticsQueue.map((e) => jsonDecode(e) as Map<String, dynamic>),
-    );
+  AnalyticsService({required this._api, required this._prefs, bool Function()? canSend})
+    : _canSend = canSend ?? (() => true) {
+    _queue.addAll(_prefs.analyticsQueue.map((e) => jsonDecode(e) as Map<String, dynamic>));
     _timer = Timer.periodic(const Duration(seconds: 20), (_) => flush());
   }
 
@@ -67,12 +62,7 @@ class AnalyticsService {
           }
         });
       }
-      unawaited(
-        _firebaseAnalytics.logEvent(
-          name: sanitizedName,
-          parameters: parameters,
-        ),
-      );
+      unawaited(_firebaseAnalytics.logEvent(name: sanitizedName, parameters: parameters));
     } catch (_) {}
   }
 
@@ -83,16 +73,13 @@ class AnalyticsService {
       while (_queue.isNotEmpty) {
         final chunk = _queue.take(_batch).toList();
         try {
-          await _api.post(
-            '/analytics/events',
-            data: {'events': chunk},
-            parse: (_) {},
-          );
+          await _api.post('/analytics/events', data: {'events': chunk}, parse: (_) {});
           _queue.removeRange(0, chunk.length);
         } on ApiHttpError catch (e) {
           // A rejected batch is dropped; the server already logged why.
-          if (e.statusCode >= 400 && e.statusCode < 500)
+          if (e.statusCode >= 400 && e.statusCode < 500) {
             _queue.removeRange(0, chunk.length);
+          }
           break;
         } on ApiException {
           break;
@@ -103,8 +90,7 @@ class AnalyticsService {
     }
   }
 
-  Future<void> persist() =>
-      _prefs.setAnalyticsQueue(_queue.map(jsonEncode).toList());
+  Future<void> persist() => _prefs.setAnalyticsQueue(_queue.map(jsonEncode).toList());
 
   void dispose() {
     _timer?.cancel();

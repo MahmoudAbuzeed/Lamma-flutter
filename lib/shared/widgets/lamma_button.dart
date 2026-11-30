@@ -4,8 +4,9 @@ import '../../core/theme/theme.dart';
 import '../motion/motion.dart';
 
 /// [accent] is the amber button for a primary action that sits on a glass pane, where the
-/// teal [primary] would vanish. [google] is only for `GoogleSignInButton`.
-enum LammaButtonKind { primary, accent, secondary, ghost, danger, google }
+/// teal [primary] would vanish. [google] is only for `GoogleSignInButton`, [apple] only for
+/// `AppleSignInButton`: each brand's rules set their colours.
+enum LammaButtonKind { primary, accent, secondary, ghost, danger, google, apple }
 
 /// The squishy 3D button: a darker lip under the face collapses on press.
 class LammaButton extends StatelessWidget {
@@ -94,6 +95,11 @@ class LammaButton extends StatelessWidget {
                 GoogleBrand.lightText,
                 GoogleBrand.lightStroke,
               ),
+      // Apple's button is flat: no lip, no tint.
+      LammaButtonKind.apple =>
+        dark
+            ? (AppleBrand.white, Colors.transparent, AppleBrand.black, null)
+            : (AppleBrand.black, Colors.transparent, AppleBrand.white, null),
     };
     final lipHeight = switch (kind) {
       LammaButtonKind.primary ||

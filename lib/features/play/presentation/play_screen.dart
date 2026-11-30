@@ -85,6 +85,14 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    // The session outlives this screen so the results can read it; a new play
+    // screen for the same quiz is a new game, not those results again.
+    final session = playSessionProvider(args);
+    if (ref.exists(session) &&
+        ref.read(session).status != PlayStatus.loading &&
+        ref.read(session).status != PlayStatus.ready) {
+      ref.invalidate(session);
+    }
     ref
       ..listenManual(
         playSessionProvider(args).select((s) => s.status),
@@ -134,6 +142,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             status == PlayStatus.submitted) &&
         !_navigated) {
       _navigated = true;
+      if (_giveUpDialog case final dialog? when dialog.mounted) Navigator.pop(dialog, false);
       context.pushReplacement(
         Routes.results(
           widget.quizId,
@@ -237,19 +246,41 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     if (bet != null) ref.read(playSessionProvider(args).notifier).placeWager(bet);
   }
 
+  /// The give-up dialog while it is open. The clock does not stop for it (a
+  /// pause button would be a free think), so a play that ends under it closes it.
+  BuildContext? _giveUpDialog;
+
   Future<void> _confirmGiveUp() async {
     final l10n = context.l10n;
+    final timed = ref.read(playSessionProvider(args)).deadline != null;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.giveUpQuestion),
-        content: const Mascot(size: 90, mood: MascotMood.sad),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.giveUp)),
-        ],
-      ),
+      builder: (ctx) {
+        _giveUpDialog = ctx;
+        return AlertDialog(
+          title: Text(l10n.giveUpQuestion),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Mascot(size: 90, mood: MascotMood.sad),
+              if (timed) ...[
+                const SizedBox(height: LammaSpace.sm),
+                Text(
+                  l10n.giveUpClockRuns,
+                  style: LammaType.bodyMd.copyWith(color: ctx.colors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.giveUp)),
+          ],
+        );
+      },
     );
+    _giveUpDialog = null;
     if (ok == true) ref.read(playSessionProvider(args).notifier).giveUp();
   }
 
@@ -296,6 +327,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                   countdown: _count,
                   rules: rules,
                   difficulty: difficulty,
+                  clockSeconds: ref.watch(playSessionProvider(args).select((s) => s.clockSeconds)),
                 ),
         ),
       );
@@ -371,7 +403,7 @@ class _Hud extends ConsumerWidget {
           s.rules.minefield.lives,
           s.deadline,
           s.localScore,
-          s.perItemTimeMs ?? ((s.doc?.settings.timeLimitSec ?? s.rules.timer.seconds) * 1000),
+          (s.clockSeconds ?? 0) * 1000,
           s.isWagerMode,
           s.pendingWager,
           // The per-item ring stands still through the reveal hold; a quiz clock keeps going.
@@ -389,6 +421,7 @@ class _Hud extends ConsumerWidget {
         children: [
           IconButton(
             onPressed: onClose,
+            tooltip: context.l10n.quitPlayTooltip,
             icon: Icon(LammaIcons.close, color: c.textSecondary),
           ),
           TimerRing(

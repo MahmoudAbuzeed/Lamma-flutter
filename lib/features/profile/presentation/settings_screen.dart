@@ -10,6 +10,7 @@ import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/push/push_notification_service.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
@@ -59,19 +60,6 @@ class SettingsScreen extends ConsumerWidget {
                   title: l10n.editProfile,
                   onTap: () => context.push(Routes.editProfile),
                 ),
-                if (pushOn)
-                  LammaSwitchRow(
-                    icon: LammaIcons.bell,
-                    title: l10n.notifications,
-                    value: auth.user?.pushEnabled ?? true,
-                    onChanged: (v) async {
-                      try {
-                        await notifier.updateProfile({'pushEnabled': v});
-                      } catch (e) {
-                        if (context.mounted) showError(context, e);
-                      }
-                    },
-                  ),
                 if (storeOpen)
                   LammaListRow(
                     icon: LammaIcons.crown,
@@ -149,6 +137,24 @@ class SettingsScreen extends ConsumerWidget {
           RowGroup(
             title: l10n.playSettings,
             children: [
+              // Guests get invites too, so the switch is there for anyone signed in.
+              if (pushOn && auth.isSignedIn)
+                LammaSwitchRow(
+                  icon: LammaIcons.bell,
+                  title: l10n.notifications,
+                  subtitle: l10n.notificationsSubtitle,
+                  value:
+                      (auth.user?.pushEnabled ?? true) &&
+                      ref.watch(pushPermissionProvider).value == PushPermission.granted,
+                  onChanged: (v) async {
+                    try {
+                      await setPushEnabled(context, ref, v);
+                    } catch (e) {
+                      if (context.mounted) showError(context, e);
+                    }
+                    ref.invalidate(pushPermissionProvider);
+                  },
+                ),
               LammaSwitchRow(
                 icon: LammaIcons.volume,
                 title: l10n.sound,
@@ -217,13 +223,16 @@ class SettingsScreen extends ConsumerWidget {
               size: LammaButtonSize.md,
               onPressed: () => _logout(context, ref),
             ),
-            const SizedBox(height: LammaSpace.md),
-            LammaButton(
-              label: l10n.logoutEverywhere,
-              kind: LammaButtonKind.ghost,
-              size: LammaButtonSize.md,
-              onPressed: () => _logout(context, ref, everywhere: true),
-            ),
+            // A guest is on this phone only.
+            if (member) ...[
+              const SizedBox(height: LammaSpace.md),
+              LammaButton(
+                label: l10n.logoutEverywhere,
+                kind: LammaButtonKind.ghost,
+                size: LammaButtonSize.md,
+                onPressed: () => _logout(context, ref, everywhere: true),
+              ),
+            ],
             if (member) ...[
               const SizedBox(height: LammaSpace.md),
               LammaButton(
@@ -260,9 +269,10 @@ class SettingsScreen extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'leave'),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.wrong),
             child: Text(l10n.guestLogoutConfirm),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'account'), child: Text(l10n.register)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'account'), child: Text(l10n.register)),
         ],
       ),
     );

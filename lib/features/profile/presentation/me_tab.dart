@@ -136,24 +136,55 @@ class MeTab extends ConsumerWidget {
               subtitle: p == null ? null : l10n.badgesProgress(p.badgeCount, p.badgeTotal),
               onSeeAll: () => context.push(Routes.badges),
             ),
-            SizedBox(
-              // The tiles plus room for their paper shadow, which the list would clip into a
-              // visible band.
-              height: BadgeTile.height(context) + 2 * LammaSpace.md,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: LammaSpace.gutter,
-                  vertical: LammaSpace.md,
+            if (p != null && p.badges.isEmpty)
+              _Gutter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: LammaSpace.md),
+                  child: GlowCard(
+                    onTap: () => context.push(Routes.badges),
+                    child: Row(
+                      children: [
+                        const LammaEmoji('🏅', size: 36),
+                        const SizedBox(width: LammaSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.badgesEmptyTitle,
+                                style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                              ),
+                              Text(
+                                l10n.badgesEmptyBody,
+                                style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                itemCount: (p?.badges.length ?? 0).clamp(0, 12),
-                separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
-                itemBuilder: (context, i) => SizedBox(
-                  width: 96,
-                  child: BadgeTile(badge: p!.badges[i], onTap: () => context.push(Routes.badges)),
+              )
+            else
+              SizedBox(
+                // The tiles plus room for their paper shadow, which the list would clip into a
+                // visible band.
+                height: BadgeTile.height(context) + 2 * LammaSpace.md,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LammaSpace.gutter,
+                    vertical: LammaSpace.md,
+                  ),
+                  itemCount: (p?.badges.length ?? 0).clamp(0, 12),
+                  separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
+                  itemBuilder: (context, i) => SizedBox(
+                    width: 96,
+                    child: BadgeTile(badge: p!.badges[i], onTap: () => context.push(Routes.badges)),
+                  ),
                 ),
               ),
-            ),
           ],
           const SizedBox(height: LammaSpace.xl),
           _Gutter(

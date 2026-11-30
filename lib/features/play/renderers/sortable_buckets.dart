@@ -10,6 +10,7 @@ import '../../quiz/domain/quiz_document.dart';
 import '../domain/answer_payload.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
+import 'common.dart';
 
 /// SORTABLE: drag chips into buckets (or tap a chip, then a bucket); submit once.
 class SortableBuckets extends ConsumerStatefulWidget {
@@ -160,9 +161,12 @@ class _SortableBucketsState extends ConsumerState<SortableBuckets> {
               label: context.l10n.confirmAnswer,
               icon: const Icon(LammaIcons.check),
               onPressed: pool.isEmpty
-                  ? () => ref
-                        .read(playSessionProvider(widget.args).notifier)
-                        .answerAll(BucketsAnswer(Map.of(_assignments)))
+                  ? () async {
+                      if (!await confirmLockIn(context) || !mounted) return;
+                      ref
+                          .read(playSessionProvider(widget.args).notifier)
+                          .answerAll(BucketsAnswer(Map.of(_assignments)));
+                    }
                   : null,
             ),
           ),

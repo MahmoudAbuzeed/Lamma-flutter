@@ -420,6 +420,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
       'SORTABLE',
     }.contains(_format);
     final builtByEditor = const {'GRID', 'PICTURE_CLICK', 'MAP'}.contains(_format);
+    final incomplete = _items.any((it) => itemProblem(it as Map<String, dynamic>, _format) != null);
     return PopScope(
       onPopInvokedWithResult: (_, _) => _save(),
       child: LammaScaffold(
@@ -541,6 +542,14 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                   ),
                 ),
               )
+            else if (_items.isEmpty)
+              Expanded(
+                child: EmptyState(
+                  mood: MascotMood.thinking,
+                  title: l10n.editorEmptyTitle,
+                  body: l10n.editorEmptyBody,
+                ),
+              )
             else
               Expanded(
                 child: ReorderableListView.builder(
@@ -562,6 +571,7 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                         (it['answer'] as Map?)?['canonical']?.toString() ??
                         _optionText(it, (it['input'] as Map?)?['correctOptionId']?.toString());
                     final verdict = (it['input'] as Map?)?['correct'] as bool?;
+                    final incomplete = itemProblem(it, _format) != null;
                     return Padding(
                       key: ValueKey(it['id']),
                       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
@@ -610,6 +620,15 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                                   ],
                                 ),
                               ),
+                              if (incomplete) ...[
+                                const SizedBox(width: LammaSpace.sm),
+                                Icon(
+                                  LammaIcons.warning,
+                                  size: LammaIconSize.md,
+                                  color: c.wrong,
+                                  semanticLabel: l10n.editorIncomplete,
+                                ),
+                              ],
                               const SizedBox(width: LammaSpace.sm),
                               Icon(
                                 LammaIcons.dragHandle,
@@ -632,35 +651,61 @@ class _QuizEditorScreenState extends ConsumerState<QuizEditorScreen> {
                   LammaSpace.gutter,
                   LammaSpace.md,
                 ),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (editable) ...[
-                      Expanded(
-                        child: _FaceButton(
-                          face: const Icon(LammaIcons.add),
-                          semanticLabel: '+',
-                          kind: LammaButtonKind.secondary,
-                          onPressed: _addItem,
+                    if (editable && incomplete)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: LammaSpace.sm),
+                        child: Text(
+                          l10n.editorIncomplete,
+                          style: LammaType.labelMd.copyWith(color: c.wrong),
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                      const SizedBox(width: LammaSpace.sm),
-                    ],
                     if (_format == 'CLICKABLE' || _format == 'SORTABLE')
-                      Expanded(
-                        child: _FaceButton.art(
-                          emoji: _format == 'CLICKABLE' ? '🏷' : '🗂',
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: LammaSpace.sm),
+                        child: LammaButton(
+                          label: _format == 'CLICKABLE'
+                              ? l10n.editorChoicesList
+                              : l10n.editorGroups,
+                          icon: LammaEmoji(
+                            _format == 'CLICKABLE' ? '🏷' : '🗂',
+                            size: LammaIconSize.md,
+                          ),
                           kind: LammaButtonKind.secondary,
+                          size: LammaButtonSize.md,
                           onPressed: _editOptionsList,
                         ),
                       ),
-                    const SizedBox(width: LammaSpace.sm),
-                    Expanded(
-                      flex: 2,
-                      child: _FaceButton.art(
-                        emoji: '🚀',
-                        loading: _busy,
-                        onPressed: _busy || _items.isEmpty ? null : _publish,
-                      ),
+                    Row(
+                      children: [
+                        if (editable) ...[
+                          Expanded(
+                            child: LammaButton(
+                              label: l10n.addQuestion,
+                              icon: const Icon(LammaIcons.add),
+                              kind: LammaButtonKind.secondary,
+                              size: LammaButtonSize.md,
+                              onPressed: _addItem,
+                            ),
+                          ),
+                          const SizedBox(width: LammaSpace.sm),
+                        ],
+                        Expanded(
+                          child: LammaButton(
+                            label: l10n.editorPublish,
+                            icon: const LammaEmoji('🚀', size: LammaIconSize.md),
+                            size: LammaButtonSize.md,
+                            loading: _busy,
+                            onPressed: _busy || _items.isEmpty || (editable && incomplete)
+                                ? null
+                                : _publish,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -745,66 +790,35 @@ Future<String?> _prompt(
   );
 }
 
-/// A button whose face is an icon or a picture, for the actions that have no wording yet.
-class _FaceButton extends StatelessWidget {
-  const _FaceButton({
-    required this.face,
-    required this.semanticLabel,
-    required this.onPressed,
-    this.kind = LammaButtonKind.primary,
-  }) : loading = false;
-
-  _FaceButton.art({
-    required String emoji,
-    required this.onPressed,
-    this.kind = LammaButtonKind.primary,
-    this.loading = false,
-  }) : face = LammaEmoji(emoji, size: LammaIconSize.lg),
-       semanticLabel = emoji;
-
-  final Widget face;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-  final LammaButtonKind kind;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: semanticLabel,
-    child: LammaButton(
-      label: '',
-      // LammaButton keeps a gap between icon and label; the same inset before the face
-      // centres it.
-      icon: Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: face),
-      kind: kind,
-      size: LammaButtonSize.md,
-      loading: loading,
-      onPressed: onPressed,
-    ),
-  );
-}
-
-/// A field labelled by a picture, for the labels that have no wording yet.
+/// A field with a picture at its start.
 class _ArtField extends StatelessWidget {
   const _ArtField({
     required this.emoji,
     required this.controller,
+    required this.label,
+    this.hint,
     this.autofocus = false,
     this.onSubmitted,
+    this.maxLines = 1,
   });
 
   final String emoji;
   final TextEditingController controller;
+  final String label;
+  final String? hint;
   final bool autofocus;
   final ValueChanged<String>? onSubmitted;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: controller,
     autofocus: autofocus,
     onFieldSubmitted: onSubmitted,
+    minLines: 1,
+    maxLines: maxLines,
     style: LammaType.bodyLg.copyWith(color: context.colors.textPrimary),
-    decoration: InputDecoration(prefixIcon: _FieldArt(emoji)),
+    decoration: InputDecoration(prefixIcon: _FieldArt(emoji), labelText: label, hintText: hint),
   );
 }
 
@@ -846,6 +860,9 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
   late final _explanation = TextEditingController(text: _item['explanation']?.toString() ?? '');
   List<Map<String, dynamic>> _suggestions = const [];
   bool _uploading = false;
+
+  /// What Save found missing; cleared by the next Save that passes.
+  ItemProblem? _error;
 
   String get _format => widget.doc['format'] as String;
   Map<String, dynamic> get _input => _item['input'] as Map<String, dynamic>;
@@ -978,9 +995,6 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
 
   Map<String, dynamic> _collect() {
     _item['prompt'] = {...(_item['prompt'] as Map<String, dynamic>), 'text': _prompt.text.trim()};
-    if ((_item['prompt'] as Map)['kind'] == 'text' && _prompt.text.trim().isEmpty) {
-      (_item['prompt'] as Map<String, dynamic>)['text'] = '…';
-    }
     if (_kind == 'typed') {
       _item['answer'] = {
         'canonical': _answer.text.trim(),
@@ -1000,6 +1014,16 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       _item['explanation'] = _explanation.text.trim();
     }
     return _item;
+  }
+
+  void _save() {
+    final item = _collect();
+    final problem = itemProblem(item, _format);
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    Navigator.pop(context, item);
   }
 
   @override
@@ -1027,10 +1051,18 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           Row(
             children: [
               Expanded(
-                child: _ArtField(emoji: '❓', controller: _prompt, autofocus: true),
+                child: _ArtField(
+                  emoji: '❓',
+                  controller: _prompt,
+                  autofocus: true,
+                  label: l10n.editorQuestion,
+                  hint: l10n.editorQuestionHint,
+                  maxLines: 3,
+                ),
               ),
               const SizedBox(width: LammaSpace.sm),
               IconButton.filledTonal(
+                tooltip: l10n.editorAddImage,
                 onPressed: _uploading ? null : _pickImage,
                 icon: _uploading
                     ? const SizedBox(
@@ -1051,9 +1083,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                   const SizedBox(width: LammaSpace.xs),
                   Expanded(
                     child: Text(
-                      '${(_item['prompt'] as Map)['mediaId'] ?? _item['mediaId']}',
+                      l10n.editorImageAdded,
                       style: LammaType.labelSm.copyWith(color: c.textMuted),
-                      textDirection: TextDirection.ltr,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1062,18 +1093,30 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
               ),
             ),
           const SizedBox(height: LammaSpace.md),
-          if (kinds.length > 1)
+          if (kinds.length > 1) ...[
+            Text(l10n.editorAnswerType, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+            const SizedBox(height: LammaSpace.xs),
             Wrap(
               spacing: LammaSpace.sm,
               runSpacing: LammaSpace.sm,
               children: [
                 for (final k in kinds)
-                  ChoiceChip(label: Text(k), selected: _kind == k, onSelected: (_) => _setKind(k)),
+                  ChoiceChip(
+                    label: Text(_kindLabel(l10n, k)),
+                    selected: _kind == k,
+                    onSelected: (_) => _setKind(k),
+                  ),
               ],
             ),
+          ],
           const SizedBox(height: LammaSpace.md),
           if (_kind == 'typed') ...[
-            _ArtField(emoji: '✅', controller: _answer, onSubmitted: (_) => _suggestAliases()),
+            _ArtField(
+              emoji: '✅',
+              controller: _answer,
+              label: l10n.editorAnswer,
+              onSubmitted: (_) => _suggestAliases(),
+            ),
             const SizedBox(height: LammaSpace.sm),
             Wrap(
               spacing: LammaSpace.sm,
@@ -1102,19 +1145,22 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                     ),
                 ActionChip(
                   avatar: const Icon(LammaIcons.sparkle, size: LammaIconSize.sm),
-                  label: const Text('aliases'),
+                  label: Text(l10n.editorSuggestSpellings),
                   onPressed: _suggestAliases,
                 ),
               ],
             ),
           ],
-          if (_kind == 'mcq')
+          if (_kind == 'mcq') ...[
+            Text(l10n.editorPickCorrect, style: LammaType.labelLg.copyWith(color: c.textSecondary)),
+            const SizedBox(height: LammaSpace.xs),
             RadioGroup<String>(
               groupValue: _input['correctOptionId'] as String?,
               onChanged: (v) => setState(() => _input['correctOptionId'] = v),
               child: Column(
                 children: [
-                  for (final o in (_input['options'] as List<dynamic>).cast<Map<String, dynamic>>())
+                  for (final (i, o)
+                      in (_input['options'] as List<dynamic>).cast<Map<String, dynamic>>().indexed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
                       child: Row(
@@ -1123,7 +1169,10 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                           Expanded(
                             child: TextFormField(
                               initialValue: o['text']?.toString() ?? '',
-                              decoration: const InputDecoration(isDense: true),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: l10n.editorOption(i + 1),
+                              ),
                               onChanged: (v) => o['text'] = v,
                             ),
                           ),
@@ -1133,6 +1182,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 ],
               ),
             ),
+          ],
           if (_kind == 'true_false')
             SegmentedButton<bool>(
               segments: const [
@@ -1149,7 +1199,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 Expanded(
                   child: TextFormField(
                     initialValue: '${(_input['range'] as Map)['min']}',
-                    decoration: const InputDecoration(labelText: 'min', isDense: true),
+                    decoration: InputDecoration(labelText: l10n.editorSliderMin, isDense: true),
                     keyboardType: TextInputType.number,
                     inputFormatters: const [AsciiDigitsFormatter()],
                     onChanged: (v) => (_input['range'] as Map)['min'] = num.tryParse(v) ?? 0,
@@ -1159,7 +1209,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 Expanded(
                   child: TextFormField(
                     initialValue: '${(_input['range'] as Map)['max']}',
-                    decoration: const InputDecoration(labelText: 'max', isDense: true),
+                    decoration: InputDecoration(labelText: l10n.editorSliderMax, isDense: true),
                     keyboardType: TextInputType.number,
                     inputFormatters: const [AsciiDigitsFormatter()],
                     onChanged: (v) => (_input['range'] as Map)['max'] = num.tryParse(v) ?? 100,
@@ -1169,10 +1219,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 Expanded(
                   child: TextFormField(
                     initialValue: '${_input['correctValue']}',
-                    decoration: const InputDecoration(
-                      label: LammaEmoji('✅', size: LammaIconSize.md),
-                      isDense: true,
-                    ),
+                    decoration: InputDecoration(labelText: l10n.editorSliderAnswer, isDense: true),
                     keyboardType: TextInputType.number,
                     inputFormatters: const [AsciiDigitsFormatter()],
                     onChanged: (v) => _input['correctValue'] = num.tryParse(v) ?? 0,
@@ -1221,9 +1268,14 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
               onChanged: (v) => setState(() => _item['bucketId'] = v),
             ),
           const SizedBox(height: LammaSpace.md),
-          _ArtField(emoji: '💡', controller: _hint),
+          _ArtField(emoji: '💡', controller: _hint, label: l10n.editorHint),
           const SizedBox(height: LammaSpace.sm),
-          _ArtField(emoji: '📖', controller: _explanation),
+          _ArtField(
+            emoji: '📖',
+            controller: _explanation,
+            label: l10n.editorExplanation,
+            maxLines: 3,
+          ),
           const SizedBox(height: LammaSpace.md),
           Wrap(
             spacing: LammaSpace.sm,
@@ -1242,6 +1294,21 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             ],
           ),
           const SizedBox(height: LammaSpace.lg),
+          if (_error case final problem?) ...[
+            Row(
+              children: [
+                Icon(LammaIcons.warning, size: LammaIconSize.sm, color: c.wrong),
+                const SizedBox(width: LammaSpace.xs),
+                Expanded(
+                  child: Text(
+                    problem.label(l10n),
+                    style: LammaType.labelLg.copyWith(color: c.wrong),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: LammaSpace.sm),
+          ],
           Row(
             children: [
               LammaButton(
@@ -1254,11 +1321,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
               ),
               const SizedBox(width: LammaSpace.sm),
               Expanded(
-                child: LammaButton(
-                  label: l10n.save,
-                  size: LammaButtonSize.md,
-                  onPressed: () => Navigator.pop(context, _collect()),
-                ),
+                child: LammaButton(label: l10n.save, size: LammaButtonSize.md, onPressed: _save),
               ),
             ],
           ),
@@ -1278,3 +1341,66 @@ PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {Colo
         title: Text(label, style: color == null ? null : TextStyle(color: color)),
       ),
     );
+
+String _kindLabel(L10n l10n, String kind) => switch (kind) {
+  'typed' => l10n.editorKindTyped,
+  'mcq' => l10n.editorKindMcq,
+  'true_false' => l10n.editorKindTrueFalse,
+  'slider' => l10n.editorKindSlider,
+  'emoji' => l10n.editorKindEmoji,
+  _ => kind,
+};
+
+/// The first thing a question still lacks before it can be played.
+enum ItemProblem {
+  question,
+  answer,
+  options,
+  slider;
+
+  String label(L10n l10n) => switch (this) {
+    ItemProblem.question => l10n.editorErrQuestion,
+    ItemProblem.answer => l10n.editorErrAnswer,
+    ItemProblem.options => l10n.editorErrOptions,
+    ItemProblem.slider => l10n.editorErrSlider,
+  };
+}
+
+/// Null when [item] of a [format] quiz has what a player needs: a question
+/// (words or a picture) and a right answer for its input.
+@visibleForTesting
+ItemProblem? itemProblem(Map<String, dynamic> item, String format) {
+  bool filled(Object? v) {
+    final t = v?.toString().trim() ?? '';
+    return t.isNotEmpty && t != '…';
+  }
+
+  final prompt = item['prompt'] as Map?;
+  final hasPicture = prompt?['mediaId'] != null || item['mediaId'] != null;
+  if (!filled(prompt?['text']) && !hasPicture && prompt?['emoji'] == null) {
+    return ItemProblem.question;
+  }
+  if (format == 'CLICKABLE' && item['poolOptionId'] == null) return ItemProblem.answer;
+  if (format == 'SORTABLE' && item['bucketId'] == null) return ItemProblem.answer;
+  final input = item['input'] as Map?;
+  switch (input?['kind']) {
+    case 'typed':
+      if (!filled((item['answer'] as Map?)?['canonical'])) return ItemProblem.answer;
+    case 'mcq':
+      final options = (input!['options'] as List<dynamic>? ?? const [])
+          .cast<Map<dynamic, dynamic>>();
+      if (options.length < 2 || options.any((o) => !filled(o['text']) && o['mediaId'] == null)) {
+        return ItemProblem.options;
+      }
+      if (!options.any((o) => o['id'] == input['correctOptionId'])) return ItemProblem.answer;
+    case 'slider':
+      final range = input!['range'] as Map?;
+      final min = range?['min'] as num?;
+      final max = range?['max'] as num?;
+      final value = input['correctValue'] as num?;
+      if (min == null || max == null || value == null || min >= max || value < min || value > max) {
+        return ItemProblem.slider;
+      }
+  }
+  return null;
+}

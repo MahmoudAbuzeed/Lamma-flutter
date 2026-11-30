@@ -10,6 +10,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
+import 'apple_sign_in_button.dart';
 import 'google_sign_in_button.dart';
 import 'lamma_button.dart';
 import 'mascot.dart';
@@ -83,6 +84,7 @@ class _AccountGateSheetState extends ConsumerState<AccountGateSheet> {
       AccountAction.sendFriendRequest => l10n.gateFriend,
       AccountAction.subscribe => l10n.gateSubscribe,
       AccountAction.editProfile => l10n.gateEditProfile,
+      AccountAction.joinLeague => l10n.gateLeague,
     };
     var leading = true;
     LammaButtonKind kind() {
@@ -137,10 +139,7 @@ class _AccountGateSheetState extends ConsumerState<AccountGateSheet> {
               const SizedBox(height: LammaSpace.md),
             ],
             if (social.appleAvailable) ...[
-              LammaButton(
-                label: l10n.signInWithApple,
-                kind: kind(),
-                icon: const Icon(LammaIcons.apple),
+              AppleSignInButton(
                 loading: _busy == 'apple',
                 onPressed: _busy != null ? null : () => _signIn('apple', auth.signInWithApple),
               ),

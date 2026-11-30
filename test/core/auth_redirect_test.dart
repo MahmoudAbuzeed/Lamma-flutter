@@ -67,6 +67,16 @@ void main() {
       expect(_decide(const SignedOut(), Routes.splash).rememberPending, isNull);
     });
 
+    test('a chosen sign-out forgets the page it was made from', () {
+      const out = SignedOut(reason: SignOutReason.userAction);
+      expect(_decide(out, Routes.me).rememberPending, isNull);
+      expect(_decide(out, Routes.me).location, Routes.auth);
+      const deleted = SignedOut(reason: SignOutReason.accountDeleted);
+      expect(_decide(deleted, Routes.settings).rememberPending, isNull);
+      const lapsed = SignedOut(reason: SignOutReason.sessionExpired);
+      expect(_decide(lapsed, Routes.me).rememberPending, Routes.me);
+    });
+
     test('signing in replays the remembered link once', () {
       final d = _decide(_signedIn(), Routes.auth, pending: '/r/ABCD?i=xyz');
       expect(d.location, '/r/ABCD?i=xyz');

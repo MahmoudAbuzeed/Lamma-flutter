@@ -13,7 +13,9 @@ import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_document.dart';
 
 /// Feedback state of one option after it was picked.
-enum PickState { none, correct, wrong, pending }
+///
+/// [selected] is a pick the player can still change: a party answer before it is sent.
+enum PickState { none, correct, wrong, pending, selected }
 
 /// Plays the hit/miss feedback for a discrete answer; a hit twinkles from [at] when the look
 /// asks for it.
@@ -42,10 +44,14 @@ class McqOptions extends StatelessWidget {
     this.mediaUrl,
     this.shuffleSeed,
     this.onPickAt,
+    this.canRepick = false,
   });
 
   final List<Option> options;
   final ValueChanged<Option> onPick;
+
+  /// The options stay tappable after a pick, so the player can change it.
+  final bool canRepick;
 
   /// Takes the pick instead of [onPick], with the tile's global centre so feedback can fly
   /// from where the finger was.
@@ -64,6 +70,8 @@ class McqOptions extends StatelessWidget {
     if (shuffleSeed != null) list.shuffle(math.Random(shuffleSeed));
     final hasMedia = list.any((o) => o.mediaId != null);
     final long = list.any((o) => (o.text?.length ?? 0) > 28);
+    // An odd count in two columns leaves a hole: words stack, three pictures share a row.
+    final stacked = long || hasMedia && list.length > 4 || !hasMedia && list.length.isOdd;
     final tiles = [
       for (final (i, o) in list.indexed)
         StaggerIn(
@@ -75,15 +83,16 @@ class McqOptions extends StatelessWidget {
                 : (correctId == o.id && pickState == PickState.wrong
                       ? PickState.correct
                       : PickState.none),
-            onPick: picked == null
+            onPick: picked == null || canRepick
                 ? (origin) => onPickAt == null ? onPick(o) : onPickAt!(o, origin)
                 : null,
             imageUrl: o.mediaId == null ? null : mediaUrl?.call(o.mediaId!),
             tall: hasMedia,
+            stacked: stacked,
           ),
         ),
     ];
-    if (long || hasMedia && list.length > 4) {
+    if (stacked) {
       return Column(
         children: [
           for (final t in tiles) Padding(padding: const EdgeInsets.only(bottom: 10), child: t),
@@ -91,7 +100,7 @@ class McqOptions extends StatelessWidget {
       );
     }
     return GridView.count(
-      crossAxisCount: 2,
+      crossAxisCount: hasMedia && list.length == 3 ? 3 : 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
@@ -109,6 +118,7 @@ class _OptionTile extends StatelessWidget {
     required this.onPick,
     this.imageUrl,
     this.tall = false,
+    this.stacked = false,
   });
 
   final Option option;
@@ -116,6 +126,9 @@ class _OptionTile extends StatelessWidget {
   final void Function(Offset origin)? onPick;
   final String? imageUrl;
   final bool tall;
+
+  /// One tile per row, as tall as its content, instead of a cell of the grid.
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
@@ -125,9 +138,27 @@ class _OptionTile extends StatelessWidget {
       PickState.correct => (c.surface, c.correct, c.correct),
       PickState.wrong => (c.wrongSoft, c.wrong, c.wrong),
       PickState.pending => (c.surfaceRaised, c.textSecondary, c.textPrimary),
+      PickState.selected => (c.saffron.withValues(alpha: 0.14), c.saffron, c.saffronText),
       PickState.none => (c.surface, c.outline, c.textPrimary),
     };
     final onPick = this.onPick;
+    final url = imageUrl;
+    final image = url == null
+        ? null
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(LammaRadius.sm),
+            child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, width: double.infinity),
+          );
+    final label = Padding(
+      padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
+      child: Text(
+        option.text ?? '',
+        style: LammaType.titleMd.copyWith(color: fg),
+        textAlign: TextAlign.center,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
     return ShakeOnce(
       trigger: state == PickState.wrong,
       child: Squishy(
@@ -158,36 +189,23 @@ class _OptionTile extends StatelessWidget {
               fit: StackFit.passthrough,
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: EdgeInsets.all(stacked ? 14 : 10),
+                  // Stacked, the tile takes its content's height; in the grid, the cell's.
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
                     children: [
-                      if (imageUrl != null)
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(LammaRadius.sm),
-                            child: CachedNetworkImage(
-                              imageUrl: imageUrl!,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                            ),
-                          ),
-                        ),
+                      if (image != null)
+                        if (stacked)
+                          SizedBox(height: 120, child: image)
+                        else
+                          Expanded(child: image),
                       if (option.text != null)
-                        // Beside an image the label keeps its size; alone it may shrink.
-                        Flexible(
-                          flex: imageUrl == null ? 1 : 0,
-                          child: Padding(
-                            padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),
-                            child: Text(
-                              option.text!,
-                              style: LammaType.titleMd.copyWith(color: fg),
-                              textAlign: TextAlign.center,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
+                        if (stacked)
+                          label
+                        else
+                          // Beside an image the label keeps its size; alone it may shrink.
+                          Flexible(flex: imageUrl == null ? 1 : 0, child: label),
                     ],
                   ),
                 ),
@@ -222,11 +240,15 @@ class TrueFalseInput extends StatefulWidget {
     required this.pickState,
     super.key,
     this.onPickAt,
+    this.canRepick = false,
   });
 
   final ValueChanged<bool> onPick;
   final bool? picked;
   final PickState pickState;
+
+  /// The buttons and the swipe stay live after a pick, so the player can change it.
+  final bool canRepick;
 
   /// Takes the pick instead of [onPick], with the card's global centre.
   final void Function(bool value, Offset origin)? onPickAt;
@@ -254,13 +276,36 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
     final c = context.colors;
     final l10n = context.l10n;
     final done = widget.picked != null;
+    final locked = done && !widget.canRepick;
     final color = switch (widget.pickState) {
       PickState.correct => c.correct,
       PickState.wrong => c.wrong,
+      PickState.selected => c.saffron,
       _ => c.textSecondary,
     };
     final yes = Icon(LammaIcons.checkCircle, size: _markSize, color: c.correct);
     final no = Icon(LammaIcons.cancelCircle, size: _markSize, color: c.wrong);
+    // After the verdict the pick is named and takes the verdict's colour: a right "false"
+    // is a green box, and a red ✗ inside it would read as wrong.
+    final verdict = widget.pickState == PickState.correct || widget.pickState == PickState.wrong;
+    Widget judged(bool value) => Directionality(
+      textDirection: Directionality.of(context),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            value ? LammaIcons.checkCircle : LammaIcons.cancelCircle,
+            size: _markSize,
+            color: color,
+          ),
+          const SizedBox(width: LammaSpace.sm),
+          Text(
+            value ? l10n.answerTrue : l10n.answerFalse,
+            style: LammaType.titleLg.copyWith(color: color),
+          ),
+        ],
+      ),
+    );
     final ambient = Directionality.of(context);
     Widget button({required bool value}) => Expanded(
       child: Directionality(
@@ -270,8 +315,10 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
           icon: value
               ? Icon(LammaIcons.checkCircle, color: c.correct)
               : Icon(LammaIcons.cancelCircle, color: c.wrong),
-          kind: LammaButtonKind.secondary,
-          onPressed: done ? null : () => _pick(value),
+          kind: done && widget.picked == value && widget.canRepick
+              ? LammaButtonKind.primary
+              : LammaButtonKind.secondary,
+          onPressed: locked ? null : () => _pick(value),
         ),
       ),
     );
@@ -280,10 +327,10 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
       child: Column(
         children: [
           GestureDetector(
-            onHorizontalDragUpdate: done
+            onHorizontalDragUpdate: locked
                 ? null
                 : (d) => setState(() => _dx = (_dx + d.delta.dx).clamp(-140, 140)),
-            onHorizontalDragEnd: done
+            onHorizontalDragEnd: locked
                 ? null
                 : (_) {
                     if (_dx.abs() > 80) _pick(_dx > 0);
@@ -302,11 +349,9 @@ class _TrueFalseInputState extends State<TrueFalseInput> {
                 ),
               ),
               alignment: Alignment.center,
-              child: switch (done
-                  ? widget.picked!
-                  : (_dx > 30 ? true : (_dx < -30 ? false : null))) {
-                true => yes,
-                false => no,
+              child: switch (_dx > 30 ? true : (_dx < -30 ? false : widget.picked)) {
+                true => verdict ? judged(true) : yes,
+                false => verdict ? judged(false) : no,
                 null => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -436,12 +481,16 @@ class EmojiInput extends StatelessWidget {
     required this.pickState,
     super.key,
     this.onPickAt,
+    this.canRepick = false,
   });
 
   final List<String> options;
   final ValueChanged<String> onPick;
   final String? picked;
   final PickState pickState;
+
+  /// The tiles stay tappable after a pick, so the player can change it.
+  final bool canRepick;
 
   /// Takes the pick instead of [onPick], with the tile's global centre.
   final void Function(String emoji, Offset origin)? onPickAt;
@@ -459,7 +508,7 @@ class EmojiInput extends StatelessWidget {
             index: i,
             child: Builder(
               builder: (tile) => Squishy(
-                onTap: picked == null
+                onTap: picked == null || canRepick
                     ? () => onPickAt == null
                           ? onPick(e)
                           : onPickAt!(e, FlyTo.centerOf(tile) ?? Offset.zero)
@@ -470,16 +519,24 @@ class EmojiInput extends StatelessWidget {
                   height: 64,
                   decoration: ShapeDecoration(
                     color: picked == e
-                        ? (pickState == PickState.correct
-                              ? c.correctSoft
-                              : (pickState == PickState.wrong ? c.wrongSoft : c.surfaceRaised))
+                        ? switch (pickState) {
+                            PickState.correct => c.correctSoft,
+                            PickState.wrong => c.wrongSoft,
+                            PickState.selected => c.saffron.withValues(alpha: 0.14),
+                            _ => c.surfaceRaised,
+                          }
                         : c.surface,
                     shape: LammaShape.squircle(
                       LammaRadius.md,
                       side: BorderSide(
                         color: picked == e
-                            ? (pickState == PickState.correct ? c.correct : c.wrong)
+                            ? switch (pickState) {
+                                PickState.correct => c.correct,
+                                PickState.selected => c.saffron,
+                                _ => c.wrong,
+                              }
                             : c.outline,
+                        width: picked == e && pickState == PickState.selected ? 2 : 1,
                       ),
                     ),
                   ),

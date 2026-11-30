@@ -211,7 +211,10 @@ class GlobeData {
 
   bool covers(Iterable<String> ids) => ids.every(byId.containsKey);
 
-  /// Mean of the mainland centres plus the farthest mainland edge.
+  /// The mainland centres averaged by size, plus the farthest mainland edge.
+  ///
+  /// By size, because a plain mean follows the count: Egypt's many small Delta
+  /// governorates pulled the centre north and the bound grew to cover the south.
   static GlobeBounds? boundsOf(Iterable<GlobeRegion> regions) {
     final list = regions.toList();
     if (list.isEmpty) return null;
@@ -219,9 +222,10 @@ class GlobeData {
     var y = 0.0;
     var z = 0.0;
     for (final r in list) {
-      x += r.cx;
-      y += r.cy;
-      z += r.cz;
+      final w = math.max(r.mainRadiusDeg * r.mainRadiusDeg, 1e-4);
+      x += w * r.cx;
+      y += w * r.cy;
+      z += w * r.cz;
     }
     final n = math.sqrt(x * x + y * y + z * z);
     if (n < 1e-9) return const GlobeBounds(lat: 0, lng: 0, radiusDeg: 180);

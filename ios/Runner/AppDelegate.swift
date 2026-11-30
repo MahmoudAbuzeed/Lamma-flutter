@@ -16,6 +16,35 @@ import Vision
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LammaHandwriting") {
       HandwritingChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LammaSystemSettings") {
+      SystemSettingsChannel.register(with: registrar)
+    }
+  }
+}
+
+/// Opens this app's page in the Settings app, at its Notifications screen where iOS has
+/// one (16+). A plain `app-settings:` link from Dart can land on the Settings root.
+///
+/// `openNotificationSettings()` → true when Settings opened.
+final class SystemSettingsChannel {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "app.lamma/system_settings", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "openNotificationSettings" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      var link = UIApplication.openSettingsURLString
+      if #available(iOS 16.0, *) {
+        link = UIApplication.openNotificationSettingsURLString
+      }
+      guard let url = URL(string: link) else {
+        result(false)
+        return
+      }
+      UIApplication.shared.open(url) { opened in result(opened) }
+    }
   }
 }
 

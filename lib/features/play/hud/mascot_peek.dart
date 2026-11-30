@@ -11,7 +11,8 @@ import '../engine/play_session_state.dart';
 typedef _Peek = (int answered, bool? lastCorrect, int streak, bool revealing, double? closeness);
 
 /// A small Nour in the HUD, reacting to the last answer. One selector
-/// per answer; a speech bubble floats below it during the reveal hold.
+/// per answer; a speech bubble floats beside it, over the progress bar,
+/// during the reveal hold. Below it, the bubble would sit on the page dots.
 class MascotPeek extends ConsumerStatefulWidget {
   const MascotPeek({required this.args, super.key, this.size = 36});
 
@@ -94,14 +95,16 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The progress bar is on Nour's start side.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: CompositedTransformFollower(
         link: link,
         showWhenUnlinked: false,
-        targetAnchor: Alignment.bottomCenter,
-        followerAnchor: Alignment.topCenter,
-        offset: const Offset(0, 2),
+        targetAnchor: rtl ? Alignment.centerRight : Alignment.centerLeft,
+        followerAnchor: rtl ? Alignment.centerLeft : Alignment.centerRight,
+        offset: Offset(rtl ? 4 : -4, 0),
         child: IgnorePointer(
           child: PopIn(
             child: Material(

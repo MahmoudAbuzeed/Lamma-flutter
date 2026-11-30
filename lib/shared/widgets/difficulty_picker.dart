@@ -53,6 +53,7 @@ class DifficultyPicker extends StatelessWidget {
     final c = context.colors;
     final l10n = context.l10n;
     final color = c.difficulty(value.level?.wire);
+    final large = MediaQuery.textScalerOf(context).scale(10) > 12;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -70,9 +71,10 @@ class DifficultyPicker extends StatelessWidget {
                 label: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    LammaEmoji(d.emoji, size: LammaIconSize.md),
+                    // At large text sizes the word needs the emoji's room to stay whole.
+                    if (compact || !large) LammaEmoji(d.emoji, size: LammaIconSize.md),
                     if (!compact) ...[
-                      const SizedBox(width: LammaSpace.xs),
+                      if (!large) const SizedBox(width: LammaSpace.xs),
                       Flexible(
                         child: Text(d.label(l10n), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),

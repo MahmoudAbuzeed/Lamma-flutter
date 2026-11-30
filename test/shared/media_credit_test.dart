@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/match/presentation/live_answer_input.dart';
@@ -25,6 +26,21 @@ PreloadEntry _picture(String id, {String? credit}) => PreloadEntry(
 );
 
 void main() {
+  testWidgets('a narrow chip shortens the author, never the licence', (tester) async {
+    await pumpScreen(
+      tester,
+      const Scaffold(
+        body: Center(
+          child: MediaCredit(credit: 'Ricardo Liberato of a very long name, CC BY-SA 2.0'),
+        ),
+      ),
+      locale: en,
+    );
+    expect(find.text(', CC BY-SA 2.0'), findsOneWidget);
+    final licence = tester.renderObject<RenderParagraph>(find.text(', CC BY-SA 2.0'));
+    expect(licence.didExceedMaxLines, isFalse);
+  });
+
   testWidgets('a credit shows as a chip and opens in full; no credit, no chip', (tester) async {
     await pumpScreen(
       tester,
@@ -38,7 +54,10 @@ void main() {
       ),
       locale: en,
     );
-    expect(find.text(_credit), findsOneWidget);
+    // Author, licence and source are drawn apart so only the licence never shortens.
+    expect(find.text('Jane Doe'), findsOneWidget);
+    expect(find.text(', CC BY-SA 4.0'), findsOneWidget);
+    expect(find.text(', Wikimedia Commons'), findsOneWidget);
     expect(find.bySemanticsLabel('Picture credit: $_credit'), findsOneWidget);
     await tester.tap(find.byType(MediaCredit).first);
     await tester.pump();

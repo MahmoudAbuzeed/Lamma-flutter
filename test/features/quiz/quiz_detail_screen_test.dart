@@ -94,7 +94,7 @@ void main() {
 
   testWidgets('facts are chips with a picture or an icon and plain words', (tester) async {
     await pumpScreen(tester, const QuizDetailScreen(quizId: 'q1'), overrides: _overrides());
-    for (final label in ['Type it', 'Geography', 'Expert', '12 questions', '2 min', '4.5']) {
+    for (final label in ['Type it', 'Geography', 'Expert quiz', '12 questions', '2 min', '4.5']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('42 plays'), findsOneWidget);
@@ -105,6 +105,22 @@ void main() {
     expect(find.text('900'), findsOneWidget);
     expect(find.text('africa'), findsOneWidget);
     expect(find.textContaining('fixture'), findsNothing);
+  });
+
+  testWidgets('scrolled up, a tab starts below the pinned bar and tabs, not under them', (
+    tester,
+  ) async {
+    await pumpScreen(tester, const QuizDetailScreen(quizId: 'q1'), overrides: _overrides());
+    // A short phone, so the page has to scroll for the header to collapse.
+    tester.view.physicalSize = const Size(390 * 3, 700 * 3);
+    await settle(tester);
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -250));
+      await settle(tester);
+    }
+    final tabsBottom = tester.getBottomLeft(find.byType(TabBar)).dy;
+    expect(tester.getTopLeft(find.text('How to play')).dy, greaterThanOrEqualTo(tabsBottom));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the menu lists its actions with icons; Play opens the picked mode', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -201,46 +202,73 @@ class _QuizCardTileState extends State<QuizCardTile> {
     final c = context.colors;
     final l10n = context.l10n;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final muted = LammaType.labelSm.copyWith(color: c.textMuted);
+    final difficulty = card.difficulty;
+    // The play icon says what the number counts; the full "12 plays" didn't fit a rail card.
     final stats = Row(
       children: [
         Icon(LammaIcons.playCircle, size: LammaIconSize.xs, color: c.textMuted),
         const SizedBox(width: 3),
-        Flexible(
-          child: Text(
-            l10n.plays(card.plays),
-            style: LammaType.labelSm.copyWith(color: c.textMuted),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        Text(
+          NumberFormat.compact(locale: 'en').format(card.plays),
+          style: muted,
+          semanticsLabel: l10n.plays(card.plays),
         ),
         const SizedBox(width: 10),
         if (widget.byline)
-          Text(l10n.items(card.itemCount), style: LammaType.labelSm.copyWith(color: c.textMuted))
+          Flexible(
+            child: Text(
+              l10n.items(card.itemCount),
+              style: muted,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
         else ...[
           Icon(LammaIcons.timer, size: LammaIconSize.xs, color: c.textMuted),
           const SizedBox(width: 3),
-          Text('${card.minutes}′', style: LammaType.labelSm.copyWith(color: c.textMuted)),
+          Flexible(
+            child: Text(
+              l10n.minutesShort(card.minutes),
+              style: muted,
+              semanticsLabel: l10n.minutesLong(card.minutes),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
-        if (card.difficulty != null) ...[
+        if (difficulty != null) ...[
+          const SizedBox(width: LammaSpace.sm),
           const Spacer(),
+          // The colour alone said nothing; amber as small text would not be readable.
           Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: c.difficulty(card.difficulty!.wire),
-              shape: BoxShape.circle,
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: c.difficulty(difficulty.wire), shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              difficulty.label(l10n),
+              style: muted,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
       ],
     );
-    // Quiz content follows the quiz's language, not the UI's; full width so an Arabic title
-    // still starts at the right in the English UI.
+    // The title keeps its own language's direction, so its words and punctuation read
+    // right, but lines up with the card's other lines: a title on the far side of a card
+    // whose label and stats sit on this side looked misplaced.
     final title = SizedBox(
       width: double.infinity,
       child: EmojiText(
         card.title,
         textDirection: AppLocale.directionFor(card.lang),
+        textAlign: Directionality.of(context) == TextDirection.rtl
+            ? TextAlign.right
+            : TextAlign.left,
         style: LammaType.titleMd.copyWith(color: c.textPrimary),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
@@ -250,10 +278,20 @@ class _QuizCardTileState extends State<QuizCardTile> {
     final maker = author == null
         ? null
         : (author.name.trim().isNotEmpty ? author.name : author.username);
+    // The catalogue has the same quiz in Egyptian and in Standard Arabic; a search
+    // list shows both, and the dialect is what tells them apart.
+    final dialect = switch (card.lang) {
+      'ar-EG' => l10n.dialectEgyptian,
+      'ar' => l10n.dialectStandard,
+      _ => null,
+    };
+    final categoryText = widget.byline && maker != null && maker.isNotEmpty
+        ? l10n.byAuthor(maker)
+        : card.category?.localized(arabic) ?? card.format.label(l10n);
     final category = Text(
-      widget.byline && maker != null && maker.isNotEmpty
-          ? l10n.byAuthor(maker)
-          : card.category?.localized(arabic) ?? card.format.label(l10n),
+      widget.horizontal && !widget.byline && dialect != null
+          ? '$categoryText · $dialect'
+          : categoryText,
       style: LammaType.labelSm.copyWith(color: c.saffronText),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,

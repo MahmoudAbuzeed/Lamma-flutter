@@ -146,22 +146,30 @@ QuizRepository quizRepository(Ref ref) => QuizRepository(ref.watch(apiClientProv
 @Riverpod(keepAlive: true)
 ModesRepository modesRepository(Ref ref) => ModesRepository(ref.watch(apiClientProvider));
 
+/// The server words mode names and rules in the request's language, so these
+/// are fetched again when the player switches it.
 @riverpod
 Future<QuizDetail> quizDetail(Ref ref, String id) {
-  ref.cacheFor(const Duration(minutes: 5));
+  ref
+    ..cacheFor(const Duration(minutes: 5))
+    ..watch(localeControllerProvider);
   return ref.watch(quizRepositoryProvider).detail(id);
 }
 
 /// One mode by slug or id (the lobby's preview of the host's pick).
 @riverpod
 Future<Mode> modeByRef(Ref ref, String modeRef) {
-  ref.cacheFor(const Duration(minutes: 30));
+  ref
+    ..cacheFor(const Duration(minutes: 30))
+    ..watch(localeControllerProvider);
   return ref.watch(modesRepositoryProvider).get(modeRef);
 }
 
 @riverpod
 Future<List<Mode>> modes(Ref ref, {String? format}) {
-  ref.cacheFor(const Duration(minutes: 30));
+  ref
+    ..cacheFor(const Duration(minutes: 30))
+    ..watch(localeControllerProvider);
   return ref.watch(modesRepositoryProvider).list(format: format);
 }
 

@@ -14,7 +14,11 @@ class GlobeCamera {
   const GlobeCamera({required this.lat, required this.lng, this.zoom = 1});
 
   /// Frames a set of regions: their extent fills [fill] of the disc radius.
-  factory GlobeCamera.framing(GlobeBounds b, {double fill = 0.6}) {
+  ///
+  /// The extent is an upper bound (each region's centre distance plus its own
+  /// radius), so the regions themselves cover less than [fill]; at 0.6 Egypt's
+  /// governorates opened as a quarter of the screen.
+  factory GlobeCamera.framing(GlobeBounds b, {double fill = 0.85}) {
     final theta = b.radiusDeg.clamp(0.5, 90.0) * _deg;
     final zoom = (fill / math.sin(theta)).clamp(minZoom, zoomCeiling);
     return GlobeCamera(lat: b.lat, lng: b.lng, zoom: zoom).clamped(maxZoom: zoomCeiling);

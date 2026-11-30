@@ -24,18 +24,18 @@ Future<void> bootstrap() async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-      ]);
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
       SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
 
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
       final prefs = await Prefs.load();
       final tokens = TokenStore();
       await tokens.load();
+      // The keychain outlives an uninstall and the preferences don't: a session
+      // with no intro behind it belongs to an earlier install, maybe of another
+      // server, and the new one starts at the intro.
+      if (!prefs.onboardingDone && tokens.hasSession) await tokens.clear();
       final container = ProviderContainer(
         overrides: [
           prefsProvider.overrideWithValue(prefs),
@@ -43,8 +43,9 @@ Future<void> bootstrap() async {
         ],
       );
       reporter = container.read(errorReporterProvider);
-      if (tokens.loadError case final error?)
+      if (tokens.loadError case final error?) {
         reporter?.record(error, null, source: 'keychain');
+      }
       final presentFlutterError = FlutterError.onError;
       FlutterError.onError = (details) {
         presentFlutterError?.call(details);
@@ -72,12 +73,7 @@ Future<void> bootstrap() async {
               },
             ),
       );
-      runApp(
-        UncontrolledProviderScope(
-          container: container,
-          child: const LammaApp(),
-        ),
-      );
+      runApp(UncontrolledProviderScope(container: container, child: const LammaApp()));
       // After launch has settled, so the first frames are not competing with it.
       unawaited(Future<void>.delayed(const Duration(seconds: 3), Mascot.precacheAll));
     },

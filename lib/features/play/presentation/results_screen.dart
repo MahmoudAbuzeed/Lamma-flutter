@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/media/media_url.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
@@ -17,6 +19,8 @@ import '../../../shared/widgets/widgets.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
 import '../../quiz/data/quiz_repository.dart';
+import '../../quiz/domain/quiz_document.dart';
+import '../../quiz/domain/quiz_enums.dart';
 import '../data/play_outbox.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
@@ -103,7 +107,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final isGuest = ref.watch(authControllerProvider.select((a) => a.isGuest));
     if (result != null) _celebrate(result);
     final prevBest = s.mode == null ? null : s.detail?.bestFor(s.mode!.id)?.bestScore;
-    final newBest = result != null && result.score > 0 && result.score > (prevBest ?? 0);
+    // Leaving the app under one clock for the quiz keeps the play off the leaderboard.
+    final unranked = s.leftApp && s.perItemTimeMs == null;
+    final newBest =
+        !unranked && result != null && result.score > 0 && result.score > (prevBest ?? 0);
     final mood = result == null ? MascotMood.thinking : _mood;
     final missions = result?.progress?.completedMissions ?? const <Map<String, dynamic>>[];
     return LammaScaffold(
@@ -146,7 +153,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   if (isGuest) ...[
                     const SizedBox(height: LammaSpace.md),
                     SignInBanner(body: l10n.guestNudge),
-                  ] else if (s.leftApp && s.perItemTimeMs == null) ...[
+                  ],
+                  if (unranked) ...[
                     const SizedBox(height: LammaSpace.md),
                     GlowCard(
                       padding: const EdgeInsets.all(LammaSpace.md),
@@ -226,12 +234,22 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     ),
                   ],
                   const SizedBox(height: LammaSpace.xl),
-                  for (final (i, item) in s.items.indexed)
+                  for (final (i, item) in _reviewOrder(s))
                     StaggerIn(
                       index: 3 + i,
                       child: _ReviewRow(
                         index: i,
-                        prompt: item.prompt.text ?? item.prompt.kind.wire,
+                        prompt: item.prompt.text ?? '',
+                        // Ten "whose flag is this?" rows read the same; the picture tells them apart.
+                        pictureUrl: resolveMediaUrl(
+                          s.detail
+                              ?.preloadFor(
+                                item.prompt.kind == PromptKind.image
+                                    ? item.prompt.mediaId
+                                    : item.mediaId,
+                              )
+                              ?.thumbUrl,
+                        ),
                         answerText: ReviewAnswerText(
                           item: item,
                           doc: s.doc,
@@ -241,8 +259,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                         ),
                         answer: s.answers[item.id],
                         server: result?.forItem(item.id),
+                        // The mode may keep answers hidden at the end.
+                        onReveal: s.rules.revealAtEnd && s.answers[item.id] == null
+                            ? () => ref.read(playSessionProvider(args).notifier).revealOf(item.id)
+                            : null,
                         onDispute:
                             item.input.kind.isText &&
+                                s.answers[item.id] != null &&
                                 result != null &&
                                 (result.forItem(item.id)?.isCorrect == false)
                             ? () => _dispute(item.id, s)
@@ -322,6 +345,15 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       if (mounted) showError(context, e);
     }
   }
+}
+
+/// The items as reviewed. An ORDER_UP quiz is listed in the right order once the server has
+/// said it, so the review reads as the answer; anything else keeps the order it was played in.
+Iterable<(int, QuizItem)> _reviewOrder(PlaySessionState s) {
+  final result = s.result;
+  if (s.detail?.card.format != QuizFormat.orderUp || result == null) return s.items.indexed;
+  int at(QuizItem item) => result.forItem(item.id)?.reveal?.orderIndex ?? 1 << 20;
+  return ([...s.items]..sort((a, b) => at(a).compareTo(at(b)))).indexed;
 }
 
 const PaneHue _hue = PaneHue.night;
@@ -710,20 +742,33 @@ class _ReviewRow extends StatelessWidget {
     required this.answerText,
     required this.answer,
     required this.server,
+    this.pictureUrl,
     this.onDispute,
+    this.onReveal,
   });
+
+  static const double _thumb = 44;
 
   final int index;
   final String prompt;
+
+  /// The question's picture, small, when it has one.
+  final String? pictureUrl;
   final ReviewAnswerText answerText;
   final ItemAnswer? answer;
   final PerItemResult? server;
   final VoidCallback? onDispute;
 
+  /// Fetches the right answer of a question left open.
+  final Future<Reveal?> Function()? onReveal;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final correct = server?.isCorrect ?? answer?.correct;
+    final l10n = context.l10n;
+    // The server marks a question left open as wrong; it reads as skipped, not missed.
+    final skipped = answer == null;
+    final correct = skipped ? null : server?.isCorrect ?? answer?.correct;
     final reveal = server?.reveal ?? answer?.reveal;
     final yours = answerText.given(answer?.payload);
     final revealText = answerText.right(reveal);
@@ -731,7 +776,7 @@ class _ReviewRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
         padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: 10),
-        // The dispute button's 48 pt target sets the height of wrong rows; every row matches it.
+        // Every row is at least a tap target tall, so short rows line up.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
           child: Row(
@@ -745,16 +790,31 @@ class _ReviewRow extends StatelessWidget {
                 },
               ),
               const SizedBox(width: LammaSpace.md),
+              if (pictureUrl case final url?) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(LammaRadius.sm),
+                  child: CachedNetworkImage(
+                    imageUrl: url,
+                    width: _thumb,
+                    height: _thumb,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => ColoredBox(color: c.surfaceRaised),
+                    errorWidget: (_, _, _) => ColoredBox(color: c.surfaceRaised),
+                  ),
+                ),
+                const SizedBox(width: LammaSpace.sm),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    EmojiText(
-                      prompt,
-                      style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    if (prompt.isNotEmpty || pictureUrl == null)
+                      EmojiText(
+                        prompt.isEmpty ? '…' : prompt,
+                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     if (correct != true && revealText != null)
                       _AnswerLine(
                         icon: LammaIcons.target,
@@ -767,10 +827,34 @@ class _ReviewRow extends StatelessWidget {
                         text: yours,
                         style: LammaType.labelMd.copyWith(color: c.wrong),
                       ),
+                    if (skipped)
+                      _AnswerLine(
+                        icon: LammaIcons.remove,
+                        text: l10n.youSkipped,
+                        style: LammaType.labelMd.copyWith(color: c.textMuted),
+                      ),
+                    if (skipped && revealText == null && onReveal != null)
+                      _RevealOnTap(fetch: onReveal!, answerText: answerText),
                     if (server?.explanation != null && server!.explanation!.isNotEmpty)
                       Text(
                         server!.explanation!,
                         style: LammaType.bodySm.copyWith(color: c.textSecondary),
+                      ),
+                    // Worded, not a lone gavel: an icon alone does not say what it does.
+                    if (onDispute != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: onDispute,
+                          icon: const Icon(LammaIcons.gavel, size: LammaIconSize.sm),
+                          label: Text(l10n.disputeAnswer),
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.textSecondary,
+                            textStyle: LammaType.labelMd,
+                            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xs),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -786,14 +870,69 @@ class _ReviewRow extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                 ),
               ],
-              if (onDispute != null)
-                IconButton(
-                  onPressed: onDispute,
-                  tooltip: context.l10n.disputeAnswer,
-                  icon: Icon(LammaIcons.gavel, size: LammaIconSize.md, color: c.textMuted),
-                ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Show the answer" under a question left open, then the answer once the server sends it.
+class _RevealOnTap extends StatefulWidget {
+  const _RevealOnTap({required this.fetch, required this.answerText});
+
+  final Future<Reveal?> Function() fetch;
+  final ReviewAnswerText answerText;
+
+  @override
+  State<_RevealOnTap> createState() => _RevealOnTapState();
+}
+
+class _RevealOnTapState extends State<_RevealOnTap> {
+  bool _loading = false;
+  String? _answer;
+  bool _failed = false;
+
+  Future<void> _show() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    final reveal = await widget.fetch();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _answer = widget.answerText.right(reveal);
+      _failed = _answer == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final answer = _answer;
+    if (answer != null) {
+      return _AnswerLine(
+        icon: LammaIcons.target,
+        text: answer,
+        style: LammaType.labelLg.copyWith(color: c.correct),
+      );
+    }
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        onPressed: _loading ? null : _show,
+        icon: _loading
+            ? const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(LammaIcons.eye, size: LammaIconSize.sm),
+        label: Text(_failed ? l10n.retry : l10n.showAnswer),
+        style: TextButton.styleFrom(
+          foregroundColor: c.saffronText,
+          textStyle: LammaType.labelMd,
+          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xs),
+          visualDensity: VisualDensity.compact,
         ),
       ),
     );

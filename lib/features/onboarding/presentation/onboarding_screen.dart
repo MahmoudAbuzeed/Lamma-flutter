@@ -153,7 +153,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Scrollable.ensureVisible(box, duration: Motion.enter, alignment: 0.5);
       }
       _nameShake.shake();
-      _buddy.say(context.l10n.guestNameTitle, mood: MascotMood.thinking, hop: true);
+      final l10n = context.l10n;
+      _buddy.say(
+        _name.text.trim().isEmpty ? l10n.guestNameTitle : l10n.errNameShort,
+        mood: MascotMood.thinking,
+        hop: true,
+      );
       return;
     }
     final box = _ageBox.currentContext;
@@ -199,7 +204,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final c = context.colors;
     final slides = [
       (l10n.onboardTitle1, l10n.onboardBody1, const ['⌨️', '🔘', '👆', '🗺️', '🔡']),
-      (l10n.onboardTitle2, l10n.onboardBody2, const ['🎙️', '🎥', '💬']),
+      // Calls are promised only while the server can place them.
+      ref.watch(flagProvider(FlagKeys.voiceCalls))
+          ? (l10n.onboardTitle2, l10n.onboardBody2, const ['🎙️', '🎥', '💬'])
+          : (l10n.onboardTitle2, l10n.onboardBody2NoCalls, const ['🔗', '🎉', '💬']),
       (l10n.onboardTitle3, l10n.onboardBody3, const ['🐈', '🏆', '🎖️']),
     ];
     final isLast = _index == _lastPage;

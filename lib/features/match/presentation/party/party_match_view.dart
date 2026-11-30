@@ -46,15 +46,20 @@ class PartyMatchView extends ConsumerWidget {
     PartyStage.winner,
   };
 
-  Future<void> _confirmQuit(BuildContext context) async {
+  Future<void> _confirmQuit(BuildContext context, {required bool host}) async {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.quitPartyConfirm),
+        content: Text(host ? l10n.quitPartyBodyHost : l10n.quitPartyBody),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.quitParty)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.wrong),
+            child: Text(l10n.quitParty),
+          ),
         ],
       ),
     );
@@ -83,7 +88,13 @@ class PartyMatchView extends ConsumerWidget {
     ref
       ..listen(provider.select((s) => s.hostUserId), (prev, next) {
         if (prev == null || next == null || prev == next) return;
-        if (next == ref.read(provider).me) showToastShort(context, l10n.youAreHostNow);
+        final s = ref.read(provider);
+        if (next == s.me) {
+          showToastShort(context, l10n.youAreHostNow);
+        } else {
+          final name = s.standingOf(next)?.name;
+          if (name != null && name.isNotEmpty) showToastShort(context, l10n.hostChanged(name));
+        }
       })
       ..listen(provider.select((s) => s.correctionSeq), (_, _) {
         final s = ref.read(provider);
@@ -129,7 +140,10 @@ class PartyMatchView extends ConsumerWidget {
           bottom: false,
           child: Column(
             children: [
-              PartyHeader(matchId: matchId, onQuit: () => _confirmQuit(context)),
+              PartyHeader(
+                matchId: matchId,
+                onQuit: () => _confirmQuit(context, host: ref.read(provider).isHost),
+              ),
               if (room != null) VideoStrip(roomId: room, compact: v.stage == PartyStage.answering),
               if (room != null && _social.contains(v.stage))
                 Padding(

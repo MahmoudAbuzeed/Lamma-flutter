@@ -12,6 +12,9 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../home/presentation/widgets/missions_card.dart';
+import '../../progress/data/progress_repository.dart';
+import '../../progress/domain/progress.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/presentation/friends_strip.dart';
@@ -94,6 +97,14 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     final public = roomsOn && publicOn
         ? (ref.watch(publicRoomsProvider).value?.items ?? const [])
         : const <RoomSummary>[];
+    // Missions counted in rooms live here; the Solo side shows the rest.
+    final missions = ref.watch(flagProvider(FlagKeys.dailyDose))
+        ? [
+            for (final m in ref.watch(dailyProvider).value?.missions ?? const <Mission>[])
+              if (m.isPartySide) m,
+          ]
+        : const <Mission>[];
+    final showdownMission = missions.any((m) => m.metric == 'showdown_wins');
     return SliverList.list(
       children: [
         if (hostPartyOn)
@@ -204,6 +215,15 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                 onTap: () => context.push(Routes.showdown),
               ),
             ),
+          ),
+        ],
+        if (missions.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.xl),
+          MissionsCard(
+            missions: missions,
+            onPlay: showdownOn && showdownMission
+                ? () => context.push(Routes.showdown)
+                : _hostParty,
           ),
         ],
         const SizedBox(height: LammaSpace.xl),

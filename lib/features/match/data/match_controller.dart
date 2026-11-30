@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'dart:math' as math;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -117,8 +116,10 @@ abstract class LiveMatchState with _$LiveMatchState {
   bool get isReferee =>
       isParty && isHost && !(party?.hostPlays ?? false) && standingOf(me ?? '') == null;
 
-  /// The finale offers three stakes: nothing, half the values and all of them.
-  List<int> get finaleStakes => {0, (itemCount / 2).ceil(), itemCount}.toList()..sort();
+  /// The finale offers three stakes: nothing, half the most and the most. The most is the
+  /// player's score or the question count, whichever is higher (contracts: `0..max(score,
+  /// itemCount)`), so a leader can bet what they built up.
+  List<int> get finaleStakes => finaleStakesFor(score: myScore, itemCount: itemCount);
 
   /// Answers are closed; in the table flow everyone then sees every answer.
   bool get answersClosed => phaseKind == MatchPhase.locked || phaseKind == MatchPhase.reveal;
@@ -819,4 +820,10 @@ class MatchController extends _$MatchController {
       applySnapshot(MatchSnapshot.fromWire(ack.data['snapshot'] as Map<String, dynamic>));
     }
   }
+}
+
+/// Nothing, half the most and the most a player may bet on the final question.
+List<int> finaleStakesFor({required int score, required int itemCount}) {
+  final most = math.max(score, itemCount);
+  return {0, (most / 2).ceil(), most}.toList()..sort();
 }

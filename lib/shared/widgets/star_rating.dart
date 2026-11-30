@@ -79,9 +79,9 @@ class _StarRatingState extends State<StarRating> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final earned = widget.stars.clamp(0, 3);
+    // Fills from the reading start, like a progress bar: from the right in Arabic.
     return Row(
       mainAxisSize: MainAxisSize.min,
-      textDirection: TextDirection.ltr,
       children: [
         for (var i = 0; i < 3; i++)
           Padding(

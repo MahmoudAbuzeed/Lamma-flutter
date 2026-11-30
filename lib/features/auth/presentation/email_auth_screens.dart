@@ -160,6 +160,9 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
 
   /// The address the server said already has an account, until it is edited.
   String? _takenEmail;
+
+  /// Why the last log-in failed, under its button: a toast would sit behind the keyboard.
+  String? _loginError;
   Timer? _nameGreeting;
   bool _busy = false;
   bool _greeted = false;
@@ -167,6 +170,9 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
   @override
   void initState() {
     super.initState();
+    // A guest already told us their name; the account keeps it unless they change it.
+    final user = ref.read(authControllerProvider).user;
+    if (user != null && user.isGuest && !isDefaultGuestName(user.name)) _name.text = user.name;
     _registerEmail.addListener(_forgetTaken);
     _name.addListener(_onName);
     for (final focus in [_loginEmailFocus, _registerEmailFocus]) {
@@ -261,7 +267,10 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
 
   Future<void> _login() async {
     final l10n = context.l10n;
-    setState(() => _loginSubmitted = true);
+    setState(() {
+      _loginSubmitted = true;
+      _loginError = null;
+    });
     if (!(_loginForm.currentState?.validate() ?? false)) return stageFail(l10n.nourFixFields);
     setState(() => _busy = true);
     say(l10n.nourChecking, mood: MascotMood.thinking);
@@ -280,7 +289,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
     } catch (e) {
       if (mounted) {
         stageFail(l10n.nourOops);
-        showError(context, e);
+        setState(() => _loginError = describeError(context, e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -439,6 +448,12 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
                 ),
               ],
             ),
+            if (_loginError case final error?)
+              Text(
+                error,
+                style: LammaType.bodyMd.copyWith(color: c.wrong),
+                textAlign: TextAlign.center,
+              ),
             LammaButton(label: l10n.login, loading: _busy, onPressed: _busy ? null : _login),
           ]),
         ),

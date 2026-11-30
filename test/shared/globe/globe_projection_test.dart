@@ -104,7 +104,7 @@ void main() {
     test('framing zooms in on a small extent and out for a hemisphere', () {
       final egypt = GlobeCamera.framing(const GlobeBounds(lat: 26.8, lng: 30.8, radiusDeg: 6));
       expect(egypt.lat, closeTo(26.8, 1e-9));
-      expect(egypt.zoom, inInclusiveRange(4, 6.5));
+      expect(egypt.zoom, inInclusiveRange(7, 9));
       final wide = GlobeCamera.framing(const GlobeBounds(lat: 20, lng: 20, radiusDeg: 90));
       expect(wide.zoom, GlobeCamera.minZoom);
     });
@@ -120,7 +120,7 @@ void main() {
         const GlobeBounds(lat: 26.8, lng: 30.8, radiusDeg: 5.7),
       );
       expect(GlobeCamera.zoomLimitFor(egyptLike.zoom), greaterThanOrEqualTo(20));
-      // The governorates quiz opens around ×3 (its bounds reach Sinai and the far south).
+      // A limit stays eight times the opening, whatever the opening is.
       expect(GlobeCamera.zoomLimitFor(3.03), closeTo(24.24, 1e-9));
       expect(GlobeCamera.zoomLimitFor(1), GlobeCamera.maxZoom);
       expect(GlobeCamera.zoomLimitFor(30), GlobeCamera.zoomCeiling);

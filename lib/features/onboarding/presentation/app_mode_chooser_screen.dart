@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/app_mode/app_mode_controller.dart';
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
@@ -89,7 +90,9 @@ class AppModeChooserScreen extends ConsumerWidget {
                           hue: PaneHue.ruby,
                           emoji: '🎉',
                           title: l10n.appModeParty,
-                          body: l10n.playTogetherBody,
+                          body: ref.watch(flagProvider(FlagKeys.voiceCalls))
+                              ? l10n.playTogetherBody
+                              : l10n.playTogetherBodyNoCalls,
                           onTap: () => choose(AppMode.party),
                         ),
                       ),

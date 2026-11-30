@@ -47,9 +47,27 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
   String _last = '';
   bool _clearing = false;
 
+  /// iOS drops the keyboard while the app is away; a field that had it gets it back.
+  late final AppLifecycleListener _lifecycle;
+  bool _hadFocus = false;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _hadFocus = _focus.hasFocus,
+      onShow: () {
+        if (!_hadFocus) return;
+        _hadFocus = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !widget.enabled) return;
+          // A node that still holds focus has lost its keyboard: focusing again opens it.
+          _focus
+            ..unfocus()
+            ..requestFocus();
+        });
+      },
+    );
     _ctrl.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
@@ -102,6 +120,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _ctrl.dispose();
     _focus.dispose();
     _flash.dispose();

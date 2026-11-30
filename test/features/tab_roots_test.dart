@@ -395,7 +395,7 @@ void main() {
 
       testWidgets('a guest can make an account instead', (tester) async {
         final (auth, nav) = await open(tester, guest: true);
-        await tester.tap(find.widgetWithText(TextButton, 'Create account'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
         await settle(tester);
         expect(auth.calls, isEmpty);
         expect(nav, ['/auth?upgrade=1']);

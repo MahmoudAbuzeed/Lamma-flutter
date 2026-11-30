@@ -99,7 +99,7 @@ class LeagueCard extends StatelessWidget {
                 ),
                 const SizedBox(height: LammaSpace.xs),
                 if (status?.enabled == false)
-                  Text(l10n.comingSoon, style: LammaType.titleMd.copyWith(color: c.textMuted))
+                  Text(l10n.leagueOffShort, style: LammaType.titleMd.copyWith(color: c.textMuted))
                 else if (league == null)
                   Text('—', style: LammaType.statLg.copyWith(color: c.textPrimary))
                 else

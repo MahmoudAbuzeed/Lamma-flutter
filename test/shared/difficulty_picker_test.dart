@@ -23,7 +23,7 @@ void main() {
       // One picture per level, and none of them written as text.
       expect(find.byType(LammaEmoji), findsNWidgets(4));
       expectNoEmojiText(tester);
-      expect(find.text(locale == en ? 'Level' : 'المستوى'), findsOneWidget);
+      expect(find.text(locale == en ? 'Play level' : 'صعوبة اللعب'), findsOneWidget);
       await tester.tap(find.text(locale == en ? 'Hard' : 'صعب'));
       await tester.pump();
       expect(picked, PlayDifficulty.hard);

@@ -425,11 +425,19 @@ class _Input extends ConsumerWidget {
       _ => InputComingSoon(label: item.input.kind.wire),
     };
     final typed = item.input.kind.isText;
+    // A false statement is never set right by a right "false": its explanation is the fact.
+    final falseStatement = switch ((answer?.reveal?.value, answer?.payload, answer?.correct)) {
+      (final bool truth, _, _) => !truth,
+      (_, TrueFalseAnswer(:final value), final bool ok) => ok != value,
+      _ => false,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?input,
-        if (answer != null && state == PickState.wrong && item.explanation != null) ...[
+        if (answer != null &&
+            (state == PickState.wrong || falseStatement) &&
+            item.explanation != null) ...[
           const SizedBox(height: LammaSpace.md),
           GlowCard(
             padding: const EdgeInsets.all(LammaSpace.md),

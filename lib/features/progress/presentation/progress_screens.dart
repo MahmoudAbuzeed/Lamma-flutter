@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
@@ -211,25 +212,29 @@ class LeagueScreen extends ConsumerWidget {
         data: (s) {
           final league = s.league;
           if (!s.enabled || league == null) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Mascot(size: 110, mood: MascotMood.sleepy),
-                  const SizedBox(height: LammaSpace.md),
-                  Text(l10n.comingSoon, style: LammaType.bodyLg.copyWith(color: c.textSecondary)),
-                  if (!s.enabled)
-                    TextButton(
-                      onPressed: () async {
-                        await ref
-                            .read(progressRepositoryProvider)
-                            .setLeaguePreference(enabled: true);
-                        ref.read(progressVersionProvider.notifier).bump();
-                      },
-                      child: Text(l10n.ok),
-                    ),
-                ],
-              ),
+            final guest = ref.watch(authControllerProvider.select((a) => a.isGuest));
+            return EmptyState(
+              mood: MascotMood.sleepy,
+              mascotSize: 110,
+              title: l10n.league,
+              body: !s.enabled
+                  ? l10n.leagueOff
+                  : guest
+                  ? l10n.leagueGuest
+                  : l10n.leagueNotPlaced,
+              actionLabel: !s.enabled
+                  ? l10n.leagueTurnOn
+                  : guest
+                  ? l10n.joinLeague
+                  : null,
+              onAction: () async {
+                if (!s.enabled) {
+                  await ref.read(progressRepositoryProvider).setLeaguePreference(enabled: true);
+                  ref.read(progressVersionProvider.notifier).bump();
+                } else {
+                  await ensureAccount(context, ref, AccountAction.joinLeague);
+                }
+              },
             );
           }
           return ListView(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -13,6 +15,9 @@ import 'common.dart';
 
 /// PICTURE_CLICK: pinch-zoom image with hotspots; the current prompt is
 /// answered by tapping a region. Hit-testing runs in image pixels.
+///
+/// The picture fits the whole board and opens framed on its hotspots: a diagram
+/// with wide margins would otherwise draw its parts small.
 class PictureClickBoard extends ConsumerStatefulWidget {
   const PictureClickBoard({required this.args, super.key});
 
@@ -27,16 +32,60 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
   String? _flashRegion;
   bool? _flashCorrect;
 
+  /// The board size the opening frame was set for.
+  Size? _framedFor;
+
   @override
   void dispose() {
     _viewer.dispose();
     super.dispose();
   }
 
-  void _tap(TapUpDetails d, Size displayed, double scale, List<Region> regions) {
-    // Scene coordinates account for the viewer's zoom/pan.
-    final scene = _viewer.toScene(d.localPosition);
-    final px = Offset(scene.dx / scale, scene.dy / scale);
+  /// Zooms onto the box around every hotspot, once per board size.
+  void _frame(Size board, Size displayed, double scale, List<Region> regions) {
+    if (_framedFor == board) return;
+    _framedFor = board;
+    Rect? box;
+    for (final r in regions) {
+      final b = regionPath(r.shape)?.getBounds();
+      if (b == null || b.isEmpty) continue;
+      box = box?.expandToInclude(b) ?? b;
+    }
+    var matrix = Matrix4.identity();
+    if (box != null) {
+      final inset = Offset(
+        (board.width - displayed.width) / 2,
+        (board.height - displayed.height) / 2,
+      );
+      final target = Rect.fromLTWH(
+        inset.dx + box.left * scale,
+        inset.dy + box.top * scale,
+        box.width * scale,
+        box.height * scale,
+      ).inflate(LammaSpace.lg);
+      final zoom = math
+          .min(board.width / target.width, board.height / target.height)
+          .clamp(1.0, 3.0);
+      // Centred on the hotspots, without showing past the board's edges.
+      final tx = (board.width / 2 - target.center.dx * zoom).clamp(
+        board.width - board.width * zoom,
+        0.0,
+      );
+      final ty = (board.height / 2 - target.center.dy * zoom).clamp(
+        board.height - board.height * zoom,
+        0.0,
+      );
+      matrix = Matrix4.diagonal3Values(zoom, zoom, 1)..setTranslationRaw(tx, ty, 0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _viewer.value = matrix;
+    });
+  }
+
+  /// [local] is in the drawn picture's own coordinates: the detector sits inside the
+  /// viewer's transform, so zoom and pan are already undone.
+  void _tap(Offset local, double scale, List<Region> regions) {
+    final px = Offset(local.dx / scale, local.dy / scale);
     for (final r in regions.reversed) {
       final path = regionPath(r.shape);
       if (path != null && path.contains(px)) {
@@ -84,44 +133,48 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
             padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final scale = (constraints.maxWidth / w).clamp(0.0, constraints.maxHeight / h);
+                final board = constraints.biggest;
+                final scale = math.min(board.width / w, board.height / h);
                 final displayed = Size(w * scale, h * scale);
-                return Center(
-                  child: WithMediaCredit(
-                    credit: ref.mediaCredit(args, image?.mediaId),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(LammaRadius.md),
-                      child: SizedBox(
-                        width: displayed.width,
-                        height: displayed.height,
-                        child: InteractiveViewer(
-                          transformationController: _viewer,
-                          maxScale: 5,
-                          child: GestureDetector(
-                            onTapUp: (d) => _tap(d, displayed, scale, regions),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if (url != null)
-                                  CachedNetworkImage(imageUrl: url, fit: BoxFit.fill)
-                                else
-                                  ColoredBox(
-                                    color: c.surfaceRaised,
-                                    child: const Center(child: LammaEmoji('🖼️', size: 60)),
+                _frame(board, displayed, scale, regions);
+                return WithMediaCredit(
+                  credit: ref.mediaCredit(args, image?.mediaId),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(LammaRadius.md),
+                    child: InteractiveViewer(
+                      transformationController: _viewer,
+                      maxScale: 5,
+                      child: SizedBox.fromSize(
+                        size: board,
+                        child: Center(
+                          child: SizedBox.fromSize(
+                            size: displayed,
+                            child: GestureDetector(
+                              onTapUp: (d) => _tap(d.localPosition, scale, regions),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (url != null)
+                                    CachedNetworkImage(imageUrl: url, fit: BoxFit.fill)
+                                  else
+                                    ColoredBox(
+                                      color: c.surfaceRaised,
+                                      child: const Center(child: LammaEmoji('🖼️', size: 60)),
+                                    ),
+                                  CustomPaint(
+                                    painter: _RegionsPainter(
+                                      regions: regions,
+                                      scale: scale,
+                                      answered: answered,
+                                      flashId: _flashRegion,
+                                      flashCorrect: _flashCorrect,
+                                      correct: c.correct,
+                                      wrong: c.wrong,
+                                      outline: c.saffron.withValues(alpha: 0.35),
+                                    ),
                                   ),
-                                CustomPaint(
-                                  painter: _RegionsPainter(
-                                    regions: regions,
-                                    scale: scale,
-                                    answered: answered,
-                                    flashId: _flashRegion,
-                                    flashCorrect: _flashCorrect,
-                                    correct: c.correct,
-                                    wrong: c.wrong,
-                                    outline: c.saffron.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

@@ -41,10 +41,14 @@ RedirectDecision authRedirect({
   if (loc == Routes.splash && !splashOpen) return const RedirectDecision(null);
   if (auth is SignedOut) {
     if (isAuthArea) return const RedirectDecision(null);
+    // Where a lapsed session was is worth going back to; where someone chose to sign out
+    // from is not, since the next person to sign in may not be them.
+    final chose =
+        auth.reason == SignOutReason.userAction || auth.reason == SignOutReason.accountDeleted;
     return RedirectDecision(
       onboarded ? Routes.auth : Routes.onboarding,
       // The full URI: room and friend invites carry their code in the query.
-      rememberPending: loc == Routes.splash ? null : uri.toString(),
+      rememberPending: loc == Routes.splash || chose ? null : uri.toString(),
     );
   }
   // Signed in, guests included. A guest who asked to sign in stays on the auth

@@ -24,6 +24,14 @@ class _Session extends PlaySession {
   PlaySessionState build(PlayArgs args) => preset;
 }
 
+/// Answers the check call for a question left open.
+class _RevealingSession extends _Session {
+  _RevealingSession(super.preset);
+
+  @override
+  Future<Reveal?> revealOf(String itemId) async => Reveal(text: 'Answer of $itemId');
+}
+
 class _SoundOff extends SoundEnabled {
   @override
   bool build() => false;
@@ -90,6 +98,7 @@ Future<void> _pump(
   Locale locale = en,
   MotionScale motion = MotionScale.off,
   List<Map<String, dynamic>> badges = const [],
+  bool revealing = false,
 }) async {
   await pumpScreen(
     tester,
@@ -98,7 +107,7 @@ Future<void> _pump(
     motion: motion,
     overrides: [
       playSessionProvider(PlayArgs(quizId: state.detail!.id, modeRef: 'classic'))
-          .overrideWith(() => _Session(state)),
+          .overrideWith(() => revealing ? _RevealingSession(state) : _Session(state)),
       soundEnabledProvider.overrideWith(_SoundOff.new),
       badgeUnlockQueueProvider.overrideWith(() => _Queue(badges)),
     ],
@@ -187,6 +196,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _pump(tester, _played(rank: null));
     expect(find.textContaining('You left the app'), findsNothing);
+  });
+
+  testWidgets('a question left open reads as not answered, never as a miss', (tester) async {
+    await _pump(tester, _played());
+    // m1 right, m2 wrong, three left open.
+    expect(find.text('Not answered'), findsNWidgets(3));
+    expect(find.byIcon(LammaIcons.cancelCircle), findsOneWidget);
+  });
+
+  testWidgets('a question left open can show its answer on a tap', (tester) async {
+    await _pump(tester, _played(), revealing: true);
+    expect(find.text('Show the answer'), findsNWidgets(3));
+    await tester.tap(find.text('Show the answer').first);
+    await settle(tester);
+    expect(find.textContaining('Answer of '), findsOneWidget);
+    expect(find.text('Show the answer'), findsNWidgets(2));
+  });
+
+  testWidgets('an order quiz is reviewed in the right order', (tester) async {
+    final detail = fixtureDetail('orderup-1');
+    final played = detail.doc!.items.reversed.toList();
+    final payload = OrderAnswer([for (final i in played) i.id]);
+    await _pump(
+      tester,
+      PlaySessionState(
+        status: PlayStatus.submitted,
+        detail: detail,
+        mode: detail.modes.first,
+        items: played,
+        answers: {
+          for (final i in played)
+            i.id: ItemAnswer(payload: payload, latencyMs: 900, correct: false),
+        },
+        result: PlayResult(
+          playId: 'p1',
+          score: 0,
+          maxScore: 600,
+          correct: 0,
+          total: 6,
+          perItem: [
+            for (final (n, i) in detail.doc!.items.indexed)
+              PerItemResult(
+                itemId: i.id,
+                points: 0,
+                reveal: Reveal(orderIndex: n),
+              ),
+          ],
+        ),
+      ),
+    );
+    final first = tester.getTopLeft(find.text('محمد نجيب')).dy;
+    final last = tester.getTopLeft(find.text('عبد الفتاح السيسي')).dy;
+    expect(first, lessThan(last));
+  });
+
+  testWidgets('a play that does not rank is never a new record', (tester) async {
+    await _pump(tester, _played());
+    expect(find.text('New best!'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, _played(rank: null).copyWith(leftApp: true));
+    expect(find.text('New best!'), findsNothing);
   });
 
   testWidgets('an unlocked badge turns over in a dialog, then stays as a row', (tester) async {

@@ -54,11 +54,12 @@ void main() {
     );
     final order = [_google, _apple, _email, _guest].map((l) => _top(tester, l)).toList();
     expect(order, [...order]..sort());
-    // Google keeps its own colours, so the teal lead passes to the next way in.
+    // Google and Apple keep their own colours, so the teal lead passes to email.
     expect(find.byType(GoogleSignInButton), findsOne);
+    expect(find.byType(AppleSignInButton), findsOne);
     expect(_kind(tester, _google), LammaButtonKind.google);
-    expect(_kind(tester, _apple), LammaButtonKind.primary);
-    expect(_kind(tester, _email), LammaButtonKind.secondary);
+    expect(_kind(tester, _apple), LammaButtonKind.apple);
+    expect(_kind(tester, _email), LammaButtonKind.primary);
     expect(_kind(tester, _guest), LammaButtonKind.ghost);
     expectNoEmojiText(tester);
   });

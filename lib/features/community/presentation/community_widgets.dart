@@ -69,7 +69,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
   }
 }
 
-/// Five big stars; sends the rating on tap and returns it.
+/// Five big stars, named as they're picked; sends the rating on Send and returns it.
 Future<RatingResult?> showRatingSheet(BuildContext context, String quizId) {
   return showModalBottomSheet<RatingResult>(
     context: context,
@@ -90,14 +90,15 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
   int _stars = 0;
   bool _sending = false;
 
-  Future<void> _rate(int stars) async {
-    setState(() {
-      _stars = stars;
-      _sending = true;
-    });
+  void _pick(int stars) {
     ref.read(hapticsProvider).tap();
+    setState(() => _stars = stars);
+  }
+
+  Future<void> _send() async {
+    setState(() => _sending = true);
     try {
-      final r = await ref.read(communityRepositoryProvider).rate(widget.quizId, stars);
+      final r = await ref.read(communityRepositoryProvider).rate(widget.quizId, _stars);
       if (mounted) Navigator.pop(context, r);
     } catch (e) {
       if (mounted) {
@@ -110,6 +111,15 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
+    final named = switch (_stars) {
+      1 => l10n.rateStars1,
+      2 => l10n.rateStars2,
+      3 => l10n.rateStars3,
+      4 => l10n.rateStars4,
+      5 => l10n.rateStars5,
+      _ => l10n.rateTapStars,
+    };
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -121,14 +131,14 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.l10n.rateQuiz, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
+            Text(l10n.rateQuiz, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
             const SizedBox(height: LammaSpace.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= 5; i++)
                   Squishy(
-                    onTap: _sending ? null : () => _rate(i),
+                    onTap: _sending ? null : () => _pick(i),
                     semanticLabel: '$i',
                     child: Padding(
                       padding: const EdgeInsets.all(LammaSpace.xs + 2),
@@ -145,6 +155,17 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: LammaSpace.sm),
+            Text(
+              named,
+              style: LammaType.titleMd.copyWith(color: _stars == 0 ? c.textMuted : c.textPrimary),
+            ),
+            const SizedBox(height: LammaSpace.lg),
+            LammaButton(
+              label: l10n.rateSend,
+              loading: _sending,
+              onPressed: _stars == 0 || _sending ? null : _send,
             ),
           ],
         ),

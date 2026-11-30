@@ -90,9 +90,11 @@ class GuestNameField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LammaTextField(
     label: context.l10n.name,
+    helper: context.l10n.guestNameRule,
     controller: controller,
     autofocus: autofocus,
     maxLength: guestNameMaxLength,
+    showCounter: true,
     textInputAction: TextInputAction.done,
     autofillHints: const [AutofillHints.givenName],
     validator: (v) => guestNameError(context, v),

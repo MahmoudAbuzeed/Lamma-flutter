@@ -1,7 +1,15 @@
 import 'auth_state.dart';
 
 /// Something a player can do that may call for an account.
-enum AccountAction { publishQuiz, aiDraft, comment, sendFriendRequest, subscribe, editProfile }
+enum AccountAction {
+  publishQuiz,
+  aiDraft,
+  comment,
+  sendFriendRequest,
+  subscribe,
+  editProfile,
+  joinLeague,
+}
 
 /// The actions a guest must sign in for. Everything else stays open to guests.
 ///
@@ -14,6 +22,8 @@ const Set<AccountAction> accountRequired = {
   AccountAction.sendFriendRequest,
   AccountAction.subscribe,
   AccountAction.editProfile,
+  // The server never places a guest in a league.
+  AccountAction.joinLeague,
 };
 
 /// Whether [auth] has to sign in before doing [action].

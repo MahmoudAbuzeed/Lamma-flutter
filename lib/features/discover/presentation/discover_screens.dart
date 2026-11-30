@@ -194,17 +194,43 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             onSelected: (f) => setState(() => _format = f),
           ),
           Expanded(
-            child: QuizResultList(
-              value: results,
-              empty: EmptyState(
-                mood: idle ? MascotMood.idle : MascotMood.thinking,
-                title: idle ? l10n.searchHint : l10n.noResults,
-                body: idle ? l10n.searchEmptyHint : null,
-              ),
-            ),
+            child: results.hasValue && !results.isLoading && results.requireValue.isEmpty
+                ? _SearchEmpty(idle: idle)
+                : QuizResultList(value: results, empty: const SizedBox.shrink()),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Nothing typed or nothing found: the categories are the way on from here.
+class _SearchEmpty extends ConsumerWidget {
+  const _SearchEmpty({required this.idle});
+
+  final bool idle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverToBoxAdapter(
+          child: EmptyState(
+            mood: idle ? MascotMood.idle : MascotMood.thinking,
+            mascotSize: 80,
+            title: idle ? l10n.searchHint : l10n.noResults,
+            body: idle ? l10n.searchEmptyHint : l10n.searchTryOther,
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: LammaSpace.md),
+          sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
+        ),
+        CategoryGrid(categories: ref.watch(categoriesProvider).value),
+        const SliverToBoxAdapter(child: SizedBox(height: LammaSpace.xl)),
+      ],
     );
   }
 }

@@ -78,8 +78,9 @@ void main() {
         expect(sixth.dx, first.dx);
 
         const c = LammaColors.light;
-        expect(fillOf(tester, 3), c.correct);
-        expect(fillOf(tester, 7), c.wrong);
+        // Spent values are pale, so only the chosen one is solid.
+        expect(fillOf(tester, 3), c.correctSoft);
+        expect(fillOf(tester, 7), c.wrongSoft);
         expect(fillOf(tester, 9), c.surfaceRaised);
         expect(fillOf(tester, 5), c.saffron);
         expect(fillOf(tester, 4), c.surface);

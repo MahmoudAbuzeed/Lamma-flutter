@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/media_url.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
@@ -80,4 +81,22 @@ class PromptBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks before a format that hands in the whole quiz with one button (ORDER_UP, SORTABLE):
+/// there is no second try.
+Future<bool> confirmLockIn(BuildContext context) async {
+  final l10n = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.lockInTitle),
+      content: Text(l10n.lockInBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.lockInKeep)),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.confirmAnswer)),
+      ],
+    ),
+  );
+  return ok == true;
 }

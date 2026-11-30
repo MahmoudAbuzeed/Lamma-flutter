@@ -10,6 +10,7 @@ import 'package:lamma/features/play/renderers/common.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_document.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/quiz/presentation/mode_style.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
@@ -195,4 +196,35 @@ void main() {
       expect(find.byType(DifficultyBadge), findsNothing);
     });
   }
+
+  testWidgets("the intro names the clock as it will run, in the reader's words", (tester) async {
+    await pumpScreen(
+      tester,
+      ModeIntroCard(
+        card: const QuizCard(
+          id: 'q',
+          title: 'Flags',
+          lang: 'ar',
+          format: QuizFormat.multipleChoice,
+        ),
+        mode: officialMode('classic'),
+        clockSeconds: 120,
+        countdown: 2,
+      ),
+      locale: arEG,
+    );
+    expect(tester.takeException(), isNull);
+    final chips = tester.widgetList<RuleChip>(find.byType(RuleChip)).map((c) => c.text).toList();
+    expect(chips.first, contains('دقيقتين'));
+    expect(chips.join(' '), isNot(contains('300')));
+  });
+
+  testWidgets('result stars fill from the reading start: from the right in Arabic', (tester) async {
+    await pumpScreen(tester, const Center(child: StarRating(stars: 1)), locale: arEG);
+    await tester.pumpAndSettle();
+    final filled = tester.getCenter(find.byIcon(LammaIcons.starFilled)).dx;
+    for (final empty in tester.widgetList<Icon>(find.byIcon(LammaIcons.star))) {
+      expect(filled, greaterThan(tester.getCenter(find.byWidget(empty)).dx));
+    }
+  });
 }

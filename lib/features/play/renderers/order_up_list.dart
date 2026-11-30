@@ -35,8 +35,28 @@ class _OrderUpListState extends ConsumerState<OrderUpList> {
     final answers = ref.watch(playSessionProvider(widget.args).select((s) => s.answers));
     _order ??= List.of(items);
     final order = _order!;
+    // The quiz's description says what to order by; the items alone don't.
+    final card = ref.watch(playSessionProvider(widget.args).select((s) => s.detail?.card));
+    final about = card?.about;
     return Column(
       children: [
+        if (about != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LammaSpace.gutter,
+              LammaSpace.sm,
+              LammaSpace.gutter,
+              0,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                about,
+                textDirection: AppLocale.directionFor(card!.lang),
+                style: LammaType.titleMd.copyWith(color: c.textPrimary),
+              ),
+            ),
+          ),
         Expanded(
           child: ReorderableListView.builder(
             padding: const EdgeInsets.all(LammaSpace.gutter),
@@ -118,9 +138,12 @@ class _OrderUpListState extends ConsumerState<OrderUpList> {
             child: LammaButton(
               label: context.l10n.confirmAnswer,
               icon: const Icon(LammaIcons.check),
-              onPressed: () => ref
-                  .read(playSessionProvider(widget.args).notifier)
-                  .answerAll(OrderAnswer(order.map((i) => i.id).toList())),
+              onPressed: () async {
+                if (!await confirmLockIn(context) || !mounted) return;
+                ref
+                    .read(playSessionProvider(widget.args).notifier)
+                    .answerAll(OrderAnswer(order.map((i) => i.id).toList()));
+              },
             ),
           ),
       ],

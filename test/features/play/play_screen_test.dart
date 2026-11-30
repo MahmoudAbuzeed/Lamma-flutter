@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
+import 'package:lamma/features/play/engine/play_session.dart';
+import 'package:lamma/features/play/engine/play_session_state.dart';
 import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/play/inputs/discrete_inputs.dart';
 import 'package:lamma/features/play/inputs/typed_answer_field.dart';
@@ -195,5 +198,43 @@ void main() {
     );
     expect(find.byType(McqOptions), findsOneWidget);
     verifyNever(() => repo.submitPlay(any(), any()));
+  });
+
+  testWidgets('the give-up dialog says the clock runs, and closes when the play ends under it', (
+    tester,
+  ) async {
+    final detail = fixtureDetail('mcq-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    final log = await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(RevealHoldPolicy.none),
+      ],
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byTooltip('Leave the quiz'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('The clock is still running.'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+    container
+        .read(playSessionProvider(PlayArgs(quizId: detail.id, modeRef: 'classic')).notifier)
+        .giveUp();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(log.last, contains('/results'));
   });
 }

@@ -40,6 +40,9 @@ class ModeCard extends StatefulWidget {
   static double _line(TextScaler scaler, TextStyle style) =>
       scaler.scale(style.fontSize!) * style.height!;
 
+  /// Large text fits fewer words on a line of this narrow card, so the hook gets a third.
+  static int _hookLines(TextScaler scaler) => scaler.scale(10) > 12 ? 3 : 2;
+
   /// Height of a card for the current text scale: emblem row, a one-line name, a two-line
   /// hook and the band Nour peeks out of. Every card in a rail shares it.
   static double railHeight(BuildContext context) {
@@ -50,7 +53,7 @@ class ModeCard extends StatefulWidget {
         4 +
         _line(scaler, LammaType.titleLg) +
         2 +
-        2 * _line(scaler, LammaType.labelSm) +
+        _hookLines(scaler) * _line(scaler, LammaType.labelSm) +
         _peek;
   }
 
@@ -180,7 +183,7 @@ class _Front extends StatelessWidget {
                     Text(
                       style.hook,
                       style: LammaType.labelSm.copyWith(color: c.textSecondary),
-                      maxLines: 2,
+                      maxLines: ModeCard._hookLines(MediaQuery.textScalerOf(context)),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],

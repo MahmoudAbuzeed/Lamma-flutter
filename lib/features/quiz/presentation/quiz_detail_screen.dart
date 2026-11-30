@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
@@ -208,7 +209,8 @@ class _Body extends ConsumerWidget {
                             ),
                           if (card.difficulty != null)
                             _Pill(
-                              card.difficulty!.label(l10n),
+                              // Named as the quiz's, apart from the level the player picks below.
+                              l10n.quizDifficultyPill(card.difficulty!.label(l10n)),
                               emoji: card.difficulty!.emoji,
                               tint: c.difficulty(card.difficulty!.wire),
                             ),
@@ -303,27 +305,33 @@ class _Body extends ConsumerWidget {
                 ),
               ),
             ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _TabsHeader(
-                TabBar(
-                  tabs: [
-                    Tab(text: l10n.about),
-                    Tab(text: l10n.leaderboard),
-                    Tab(text: l10n.comments),
-                  ],
+            // The pinned tabs would otherwise cover the top of each tab.
+            SliverOverlapAbsorber(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+              sliver: SliverPersistentHeader(
+                pinned: true,
+                delegate: _TabsHeader(
+                  TabBar(
+                    tabs: [
+                      Tab(text: l10n.about),
+                      Tab(text: l10n.leaderboard),
+                      Tab(text: l10n.comments),
+                    ],
+                  ),
+                  c.canvas,
                 ),
-                c.canvas,
               ),
             ),
           ],
           body: TabBarView(
             children: [
-              _AboutTab(detail: detail),
-              mode == null
-                  ? const SizedBox.shrink()
-                  : LeaderboardView(quizId: card.id, modeId: mode.id),
-              _CommentsTab(quizId: card.id),
+              _BelowPinnedHeader(child: _AboutTab(detail: detail)),
+              _BelowPinnedHeader(
+                child: mode == null
+                    ? const SizedBox.shrink()
+                    : LeaderboardView(quizId: card.id, modeId: mode.id),
+              ),
+              _BelowPinnedHeader(child: _CommentsTab(quizId: card.id)),
             ],
           ),
         ),
@@ -641,6 +649,63 @@ class _Pill extends StatelessWidget {
   }
 }
 
+/// Starts a tab below the bar and tabs that stay pinned over it.
+///
+/// The overlap handle notifies while the page is being built, so the gap is
+/// read during layout, as [SliverOverlapInjector] does, never through a rebuild.
+class _BelowPinnedHeader extends SingleChildRenderObjectWidget {
+  const _BelowPinnedHeader({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBelowPinned(NestedScrollView.sliverOverlapAbsorberHandleFor(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBelowPinned renderObject) =>
+      renderObject.handle = NestedScrollView.sliverOverlapAbsorberHandleFor(context);
+}
+
+class _RenderBelowPinned extends RenderShiftedBox {
+  _RenderBelowPinned(this._handle) : super(null);
+
+  SliverOverlapAbsorberHandle _handle;
+
+  set handle(SliverOverlapAbsorberHandle value) {
+    if (value == _handle) return;
+    if (attached) {
+      _handle.removeListener(markNeedsLayout);
+      value.addListener(markNeedsLayout);
+    }
+    _handle = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _handle.addListener(markNeedsLayout);
+  }
+
+  @override
+  void detach() {
+    _handle.removeListener(markNeedsLayout);
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    final top = _handle.layoutExtent ?? 0;
+    final child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(constraints.deflate(EdgeInsets.only(top: top)), parentUsesSize: true);
+    (child.parentData! as BoxParentData).offset = Offset(0, top);
+    size = constraints.constrain(Size(child.size.width, child.size.height + top));
+  }
+}
+
 class _TabsHeader extends SliverPersistentHeaderDelegate {
   const _TabsHeader(this.tabBar, this.color);
 
@@ -870,12 +935,13 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> {
               Expanded(
                 child: TextField(
                   controller: _ctrl,
-                  decoration: InputDecoration(hintText: context.l10n.comments, isDense: true),
+                  decoration: InputDecoration(hintText: context.l10n.commentHint, isDense: true),
                   onSubmitted: (_) => _send(),
                 ),
               ),
               const SizedBox(width: LammaSpace.sm),
               IconButton.filled(
+                tooltip: context.l10n.sendComment,
                 onPressed: _sending ? null : _send,
                 icon: const Icon(LammaIcons.send),
               ),

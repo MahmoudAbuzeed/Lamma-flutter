@@ -253,7 +253,7 @@ class _PartyStakeViewState extends ConsumerState<PartyStakeView> {
                 ),
                 const SizedBox(height: LammaSpace.xs),
                 Text(
-                  v.plays ? l10n.finaleWagerPrompt : l10n.playersBetting,
+                  v.plays ? l10n.finaleWagerUpTo(v.stakes.last) : l10n.playersBetting,
                   style: LammaType.bodyMd.copyWith(color: pane.onMuted),
                   textAlign: TextAlign.center,
                 ),

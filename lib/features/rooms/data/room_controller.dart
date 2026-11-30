@@ -302,17 +302,20 @@ class RoomController extends _$RoomController {
     }
   }
 
+  /// The lobby closes without waiting for this, so it may finish after the
+  /// controller is gone.
   Future<void> leave() async {
     final socket = ref.read(gameSocketProvider);
     if (socket != null) {
-      await socket.emitAck('room:leave', {'roomId': roomId});
+      // Cleared first, so a reconnect while the ack is on its way doesn't rejoin.
       if (socket.currentRoomId == roomId) {
         socket
           ..currentRoomId = null
           ..onRejoined = null;
       }
+      await socket.emitAck('room:leave', {'roomId': roomId});
     }
-    state = state.copyWith(status: RoomStatus.left);
+    if (ref.mounted) state = state.copyWith(status: RoomStatus.left);
   }
 
   Future<void> close() async {

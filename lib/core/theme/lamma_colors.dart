@@ -37,6 +37,12 @@ abstract final class GoogleBrand {
   static const Color darkText = Color(0xFFE3E3E3);
 }
 
+/// Sign in with Apple's colours: black on a light screen, white on a dark one.
+abstract final class AppleBrand {
+  static const Color black = Color(0xFF000000);
+  static const Color white = Color(0xFFFFFFFF);
+}
+
 /// "Sahra Glow" tokens, drawn from the Lamma mark: brand teal and the friend
 /// greens on white, a deep-teal dark theme, and amber for coins, the lantern and
 /// warnings. Light is the default. Teal never means "right": correct is its own

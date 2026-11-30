@@ -82,20 +82,8 @@ class PlaySession extends _$PlaySession {
   void start() {
     if (state.status != PlayStatus.ready) return;
     final now = DateTime.now();
-    final rules = state.rules;
-    // The quiz's own limit wins over the mode timer; the level scales it the same way.
-    final docLimit = state.doc?.settings.timeLimitSec;
-    final DateTime? deadline = switch (rules.timer.kind) {
-      TimerKind.quiz => now.add(
-        Duration(
-          seconds: docLimit == null
-              ? rules.timer.seconds
-              : scaleSeconds(docLimit, state.difficulty ?? DifficultyLevel.medium),
-        ),
-      ),
-      TimerKind.perItem => now.add(Duration(seconds: rules.timer.seconds)),
-      TimerKind.none => null,
-    };
+    final seconds = state.clockSeconds;
+    final DateTime? deadline = seconds == null ? null : now.add(Duration(seconds: seconds));
     state = state.copyWith(
       status: PlayStatus.running,
       startedAt: now,
@@ -449,6 +437,25 @@ class PlaySession extends _$PlaySession {
         : _bingoLines(state.bingoMarked) *
               (card.lineBonus > 0 ? card.lineBonus : state.rules.scoring.basePoints * card.size);
     state = state.copyWith(localScore: score.score + bonus, streak: last, answers: answers);
+  }
+
+  /// The right answer of an item the player left open. The play result carries none for
+  /// those, and the check call answers with the item's reveal whatever is sent.
+  Future<Reveal?> revealOf(String itemId) async {
+    final detail = state.detail;
+    if (detail == null) return null;
+    try {
+      final res = await _repo.check(
+        args.quizId,
+        version: detail.card.publishedVersion ?? 1,
+        itemId: itemId,
+        payload: const TextAnswer(''),
+        modeId: state.mode?.ref,
+      );
+      return res.reveal;
+    } on Object {
+      return null;
+    }
   }
 
   Future<void> _serverCheck(String itemId, AnswerPayload payload) async {

@@ -201,10 +201,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       ],
       if (social.appleAvailable) ...[
         bounce(
-          LammaButton(
-            label: l10n.signInWithApple,
-            kind: kind(),
-            icon: const Icon(LammaIcons.apple),
+          AppleSignInButton(
             loading: _busy == 'apple',
             onPressed: _busy != null ? null : () => _run('apple', auth.signInWithApple),
           ),

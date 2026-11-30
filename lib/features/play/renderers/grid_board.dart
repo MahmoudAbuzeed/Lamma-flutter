@@ -239,6 +239,7 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                 children: [
                   IconButton(
                     onPressed: () => _cycle(-1),
+                    tooltip: context.l10n.previousClue,
                     icon: const Icon(LammaIcons.chevronStart),
                   ),
                   Expanded(
@@ -251,7 +252,11 @@ class _GridBoardState extends ConsumerState<GridBoard> {
                       maxLines: 2,
                     ),
                   ),
-                  IconButton(onPressed: () => _cycle(1), icon: const Icon(LammaIcons.chevronEnd)),
+                  IconButton(
+                    onPressed: () => _cycle(1),
+                    tooltip: context.l10n.nextClue,
+                    icon: const Icon(LammaIcons.chevronEnd),
+                  ),
                 ],
               ),
               SizedBox(

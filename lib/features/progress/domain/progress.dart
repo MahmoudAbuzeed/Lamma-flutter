@@ -160,6 +160,12 @@ abstract class Mission with _$Mission {
 
   int get target => (rule?['count'] as num?)?.toInt() ?? (rule?['target'] as num?)?.toInt() ?? 1;
 
+  /// What the mission counts (`rule.metric`).
+  String? get metric => rule?['metric'] as String?;
+
+  /// Counted only in rooms (live matches, showdown wins): the party side's to show.
+  bool get isPartySide => const {'live_matches', 'showdown_wins'}.contains(metric);
+
   double get fraction => done ? 1 : (progress / target).clamp(0, 1).toDouble();
 
   String get emoji => switch (slug) {

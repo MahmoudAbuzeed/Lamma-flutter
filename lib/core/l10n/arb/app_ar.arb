@@ -11,13 +11,13 @@
   "onboardTitle2": "لمّة مع أصدقائك",
   "onboardBody2": "أنشئ غرفة، أرسل الرابط عبر واتساب، والعبوا معًا بالصوت والصورة.",
   "onboardTitle3": "اكسب وتحدَّ",
-  "onboardBody3": "نقاط خبرة، سلسلة يومية، دوريات أسبوعية و١٤٠ وسامًا بانتظارك.",
+  "onboardBody3": "نقاط خبرة، سلسلة يومية، دوريات أسبوعية و140 وسامًا بانتظارك.",
   "next": "التالي",
   "skip": "تخطٍّ",
   "getStarted": "هيا نبدأ",
-  "ageGateTitle": "هل عمرك ١٣ عامًا أو أكثر؟",
-  "ageGateBody": "لمّة لمن بلغوا ١٣ عامًا أو أكثر. أكّد قبل المتابعة.",
-  "ageGateConfirm": "أؤكد أن عمري ١٣ عامًا أو أكثر",
+  "ageGateTitle": "هل عمرك 13 عامًا أو أكثر؟",
+  "ageGateBody": "لمّة لمن بلغوا 13 عامًا أو أكثر. أكّد قبل المتابعة.",
+  "ageGateConfirm": "أؤكد أن عمري 13 عامًا أو أكثر",
   "authTitle": "هيا نلعب!",
   "authSubtitle": "سجّل الدخول لاستعادة تقدّمك، أو تابع بدون حساب.",
   "continueAsGuest": "المتابعة بدون حساب",
@@ -33,7 +33,7 @@
   "noAccountYet": "ليس لديك حساب؟",
   "haveAccount": "لديك حساب؟",
   "otpTitle": "أدخل الرمز",
-  "otpBody": "أرسلنا رمزًا من ٦ أرقام إلى {email}.",
+  "otpBody": "أرسلنا رمزًا من 6 أرقام إلى {email}.",
   "@otpBody": {
     "placeholders": {
       "email": {
@@ -139,7 +139,7 @@
   "difficultyMedium": "متوسط",
   "difficultyHard": "صعب",
   "difficultyExpert": "خبير",
-  "difficultyLevel": "المستوى",
+  "difficultyLevel": "صعوبة اللعب",
   "difficultyRandom": "عشوائي",
   "difficultyRandomHint": "يُختار عند بدء اللعب",
   "badgeCatPlay": "لعب",
@@ -480,7 +480,7 @@
   "done": "تم",
   "continuePlaying": "تابع",
   "playTogetherBody": "غرف وصوت وتحدٍّ واحد ضد واحد",
-  "missionsHint": "أكمل المهام لتكسب XP وعملات",
+  "missionsHint": "أكمل المهام لتكسب خبرة وعملات",
   "streakAtRiskCta": "العب الآن",
   "noResults": "لم نجد شيئًا",
   "searchEmptyHint": "اكتب حرفين على الأقل",
@@ -870,7 +870,7 @@
   },
   "modeHookWagerParty": "راهن بعملاتك قبل أن تجيب.",
   "modeHookBuzzer": "أول من يضغط يجيب.",
-  "modeHookLive5": "٥ أسئلة سريعة مع لاعبين أونلاين.",
+  "modeHookLive5": "5 أسئلة سريعة مع لاعبين أونلاين.",
   "modeHookShowdown": "واحد ضد واحد. من الأقوى؟",
   "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط.",
   "dailyDone": "أنهيت جرعة اليوم",
@@ -924,7 +924,7 @@
       }
     }
   },
-  "xpToNext": "{n} XP للمستوى التالي",
+  "xpToNext": "{n} خبرة للمستوى التالي",
   "@xpToNext": {
     "placeholders": {
       "n": {
@@ -962,12 +962,12 @@
   "gateEditProfile": "أنشئ حسابًا لإعداد ملفك.",
   "errEmailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا.",
   "errNameShort": "حرفان على الأقل.",
-  "errPasswordShort": "٨ أحرف على الأقل.",
+  "errPasswordShort": "8 أحرف على الأقل.",
   "errPasswordLetter": "أضف حرفًا لاتينيًا (a-z).",
   "errPasswordDigit": "أضف رقمًا (0-9).",
   "errRequired": "هذا الحقل مطلوب.",
-  "errCodeInvalid": "أدخل الرمز المكوّن من ٦ أرقام.",
-  "passwordRule": "٨ أحرف على الأقل، تتضمن حرفًا لاتينيًا ورقمًا.",
+  "errCodeInvalid": "أدخل الرمز المكوّن من 6 أرقام.",
+  "passwordRule": "8 أحرف على الأقل، تتضمن حرفًا لاتينيًا ورقمًا.",
   "showPassword": "إظهار كلمة المرور",
   "hidePassword": "إخفاء كلمة المرور",
   "emailTaken": "هذا البريد مسجّل بحساب بالفعل.",
@@ -1102,7 +1102,7 @@
   "youAreHostNow": "أصبحت المضيف",
   "timeUp": "انتهى الوقت",
   "beatenToIt": "سبقك أحدهم",
-  "refreshMatch": "تحديث",
+  "refreshMatch": "الشاشة متوقفة؟ حدّثها",
   "hostBadge": "المضيف",
   "leftAppQuestionLost": "خرجت من التطبيق، فاحتُسب ذلك السؤال خطأ.",
   "leftAppUnranked": "خرجت من التطبيق أثناء اللعب، لذا لن تدخل هذه اللعبة الترتيب.",
@@ -1129,21 +1129,21 @@
   "nourPasswordStrong": "كلمة مرور قوية! حتى أنا لن أخمّنها 💯",
   "nourJoke1": "لماذا جلست القطة على الحاسوب؟ لتراقب الفأرة! 😂",
   "nourJoke2": "سبعة أرواح ومئة إجابة 🐈",
-  "nourJoke3": "القطط تنام ١٦ ساعة يوميًا، وأنا أذاكر الثماني الباقية 📚",
+  "nourJoke3": "القطط تنام 16 ساعة يوميًا، وأنا أذاكر الثماني الباقية 📚",
   "nourJoke4": "اضغط عليّ مرة أخرى وسأعطيك تلميحًا… أمزح 😂",
   "nourCode": "تفقّد بريدك، الرمز بانتظارك 🎈",
   "nourForgot": "يحدث لأفضلنا. حتى القطط تنسى 🐈",
   "introNourFormats": "عشر طرق للعب… وأنا سيئة فيها كلها 😂",
   "introNourFriends": "أحضر أصدقاءك، وسأحضر الفأر 🐭",
-  "introNourRewards": "١٤٠ وسامًا! لديّ واحد فقط: أجمل قطة 🥇",
+  "introNourRewards": "140 وسامًا! لديّ واحد فقط: أجمل قطة 🥇",
   "introNourLook": "اختر نمطك… أبدو جميلة في الاثنين 😎",
   "introNourSkipped": "تتخطى كلامي؟ لقد حفظته طوال الليل 📚",
   "introNourClassic": "الكلاسيكي! اختيار العباقرة 🧠",
   "introNourBlossom": "الوردي! أشعر أنني نجمة ✨",
-  "introNourAge": "عمري ٣ سنوات… أي ٢٨ بسنوات البشر 🐈",
+  "introNourAge": "عمري 3 سنوات… أي 28 بسنوات البشر 🐈",
   "introNourAgeHint": "ضع علامة في المربع أولًا، القوانين قوانين 🙈",
   "introNourAgeOk": "أهلًا بك في النادي! 🎉",
-  "pwRuleLength": "٨ أحرف أو أكثر",
+  "pwRuleLength": "8 أحرف أو أكثر",
   "pwRuleLetter": "حرف لاتيني",
   "pwRuleDigit": "رقم",
   "changeValueHint": "يمكنك تغيير النقاط حتى يُغلق السؤال",
@@ -1152,5 +1152,116 @@
   "guestNameTitle": "ما اسمك؟",
   "guestNameBody": "ليعرفك أصدقاؤك حين تلعبون معًا",
   "changeName": "غيّر اسمك",
-  "callsUnavailable": "المكالمات الصوتية غير متاحة بعد"
+  "callsUnavailable": "المكالمات الصوتية غير متاحة بعد",
+  "quitPartyBody": "ستغادر الغرفة، وتستمر اللعبة من دونك.",
+  "quitPartyBodyHost": "ستغادر الغرفة وتستمر اللعبة من دونك، ويصبح أحد اللاعبين المضيف بدلًا منك.",
+  "hostChanged": "المضيف الآن: {name}",
+  "@hostChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pushAskTitle": "هل نرسل لك تنبيهًا حين يدعوك أحد؟",
+  "pushAskBody": "سنرسل لك إشعارًا حين يدعوك صديق إلى لمّة أو حين تبدأ اللعبة، ولن نزعجك بغير ذلك.",
+  "pushAskYes": "فعّل الإشعارات",
+  "notificationsSubtitle": "الدعوات وبدء اللعب",
+  "notificationsOffInSystem": "الإشعارات متوقفة من إعدادات الجهاز. فعّلها من هناك.",
+  "openPhoneSettings": "افتح الإعدادات",
+  "globeTapPlace": "اضغط على موقعها في الخريطة",
+  "quizTitleLabel": "اسم الاختبار",
+  "editorQuestion": "السؤال",
+  "editorQuestionHint": "اكتب السؤال هنا",
+  "editorAnswer": "الإجابة الصحيحة",
+  "editorSuggestSpellings": "اقترح صيغًا أخرى",
+  "editorHint": "تلميح (اختياري)",
+  "editorExplanation": "شرح بعد الإجابة (اختياري)",
+  "editorOption": "الخيار {n}",
+  "@editorOption": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "editorPickCorrect": "حدّد الإجابة الصحيحة بالدائرة",
+  "editorKindTyped": "إجابة مكتوبة",
+  "editorKindMcq": "اختيار من متعدد",
+  "editorKindTrueFalse": "صح أم خطأ",
+  "editorKindSlider": "رقم",
+  "editorKindEmoji": "إيموجي",
+  "editorAnswerType": "كيف يجيب اللاعب؟",
+  "editorSliderMin": "من",
+  "editorSliderMax": "إلى",
+  "editorSliderAnswer": "الرقم الصحيح",
+  "editorImageAdded": "أُضيفت الصورة",
+  "editorAddImage": "أضف صورة",
+  "editorErrQuestion": "اكتب السؤال أولًا",
+  "editorErrAnswer": "اكتب الإجابة الصحيحة",
+  "editorErrOptions": "املأ كل الخيارات",
+  "editorErrSlider": "اجعل الرقم الصحيح بين «من» و«إلى»",
+  "editorPublish": "انشر",
+  "editorEmptyTitle": "لا توجد أسئلة بعد",
+  "editorEmptyBody": "اضغط «أضف سؤالًا» واكتب السؤال الأول.",
+  "editorIncomplete": "بعض الأسئلة ناقصة، أكملها قبل النشر",
+  "editorChoicesList": "قائمة الخيارات",
+  "editorGroups": "المجموعات",
+  "commentHint": "اكتب تعليقًا…",
+  "sendComment": "أرسل التعليق",
+  "rateStars1": "لم يعجبني",
+  "rateStars2": "ليس كثيرًا",
+  "rateStars3": "جيد",
+  "rateStars4": "جيد جدًا",
+  "rateStars5": "رائع!",
+  "rateSend": "أرسل التقييم",
+  "rateTapStars": "اضغط على النجوم",
+  "quizDifficultyPill": "اختبار {level}",
+  "@quizDifficultyPill": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesShort": "{n} د",
+  "@minutesShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitPlayTooltip": "الخروج من الاختبار",
+  "previousClue": "السؤال السابق",
+  "nextClue": "السؤال التالي",
+  "dialectEgyptian": "مصري",
+  "dialectStandard": "فصحى",
+  "searchTryOther": "جرّب كلمة أخرى، أو اختر قسمًا من هذه",
+  "giveUpClockRuns": "الوقت ما زال يمضي.",
+  "badgesEmptyTitle": "لا أوسمة بعد",
+  "badgesEmptyBody": "العب لتحصل على أول وسام. اعرف كيف تكسبها.",
+  "leagueNotPlaced": "العب أي اختبار هذا الأسبوع لتنضم إلى دوري مع لاعبين بمستواك.",
+  "leagueGuest": "الدوري لأصحاب الحسابات. أنشئ حسابًا وابدأ الصعود في الترتيب.",
+  "leagueOff": "أوقفت الدوري. هل تريد إعادته؟",
+  "leagueTurnOn": "أعد تشغيل الدوري",
+  "leagueOffShort": "متوقف",
+  "gateLeague": "أنشئ حسابًا لتنضم إلى الدوري.",
+  "joinLeague": "انضم إلى الدوري",
+  "youSkipped": "لم تُجب",
+  "onboardBody2NoCalls": "أنشئ غرفة، أرسل الرابط عبر واتساب، والعبوا معًا.",
+  "playTogetherBodyNoCalls": "غرف وتحدٍّ واحد ضد واحد",
+  "guestNameRule": "من حرفين إلى 24 حرفًا",
+  "lockInTitle": "هل هذه إجابتك النهائية؟",
+  "lockInBody": "يُسلَّم الاختبار كله مرة واحدة، ولن تستطيع التغيير بعدها.",
+  "lockInKeep": "سأراجع",
+  "finaleWagerUpTo": "راهن بما يصل إلى {max} نقطة على السؤال الأخير",
+  "@finaleWagerUpTo": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "showAnswer": "أظهر الإجابة"
 }

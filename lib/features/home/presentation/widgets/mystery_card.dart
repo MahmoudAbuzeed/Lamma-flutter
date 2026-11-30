@@ -73,7 +73,11 @@ class MysteryCard extends ConsumerWidget {
         onFlipped: (back) {
           if (!back) unawaited(controller.draw());
         },
-        front: _FaceDown(loading: state.isLoading, onTap: controller.draw),
+        // The slot is sized for the taller revealed face; face down fills it rather than
+        // floating in the middle with a gap above and below.
+        front: SizedBox.expand(
+          child: _FaceDown(loading: state.isLoading, onTap: controller.draw),
+        ),
         back: card == null
             ? const SizedBox.shrink()
             : _Revealed(
@@ -201,7 +205,7 @@ class _Revealed extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${card.format.emoji} ${l10n.items(card.itemCount)} · ${card.minutes}′',
+                  '${card.format.emoji} ${l10n.items(card.itemCount)} · ${l10n.minutesShort(card.minutes)}',
                   style: LammaType.labelSm.copyWith(color: c.textMuted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

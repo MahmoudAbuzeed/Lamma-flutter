@@ -720,16 +720,18 @@ void main() {
       expect(find.text('Hard question'), findsOneWidget);
       expect(find.text('Current score: 12'), findsOneWidget);
       expect(find.text('1 of 3 bet'), findsOneWidget);
-      for (final stake in ['0', '3', '5']) {
+      // Twelve points beat five questions, so the most at stake is the score.
+      expect(find.text('Bet up to 12 points on the final question'), findsOneWidget);
+      for (final stake in ['0', '6', '12']) {
         expect(find.byKey(ValueKey('stake-$stake')), findsOneWidget);
       }
       expect(_button(tester, 'Lock it in').onPressed, isNull);
-      await tester.tap(find.byKey(const ValueKey('stake-3')));
+      await tester.tap(find.byKey(const ValueKey('stake-6')));
       await tester.pump();
       await tester.tap(find.widgetWithText(LammaButton, 'Lock it in'));
       await settle(tester);
-      expect(match.bets, [3]);
-      expect(find.text('Bet locked: 3'), findsOneWidget);
+      expect(match.bets, [6]);
+      expect(find.text('Bet locked: 6'), findsOneWidget);
       expect(find.widgetWithText(LammaButton, 'Lock it in'), findsNothing);
     });
 

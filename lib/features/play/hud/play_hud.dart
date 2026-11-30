@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
@@ -447,9 +448,12 @@ class _WagerPickerState extends State<WagerPicker> {
         ),
         const SizedBox(height: LammaSpace.sm),
         if (widget.confirmLabel == null)
-          FilledButton(
-            onPressed: () => widget.onConfirm(_value.round()),
-            child: const Icon(LammaIcons.lock),
+          Tooltip(
+            message: context.l10n.lockBet,
+            child: FilledButton(
+              onPressed: () => widget.onConfirm(_value.round()),
+              child: Icon(LammaIcons.lock, semanticLabel: context.l10n.lockBet),
+            ),
           )
         else
           LammaButton(

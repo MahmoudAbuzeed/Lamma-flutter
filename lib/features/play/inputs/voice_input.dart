@@ -335,6 +335,20 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
       kind: LammaButtonKind.secondary,
       onPressed: () => Navigator.pop(context, false),
     );
+    // Trying again is offered, never forced: Cancel stays under it.
+    final retry = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LammaButton(
+          label: l10n.retry,
+          icon: const Icon(LammaIcons.mic),
+          onPressed: () => unawaited(_start()),
+        ),
+        const SizedBox(height: LammaSpace.sm),
+        close,
+      ],
+    );
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, LammaSpace.md, LammaSpace.gutter, 20),
@@ -374,16 +388,8 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
             switch (_phase) {
               _Phase.starting || _Phase.sending => close,
               _Phase.listening => LammaButton(label: l10n.done, onPressed: _done),
-              _Phase.heard => LammaButton(
-                label: l10n.retry,
-                icon: const Icon(LammaIcons.mic),
-                onPressed: () => unawaited(_start()),
-              ),
-              _Phase.failed when failure?.canRetry ?? true => LammaButton(
-                label: l10n.retry,
-                icon: const Icon(LammaIcons.mic),
-                onPressed: () => unawaited(_start()),
-              ),
+              _Phase.heard => retry,
+              _Phase.failed when failure?.canRetry ?? true => retry,
               _Phase.failed => LammaButton(
                 label: l10n.ok,
                 kind: LammaButtonKind.secondary,

@@ -108,18 +108,29 @@ class LookChoiceCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        for (final swatch in [c.saffron, c.lilac, c.coin])
+                        // The colours the hint names, each ringed so the one the pane
+                        // itself is made of still shows.
+                        for (final swatch in switch (look) {
+                          LammaLook.classic => [c.saffron, c.coin],
+                          LammaLook.blossom => [c.saffron, c.lilac],
+                        })
                           Container(
-                            width: 14,
-                            height: 14,
+                            width: 18,
+                            height: 18,
                             margin: const EdgeInsets.symmetric(horizontal: 3),
                             decoration: BoxDecoration(
                               color: swatch,
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.pane(PaneHue.teal).on.withValues(alpha: 0.7),
-                                width: 1.5,
-                              ),
+                              border: Border.all(color: context.pane(PaneHue.teal).on, width: 2),
+                            ),
+                          ),
+                        if (look == LammaLook.blossom)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: Icon(
+                              LammaIcons.heartFilled,
+                              size: 18,
+                              color: context.pane(PaneHue.teal).on,
                             ),
                           ),
                       ],

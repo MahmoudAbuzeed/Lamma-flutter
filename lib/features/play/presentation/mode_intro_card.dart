@@ -22,6 +22,7 @@ class ModeIntroCard extends StatelessWidget {
     super.key,
     this.rules,
     this.difficulty,
+    this.clockSeconds,
   });
 
   final QuizCard card;
@@ -30,6 +31,10 @@ class ModeIntroCard extends StatelessWidget {
   /// The rules as played (the level applied); the mode's own when null.
   final ModeRules? rules;
   final DifficultyLevel? difficulty;
+
+  /// The clock as it will run (the quiz's own limit, the level applied); the
+  /// rules' timer when null.
+  final int? clockSeconds;
 
   /// Null while loading; 3, 2, 1, then 0 for the go line.
   final int? countdown;
@@ -45,7 +50,13 @@ class ModeIntroCard extends StatelessWidget {
     final pane = context.pane(card.hue);
     final style = mode == null ? null : modeStyleOf(context, mode!);
     final effective = rules ?? mode?.parsed;
-    final tags = effective == null ? const <String>[] : ruleTagsFor(effective).take(3).toList();
+    final tags = effective == null
+        ? const <String>[]
+        : [
+            // The first tag is always the timer; it reads as the clock will run.
+            _timerTag(l10n, effective.timer.kind, clockSeconds ?? effective.timer.seconds),
+            ...ruleTagsFor(effective).skip(1).take(2),
+          ];
     final level = difficulty;
     final count = countdown;
     final mood = count == null
@@ -168,6 +179,17 @@ class ModeIntroCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _timerTag(L10n l10n, TimerKind kind, int seconds) {
+  final length = seconds >= 60 && seconds % 60 == 0
+      ? l10n.minutesLong(seconds ~/ 60)
+      : l10n.secondsShort(seconds);
+  return switch (kind) {
+    TimerKind.quiz => '⏱️ $length',
+    TimerKind.perItem => '⏱️ $length/❓',
+    TimerKind.none => '⏱️ ∞',
+  };
 }
 
 /// The level as a frosted capsule, sized to sit in a row of [RuleChip]s.

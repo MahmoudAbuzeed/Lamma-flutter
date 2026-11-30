@@ -49,7 +49,8 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Most played'), findsWidgets);
-    expect(find.text('900 plays'), findsOneWidget);
+    // The play icon names the count on a card; "900 plays" is what VoiceOver reads.
+    expect(find.text('900'), findsOneWidget);
     expect(find.text('by Nor94'), findsOneWidget);
     verify(() => repo.community(sort: 'popular', formats: partyFormatsQuery, cursor: null))
         .called(1);

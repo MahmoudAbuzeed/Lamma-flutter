@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show TargetPlatform, compute, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -72,7 +72,74 @@ AnalyticsService analytics(Ref ref) {
 }
 
 @Riverpod(keepAlive: true)
-PushNotificationService pushNotificationService(Ref ref) => PushNotificationService();
+PushNotificationService pushNotificationService(Ref ref) {
+  final service = PushNotificationService();
+  ref.onDispose(service.dispose);
+  return service;
+}
+
+/// What the system allows; read again when Settings changes it.
+@riverpod
+Future<PushPermission> pushPermission(Ref ref) =>
+    ref.watch(pushNotificationServiceProvider).permission();
+
+/// Keeps the server's list of this phone's push tokens in step with who is
+/// signed in, so an invite or a match start reaches the phone while the app
+/// is closed.
+@Riverpod(keepAlive: true)
+class PushDevices extends _$PushDevices {
+  /// `userId|token` of the last registration the server accepted.
+  String? _sent;
+
+  @override
+  void build() {
+    final push = ref.watch(pushNotificationServiceProvider);
+    final sub = push.tokenChanges.listen((_) => unawaited(_sync()));
+    ref
+      ..onDispose(sub.cancel)
+      ..listen(authControllerProvider.select((s) => s.user?.id), (_, _) => unawaited(_sync()))
+      ..listen(flagProvider(FlagKeys.push), (_, _) => unawaited(_sync()));
+    Future.microtask(_sync);
+  }
+
+  Future<void> _sync() async {
+    final token = ref.read(pushNotificationServiceProvider).fcmToken;
+    final userId = ref.read(authControllerProvider).user?.id;
+    if (token == null || userId == null || !ref.read(flagProvider(FlagKeys.push))) return;
+    final key = '$userId|$token';
+    if (_sent == key) return;
+    try {
+      await ref
+          .read(apiClientProvider)
+          .post<void>(
+            '/push/devices',
+            data: {
+              'token': token,
+              'platform': defaultTargetPlatform == TargetPlatform.android ? 'ANDROID' : 'IOS',
+              'lang': ref.read(localeControllerProvider).wire,
+            },
+            parse: (_) {},
+          );
+      _sent = key;
+    } on ApiException {
+      // Push off on the server (503) or a bad token: notifications just don't come.
+    }
+  }
+
+  /// Called before the session goes, while the request can still be signed.
+  Future<void> unregister() async {
+    final token = ref.read(pushNotificationServiceProvider).fcmToken;
+    _sent = null;
+    if (token == null) return;
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete<void>('/push/devices/${Uri.encodeComponent(token)}', parse: (_) {});
+    } on ApiException {
+      // The server drops tokens that stop working.
+    }
+  }
+}
 
 /// UI locale: device → persisted choice → the signed-in user's `locale`.
 @Riverpod(keepAlive: true)
@@ -372,6 +439,7 @@ class AuthController extends _$AuthController {
     final tokens = ref.read(tokenStoreProvider);
     try {
       await ref.read(analyticsProvider).flush();
+      await ref.read(pushDevicesProvider.notifier).unregister();
       await _repo.logout(refreshToken: tokens.refreshToken, everywhere: everywhere);
     } on ApiException {
       // Local sign-out proceeds regardless.

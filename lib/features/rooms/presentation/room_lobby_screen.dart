@@ -130,7 +130,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         }
         return;
       }
-      if (mounted) unawaited(_room.join(code: widget.code, inviteCode: widget.inviteCode));
+      if (!mounted) return;
+      final joined = await _room.join(code: widget.code, inviteCode: widget.inviteCode);
+      // A room is when "your friend invited you" and "the game is starting" make sense.
+      if (joined && mounted) await maybeAskForPush(context, ref);
     });
   }
 
@@ -151,7 +154,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.status), (_, status) {
         if ((status == RoomStatus.kicked || status == RoomStatus.closed) && mounted && !_left) {
           _left = true;
-          context.pop();
+          _exitLobby();
         }
       })
       ..listen(socketStateProvider, (prev, next) {
@@ -173,8 +176,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final room = state?.room;
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (!didPop) await _leaveRoom();
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveRoom();
       },
       child: LammaScaffold(
         accent: c.coral,
@@ -406,14 +409,25 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   }
 
   /// Out of the room, and back to where the lobby was opened from.
-  Future<void> _leaveRoom() async {
+  ///
+  /// The lobby goes at once: the server's ack can take seconds on a poor
+  /// connection, and a lobby that stays up after "leave" reads as stuck.
+  void _leaveRoom() {
     if (_left) return;
     _left = true;
-    await _room.leave();
-    if (!mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     // The room is no longer one of mine (a room I hosted has a new host).
-    ref.invalidate(myRoomsProvider);
-    context.pop();
+    unawaited(_room.leave().whenComplete(() => container.invalidate(myRoomsProvider)));
+    _exitLobby();
+  }
+
+  /// An invite link can open the lobby with nothing under it.
+  void _exitLobby() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.home);
+    }
   }
 
   /// Opens the match over the lobby and, when a party ends, does what the
@@ -435,7 +449,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     if (_openMatchId == matchId) _openMatchId = null;
     switch (exit) {
       case MatchExit.quit:
-        await _leaveRoom();
+        _leaveRoom();
       case MatchExit.again:
         if (ref.read(roomControllerProvider(widget.roomId)).iAmHost) await _start();
       case null:

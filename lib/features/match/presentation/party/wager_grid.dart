@@ -112,12 +112,20 @@ class _WagerValue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Only the value being chosen is solid: a spent one is pale, struck through and
+    // marked with how it went, so it never reads as the current pick.
     final (fill, ink, edge) = switch (state) {
       WagerCell.free => (c.surface, c.saffronText, c.saffron),
       WagerCell.chosen => (c.saffron, c.onSaffron, c.saffron),
-      WagerCell.won => (c.correct, c.onCorrect, c.correct),
-      WagerCell.lost => (c.wrong, c.onWrong, c.wrong),
-      WagerCell.spent => (c.surfaceRaised, c.textMuted, c.outline),
+      WagerCell.won => (c.correctSoft, c.correct, c.correctSoft),
+      WagerCell.lost => (c.wrongSoft, c.wrong, c.wrongSoft),
+      WagerCell.spent => (c.surfaceRaised, c.textMuted, c.surfaceRaised),
+    };
+    final used = state == WagerCell.won || state == WagerCell.lost || state == WagerCell.spent;
+    final mark = switch (state) {
+      WagerCell.won => LammaIcons.checkCircle,
+      WagerCell.lost => LammaIcons.cancelCircle,
+      _ => null,
     };
     return Opacity(
       opacity: dimmed ? 0.5 : 1,
@@ -125,19 +133,37 @@ class _WagerValue extends StatelessWidget {
         enabled: onTap != null,
         onTap: onTap,
         semanticLabel: '$value',
-        child: Container(
-          width: WagerGrid._cell,
-          height: WagerGrid._cell,
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            color: fill,
-            shape: CircleBorder(side: BorderSide(color: edge, width: 1.5)),
-          ),
-          child: Text(
-            '$value',
-            style: LammaType.statMd.copyWith(color: ink),
-            textDirection: TextDirection.ltr,
-          ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: WagerGrid._cell,
+              height: WagerGrid._cell,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                color: fill,
+                shape: CircleBorder(side: BorderSide(color: edge, width: 1.5)),
+              ),
+              child: Text(
+                '$value',
+                style: LammaType.statMd.copyWith(
+                  color: ink,
+                  decoration: used ? TextDecoration.lineThrough : null,
+                  decorationColor: ink,
+                ),
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+            if (mark != null)
+              Positioned(
+                top: -2,
+                right: -2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
+                  child: Icon(mark, size: 16, color: ink),
+                ),
+              ),
+          ],
         ),
       ),
     );

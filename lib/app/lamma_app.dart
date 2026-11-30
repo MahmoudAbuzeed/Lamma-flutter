@@ -21,6 +21,7 @@ class LammaApp extends ConsumerWidget {
     final look = ref.watch(themeLookControllerProvider);
     final motion = ref.watch(motionScaleProvider);
     final router = ref.watch(routerProvider);
+    ref.listen(pushDevicesProvider, (_, _) {});
     return AppLifecycle(
       child: MaterialApp.router(
         title: 'Lamma',

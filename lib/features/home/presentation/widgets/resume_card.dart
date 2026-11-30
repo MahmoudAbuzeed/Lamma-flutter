@@ -57,7 +57,8 @@ class ResumeCard extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     double line(TextStyle s) => scaler.scale(s.fontSize!) * s.height!;
     final text = 2 * line(LammaType.titleMd) + 2 + line(LammaType.labelMd);
-    return 2 * _pad + 2 + (text > _cover ? text : _cover);
+    // A title in the other script falls back to a font with taller lines than the style's.
+    return 2 * _pad + 2 + (text > _cover ? text : _cover) + 4;
   }
 
   @override
@@ -87,14 +88,16 @@ class ResumeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: Text(
-                      quiz.title,
-                      textDirection: AppLocale.directionFor(quiz.lang),
-                      style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                  Flexible(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Text(
+                        quiz.title,
+                        textDirection: AppLocale.directionFor(quiz.lang),
+                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),

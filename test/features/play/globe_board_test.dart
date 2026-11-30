@@ -145,6 +145,12 @@ void main() {
         );
         await _pumpFor(tester, 40);
         expect(find.byType(GlobeView), findsOneWidget);
+        // The sphere stays inside its box, never under the HUD.
+        final clip = find.descendant(
+          of: find.byType(GlobeQuizBoard),
+          matching: find.byType(ClipRect),
+        );
+        expect(find.descendant(of: clip.first, matching: find.byType(GlobeView)), findsOneWidget);
         expect(find.byType(FlatMapBoard), findsNothing);
 
         await tester.tapAt(_screenPointOf(tester, 27, 30));

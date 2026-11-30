@@ -28,8 +28,13 @@ class Prefs {
   static const _playDifficulty = 'play_difficulty';
   static const _appMode = 'app_mode';
   static const _purchasePending = 'purchase_pending_since';
+  static const _pushAsked = 'push_asked';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
+
+  /// Whether the player was asked about notifications in the app's own words.
+  bool get pushAsked => _prefs.getBool(_pushAsked) ?? false;
+  Future<void> setPushAsked(bool v) => _prefs.setBool(_pushAsked, v);
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
 
   bool get ageConfirmed => _prefs.getBool(_ageConfirmed) ?? false;

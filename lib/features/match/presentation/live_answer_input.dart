@@ -80,13 +80,15 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
     final l10n = context.l10n;
     final input = widget.item.item.input;
     final answered = widget.answered;
-    final state = answered ? PickState.pending : PickState.none;
+    // A draft is changed freely until the caller sends it, so it shows as chosen, not as sent.
+    final state = answered ? PickState.pending : (_drafting ? PickState.selected : PickState.none);
     switch (input.kind) {
       case InputKind.mcq:
         return McqOptions(
           options: input.options ?? const [],
           picked: _picked,
           pickState: state,
+          canRepick: _drafting && !answered,
           mediaUrl: (id) => matchMediaUrl(widget.item, id),
           onPick: (o) {
             setState(() => _picked = o.id);
@@ -97,6 +99,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
         return TrueFalseInput(
           picked: _picked == null ? null : _picked == 'true',
           pickState: state,
+          canRepick: _drafting && !answered,
           onPick: (v) {
             setState(() => _picked = '$v');
             _commit(TrueFalseAnswer(v));
@@ -107,6 +110,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           options: input.emojiOptions ?? const [],
           picked: _picked,
           pickState: state,
+          canRepick: _drafting && !answered,
           onPick: (e) {
             setState(() => _picked = e);
             _commit(EmojiAnswer(e));

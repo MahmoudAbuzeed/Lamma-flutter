@@ -123,7 +123,7 @@ void main() {
     test('the governorates quiz may zoom in past ×20', () {
       final egypt = loadGlobe('egypt-governorates');
       final opening = GlobeCamera.framing(GlobeData.boundsOf(egypt.regions)!);
-      expect(opening.zoom, inInclusiveRange(2, 4));
+      expect(opening.zoom, inInclusiveRange(4.5, 6.5));
       expect(GlobeCamera.zoomLimitFor(opening.zoom), greaterThanOrEqualTo(20));
     });
 

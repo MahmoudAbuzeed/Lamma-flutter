@@ -281,22 +281,27 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
     } else if (_flash != null) {
       dockText = l10n.globeSelected(_flash!);
     } else {
-      dockText = l10n.globeTapCountry;
+      // An overlay map asks for provinces or governorates, not countries.
+      dockText = overlaySlug == null ? l10n.globeTapCountry : l10n.globeTapPlace;
     }
     final showConfirm = widget.pointMode || widget.tapMode == GlobeTapMode.confirm;
 
     return Column(
       children: [
         Expanded(
-          child: GlobeView(
-            data: data,
-            overlay: ov,
-            controller: _controller,
-            marks: marks,
-            surface: surface,
-            onRegionTap: widget.pointMode ? null : onRegionTap,
-            tapAnyRegion: true,
-            onPointTap: widget.pointMode ? onPointTap : null,
+          // Zoomed in, the sphere is far bigger than its box: kept in it, it never
+          // draws under the HUD and the status bar.
+          child: ClipRect(
+            child: GlobeView(
+              data: data,
+              overlay: ov,
+              controller: _controller,
+              marks: marks,
+              surface: surface,
+              onRegionTap: widget.pointMode ? null : onRegionTap,
+              tapAnyRegion: true,
+              onPointTap: widget.pointMode ? onPointTap : null,
+            ),
           ),
         ),
         Padding(

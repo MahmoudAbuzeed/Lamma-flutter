@@ -12,6 +12,7 @@ import '../../../../shared/audio/haptics_service.dart';
 import '../../../../shared/audio/sfx_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../play/data/play_difficulty_controller.dart';
 import '../../../progress/domain/progress.dart';
 
 /// Countdown text to a UTC instant, rebuilding only itself once a second.
@@ -66,14 +67,14 @@ const PaneHue _hue = PaneHue.night;
 
 /// The hero of Home, and its one lit pane: today's quiz, how long it lasts, and the way in.
 /// Once played it shows the result and counts down to the next dose.
-class DailyDoseHero extends StatelessWidget {
+class DailyDoseHero extends ConsumerWidget {
   const DailyDoseHero({required this.daily, super.key, this.loading = false});
 
   final Daily? daily;
   final bool loading;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final pane = context.pane(_hue);
     final quiz = daily?.quiz;
@@ -81,8 +82,28 @@ class DailyDoseHero extends StatelessWidget {
     final correct = (daily?.played?['correct'] as num?)?.toInt();
     final total = (daily?.played?['total'] as num?)?.toInt();
     void open() => context.push(Routes.quiz(quiz!.id, context: 'DAILY', modeId: daily?.modeId));
+    final modeId = daily?.modeId;
+    // The card opens the quiz page; its button starts the play, so one tap is enough.
+    void play() => modeId == null
+        ? open()
+        : context.push(
+            Routes.play(
+              quiz!.id,
+              modeId,
+              context: 'DAILY',
+              difficulty: ref.read(playDifficultyControllerProvider).wire,
+            ),
+          );
+    final share = correct != null && total != null && total > 0 ? correct / total : null;
+    final mood = switch (share) {
+      _ when !played => MascotMood.happy,
+      null => MascotMood.celebrate,
+      0.0 => MascotMood.oops,
+      < 0.5 => MascotMood.happy,
+      _ => MascotMood.celebrate,
+    };
     return _DosePane(
-      mood: played ? MascotMood.celebrate : MascotMood.happy,
+      mood: mood,
       onTap: quiz == null ? null : open,
       header: Row(
         children: [
@@ -94,7 +115,12 @@ class DailyDoseHero extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (daily != null) _Capsule(icon: LammaIcons.hourglass, until: daily!.resetsAt),
+          // Up to two thirds of the row, no wider than it needs; its label shrinks first.
+          if (daily != null)
+            Flexible(
+              flex: 2,
+              child: _Capsule(icon: LammaIcons.hourglass, until: daily!.resetsAt),
+            ),
         ],
       ),
       title: quiz?.title ?? (loading ? '…' : l10n.comingSoon),
@@ -125,7 +151,7 @@ class DailyDoseHero extends StatelessWidget {
             size: LammaButtonSize.md,
             expand: false,
             icon: const Icon(LammaIcons.play),
-            onPressed: open,
+            onPressed: play,
           ),
         ],
       ],
@@ -380,6 +406,16 @@ class _Capsule extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: LammaIconSize.xs, color: pane.onMuted),
+            const SizedBox(width: LammaSpace.xs),
+            // The label gives way first: the time is what matters.
+            Flexible(
+              child: Text(
+                context.l10n.dailyNextIn,
+                style: LammaType.labelSm.copyWith(color: pane.onMuted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: LammaSpace.xs),
             Countdown(
               until: until,

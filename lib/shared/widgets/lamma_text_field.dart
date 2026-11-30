@@ -22,6 +22,7 @@ class LammaTextField extends StatelessWidget {
     this.prefix,
     this.suffix,
     this.maxLength,
+    this.showCounter = false,
     this.inputFormatters,
     this.enabled = true,
     this.focusNode,
@@ -44,6 +45,9 @@ class LammaTextField extends StatelessWidget {
   final Widget? prefix;
   final Widget? suffix;
   final int? maxLength;
+
+  /// Shows "n/[maxLength]" under the box, for a limit the player would otherwise hit unaware.
+  final bool showCounter;
   final List<TextInputFormatter>? inputFormatters;
   final bool enabled;
   final FocusNode? focusNode;
@@ -76,7 +80,7 @@ class LammaTextField extends StatelessWidget {
             helperText: helper,
             prefixIcon: prefix,
             suffixIcon: suffix,
-            counterText: '',
+            counterText: showCounter ? null : '',
           ),
         ),
       ],

@@ -124,7 +124,6 @@ class _StudioTabState extends ConsumerState<StudioTab> {
                     q,
               ];
               if (list.isEmpty) {
-                final fresh = all.isEmpty && !searching;
                 return [
                   EmptyState(
                     mood: MascotMood.thinking,
@@ -133,9 +132,8 @@ class _StudioTabState extends ConsumerState<StudioTab> {
                         : all.isEmpty
                         ? l10n.noQuizzesYet
                         : l10n.noQuizzesHere,
-                    actionLabel: fresh ? l10n.newQuiz : null,
-                    actionIcon: LammaIcons.add,
-                    onAction: () => _newQuiz(context),
+                    // A fresh studio already leads with the New quiz card above.
+                    actionLabel: null,
                   ),
                 ];
               }
@@ -348,7 +346,7 @@ class _NewQuizSheetState extends State<_NewQuizSheet> {
           Text(l10n.newQuiz, style: LammaType.displaySm.copyWith(color: c.textPrimary)),
           const SizedBox(height: LammaSpace.lg),
           LammaTextField(
-            label: l10n.name,
+            label: l10n.quizTitleLabel,
             hint: l10n.quizTitleHint,
             controller: _title,
             autofocus: true,
