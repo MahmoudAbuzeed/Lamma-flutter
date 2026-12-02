@@ -13,6 +13,7 @@ import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/profile/presentation/settings_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/rooms/data/pending_invites.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
@@ -28,6 +29,7 @@ import '../helpers/ui_fixtures.dart';
 
 final _homeData = [
   discoverFeedProvider.overrideWith((ref) async => feedFixture),
+  topicsPreviewProvider.overrideWith((ref) async => const <QuizCard>[]),
   dailyProvider.overrideWith((ref) async => dailyFixture),
   progressProvider.overrideWith((ref) async => progressFixture),
   playHistoryProvider.overrideWith((ref) async => historyFixture()),

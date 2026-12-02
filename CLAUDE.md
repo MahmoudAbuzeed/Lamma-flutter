@@ -123,6 +123,18 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   CLASSIC quiz made in `PackEditorScreen` (a studio draft, then `publish(visibility: 'private')`):
   status `PRIVATE`, never listed, played in rooms its author is in. A picture whose licence asks
   for a credit shows `PreloadEntry.attribution` (`MediaCredit`), and the quiz page lists them all.
+- **A topic is a pool, and the server deals the round.** A topic («موضوع») is a quiz with
+  `QuizCard.drawCount` set (`isBank`): `itemCount` is the size of its pool, and `GET /quizzes/:id`
+  returns only the round («جولة») the server drew for this player. Never read `doc.items` as the
+  whole quiz or `itemCount` as the length of a play (`card.questionsLabel(l10n)` words it). The
+  server picks the questions and counts the views (a player sees one question 3 times at most);
+  the app never draws from the pool or keeps a seen list. `QuizDetail.bank` (`BankState`) says
+  where the player stands, as do `PlayResult.bank` and `GET /me/bank-progress`
+  (`bankProgressProvider`, which reads as no progress when the call fails). A finished topic comes
+  with `doc: null` and `bank.finished`: the play turns it into `TopicFinished`, and the quiz page
+  keeps only playing with friends. The same round comes back on every fetch until a play is
+  submitted for it, so `PlaySession` remembers the rounds it played (`playedDrawsProvider`) and
+  asks again before the next one. Topics carry the `topic` tag (`TopicsScreen`, `Routes.topics`).
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an

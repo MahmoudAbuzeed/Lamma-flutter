@@ -511,7 +511,7 @@ class _HistoryRow extends StatelessWidget {
         ? l10n.scoreOf(entry.correct, entry.total)
         : quiz == null || quiz.itemCount == 0
         ? null
-        : l10n.items(quiz.itemCount);
+        : quiz.questionsLabel(l10n);
     return GlowCard(
       padding: const EdgeInsets.all(_pad),
       onTap: quiz == null ? null : () => context.push(Routes.quiz(quiz.id)),

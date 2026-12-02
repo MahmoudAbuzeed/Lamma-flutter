@@ -51,6 +51,7 @@ const _categories = [
 
 final _overrides = [
   discoverFeedProvider.overrideWith((ref) async => _feed),
+  topicsPreviewProvider.overrideWith((ref) async => [_long('t1')]),
   categoriesProvider.overrideWith((ref) async => _categories),
   dailyProvider.overrideWith((ref) async => dailyFixture),
   progressProvider.overrideWith((ref) async => progressFixture),

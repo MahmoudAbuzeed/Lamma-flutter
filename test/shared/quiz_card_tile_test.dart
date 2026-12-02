@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/l10n/gen/l10n.dart';
+import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
+import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/quiz/presentation/format_label.dart';
 import 'package:lamma/shared/widgets/quiz_card_tile.dart';
 
 import '../helpers/pump_screen.dart';
@@ -54,5 +58,49 @@ void main() {
     await tester.tap(find.byTooltip('Flip for details'));
     await settle(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  group('a topic', () {
+    const topic = QuizCard(id: 't1', title: 'World capitals', itemCount: 320, drawCount: 10);
+
+    test('counts the questions of a round, never the pool', () async {
+      final english = await L10n.delegate.load(const Locale('en'));
+      final egyptian = await L10n.delegate.load(const Locale('ar', 'EG'));
+      expect(topic.questionsLabel(english), '10 questions a round');
+      expect(topic.questionsLabel(egyptian), '10 أسئلة في الجولة');
+      expect(_card.copyWith(itemCount: 12).questionsLabel(english), '12 questions');
+    });
+
+    testWidgets("a list row with the question count shows the round's", (tester) async {
+      await pumpScreen(tester, const QuizCardTile(card: topic, horizontal: true, byline: true));
+      expect(find.text('10 questions a round'), findsOneWidget);
+      expect(find.textContaining('320'), findsNothing);
+    });
+
+    test('the new fields parse, and a server that sends none still does', () {
+      final card = QuizCard.fromJson(const {'id': 't1', 'title': 'T', 'drawCount': 10});
+      expect(card.isBank, isTrue);
+      expect(QuizCard.fromJson(const {'id': 'q', 'title': 'Q'}).isBank, isFalse);
+
+      final detail = QuizDetail.fromJson(const {
+        'id': 't1',
+        'title': 'T',
+        'itemCount': 320,
+        'drawCount': 10,
+        'doc': null,
+        'bank': {'drawCount': 10, 'total': 320, 'seen': 320, 'roundsLeft': 0, 'finished': true},
+      });
+      expect(detail.topicFinished, isTrue);
+      expect(detail.bank!.fraction, 1);
+      expect(detail.bank!.drawId, isNull);
+      expect(QuizDetail.fromJson(const {'id': 'q', 'title': 'Q'}).bank, isNull);
+
+      final result = PlayResult.fromJson(const {
+        'playId': 'p1',
+        'bank': {'drawCount': 10, 'total': 320, 'seen': 10, 'roundsLeft': 95, 'finished': false},
+      });
+      expect(result.bank!.seen, 10);
+      expect(PlayResult.fromJson(const {'playId': 'p2'}).bank, isNull);
+    });
   });
 }

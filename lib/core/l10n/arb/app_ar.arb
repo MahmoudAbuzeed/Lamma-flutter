@@ -1265,5 +1265,41 @@
       }
     }
   },
-  "showAnswer": "أظهر الإجابة"
+  "showAnswer": "أظهر الإجابة",
+  "topics": "المواضيع",
+  "topicsSubtitle": "مواضيع كبيرة، وأسئلة جديدة في كل جولة",
+  "bankRound": "{n, plural, =1{سؤال واحد في الجولة} =2{سؤالان في الجولة} few{{n} أسئلة في الجولة} other{{n} سؤالًا في الجولة}}",
+  "@bankRound": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPool": "{n, plural, =1{سؤال واحد في الموضوع} =2{سؤالان في الموضوع} few{{n} أسئلة في الموضوع} other{{n} سؤال في الموضوع}}",
+  "@bankPool": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "topicSeen": "شاهدت {seen} من {total}",
+  "@topicSeen": {
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "topicProgressTitle": "تقدّمك في الموضوع",
+  "topicFinishedTitle": "أنهيت هذا الموضوع",
+  "topicFinishedBody": "شاهدت كل أسئلته. أسئلة جديدة في الطريق، جرّب موضوعًا آخر الآن.",
+  "topicFinishedMark": "أنهيته",
+  "nextRound": "الجولة التالية",
+  "noTopics": "لا توجد مواضيع بعد",
+  "otherTopics": "مواضيع أخرى"
 }

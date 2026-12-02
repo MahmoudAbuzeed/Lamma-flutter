@@ -1282,5 +1282,41 @@
       }
     }
   },
-  "showAnswer": "Show the answer"
+  "showAnswer": "Show the answer",
+  "topics": "Topics",
+  "topicsSubtitle": "Big topics, new questions every round",
+  "bankRound": "{n, plural, =1{1 question a round} other{{n} questions a round}}",
+  "@bankRound": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPool": "{n, plural, =1{1 question in the topic} other{{n} questions in the topic}}",
+  "@bankPool": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "topicSeen": "{seen} of {total} seen",
+  "@topicSeen": {
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "topicProgressTitle": "Your progress in this topic",
+  "topicFinishedTitle": "You finished this topic",
+  "topicFinishedBody": "You have seen all its questions. New ones are on the way; try another topic for now.",
+  "topicFinishedMark": "Finished",
+  "nextRound": "Next round",
+  "noTopics": "No topics yet",
+  "otherTopics": "Other topics"
 }

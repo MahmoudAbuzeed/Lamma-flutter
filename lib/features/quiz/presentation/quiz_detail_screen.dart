@@ -21,6 +21,7 @@ import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../play/data/play_difficulty_controller.dart';
+import '../../topics/presentation/topic_progress.dart';
 import '../data/quiz_repository.dart';
 import '../domain/mode.dart';
 import '../domain/quiz_card.dart';
@@ -121,15 +122,19 @@ class _Body extends ConsumerWidget {
         playsInParty(card.format);
     final difficulty = ref.watch(playDifficultyControllerProvider);
     final partyRules = mode?.isParty ?? false;
+    final bank = detail.bank;
+    // A topic with no round left has nothing to play alone until it gets new questions; a
+    // party still can, since a room draws from the whole pool.
+    final topicDone = detail.topicFinished;
     // The Daily Dose and party matches run at their own level.
-    final showLevel = playContext != 'DAILY' && !partyRules;
+    final showLevel = playContext != 'DAILY' && !partyRules && !topicDone;
     final friendsFirst = friendsLead(
       appMode: ref.watch(effectiveAppModeProvider),
       hostPartyOn: hostPartyOn,
       playContext: playContext,
       partyRules: partyRules,
     );
-    final VoidCallback? playAlone = mode == null
+    final VoidCallback? playAlone = mode == null || topicDone
         ? null
         : () => context.push(
             Routes.play(
@@ -214,7 +219,12 @@ class _Body extends ConsumerWidget {
                               emoji: card.difficulty!.emoji,
                               tint: c.difficulty(card.difficulty!.wire),
                             ),
-                          _Pill(l10n.items(card.itemCount), icon: LammaIcons.question),
+                          _Pill(card.questionsLabel(l10n), icon: LammaIcons.question),
+                          if (card.isBank)
+                            _Pill(
+                              l10n.bankPool(bank?.total ?? card.itemCount),
+                              icon: LammaIcons.listChecks,
+                            ),
                           _Pill(l10n.minutesLong(card.minutes), icon: LammaIcons.timer),
                           _Pill(l10n.plays(card.plays), icon: LammaIcons.playCircle),
                           if (card.ratingCount > 0)
@@ -243,18 +253,20 @@ class _Body extends ConsumerWidget {
                   onMode(m);
                 },
                 onFlipped: () => ref.read(hapticsProvider).light(),
-                onPlay: (m) {
-                  onMode(m);
-                  context.push(
-                    Routes.play(
-                      card.id,
-                      m.ref,
-                      context: playContext,
-                      packId: packId,
-                      difficulty: difficulty.wire,
-                    ),
-                  );
-                },
+                onPlay: topicDone
+                    ? null
+                    : (m) {
+                        onMode(m);
+                        context.push(
+                          Routes.play(
+                            card.id,
+                            m.ref,
+                            context: playContext,
+                            packId: packId,
+                            difficulty: difficulty.wire,
+                          ),
+                        );
+                      },
               ),
             ),
             SliverToBoxAdapter(
@@ -267,6 +279,16 @@ class _Body extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
+                    if (bank != null) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: TopicProgressCard(
+                          bank: bank,
+                          onOtherTopics: () => context.push(Routes.topics),
+                        ),
+                      ),
+                      if (best != null || isGuest) const SizedBox(height: LammaSpace.sm),
+                    ],
                     if (best != null)
                       SizedBox(
                         width: double.infinity,
@@ -369,7 +391,13 @@ class _Body extends ConsumerWidget {
                         icon: const Icon(LammaIcons.togetherActive),
                         onPressed: playWithFriends,
                       ),
-                  ] else if (!hostPartyOn)
+                  ] else if (topicDone && hostPartyOn)
+                    LammaButton(
+                      label: l10n.playWithFriends,
+                      icon: const Icon(LammaIcons.togetherActive),
+                      onPressed: playWithFriends,
+                    )
+                  else if (!hostPartyOn)
                     LammaButton(
                       label: l10n.playCta,
                       icon: const Icon(LammaIcons.play),
@@ -488,7 +516,9 @@ class _ModeRail extends StatefulWidget {
   final MyBest? Function(String modeId) bestFor;
   final ValueChanged<Mode> onSelect;
   final VoidCallback onFlipped;
-  final ValueChanged<Mode> onPlay;
+
+  /// Null when the quiz has nothing to play alone right now.
+  final ValueChanged<Mode>? onPlay;
 
   @override
   State<_ModeRail> createState() => _ModeRailState();
@@ -535,7 +565,7 @@ class _ModeRailState extends State<_ModeRail> {
               best: widget.bestFor(m.id),
               onSelect: () => widget.onSelect(m),
               onFlipped: (_) => widget.onFlipped(),
-              onPlay: m.isParty ? null : () => widget.onPlay(m),
+              onPlay: m.isParty || widget.onPlay == null ? null : () => widget.onPlay!(m),
             ),
           );
         },

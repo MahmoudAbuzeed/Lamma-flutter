@@ -9,6 +9,8 @@ import 'package:lamma/core/storage/prefs.dart';
 import 'package:lamma/features/play/data/play_outbox.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/quiz_card.dart';
+import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/studio/data/draft_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +91,27 @@ void main() {
       );
       await outbox.flush();
       expect(c.read(playOutboxProvider), isEmpty);
+    });
+
+    test('a play that lands refreshes its quiz, so a topic deals the next round', () async {
+      var fetched = 0;
+      when(() => repo.detail('q1')).thenAnswer((_) async {
+        fetched++;
+        return const QuizDetail(
+          card: QuizCard(id: 'q1', title: 'Topic', drawCount: 10),
+        );
+      });
+      when(() => repo.submitPlayJson(any(), any())).thenAnswer((_) async => _result);
+      final c = container();
+      final sub = c.listen(quizDetailProvider('q1'), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(quizDetailProvider('q1').future);
+      expect(fetched, 1);
+
+      await c.read(playOutboxProvider.notifier).add(userId: 'u1', quizId: 'q1', body: const {});
+      expect(await c.read(playOutboxProvider.notifier).flush(), 1);
+      await c.read(quizDetailProvider('q1').future);
+      expect(fetched, 2);
     });
 
     test("another user's plays wait for that user", () async {

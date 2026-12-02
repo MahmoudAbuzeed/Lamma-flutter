@@ -1306,5 +1306,41 @@
       }
     }
   },
-  "showAnswer": "وريني الإجابة"
+  "showAnswer": "وريني الإجابة",
+  "topics": "المواضيع",
+  "topicsSubtitle": "مواضيع كبيرة، وكل جولة أسئلة جديدة",
+  "bankRound": "{n, plural, =1{سؤال واحد في الجولة} =2{سؤالين في الجولة} few{{n} أسئلة في الجولة} other{{n} سؤال في الجولة}}",
+  "@bankRound": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPool": "{n, plural, =1{سؤال واحد في الموضوع} =2{سؤالين في الموضوع} few{{n} أسئلة في الموضوع} other{{n} سؤال في الموضوع}}",
+  "@bankPool": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "topicSeen": "شفت {seen} من {total}",
+  "@topicSeen": {
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "topicProgressTitle": "تقدّمك في الموضوع",
+  "topicFinishedTitle": "خلّصت الموضوع ده",
+  "topicFinishedBody": "شفت كل أسئلته. أسئلة جديدة جاية في الطريق، جرّب موضوع تاني دلوقتي.",
+  "topicFinishedMark": "خلّصته",
+  "nextRound": "الجولة الجاية",
+  "noTopics": "لسه مفيش مواضيع",
+  "otherTopics": "مواضيع تانية"
 }

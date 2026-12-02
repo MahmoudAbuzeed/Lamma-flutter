@@ -12,6 +12,7 @@ import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/features/community/data/community_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/features/quiz/domain/leaderboard.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
@@ -420,6 +421,92 @@ void main() {
         }
       });
     }
+  });
+
+  group('a topic', () {
+    QuizDetail topic({BankState? bank, bool party = false}) => QuizDetail(
+      card: _detail.card.copyWith(
+        format: party ? QuizFormat.multipleChoice : QuizFormat.map,
+        itemCount: 320,
+        drawCount: 10,
+      ),
+      modes: _detail.modes,
+      bank:
+          bank ??
+          const BankState(drawId: 'd1', drawCount: 10, total: 320, seen: 30, roundsLeft: 93),
+    );
+
+    List<Object> shows(QuizDetail detail) => [
+      quizDetailProvider('q1').overrideWith((ref) async => detail),
+      favoriteIdsProvider.overrideWith(_NoFavorites.new),
+      leaderboardProvider(quizId: 'q1', modeId: 'mode-classic').overrideWith((ref) async => _board),
+    ];
+
+    for (final locale in [en, arEG]) {
+      testWidgets('says how long a round is, how big the pool is and how far the player is '
+          '(${locale.languageCode})', (tester) async {
+        await pumpScreen(
+          tester,
+          const QuizDetailScreen(quizId: 'q1'),
+          locale: locale,
+          overrides: shows(topic()),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('30 / 320'), findsOneWidget);
+        expect(find.byType(LammaProgressBar), findsOneWidget);
+        expectNoEmojiText(tester);
+        if (locale != en) return;
+        expect(find.text('10 questions a round'), findsOneWidget);
+        expect(find.text('320 questions in the topic'), findsOneWidget);
+        // The pool is never passed off as the length of a play.
+        expect(find.text('320 questions'), findsNothing);
+        expect(find.text('Your progress in this topic'), findsOneWidget);
+      });
+    }
+
+    testWidgets('an ordinary quiz has no progress and counts all its questions', (tester) async {
+      await pumpScreen(tester, const QuizDetailScreen(quizId: 'q1'), overrides: _overrides());
+      expect(find.text('12 questions'), findsOneWidget);
+      expect(find.byType(LammaProgressBar), findsNothing);
+      expect(find.textContaining('a round'), findsNothing);
+    });
+
+    testWidgets('finished: it says so, and there is nothing to play alone', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        overrides: shows(
+          topic(bank: const BankState(drawCount: 10, total: 320, seen: 320, finished: true)),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('You finished this topic'), findsOneWidget);
+      final play = tester.widget<LammaButton>(find.widgetWithText(LammaButton, "Let's play!"));
+      expect(play.onPressed, isNull);
+      // The level picker belongs to a play there is none of.
+      expect(find.byType(DifficultyPicker), findsNothing);
+      await tester.tap(find.text('Other topics'));
+      await settle(tester);
+      expect(nav.single, '/topics');
+    });
+
+    testWidgets('finished, a party can still play it', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        overrides: shows(
+          topic(
+            party: true,
+            bank: const BankState(drawCount: 10, total: 320, seen: 320, finished: true),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text("Let's play!"), findsNothing);
+      await tester.tap(find.widgetWithText(LammaButton, 'Play with friends'));
+      await settle(tester);
+      expect(nav.single, '/room/host?quiz=q1');
+    });
   });
 
   group('commenting', () {

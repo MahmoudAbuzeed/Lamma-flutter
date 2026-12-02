@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/network/api_exception.dart';
+import 'package:lamma/features/play/data/play_outbox.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
@@ -10,6 +12,7 @@ import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/play/renderers/map_board.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:mocktail/mocktail.dart';
@@ -25,10 +28,27 @@ class _FakeProgressVersion extends ProgressVersion {
 
 class _FakeRequest extends Fake implements PlayRequest;
 
+/// Reports each send; nothing waits in it.
+class _CountingOutbox extends PlayOutbox {
+  _CountingOutbox(this._onFlush);
+
+  final void Function() _onFlush;
+
+  @override
+  List<PendingPlay> build() => const [];
+
+  @override
+  Future<int> flush() async {
+    _onFlush();
+    return 0;
+  }
+}
+
 ProviderContainer containerFor(
   QuizDetail detail, {
   QuizRepository? fakeRepo,
   RevealHoldPolicy hold = RevealHoldPolicy.none,
+  PlayOutbox? outbox,
 }) {
   registerFallbackValue(_FakeRequest());
   final repo = fakeRepo ?? _FakeQuizRepository();
@@ -42,6 +62,7 @@ ProviderContainer containerFor(
       progressVersionProvider.overrideWith(_FakeProgressVersion.new),
       // No hold unless asked: the engine takes today's synchronous path.
       revealHoldPolicyProvider.overrideWithValue(hold),
+      if (outbox != null) playOutboxProvider.overrideWith(() => outbox),
     ],
   );
   addTearDown(c.dispose);
@@ -366,6 +387,102 @@ void main() {
       expect(DifficultyLevel.values, contains(s.difficulty));
       final req = c.read(playSessionProvider(args).notifier).buildRequest();
       expect(req.difficulty, s.difficulty!.wire);
+    });
+  });
+
+  group('a topic', () {
+    // The quiz page's cached copy: the round `d1` every time it is read.
+    QuizDetail round(String drawId) => asTopic(fixtureDetail('mcq-1'), drawId: drawId);
+
+    Future<PlaySessionState> playOnce(ProviderContainer c, PlayArgs args) async {
+      await ready(c, args);
+      c.read(playSessionProvider(args).notifier)
+        ..start()
+        ..giveUp();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final s = c.read(playSessionProvider(args));
+      return s;
+    }
+
+    test('plays the round it was dealt, and only that', () async {
+      final detail = round('d1');
+      final c = containerFor(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      final s = await ready(c, args);
+      // The pool holds 320; the play knows the dealt questions alone.
+      expect(detail.card.itemCount, 320);
+      expect(s.items, hasLength(detail.doc!.items.length));
+      expect(c.read(playedDrawsProvider), isEmpty);
+    });
+
+    test('with no round left it is finished, not a broken quiz', () async {
+      final detail = asTopic(fixtureDetail('mcq-1'), finished: true);
+      final c = containerFor(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      final sub = c.listen(playSessionProvider(args), (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final s = c.read(playSessionProvider(args));
+      expect(s.status, PlayStatus.error);
+      expect(s.error, isA<TopicFinished>());
+    });
+
+    test('a round already played is not played again: the next one is fetched', () async {
+      final repo = _FakeQuizRepository();
+      final cached = round('d1');
+      when(() => repo.detail(cached.id)).thenAnswer((_) async => round('d2'));
+      final c = containerFor(cached, fakeRepo: repo);
+      final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
+      final first = await playOnce(c, args);
+      expect(first.detail!.bank!.drawId, 'd1');
+      expect(c.read(playedDrawsProvider), {'d1'});
+      verifyNever(() => repo.detail(any()));
+
+      c.invalidate(playSessionProvider(args));
+      final second = await ready(c, args);
+      expect(second.detail!.bank!.drawId, 'd2');
+      verify(() => repo.detail(cached.id)).called(1);
+    });
+
+    test('while its play waits to be sent, the outbox goes first', () async {
+      final repo = _FakeQuizRepository();
+      var flushes = 0;
+      final outbox = _CountingOutbox(() => flushes++);
+      final cached = round('d1');
+      var asked = 0;
+      // The server keeps `d1` open until the queued play lands.
+      when(() => repo.detail(cached.id)).thenAnswer((_) async => round(++asked == 1 ? 'd1' : 'd2'));
+      final c = containerFor(cached, fakeRepo: repo, outbox: outbox);
+      final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
+      await playOnce(c, args);
+      c.invalidate(playSessionProvider(args));
+      final second = await ready(c, args);
+      expect(flushes, 1);
+      expect(second.detail!.bank!.drawId, 'd2');
+    });
+
+    test('offline, the same round plays again', () async {
+      final repo = _FakeQuizRepository();
+      final cached = round('d1');
+      when(() => repo.detail(cached.id)).thenThrow(const ApiNetworkError());
+      final c = containerFor(cached, fakeRepo: repo);
+      final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
+      await playOnce(c, args);
+      c.invalidate(playSessionProvider(args));
+      final second = await ready(c, args);
+      expect(second.detail!.bank!.drawId, 'd1');
+    });
+
+    test('an ordinary quiz never asks again', () async {
+      final repo = _FakeQuizRepository();
+      final detail = fixtureDetail('mcq-1');
+      final c = containerFor(detail, fakeRepo: repo);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      await playOnce(c, args);
+      c.invalidate(playSessionProvider(args));
+      await ready(c, args);
+      expect(c.read(playedDrawsProvider), isEmpty);
+      verifyNever(() => repo.detail(any()));
     });
   });
 }

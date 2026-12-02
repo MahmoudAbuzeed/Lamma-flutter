@@ -7,6 +7,7 @@ import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/quiz_card_tile.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../play/domain/play_models.dart';
+import '../../../quiz/presentation/format_label.dart';
 
 /// "Continue": the quizzes played most recently, each with how the last go went and a way
 /// straight back in.
@@ -104,7 +105,7 @@ class ResumeCard extends StatelessWidget {
                   Text(
                     play.total > 0
                         ? l10n.lastResult(play.correct, play.total)
-                        : l10n.items(quiz.itemCount),
+                        : quiz.questionsLabel(l10n),
                     style: LammaType.labelMd.copyWith(color: c.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

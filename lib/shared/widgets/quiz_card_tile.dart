@@ -218,7 +218,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
         if (widget.byline)
           Flexible(
             child: Text(
-              l10n.items(card.itemCount),
+              card.questionsLabel(l10n),
               style: muted,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

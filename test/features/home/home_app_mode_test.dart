@@ -11,6 +11,7 @@ import 'package:lamma/features/home/presentation/widgets/app_mode_switch.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/rooms/data/pending_invites.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/presentation/party_home.dart';
@@ -29,11 +30,13 @@ List<Object> _data({
   Progress progress = progressFixture,
   VoidCallback? onFeed,
   VoidCallback? onRooms,
+  List<QuizCard> topics = const [],
 }) => [
   discoverFeedProvider.overrideWith((ref) async {
     onFeed?.call();
     return feedFixture;
   }),
+  topicsPreviewProvider.overrideWith((ref) async => topics),
   dailyProvider.overrideWith((ref) async => dailyFixture),
   progressProvider.overrideWith((ref) async => progress),
   playHistoryProvider.overrideWith((ref) async => historyFixture()),
@@ -174,6 +177,24 @@ void main() {
       isSemantics(label: 'Solo, Your streak is at risk today, play one quiz'),
     );
     handle.dispose();
+  });
+
+  testWidgets('with no topics in the catalogue, Home has no entry for them', (tester) async {
+    await pumpScreen(tester, const HomeTab(), overrides: _data());
+    expect(find.text('Topics'), findsNothing);
+  });
+
+  testWidgets('Topics has an entry on the solo side once the catalogue has some', (tester) async {
+    final nav = await pumpScreen(
+      tester,
+      const HomeTab(),
+      overrides: _data(topics: [quiz('t1', title: 'World capitals')]),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Big topics, new questions every round'), findsOneWidget);
+    await tester.tap(find.text('Topics'));
+    await settle(tester);
+    expect(nav.single, '/topics');
   });
 
   testWidgets('pull to refresh reloads the side that is showing', (tester) async {

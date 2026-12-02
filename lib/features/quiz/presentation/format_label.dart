@@ -2,7 +2,13 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../domain/mode.dart';
+import '../domain/quiz_card.dart';
 import '../domain/quiz_enums.dart';
+
+extension QuizCardQuestions on QuizCard {
+  /// How many questions one play asks: a topic's round, any other quiz's whole list.
+  String questionsLabel(L10n l10n) => isBank ? l10n.bankRound(drawCount!) : l10n.items(itemCount);
+}
 
 extension QuizFormatLabel on QuizFormat {
   String label(L10n l10n) => switch (this) {

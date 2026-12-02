@@ -21,6 +21,7 @@ import '../../progress/domain/progress.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../../topics/presentation/topic_progress.dart';
 import '../data/play_outbox.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
@@ -113,6 +114,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         !unranked && result != null && result.score > 0 && result.score > (prevBest ?? 0);
     final mood = result == null ? MascotMood.thinking : _mood;
     final missions = result?.progress?.completedMissions ?? const <Map<String, dynamic>>[];
+    final isTopic = s.detail?.card.isBank ?? false;
+    // Where the topic stands once this round is counted; absent until the play has landed.
+    final bank = result?.bank;
+    final topicDone = bank?.finished ?? false;
     return LammaScaffold(
       ambient: true,
       body: SafeArea(
@@ -131,6 +136,16 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     newBest: newBest,
                     onStar: (_) => ref.read(sfxServiceProvider).play(Sfx.correctShort, volume: 0.7),
                   ),
+                  if (bank != null) ...[
+                    const SizedBox(height: LammaSpace.md),
+                    StaggerIn(
+                      index: 2,
+                      child: TopicProgressCard(
+                        bank: bank,
+                        onOtherTopics: () => context.pushReplacement(Routes.topics),
+                      ),
+                    ),
+                  ],
                   if (missions.isNotEmpty) ...[
                     const SizedBox(height: LammaSpace.md),
                     for (final (i, m) in missions.indexed)
@@ -284,28 +299,31 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child: LammaButton(
-                      label: l10n.playAgain,
-                      icon: const Icon(LammaIcons.replay),
-                      kind: LammaButtonKind.secondary,
-                      size: LammaButtonSize.md,
-                      onPressed: () {
-                        ref.invalidate(playSessionProvider(args));
-                        context.pushReplacement(
-                          // The choice, not the drawn level: a random play draws again.
-                          Routes.play(
-                            widget.quizId,
-                            widget.modeRef,
-                            context: widget.playContext,
-                            packId: widget.packId,
-                            difficulty: widget.difficulty,
-                          ),
-                        );
-                      },
+                  // A finished topic has no round left to deal.
+                  if (!topicDone) ...[
+                    Expanded(
+                      child: LammaButton(
+                        label: isTopic ? l10n.nextRound : l10n.playAgain,
+                        icon: Icon(isTopic ? LammaIcons.arrowForward : LammaIcons.replay),
+                        kind: LammaButtonKind.secondary,
+                        size: LammaButtonSize.md,
+                        onPressed: () {
+                          ref.invalidate(playSessionProvider(args));
+                          context.pushReplacement(
+                            // The choice, not the drawn level: a random play draws again.
+                            Routes.play(
+                              widget.quizId,
+                              widget.modeRef,
+                              context: widget.playContext,
+                              packId: widget.packId,
+                              difficulty: widget.difficulty,
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: LammaSpace.sm),
+                    const SizedBox(width: LammaSpace.sm),
+                  ],
                   Expanded(
                     // Back to the quiz the play started from (pack, playlist,
                     // Daily…); Home only when the results were opened cold.
