@@ -2,4 +2,4 @@
 ///
 /// A test asserts it equals `contracts/VERSION`; bump both together when the
 /// backend publishes a new contracts release.
-const String contractsVersion = '0.21.2';
+const String contractsVersion = '0.22.0';
