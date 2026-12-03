@@ -1300,6 +1300,17 @@
   "topicFinishedBody": "شاهدت كل أسئلته. أسئلة جديدة في الطريق، جرّب موضوعًا آخر الآن.",
   "topicFinishedMark": "أنهيته",
   "nextRound": "الجولة التالية",
+  "answerRight": "إجابة صحيحة!",
+  "answerWrong": "إجابة خاطئة",
+  "rightAnswerIs": "الإجابة الصحيحة: {answer}",
+  "@rightAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "seeResult": "عرض النتيجة",
   "noTopics": "لا توجد مواضيع بعد",
   "otherTopics": "مواضيع أخرى"
 }

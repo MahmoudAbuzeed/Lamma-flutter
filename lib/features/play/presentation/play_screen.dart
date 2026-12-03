@@ -253,7 +253,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   Future<void> _confirmGiveUp() async {
     final l10n = context.l10n;
-    final timed = ref.read(playSessionProvider(args)).deadline != null;
+    final session = ref.read(playSessionProvider(args));
+    final timed = session.deadline != null && session.clockFrozenAt == null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) {
@@ -362,6 +363,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       body = KeyedSubtree(
         key: const ValueKey('play'),
         child: SafeArea(
+          // A paged quiz carries its answer panel down to the edge of the screen.
+          bottom: !paged,
           child: Column(
             children: [
               _Hud(args: args, onClose: giveUpAllowed ? _confirmGiveUp : null),
@@ -422,8 +425,7 @@ class _Hud extends ConsumerWidget {
           (s.clockSeconds ?? 0) * 1000,
           s.isWagerMode,
           s.pendingWager,
-          // The per-item ring stands still through the reveal hold; a quiz clock keeps going.
-          s.isRevealing && s.perItemTimeMs != null ? s.revealStartedAt : null,
+          s.clockFrozenAt,
         ),
       ),
     );
@@ -548,7 +550,7 @@ class _TypedDock extends ConsumerWidget {
                     onCandidate: notifier.answerTyped,
                   ),
                 ),
-              if (paged) ...[const SizedBox(width: LammaSpace.sm), NextQuestionButton(args: args)],
+              if (paged) ...[const SizedBox(width: LammaSpace.sm), SkipQuestionButton(args: args)],
             ],
           ),
         ],

@@ -135,6 +135,15 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   keeps only playing with friends. The same round comes back on every fetch until a play is
   submitted for it, so `PlaySession` remembers the rounds it played (`playedDrawsProvider`) and
   asks again before the next one. Topics carry the `topic` tag (`TopicsScreen`, `Routes.topics`).
+- **An answered question waits for the player.** In a paged quiz (`PlaySessionState.isPaged`) the
+  engine stays on an answered question until `nextItem()` (`awaitingNext`); nothing moves on a
+  timer. `AnswerPanel`, pinned under the page, shows the verdict, the right answer after a miss,
+  the fact, and «كمّل» («شوف النتيجة» when moving on ends the play, `nextEndsPlay`). No clock runs
+  through the wait: the ring freezes on `clockFrozenAt`, a quiz clock gets the time back, and
+  `heldMs` stays out of `durationMs`. The fact is never in the document a play starts from
+  (`explanation` is removed with the answers): the engine asks `POST /quizzes/:id/check` after each
+  answer, keeps the verdict the keys gave, and shows no fact when the call fails. A map prompt has
+  no next button and still moves on after a beat (`RevealHoldPolicy`).
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an

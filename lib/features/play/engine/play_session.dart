@@ -139,9 +139,17 @@ class PlaySession extends _$PlaySession {
     );
   }
 
-  /// A paged quiz's next button: during the reveal it ends the hold (which moves on by
-  /// itself); otherwise it shows the next open item after the current one, wrapping round,
-  /// so a skipped question comes back once the others are done.
+  /// A dot of a paged quiz: shows that question. From an answered one still held up the
+  /// play moves on first, as the next button would, and may end there.
+  void pickItem(int index) {
+    if (state.awaitingNext) _endReveal();
+    itemShown(index);
+  }
+
+  /// A paged quiz's next button: on an answered question still held up it moves the play
+  /// on (to the next question, or to its end); otherwise it shows the next open item after
+  /// the current one, wrapping round, so a skipped question comes back once the others are
+  /// done.
   void nextItem() {
     if (state.isRevealing) {
       _endReveal();
@@ -208,7 +216,6 @@ class PlaySession extends _$PlaySession {
       Unknown() => null,
     };
     _record(itemId, payload, correct: correct);
-    if (correct == null) unawaited(_serverCheck(itemId, payload));
     return correct;
   }
 
@@ -306,27 +313,38 @@ class PlaySession extends _$PlaySession {
       lastAnsweredId: itemId,
     );
     _rescore();
+    // The server settles what the keys cannot, and a paged quiz shows the fact with the
+    // verdict, which only the server has.
+    if (correct == null || state.isPaged) unawaited(_serverCheck(itemId, payload));
     final policy = ref.read(revealHoldPolicyProvider);
+    final waits = policy.waits && state.isPaged;
     if (stop != StopReason.none) {
-      if (policy.fatal == Duration.zero) {
+      if (waits) {
+        _enterReveal(null, () => _finish(stop), ends: stop);
+      } else if (policy.fatal == Duration.zero) {
         _finish(stop);
       } else {
         _enterReveal(policy.fatal, () => _finish(stop));
       }
       return;
     }
+    void moveOn() {
+      _advance();
+      _finishIfDone(StopReason.completed);
+    }
+
+    if (waits) {
+      _enterReveal(null, moveOn);
+      return;
+    }
     // A MAP prompt changes on answer like a paged item, so its verdict gets the same hold.
     final paged = state.isPaged || state.detail?.card.format == QuizFormat.map;
     final hold = policy.holdFor(rules, paged: paged);
     if (hold == Duration.zero) {
-      _advance();
-      _finishIfDone(StopReason.completed);
+      moveOn();
       return;
     }
-    _enterReveal(hold, () {
-      _advance();
-      _finishIfDone(StopReason.completed);
-    });
+    _enterReveal(hold, moveOn);
   }
 
   /// The right answer, worked out from the salted keys so MCQ, true/false, emoji and map
@@ -365,16 +383,18 @@ class PlaySession extends _$PlaySession {
     }
   }
 
-  void _enterReveal(Duration hold, void Function() then) {
+  /// Holds on the answered question, then runs [then]: after [hold], or with no [hold] once
+  /// the player moves on. [ends] is what [then] will stop the play with, if it does.
+  void _enterReveal(Duration? hold, void Function() then, {StopReason ends = StopReason.none}) {
     _revealTimer?.cancel();
     _afterReveal = then;
-    state = state.copyWith(phase: PlayPhase.reveal, revealStartedAt: DateTime.now());
-    _revealTimer = Timer(hold, _endReveal);
-  }
-
-  /// Ends the hold now (a tap during the reveal); no-op outside it.
-  void skipReveal() {
-    if (state.isRevealing) _endReveal();
+    state = state.copyWith(
+      phase: PlayPhase.reveal,
+      revealStartedAt: DateTime.now(),
+      awaitingNext: hold == null,
+      pendingStop: ends,
+    );
+    _revealTimer = hold == null ? null : Timer(hold, _endReveal);
   }
 
   void _endReveal() {
@@ -383,8 +403,28 @@ class PlaySession extends _$PlaySession {
     final then = _afterReveal;
     _afterReveal = null;
     if (!state.isRunning) return;
-    state = state.copyWith(phase: PlayPhase.question, revealStartedAt: null);
+    _leaveReveal();
     then?.call();
+  }
+
+  /// Back to taking answers. A hold that waited for the player took nothing from the play:
+  /// a quiz-level clock gets that time back, and it stays out of the play's duration. A
+  /// per-item clock starts again with the next question.
+  void _leaveReveal() {
+    if (!state.isRevealing) return;
+    final since = state.revealStartedAt;
+    final waited = state.awaitingNext && since != null
+        ? DateTime.now().difference(since)
+        : Duration.zero;
+    final deadline = state.deadline;
+    state = state.copyWith(
+      phase: PlayPhase.question,
+      revealStartedAt: null,
+      awaitingNext: false,
+      pendingStop: StopReason.none,
+      heldMs: state.heldMs + waited.inMilliseconds,
+      deadline: deadline == null || state.perItemTimeMs != null ? deadline : deadline.add(waited),
+    );
   }
 
   void _cancelReveal() {
@@ -492,35 +532,44 @@ class PlaySession extends _$PlaySession {
     }
   }
 
+  /// Asks the server about an answer. It settles what the keys cannot (a slider, a pin on
+  /// the map), and for any answer brings what the document leaves out: the fact, and the
+  /// right answer where the keys do not tell it (a typed question that was missed). A
+  /// verdict the keys gave stands; the play is scored by the server either way.
   Future<void> _serverCheck(String itemId, AnswerPayload payload) async {
     final detail = state.detail;
     if (detail == null) return;
-    final future = _checks.putIfAbsent(
-      '$itemId:${payload.toJson()}',
-      () => _repo
-          .check(
-            args.quizId,
-            version: detail.card.publishedVersion ?? 1,
-            itemId: itemId,
-            payload: payload,
-            modeId: state.mode?.ref,
-          )
-          .then<CheckResult?>((r) => r)
-          .catchError((Object _) => null),
-    );
+    final modeId = state.mode?.ref;
+    final future = _checks.putIfAbsent('$itemId:${payload.toJson()}', () async {
+      try {
+        return await _repo.check(
+          args.quizId,
+          version: detail.card.publishedVersion ?? 1,
+          itemId: itemId,
+          payload: payload,
+          modeId: modeId,
+        );
+      } on Object {
+        // The fact is an extra and the play result carries the verdict again.
+        return null;
+      }
+    });
     final res = await future;
-    if (res == null) return;
+    if (res == null || !ref.mounted) return;
     final a = state.answers[itemId];
     if (a == null) return;
+    final known = a.correct != null;
+    final fact = res.explanation?.trim() ?? '';
     final answers = Map<String, ItemAnswer>.of(state.answers)
       ..[itemId] = a.copyWith(
-        correct: res.isCorrect,
-        closeness: res.closeness,
-        reveal: res.reveal,
-        revealMediaId: res.reveal?.mediaId,
+        correct: known ? a.correct : res.isCorrect,
+        closeness: known ? a.closeness : res.closeness,
+        reveal: known ? a.reveal ?? res.reveal : res.reveal,
+        revealMediaId: res.reveal?.mediaId ?? a.revealMediaId,
+        explanation: fact.isEmpty ? a.explanation : fact,
       );
     state = state.copyWith(answers: answers);
-    _rescore();
+    if (!known) _rescore();
   }
 
   /// PICTURE_BOX: a local hit still needs the server to tell which picture.
@@ -548,8 +597,8 @@ class PlaySession extends _$PlaySession {
   void onTimeUp() {
     if (!state.isRunning) return;
     if (state.isRevealing) {
-      // The per-item ring is frozen during the hold; a quiz clock really ran out.
-      if (state.perItemTimeMs != null) return;
+      // A clock that stands still through the hold cannot run out; any other really did.
+      if (state.clockFrozenAt != null) return;
       _cancelReveal();
       _finish(StopReason.timeUp);
       return;
@@ -621,13 +670,8 @@ class PlaySession extends _$PlaySession {
 
   void _finish(StopReason reason) {
     _cancelReveal();
-    state = state.copyWith(
-      status: PlayStatus.finished,
-      stopReason: reason,
-      deadline: null,
-      phase: PlayPhase.question,
-      revealStartedAt: null,
-    );
+    _leaveReveal();
+    state = state.copyWith(status: PlayStatus.finished, stopReason: reason, deadline: null);
     _rescore(finished: true);
     final drawId = state.detail?.bank?.drawId;
     if (drawId != null) ref.read(playedDrawsProvider.notifier).add(drawId);
@@ -661,7 +705,7 @@ class PlaySession extends _$PlaySession {
     }
     final duration = s.startedAt == null
         ? 0
-        : DateTime.now().difference(s.startedAt!).inMilliseconds;
+        : DateTime.now().difference(s.startedAt!).inMilliseconds - s.heldMs;
     return PlayRequest(
       version: s.detail?.card.publishedVersion ?? 1,
       modeId: s.mode?.ref ?? args.modeRef,

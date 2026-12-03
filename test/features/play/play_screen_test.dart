@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
 import 'package:lamma/features/play/engine/play_session_state.dart';
@@ -33,8 +34,13 @@ class _SoundOff extends SoundEnabled {
   bool build() => false;
 }
 
+const _fact = 'A fact that comes with the answer.';
+
 void main() {
-  setUpAll(() => registerFallbackValue(_Request()));
+  setUpAll(() {
+    registerFallbackValue(_Request());
+    registerFallbackValue(const RegionAnswer('fallback'));
+  });
 
   for (final motion in MotionScale.values) {
     for (final locale in [arEG, en]) {
@@ -47,6 +53,15 @@ void main() {
             (_) async =>
                 const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
           );
+          when(
+            () => repo.check(
+              any(),
+              version: any(named: 'version'),
+              itemId: any(named: 'itemId'),
+              payload: any(named: 'payload'),
+              modeId: any(named: 'modeId'),
+            ),
+          ).thenAnswer((_) async => const CheckResult(explanation: _fact));
           final log = await pumpScreen(
             tester,
             PlayScreen(quizId: detail.id, modeRef: 'classic'),
@@ -66,8 +81,11 @@ void main() {
           }
           expect(find.byType(McqOptions), findsOneWidget);
           expectNoEmojiText(tester);
-          // Answer every question (mcq and true/false): tap the first choice, then let the reveal
-          // beat, the "+N" flight and the page turn run.
+          expect(find.byType(AnswerPanel), findsNothing);
+          // Answer every question (mcq and true/false): tap the first choice and let the "+N"
+          // flight run. The question stays, with its fact, until the next button is tapped.
+          final total = detail.doc!.items.length;
+          var answered = 0;
           for (var q = 0; q < 12; q++) {
             final input = find.byWidgetPredicate((w) => w is McqOptions || w is TrueFalseInput);
             if (input.evaluate().isEmpty) break;
@@ -76,10 +94,31 @@ void main() {
               find.descendant(of: input, matching: find.byType(Squishy)).first,
               warnIfMissed: false,
             );
-            for (var i = 0; i < 20; i++) {
+            answered++;
+            for (var i = 0; i < 30; i++) {
+              await tester.pump(const Duration(milliseconds: 60));
+            }
+            expect(tester.takeException(), isNull);
+            expect(find.byType(AnswerPanel), findsOneWidget, reason: 'question $answered waits');
+            expect(find.text(_fact), findsOneWidget);
+            expect(find.text('$answered / $total'), findsOneWidget);
+            expectNoEmojiText(tester);
+            final next = find.byKey(AnswerPanel.nextKey);
+            final last = answered == total;
+            final label = switch ((locale == en, last)) {
+              (true, false) => 'Next',
+              (true, true) => 'See the result',
+              (false, false) => 'كمّل',
+              (false, true) => 'شوف النتيجة',
+            };
+            expect(find.descendant(of: next, matching: find.text(label)), findsOneWidget);
+            await tester.ensureVisible(next);
+            await tester.tap(next);
+            for (var i = 0; i < 12; i++) {
               await tester.pump(const Duration(milliseconds: 60));
             }
           }
+          expect(answered, total);
           for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
@@ -88,6 +127,128 @@ void main() {
       );
     }
   }
+
+  testWidgets('a miss names the right answer, and a small phone still shows it with the way on', (
+    tester,
+  ) async {
+    final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    when(
+      () => repo.check(
+        any(),
+        version: any(named: 'version'),
+        itemId: any(named: 'itemId'),
+        payload: any(named: 'payload'),
+        modeId: any(named: 'modeId'),
+      ),
+    ).thenAnswer((_) async => const CheckResult(explanation: _fact));
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'speed-run'),
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+      ],
+    );
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final session = playSessionProvider(PlayArgs(quizId: detail.id, modeRef: 'speed-run'));
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+    final first = container.read(session).items.first;
+    final options = first.input.options!;
+    final right = options.firstWhere(
+      (o) => o.id == (fixtureAnswers('mcq-1')[first.id]!['input'] as Map)['correctOptionId'],
+    );
+    final wrong = options.firstWhere((o) => o.id != right.id);
+
+    await tester.ensureVisible(find.text(wrong.text!));
+    await tester.tap(find.text(wrong.text!));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('Wrong'), findsOneWidget);
+    expect(find.text('The right answer: ${right.text}'), findsOneWidget);
+    expect(find.text(_fact), findsOneWidget);
+    // The page moved up under the panel: the choices are in view, and so is the way on.
+    expect(find.text(right.text!).hitTestable(), findsOneWidget);
+    expect(find.text(wrong.text!).hitTestable(), findsOneWidget);
+    expect(find.byKey(AnswerPanel.nextKey).hitTestable(), findsOneWidget);
+    // A stray tap on the page does not move on.
+    await tester.tap(find.text(right.text!));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(container.read(session).currentIndex, 0);
+    expect(container.read(session).answers.length, 1);
+
+    await tester.tap(find.byKey(AnswerPanel.nextKey));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.byType(AnswerPanel), findsNothing);
+    expect(container.read(session).currentIndex, 1);
+
+    // A question that runs out of time says so, with its answer.
+    final second = container.read(session).items[1];
+    container.read(session.notifier).onTimeUp();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text("Time's up"), findsOneWidget);
+    final secondRight = second.input.options!.firstWhere(
+      (o) => o.id == (fixtureAnswers('mcq-1')[second.id]!['input'] as Map)['correctOptionId'],
+    );
+    expect(find.text('The right answer: ${secondRight.text}'), findsOneWidget);
+    expect(find.byKey(AnswerPanel.nextKey).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("Nour's line leaves after a moment; the answered question stays", (tester) async {
+    final detail = fixtureDetail('mcq-1');
+    final repo = _Repo();
+    when(() => repo.submitPlay(any(), any())).thenAnswer(
+      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+    );
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(repo),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+      ],
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final lines = find.byWidgetPredicate(
+      (w) => w is Text && const {'Nice!', 'Great!', 'Oops!', 'Next time'}.contains(w.data),
+    );
+    await tester.tap(
+      find.descendant(of: find.byType(McqOptions), matching: find.byType(Squishy)).first,
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(lines, findsOneWidget);
+    expect(find.byType(AnswerPanel), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(lines, findsNothing);
+    expect(find.byType(AnswerPanel), findsOneWidget);
+    expect(find.text('1 / ${detail.doc!.items.length}'), findsOneWidget);
+  });
 
   testWidgets('a CLASSIC quiz of questions plays one page at a time with skip and next', (
     tester,

@@ -53,6 +53,9 @@ abstract class ItemAnswer with _$ItemAnswer {
     String? revealMediaId,
     Reveal? reveal,
     double? closeness,
+
+    /// The fact that comes with the answer; the document a play starts from never has it.
+    String? explanation,
   }) = _ItemAnswer;
 }
 
@@ -86,8 +89,17 @@ abstract class PlaySessionState with _$PlaySessionState {
     @Default(false) bool queued,
     @Default(PlayPhase.question) PlayPhase phase,
 
-    /// When the current reveal hold began; the per-item ring freezes on it.
+    /// When the current reveal hold began; a clock that stands still freezes on it.
     DateTime? revealStartedAt,
+
+    /// The reveal stays until the player moves on, and no clock runs through it.
+    @Default(false) bool awaitingNext,
+
+    /// What the play ends with once the player moves on from a fatal answer.
+    @Default(StopReason.none) StopReason pendingStop,
+
+    /// Time spent on answered questions waiting for the player; no part of the play's time.
+    @Default(0) int heldMs,
     String? lastAnsweredId,
 
     /// The level this play runs at (random already drawn) and the mode's rules under it.
@@ -129,6 +141,14 @@ abstract class PlaySessionState with _$PlaySessionState {
 
   /// Answers are taken only while a question is open, never during the reveal hold.
   bool get canAnswer => isRunning && phase == PlayPhase.question;
+
+  /// The clock stands still: under a per-item timer through any hold, and under any clock
+  /// while the hold waits for the player.
+  DateTime? get clockFrozenAt =>
+      isRevealing && (awaitingNext || perItemTimeMs != null) ? revealStartedAt : null;
+
+  /// Moving on from the answered question ends the play: it was the last one, or fatal.
+  bool get nextEndsPlay => awaitingNext && (pendingStop != StopReason.none || allAnswered);
 
   ItemAnswer? get lastAnswer => lastAnsweredId == null ? null : answers[lastAnsweredId];
 

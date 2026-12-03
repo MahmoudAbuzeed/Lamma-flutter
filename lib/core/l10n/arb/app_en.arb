@@ -1317,6 +1317,17 @@
   "topicFinishedBody": "You have seen all its questions. New ones are on the way; try another topic for now.",
   "topicFinishedMark": "Finished",
   "nextRound": "Next round",
+  "answerRight": "Correct!",
+  "answerWrong": "Wrong",
+  "rightAnswerIs": "The right answer: {answer}",
+  "@rightAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "seeResult": "See the result",
   "noTopics": "No topics yet",
   "otherTopics": "Other topics"
 }

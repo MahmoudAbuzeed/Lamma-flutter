@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -12,7 +14,7 @@ typedef _Peek = (int answered, bool? lastCorrect, int streak, bool revealing, do
 
 /// A small Nour in the HUD, reacting to the last answer. One selector
 /// per answer; a speech bubble floats beside it, over the progress bar,
-/// during the reveal hold. Below it, the bubble would sit on the page dots.
+/// as the reveal hold begins. Below it, the bubble would sit on the page dots.
 class MascotPeek extends ConsumerStatefulWidget {
   const MascotPeek({required this.args, super.key, this.size = 36});
 
@@ -27,6 +29,11 @@ class _MascotPeekState extends ConsumerState<MascotPeek> {
   final _link = LayerLink();
   final _bubble = OverlayPortalController();
   String? _line;
+
+  /// A hold that waits for the player can last as long as a fact takes to read: the bubble
+  /// says its line and goes, so it does not sit on the progress count all that time.
+  static const _lineStays = Duration(milliseconds: 2200);
+  Timer? _leave;
 
   static _Peek _select(PlaySessionState s) =>
       (s.answers.length, s.lastAnswer?.correct, s.streak, s.isRevealing, s.lastAnswer?.closeness);
@@ -53,12 +60,26 @@ class _MascotPeekState extends ConsumerState<MascotPeek> {
             null => closeness != null && closeness >= 0.7 ? l10n.reactClose : null,
           };
     if (line == _line) return;
+    _say(line);
+    if (line != null) _leave = Timer(_lineStays, () => _say(null));
+  }
+
+  void _say(String? line) {
+    _leave?.cancel();
+    _leave = null;
+    if (!mounted) return;
     setState(() => _line = line);
     if (line == null) {
       _bubble.hide();
     } else {
       _bubble.show();
     }
+  }
+
+  @override
+  void dispose() {
+    _leave?.cancel();
+    super.dispose();
   }
 
   @override
