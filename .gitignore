@@ -59,3 +59,8 @@ lib/gen/
 
 # Local env overrides
 env/*.local.json
+
+# Android signing keys
+/android/key.properties
+*.jks
+*.keystore
