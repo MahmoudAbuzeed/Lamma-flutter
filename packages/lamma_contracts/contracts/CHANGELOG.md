@@ -3,6 +3,60 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.23.0 (2026-12-02)
+Question banks ("topics"): a quiz that holds a large pool of questions and is played one round
+at a time. Additions only: a client that knows 0.22 keeps working, and plays rounds without
+knowing it.
+
+- A quiz card gains `drawCount`: `null` for an ordinary quiz, the number of questions in a
+  round for a question bank. On a bank `itemCount` is the size of the pool. Banks carry the tag
+  `topic`: `GET /quizzes?tag=topic&lang=` lists them, and only them.
+- `GET /quizzes/{id}` on a bank returns one round, not the pool: `doc.items` holds `drawCount`
+  questions (easy first, then medium, then hard) and `answerKeys.items` only their keys. The
+  response gains `bank: { drawId, drawCount, total, seen, roundsLeft, finished }` (`null` on an
+  ordinary quiz). A signed-in player gets the same round on every read until a play is submitted
+  for it; the next read deals another. Questions the player has not been dealt come first, and
+  no question is dealt to one player more than 3 times. When nothing is left the response is
+  200 with `doc: null`, `answerKeys: null`, `preload: []` and `bank.finished: true`. A read
+  without a token gets a round that is not kept (`bank.drawId: null`); a read of a bank with an
+  **expired** token is 401 `UNAUTHORIZED`, so the app refreshes and reads again. The route now
+  answers `Cache-Control: private, no-store`.
+- `POST /quizzes/{id}/plays` on a bank scores the round the play answers: `total`, `maxScore`
+  and the time limit cover that round, and its unanswered questions count as wrong. The body is
+  unchanged. The response gains `bank: { drawCount, total, seen, roundsLeft, finished }` (`null`
+  on an ordinary quiz). A play is never refused for naming another round's questions: a second
+  send of a play is scored against its round again, and a play of questions the server did not
+  deal counts as a whole round; neither ranks (`rank: null`). Only a play with more answers than
+  a round holds is 400 `BANK_ROUND_MISMATCH`.
+- New: `GET /me/bank-progress` → `{ items: [{ quizId, seen, total, rounds, roundsLeft, finished }] }`,
+  the caller's progress through every bank they opened.
+- A room match or a Showdown on a bank plays one round: the host's `itemCount`, else the bank's
+  `drawCount` (`match:started.quiz.itemCount` says which). Live matches do not count toward the
+  3 views.
+- Catalogue files (`content/catalog/<slug>/quiz.json`) take a top-level `drawCount`.
+
+## 0.22.0 (2026-12-02)
+Admin routes for the Lamma pages of the Architecto admin area. The app uses none of them; no
+shape the app reads changes.
+
+- Admins of the Architecto web app act as Lamma admins: `/api/admin/*` accepts, besides a Lamma
+  admin's own access token, a token Architecto signs for its admins (`aud: lamma-admin`,
+  `typ: lamma_admin`), checked against Architecto's JWKS. Each such admin gets a Lamma user of
+  its own that never signs into the app. `GET /admin/me` says who is acting.
+- Quizzes: `GET /admin/quizzes` (every status; filters `status`, `format`, `lang`, `categoryId`,
+  `source=house|catalog|community|ai`, `authorId`, `q`), `GET /admin/quizzes/{id}`, packs made by
+  the admins as «لمّة» (`POST /admin/quizzes`, `GET|PUT /admin/quizzes/{id}/draft` with
+  `coverMediaId`, `POST /admin/quizzes/{id}/publish` with a status and no review), versions,
+  picks. Catalogue quizzes refuse edits (`409 CATALOG_QUIZ_READONLY`).
+- The studio's helpers and uploads under `/admin/studio/*` and `/admin/media/*`, with the
+  bodies of `/studio/*` and `/media/*`; an upload belongs to the quiz's author.
+- Comments, curator and editor assignments, audit actions, the daily quiz per day and language,
+  badges and missions, subscriptions, live rooms (and closing one), signing a player out
+  everywhere, deleting a player's account, and a push to every player (`dryRun` counts them).
+- `GET /admin/users` and `/admin/users/{id}` add `kind` (`player|guest|staff|house`); the
+  detail adds `paymentsPreview`, `signupSource`, `_count.deviceTokens` and `quizzesByStatus`.
+  `GET /admin/curation/reports` adds `target` (what each report points at).
+
 ## 0.21.2 (2026-11-30)
 Where the party finale question comes from. No shape changes.
 

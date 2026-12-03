@@ -7,6 +7,7 @@ import 'package:lamma/features/play/engine/play_session.dart';
 import 'package:lamma/features/play/engine/play_session_state.dart';
 import 'package:lamma/features/play/presentation/results_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
+import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -92,7 +93,7 @@ PlaySessionState _played({ProgressDelta? progress, int? rank = 12}) {
   );
 }
 
-Future<void> _pump(
+Future<NavLog> _pump(
   WidgetTester tester,
   PlaySessionState state, {
   Locale locale = en,
@@ -100,7 +101,7 @@ Future<void> _pump(
   List<Map<String, dynamic>> badges = const [],
   bool revealing = false,
 }) async {
-  await pumpScreen(
+  final nav = await pumpScreen(
     tester,
     ResultsScreen(quizId: state.detail!.id, modeRef: 'classic'),
     locale: locale,
@@ -115,6 +116,16 @@ Future<void> _pump(
   // Past the beat the screen waits before it shows unlocked badges.
   await tester.pump(const Duration(milliseconds: 1600));
   await settle(tester);
+  return nav;
+}
+
+/// The same play as a round of a topic, with where the server says the player now stands.
+PlaySessionState _topicRound({required BankState after}) {
+  final s = _played();
+  return s.copyWith(
+    detail: asTopic(s.detail!),
+    result: s.result!.copyWith(bank: after),
+  );
 }
 
 void main() {
@@ -271,5 +282,59 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('First play'), findsOneWidget);
     expect(find.text('Finish your first quiz'), findsOneWidget);
+  });
+
+  group('a round of a topic', () {
+    for (final locale in [en, arEG]) {
+      testWidgets('goes on to the next round and shows how far the player is '
+          '(${locale.languageCode})', (tester) async {
+        final state = _topicRound(
+          after: const BankState(drawCount: 5, total: 320, seen: 30, roundsLeft: 186),
+        );
+        final nav = await _pump(tester, state, locale: locale);
+        expect(tester.takeException(), isNull);
+        expect(find.text('30 / 320'), findsOneWidget);
+        expect(find.byType(LammaProgressBar), findsOneWidget);
+        expectNoEmojiText(tester);
+        if (locale != en) return;
+        expect(find.text('Your progress in this topic'), findsOneWidget);
+        expect(find.text('Play again'), findsNothing);
+        await tester.tap(find.text('Next round'));
+        await settle(tester);
+        expect(nav.single, startsWith('/quiz/${state.detail!.id}/play?mode=classic'));
+      });
+    }
+
+    testWidgets('the last round says the topic is finished and offers no other', (tester) async {
+      final nav = await _pump(
+        tester,
+        _topicRound(after: const BankState(drawCount: 5, total: 320, seen: 320, finished: true)),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('You finished this topic'), findsOneWidget);
+      expect(find.text('Next round'), findsNothing);
+      expect(find.text('Play again'), findsNothing);
+      expect(find.widgetWithText(LammaButton, 'Done'), findsOneWidget);
+      await tester.tap(find.text('Other topics'));
+      await settle(tester);
+      expect(nav.single, '/topics');
+    });
+
+    testWidgets('until the play has landed, the next round is still on offer', (tester) async {
+      final s = _played();
+      await _pump(
+        tester,
+        s.copyWith(detail: asTopic(s.detail!), status: PlayStatus.finished, result: null),
+      );
+      expect(find.text('Next round'), findsOneWidget);
+      expect(find.text('Your progress in this topic'), findsNothing);
+    });
+
+    testWidgets('an ordinary quiz still says Play again', (tester) async {
+      await _pump(tester, _played());
+      expect(find.text('Play again'), findsOneWidget);
+      expect(find.text('Next round'), findsNothing);
+      expect(find.byType(LammaProgressBar), findsNothing);
+    });
   });
 }

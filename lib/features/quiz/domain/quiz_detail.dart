@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
+import 'bank.dart';
 import 'mode.dart';
 import 'quiz_card.dart';
 import 'quiz_document.dart';
@@ -10,6 +11,10 @@ part 'quiz_detail.g.dart';
 
 /// `GET /quizzes/:id`: the card plus the sanitized document, salted answer
 /// keys, compatible modes, personal bests and resolved media.
+///
+/// For a topic ([QuizCard.isBank]) the document holds only the round the server dealt this
+/// player, never the pool, and [bank] says where they stand; a finished topic has no
+/// document at all.
 class QuizDetail {
   const QuizDetail({
     required this.card,
@@ -18,10 +23,12 @@ class QuizDetail {
     this.modes = const [],
     this.myBest = const [],
     this.preload = const [],
+    this.bank,
   });
 
   factory QuizDetail.fromJson(Map<String, dynamic> json) {
     final keys = json['answerKeys'];
+    final bank = json['bank'];
     return QuizDetail(
       card: QuizCard.fromJson(json),
       doc: json['doc'] == null ? null : QuizDocument.fromJson(json['doc'] as Map<String, dynamic>),
@@ -35,6 +42,7 @@ class QuizDetail {
       preload: (json['preload'] as List<dynamic>? ?? const [])
           .map((e) => PreloadEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
+      bank: bank is Map<String, dynamic> ? BankState.fromJson(bank) : null,
     );
   }
 
@@ -44,8 +52,12 @@ class QuizDetail {
   final List<Mode> modes;
   final List<MyBest> myBest;
   final List<PreloadEntry> preload;
+  final BankState? bank;
 
   String get id => card.id;
+
+  /// A topic with no round left for this player.
+  bool get topicFinished => bank?.finished ?? false;
 
   MyBest? bestFor(String modeId) {
     for (final b in myBest) {

@@ -44,6 +44,7 @@ import '../../features/social/presentation/friends_screen.dart';
 import '../../features/studio/presentation/quiz_analytics_screen.dart';
 import '../../features/studio/presentation/quiz_editor_screen.dart';
 import '../../features/studio/presentation/studio_tab.dart';
+import '../../features/topics/presentation/topics_screen.dart';
 import '../../shared/widgets/widgets.dart';
 import '../analytics/screen_view_observer.dart';
 import '../app_mode/app_mode_controller.dart';
@@ -319,6 +320,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         // A link to it lands Home while the store is closed to the account.
         redirect: (_, _) => ref.read(storeOpenProvider) ? null : Routes.home,
         builder: (_, _) => const PlansScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.topics,
+        builder: (_, _) => const TopicsScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

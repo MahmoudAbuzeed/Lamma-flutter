@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/features/quiz/domain/mode.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
@@ -36,6 +37,35 @@ QuizDetail fixtureDetail(
     doc: QuizDocument.fromJson(sanitizeDocumentJson(doc)),
     answerKeys: keys,
     modes: modes ?? [officialMode('classic')],
+  );
+}
+
+/// [detail] as the server sends a topic: its document is one round dealt from a pool of
+/// [total] questions, with [bank] saying where the player stands. [finished] is the topic
+/// with no round left, which comes without a document.
+QuizDetail asTopic(
+  QuizDetail detail, {
+  String? drawId = 'd1',
+  int total = 320,
+  int seen = 0,
+  bool finished = false,
+}) {
+  final round = detail.doc?.items.length ?? 10;
+  return QuizDetail(
+    card: detail.card.copyWith(drawCount: round, itemCount: total),
+    doc: finished ? null : detail.doc,
+    answerKeys: finished ? null : detail.answerKeys,
+    modes: detail.modes,
+    myBest: detail.myBest,
+    preload: detail.preload,
+    bank: BankState(
+      drawId: finished ? null : drawId,
+      drawCount: round,
+      total: total,
+      seen: finished ? total : seen,
+      roundsLeft: finished ? 0 : (total * 3 - seen) ~/ round,
+      finished: finished,
+    ),
   );
 }
 

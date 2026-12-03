@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../quiz/domain/bank.dart';
 import '../../quiz/domain/quiz_card.dart';
 import 'answer_payload.dart';
 
@@ -182,6 +183,9 @@ abstract class PlayResult with _$PlayResult {
     @Default(<PerItemResult>[]) List<PerItemResult> perItem,
     ProgressDelta? progress,
     BingoResult? bingo,
+
+    /// A topic's play: where the player stands once this round is counted.
+    BankState? bank,
   }) = _PlayResult;
 
   const PlayResult._();

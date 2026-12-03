@@ -11,6 +11,8 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/cache_for.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/domain/play_models.dart';
+import '../../progress/data/progress_repository.dart';
+import '../domain/bank.dart';
 import '../domain/leaderboard.dart';
 import '../domain/mode.dart';
 import '../domain/quiz_card.dart';
@@ -105,6 +107,14 @@ class QuizRepository {
   static Paged<PlayHistoryEntry> parseHistory(Map<String, dynamic> json) =>
       Paged.fromJson(json, PlayHistoryEntry.fromJson);
 
+  /// Where the player stands in every topic they have played a round of.
+  Future<List<BankState>> bankProgress() => _api.get(
+    '/me/bank-progress',
+    parse: (j) => (j is List ? j : (asJson(j)['items'] as List<dynamic>? ?? const []))
+        .map((e) => BankState.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
   /// Resends a play saved while offline (the body `PlayRequest.toJson` built).
   Future<PlayResult> submitPlayJson(String id, Map<String, dynamic> body) =>
       _api.post('/quizzes/$id/plays', data: body, parse: (j) => PlayResult.fromJson(asJson(j)));
@@ -154,6 +164,37 @@ Future<QuizDetail> quizDetail(Ref ref, String id) {
     ..cacheFor(const Duration(minutes: 5))
     ..watch(localeControllerProvider);
   return ref.watch(quizRepositoryProvider).detail(id);
+}
+
+/// The player's progress through their topics, by quiz id. A topic they never played has no
+/// entry. Lists show it as a nicety: a server without the route, or no connection, reads as
+/// no progress.
+@riverpod
+Future<Map<String, BankState>> bankProgress(Ref ref) async {
+  ref
+    ..cacheFor(const Duration(minutes: 2))
+    ..watch(progressVersionProvider);
+  final userId = ref.watch(authControllerProvider.select((s) => s.user?.id));
+  if (userId == null) return const {};
+  try {
+    final rows = await ref.watch(quizRepositoryProvider).bankProgress();
+    return {
+      for (final r in rows)
+        if (r.quizId != null) r.quizId!: r,
+    };
+  } on ApiException {
+    return const {};
+  }
+}
+
+/// Round ids (`bank.drawId`) this app has already played to the end. A quiz page fetched
+/// before the play can still hold one of them; the next play asks for a fresh round instead.
+@Riverpod(keepAlive: true)
+class PlayedDraws extends _$PlayedDraws {
+  @override
+  Set<String> build() => const {};
+
+  void add(String drawId) => state = {...state, drawId};
 }
 
 /// One mode by slug or id (the lobby's preview of the host's pick).

@@ -17,6 +17,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../quiz/domain/bank.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
@@ -290,6 +291,21 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final c = context.colors;
     if (status == PlayStatus.error) {
       final error = ref.read(playSessionProvider(args)).error;
+      if (error is TopicFinished) {
+        final l10n = context.l10n;
+        return LammaScaffold(
+          appBar: const LammaAppBar(),
+          body: Center(
+            child: EmptyState(
+              mood: MascotMood.happy,
+              title: l10n.topicFinishedTitle,
+              body: l10n.topicFinishedBody,
+              actionLabel: l10n.otherTopics,
+              onAction: () => context.pushReplacement(Routes.topics),
+            ),
+          ),
+        );
+      }
       return LammaScaffold(
         appBar: const LammaAppBar(),
         body: Center(

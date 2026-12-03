@@ -14,6 +14,7 @@ import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../play/data/play_difficulty_controller.dart';
 import '../../../progress/domain/progress.dart';
+import '../../../quiz/presentation/format_label.dart';
 
 /// Countdown text to a UTC instant, rebuilding only itself once a second.
 class Countdown extends StatefulWidget {
@@ -131,7 +132,7 @@ class DailyDoseHero extends ConsumerWidget {
             spacing: LammaSpace.md,
             runSpacing: LammaSpace.xs,
             children: [
-              _Fact(icon: LammaIcons.question, text: l10n.items(quiz.itemCount)),
+              _Fact(icon: LammaIcons.question, text: quiz.questionsLabel(l10n)),
               _Fact(icon: LammaIcons.timer, text: l10n.minutesLong(quiz.minutes)),
             ],
           ),

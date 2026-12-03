@@ -24,6 +24,11 @@ abstract class QuizCard with _$QuizCard {
     String? defaultModeId,
     int? publishedVersion,
     @Default(0) int itemCount,
+
+    /// Questions in a round when the quiz is a topic: the server deals that many from the
+    /// pool each play, and [itemCount] is then the size of the pool. Null for a quiz that
+    /// plays all its questions.
+    int? drawCount,
     @Default(0) int estimatedSeconds,
     String? coverMediaId,
     String? coverUrl,
@@ -50,6 +55,9 @@ abstract class QuizCard with _$QuizCard {
   double get rating => ratingCount == 0 ? 0 : ratingSum / ratingCount;
 
   bool get isFixture => tags.any((t) => t.startsWith('fixture:'));
+
+  /// A topic: a pool of questions played a round at a time.
+  bool get isBank => drawCount != null;
 
   /// The author's description, or null when it is empty or only repeats the title.
   String? get about {

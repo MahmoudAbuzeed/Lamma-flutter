@@ -16,6 +16,7 @@ import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/quiz_card_tile.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../quiz/domain/quiz_card.dart';
+import '../../../quiz/presentation/format_label.dart';
 import '../../data/mystery_card_controller.dart';
 
 /// Home's lucky card: face-down until tapped, then it turns over to a random quiz with a
@@ -205,7 +206,7 @@ class _Revealed extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${card.format.emoji} ${l10n.items(card.itemCount)} · ${l10n.minutesShort(card.minutes)}',
+                  '${card.format.emoji} ${card.questionsLabel(l10n)} · ${l10n.minutesShort(card.minutes)}',
                   style: LammaType.labelSm.copyWith(color: c.textMuted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

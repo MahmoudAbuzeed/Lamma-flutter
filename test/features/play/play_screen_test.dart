@@ -237,4 +237,29 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(log.last, contains('/results'));
   });
+
+  for (final locale in [arEG, en]) {
+    testWidgets('a topic with no round left says so and points at the others '
+        '(${locale.languageCode})', (tester) async {
+      final detail = asTopic(fixtureDetail('mcq-1'), finished: true);
+      final nav = await pumpScreen(
+        tester,
+        PlayScreen(quizId: detail.id, modeRef: 'classic'),
+        locale: locale,
+        overrides: [
+          quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+          quizRepositoryProvider.overrideWithValue(_Repo()),
+          soundEnabledProvider.overrideWith(_SoundOff.new),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+      expectNoEmojiText(tester);
+      if (locale != en) return;
+      expect(find.text('You finished this topic'), findsOneWidget);
+      expect(find.textContaining('Something went wrong'), findsNothing);
+      await tester.tap(find.text('Other topics'));
+      await settle(tester);
+      expect(nav.single, '/topics');
+    });
+  }
 }

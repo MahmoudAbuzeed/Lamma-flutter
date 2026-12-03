@@ -9,6 +9,8 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/cache_for.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
+import '../../quiz/domain/bank.dart';
+import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../data/play_outbox.dart';
@@ -45,11 +47,14 @@ class PlaySession extends _$PlaySession {
 
   Future<void> _load() async {
     try {
-      final detail = await ref.read(quizDetailProvider(args.quizId).future);
+      final detail = await _detailToPlay();
       var mode = detail.modeByRef(args.modeRef);
       mode ??= await ref.read(modesRepositoryProvider).get(args.modeRef);
       final doc = detail.doc;
-      if (doc == null) throw StateError('quiz has no published document');
+      if (doc == null) {
+        if (detail.topicFinished) throw const TopicFinished();
+        throw StateError('quiz has no published document');
+      }
       _checker = AnswerChecker(detail);
       final level = args.difficulty.resolve(math.Random());
       final rules = applyDifficulty(mode.parsed, level);
@@ -76,6 +81,35 @@ class PlaySession extends _$PlaySession {
     } catch (e) {
       state = state.copyWith(status: PlayStatus.error, error: e);
     }
+  }
+
+  /// The quiz as the play gets it. A topic's round stays the same on every fetch until a
+  /// play is submitted for it, so the copy the quiz page cached can be a round this app
+  /// already played (its play is still on its way, or waits in the outbox): ask again, and
+  /// once more after sending what waits. Without a connection the same round is played
+  /// again, which the server scores without counting its questions twice.
+  Future<QuizDetail> _detailToPlay() async {
+    final provider = quizDetailProvider(args.quizId);
+    final cached = await ref.read(provider.future);
+    bool played(QuizDetail d) {
+      final drawId = d.bank?.drawId;
+      return drawId != null && ref.read(playedDrawsProvider).contains(drawId);
+    }
+
+    if (!played(cached)) return cached;
+    for (final sendFirst in const [false, true]) {
+      try {
+        if (sendFirst) await ref.read(playOutboxProvider.notifier).flush();
+        final fresh = await _repo.detail(args.quizId);
+        if (played(fresh)) continue;
+        ref.invalidate(provider);
+        return fresh;
+      } on Object {
+        // Asking again is a courtesy; whatever stops it, the cached round still plays.
+        break;
+      }
+    }
+    return cached;
   }
 
   /// Starts the clock. Call once the preload is done.
@@ -595,6 +629,8 @@ class PlaySession extends _$PlaySession {
       revealStartedAt: null,
     );
     _rescore(finished: true);
+    final drawId = state.detail?.bank?.drawId;
+    if (drawId != null) ref.read(playedDrawsProvider.notifier).add(drawId);
     unawaited(submit());
   }
 

@@ -31,7 +31,8 @@ class SoloHome extends ConsumerWidget {
     ref
       ..invalidate(discoverFeedProvider)
       ..invalidate(dailyProvider)
-      ..invalidate(playHistoryProvider);
+      ..invalidate(playHistoryProvider)
+      ..invalidate(topicsPreviewProvider);
     await ref.read(discoverFeedProvider.future);
   }
 
@@ -46,6 +47,8 @@ class SoloHome extends ConsumerWidget {
     final history = ref.watch(playHistoryProvider);
     final dailyOn = ref.watch(flagProvider(FlagKeys.dailyDose));
     final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
+    // Hidden until the catalogue has topics in this language.
+    final hasTopics = ref.watch(topicsPreviewProvider).value?.isNotEmpty ?? false;
     final isGuest = user?.isGuest ?? true;
     ref.listen(discoverFeedProvider, (_, next) {
       if (next.hasError && !next.isLoading) showError(context, next.error!);
@@ -111,6 +114,16 @@ class SoloHome extends ConsumerWidget {
         if (dailyOn && missions.isNotEmpty)
           _Section(
             child: MissionsCard(missions: missions, onPlay: playToday),
+          ),
+        if (hasTopics)
+          _Padded(
+            child: FeatureCard(
+              emoji: '🧠',
+              hue: PaneHue.sapphire,
+              title: l10n.topics,
+              subtitle: l10n.topicsSubtitle,
+              onTap: () => context.push(Routes.topics),
+            ),
           ),
         if (recent.isNotEmpty)
           _Section(

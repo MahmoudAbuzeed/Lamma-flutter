@@ -47,6 +47,9 @@ abstract final class Routes {
   static const reviewQueue = '/admin/review';
   static String reviewPack(String quizId) => '/admin/review/$quizId';
   static const packs = '/packs';
+
+  /// Every topic (a quiz played a round at a time from a pool of questions).
+  static const topics = '/topics';
   static const plans = '/plans';
 
   /// Quiz detail; [context] and [packId] carry a Daily Dose or AI pack play through.

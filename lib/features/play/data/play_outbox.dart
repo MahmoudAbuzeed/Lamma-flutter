@@ -128,6 +128,8 @@ class PlayOutbox extends _$PlayOutbox {
         try {
           await ref.read(quizRepositoryProvider).submitPlayJson(p.quizId, p.body);
           sent++;
+          // A topic deals its next round only once this play has landed.
+          ref.invalidate(quizDetailProvider(p.quizId));
           await _write(state.where((x) => x.id != p.id).toList());
         } on ApiHttpError catch (e) {
           if (e.isRateLimited || e.isUnauthorized || e.statusCode >= 500) break;

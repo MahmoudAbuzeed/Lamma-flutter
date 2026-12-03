@@ -116,6 +116,16 @@ class DiscoverRepository {
     query: {'tag': tag, 'lang': lang, 'sort': 'popular', 'limit': limit},
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
+
+  /// The tag every topic carries (a quiz played a round at a time from a pool of questions).
+  static const topicTag = 'topic';
+
+  /// Topics in [lang], most played first.
+  Future<Paged<QuizCard>> topics({String? lang, String? cursor, int limit = 30}) => _api.get(
+    '/quizzes',
+    query: {'tag': topicTag, 'lang': lang, 'sort': 'popular', 'cursor': ?cursor, 'limit': limit},
+    parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -175,6 +185,15 @@ Future<List<QuizCard>> partyPacks(Ref ref) {
   ref.cacheFor(const Duration(minutes: 5));
   final lang = ref.watch(localeControllerProvider).wire;
   return ref.watch(discoverRepositoryProvider).tagged('party', lang: lang);
+}
+
+/// The first topics in the app's language: Home shows its entry only when there are some.
+@riverpod
+Future<List<QuizCard>> topicsPreview(Ref ref) async {
+  ref.cacheFor(const Duration(minutes: 5));
+  final lang = ref.watch(localeControllerProvider).wire;
+  final page = await ref.watch(discoverRepositoryProvider).topics(lang: lang, limit: 6);
+  return page.items;
 }
 
 @riverpod
