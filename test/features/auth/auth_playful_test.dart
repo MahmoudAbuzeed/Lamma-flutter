@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/auth/auth_repository.dart';
 import 'package:lamma/core/auth/auth_state.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/providers/core_providers.dart';
@@ -7,7 +8,7 @@ import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/auth/presentation/auth_screen.dart';
 import 'package:lamma/features/auth/presentation/email_auth_screens.dart';
 import 'package:lamma/features/auth/presentation/otp_screen.dart';
-import 'package:lamma/features/auth/presentation/widgets/auth_method_switch.dart';
+import 'package:lamma/features/auth/presentation/phone_code_screen.dart';
 import 'package:lamma/features/auth/presentation/widgets/auth_tab_toggle.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
@@ -40,6 +41,8 @@ Future<RecordingAuth> _pump(
       soundEnabledProvider.overrideWith(_SoundOff.new),
       socialSignInProvider.overrideWithValue(FakeSocial(google: true, apple: true)),
       flagProvider(FlagKeys.guestPlay).overrideWithValue(true),
+      flagProvider(FlagKeys.phoneAuth).overrideWithValue(true),
+      phoneCountriesProvider.overrideWith((ref) async => PhoneCountries.fallback),
     ],
   );
   return auth;
@@ -54,31 +57,6 @@ Finder _input(String label) => find.descendant(
 Finder _nour(String words) => find.textContaining(words, findRichText: true);
 
 void main() {
-  group('phone sign-in', () {
-    testWidgets('shows as coming soon, and a tap only gets a joke from Nour', (tester) async {
-      final auth = await _pump(tester, const EmailAuthScreen());
-      expect(phoneAuthReady, isFalse);
-      expect(find.text('Phone'), findsOneWidget);
-      expect(find.text('Coming soon'), findsOneWidget);
-      await tester.tap(find.text('Phone'));
-      await settle(tester);
-      expect(_nour('Phone numbers are coming soon'), findsOneWidget);
-      // Still the email form, and nothing was sent.
-      expect(find.widgetWithText(LammaTextField, 'Email'), findsOneWidget);
-      expect(auth.calls, isEmpty);
-    });
-
-    testWidgets('tells a screen reader it is not available yet', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester, const EmailAuthScreen());
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Phone sign-in, coming soon')),
-        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
-      );
-      handle.dispose();
-    });
-  });
-
   group('Nour', () {
     testWidgets('greets each side of the toggle', (tester) async {
       await _pump(tester, const EmailAuthScreen());
@@ -148,6 +126,7 @@ void main() {
         ('create account', const EmailAuthScreen(initialTab: AuthTab.register)),
         ('forgot password', const ForgotPasswordScreen()),
         ('code', const OtpScreen(email: 'mona@test.local')),
+        ('phone code', const PhoneCodeScreen(phone: '+201001234567')),
       ]) {
         testWidgets('$name animates without overflow (${look.name}, ${locale.languageCode})', (
           tester,

@@ -12,6 +12,14 @@ abstract final class ErrorCodes {
   static const guestRestricted = 'GUEST_RESTRICTED';
   static const emailAlreadyRegistered = 'EMAIL_ALREADY_REGISTERED';
 
+  static const phoneAuthOff = 'PHONE_AUTH_OFF';
+  static const phoneAuthUnavailable = 'PHONE_AUTH_UNAVAILABLE';
+  static const phoneInvalid = 'PHONE_INVALID';
+  static const phoneCountryUnsupported = 'PHONE_COUNTRY_UNSUPPORTED';
+  static const phoneUnreachable = 'PHONE_UNREACHABLE';
+  static const phoneCodeCooldown = 'PHONE_CODE_COOLDOWN';
+  static const phoneCodeLimit = 'PHONE_CODE_LIMIT';
+
   static const roomsOff = 'ROOMS_OFF';
   static const showdownOff = 'SHOWDOWN_OFF';
   static const livekitOff = 'LIVEKIT_OFF';
@@ -39,6 +47,7 @@ abstract final class ErrorCodes {
     featureUnavailable,
     aiPacksOff,
     guestPlayOff,
+    phoneAuthOff,
   };
 
   /// Codes that mean the provider is off: a normal state, show the manual path.

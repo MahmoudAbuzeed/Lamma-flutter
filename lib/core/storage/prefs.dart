@@ -29,6 +29,7 @@ class Prefs {
   static const _appMode = 'app_mode';
   static const _purchasePending = 'purchase_pending_since';
   static const _pushAsked = 'push_asked';
+  static const _lastPhoneCountry = 'last_phone_country';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
 
@@ -36,6 +37,10 @@ class Prefs {
   bool get pushAsked => _prefs.getBool(_pushAsked) ?? false;
   Future<void> setPushAsked(bool v) => _prefs.setBool(_pushAsked, v);
   Future<void> setOnboardingDone(bool v) => _prefs.setBool(_onboardingDone, v);
+
+  /// The country the player last asked a phone code in (ISO code).
+  String? get lastPhoneCountry => _prefs.getString(_lastPhoneCountry);
+  Future<void> setLastPhoneCountry(String v) => _prefs.setString(_lastPhoneCountry, v);
 
   bool get ageConfirmed => _prefs.getBool(_ageConfirmed) ?? false;
   Future<void> setAgeConfirmed(bool v) => _prefs.setBool(_ageConfirmed, v);

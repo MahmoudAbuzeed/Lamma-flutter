@@ -6,26 +6,26 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../core/auth/account_gate.dart';
 import '../../core/errors/error_presenter.dart';
+import '../../core/flags/feature_flags.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/providers/core_providers.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
-import 'apple_sign_in_button.dart';
-import 'google_sign_in_button.dart';
 import 'lamma_button.dart';
 import 'mascot.dart';
+import 'sign_in_circles.dart';
 
 export '../../core/auth/account_gate.dart' show AccountAction, needsAccount;
 
-enum _GateChoice { signedIn, email }
+enum _GateChoice { signedIn, phone, email }
 
 /// The one question before an action that may need an account: members and
 /// open actions pass straight through, a guest is asked to sign in.
 ///
 /// Answers whether [action] can go ahead now. Google and Apple finish inside
-/// the sheet, so the caller carries on. Email is several screens long; it
-/// answers false and the player, back on the same screen as a member, taps
-/// again.
+/// the sheet, so the caller carries on. A phone number and email take more
+/// screens; they answer false and the player, back on the same screen as a
+/// member, taps again.
 Future<bool> ensureAccount(BuildContext context, WidgetRef ref, AccountAction action) async {
   if (!needsAccount(ref.read(authControllerProvider), action)) return true;
   final router = GoRouter.of(context);
@@ -37,7 +37,14 @@ Future<bool> ensureAccount(BuildContext context, WidgetRef ref, AccountAction ac
   );
   // The sheet is gone before the sign-up screens open: left under them, it
   // would come back when they close.
-  if (choice == _GateChoice.email) unawaited(router.push(Routes.registerUpgrade));
+  switch (choice) {
+    case _GateChoice.phone:
+      unawaited(router.push(Routes.authUpgrade));
+    case _GateChoice.email:
+      unawaited(router.push(Routes.registerUpgrade));
+    case _GateChoice.signedIn || null:
+      break;
+  }
   return choice == _GateChoice.signedIn;
 }
 
@@ -86,14 +93,9 @@ class _AccountGateSheetState extends ConsumerState<AccountGateSheet> {
       AccountAction.editProfile => l10n.gateEditProfile,
       AccountAction.joinLeague => l10n.gateLeague,
     };
-    var leading = true;
-    LammaButtonKind kind() {
-      final k = leading ? LammaButtonKind.primary : LammaButtonKind.secondary;
-      leading = false;
-      return k;
-    }
-
+    final phoneOn = ref.watch(flagProvider(FlagKeys.phoneAuth));
     final error = _error;
+    void pop(_GateChoice choice) => Navigator.of(context).pop(choice);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(LammaSpace.xl, 0, LammaSpace.xl, LammaSpace.xl),
@@ -131,27 +133,28 @@ class _AccountGateSheetState extends ConsumerState<AccountGateSheet> {
               ),
             ],
             const SizedBox(height: LammaSpace.lg),
-            if (social.googleAvailable) ...[
-              GoogleSignInButton(
-                loading: _busy == 'google',
-                onPressed: _busy != null ? null : () => _signIn('google', auth.signInWithGoogle),
-              ),
-              const SizedBox(height: LammaSpace.md),
-            ],
-            if (social.appleAvailable) ...[
-              AppleSignInButton(
-                loading: _busy == 'apple',
-                onPressed: _busy != null ? null : () => _signIn('apple', auth.signInWithApple),
-              ),
-              const SizedBox(height: LammaSpace.md),
-            ],
             LammaButton(
-              label: l10n.signInWithEmail,
-              kind: kind(),
-              icon: const Icon(LammaIcons.mail),
-              onPressed: _busy != null ? null : () => Navigator.of(context).pop(_GateChoice.email),
+              label: phoneOn ? l10n.signInWithPhone : l10n.signInWithEmail,
+              icon: Icon(phoneOn ? LammaIcons.phone : LammaIcons.mail),
+              onPressed: _busy != null
+                  ? null
+                  : () => pop(phoneOn ? _GateChoice.phone : _GateChoice.email),
             ),
-            const SizedBox(height: LammaSpace.sm),
+            const SizedBox(height: LammaSpace.lg),
+            SignInCircles(
+              onGoogle: social.googleAvailable
+                  ? () => _signIn('google', auth.signInWithGoogle)
+                  : null,
+              onApple: social.appleAvailable ? () => _signIn('apple', auth.signInWithApple) : null,
+              onEmail: phoneOn ? () => pop(_GateChoice.email) : null,
+              busy: switch (_busy) {
+                'google' => SignInMethod.google,
+                'apple' => SignInMethod.apple,
+                _ => null,
+              },
+              enabled: _busy == null,
+            ),
+            const SizedBox(height: LammaSpace.md),
             LammaButton(
               label: l10n.notNow,
               kind: LammaButtonKind.ghost,

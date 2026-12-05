@@ -54,7 +54,7 @@ ICONS = [
     ("hash", "hash", BOLD), ("bug", "bug", BOLD), ("translate", "translate", BOLD),
     ("palette", "palette", BOLD), ("vibrate", "vibrate", BOLD), ("volume", "speakerHigh", BOLD),
     ("motionOff", "pauseCircle", BOLD), ("pulse", "pulse", BOLD), ("leaf", "leaf", BOLD),
-    ("apple", "appleLogo", FILL), ("warning", "warning", FILL),
+    ("apple", "appleLogo", FILL), ("whatsapp", "whatsappLogo", FILL), ("warning", "warning", FILL),
     # play
     ("play", "play", FILL), ("playCircle", "playCircle", BOLD), ("playlist", "playlist", BOLD),
     ("timer", "timer", BOLD), ("clock", "clock", BOLD), ("hourglass", "hourglassHigh", BOLD),

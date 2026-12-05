@@ -72,9 +72,21 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   server lowercases emails; the app sends them as typed, trimmed. Google and Apple sign-in carry
   a guest over only with the guest's bearer on the call (contracts 0.21.1): `AuthRepository`
   sends it exactly when `guestUserId` is set, and `refreshIfExpired` runs first, because a 401
-  on those routes means a bad provider token, so the interceptor never refreshes after it. The
-  Google button is `GoogleSignInButton` (Google's colours and G, `GoogleBrand`), shown only
-  while `GOOGLE_CLIENT_ID` is set.
+  on those routes means a bad provider token, so the interceptor never refreshes after it.
+  Google, Apple and email are round `SignInCircle`s in one `SignInCircles` row (each brand's
+  colours, `GoogleBrand` / `AppleBrand`, same size); Google shows only while
+  `GOOGLE_CLIENT_ID` is set.
+- **Phone sign-in leads** while the server's `phone_auth` flag is true (fail-closed, worked
+  out by the server); with it off email leads. The welcome screen's `PhoneSignInForm` sends
+  the digits and the picked country's ISO code (`startPhone`, a fresh `powSolution` every
+  time), then `PhoneCodeScreen` (`/auth/phone?phone=<E.164>&wait=`) calls `verifyPhone`. A
+  new account still on a server-made name (`isServerGivenName`) is asked for one before
+  `_adopt`, because signing in moves a signed-out player off `/auth`. The country list is
+  the server's (`GET auth/phone/countries`, `phoneCountriesProvider`, every country in
+  production); the picker opens on the last country used, then the device's region, then
+  `defaultCountry`. A `PHONE_CODE_COOLDOWN` still opens the code screen from
+  `params.phone`. Flags are `CountryFlag` (regional-indicator text): Fluent 3D has no
+  flags, the one exception to the emoji rule below.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
   `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
   `voice_calls` is computed by the server (false while it has no LiveKit): no call UI then.

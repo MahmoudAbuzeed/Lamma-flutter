@@ -10,29 +10,36 @@ import '../../../../core/theme/theme.dart';
 
 /// "Resend code" behind a countdown, with a line under it about slow or filtered mail.
 ///
-/// The countdown is as long as the server's window for code mails (two a minute), so the
-/// button is never offered while the server would refuse it; a refusal restarts it anyway.
+/// The countdown is as long as the server's window for codes ([wait]), so the button is
+/// never offered while the server would refuse it; a refusal restarts it anyway, from the
+/// seconds the server names when it names them.
 class ResendCodeButton extends StatefulWidget {
-  const ResendCodeButton({required this.onResend, super.key});
+  const ResendCodeButton({required this.onResend, super.key, this.wait = defaultWait, this.hint});
 
   /// Asks the server for a new code; throws what the server answered.
   final Future<void> Function() onResend;
 
-  static const wait = Duration(seconds: 60);
+  /// Before the first resend.
+  final Duration wait;
+
+  /// The line under the button; a mailed code's spam-folder hint when null.
+  final String? hint;
+
+  static const defaultWait = Duration(seconds: 60);
 
   @override
   State<ResendCodeButton> createState() => _ResendCodeButtonState();
 }
 
 class _ResendCodeButtonState extends State<ResendCodeButton> {
-  int _left = ResendCodeButton.wait.inSeconds;
+  late int _left = widget.wait.inSeconds;
   bool _busy = false;
   Timer? _countdown;
 
   @override
   void initState() {
     super.initState();
-    _restart();
+    _restart(widget.wait.inSeconds);
   }
 
   @override
@@ -41,9 +48,10 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
     super.dispose();
   }
 
-  void _restart() {
+  void _restart([int? seconds]) {
     _countdown?.cancel();
-    _left = ResendCodeButton.wait.inSeconds;
+    _left = seconds ?? ResendCodeButton.defaultWait.inSeconds;
+    if (_left <= 0) return;
     _countdown = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_left <= 1) timer.cancel();
       setState(() => _left--);
@@ -60,7 +68,10 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
     } catch (e) {
       if (!mounted) return;
       showError(context, e);
-      if (e case ApiHttpError(:final envelope) when envelope.code == ErrorCodes.rateLimited) {
+      if (e case ApiHttpError(:final envelope) when envelope.code == ErrorCodes.phoneCodeCooldown) {
+        setState(() => _restart((envelope.params?['seconds'] as num?)?.toInt()));
+      } else if (e case ApiHttpError(:final envelope)
+          when envelope.code == ErrorCodes.rateLimited) {
         setState(_restart);
       }
     } finally {
@@ -84,7 +95,7 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
           ),
         ),
         Text(
-          l10n.otpSpamHint,
+          widget.hint ?? l10n.otpSpamHint,
           textAlign: TextAlign.center,
           style: LammaType.bodySm.copyWith(color: c.textMuted),
         ),

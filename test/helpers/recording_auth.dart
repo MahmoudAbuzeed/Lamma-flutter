@@ -1,3 +1,4 @@
+import 'package:lamma/core/auth/auth_repository.dart';
 import 'package:lamma/core/auth/auth_state.dart';
 import 'package:lamma/core/auth/social_sign_in.dart';
 
@@ -16,6 +17,12 @@ class RecordingAuth extends FixedAuth {
 
   /// False is the player closing the Google or Apple sheet.
   bool socialSucceeds = true;
+
+  /// Whether `phone/verify` makes a new account, still on a name the server made up.
+  bool phoneIsNew = false;
+
+  /// The name the last `askName` answered.
+  String? askedName;
 
   void _reach() {
     final f = fail;
@@ -101,6 +108,30 @@ class RecordingAuth extends FixedAuth {
   }) async {
     calls.add('reset $email $code');
     _reach();
+  }
+
+  @override
+  Future<PhoneCodeSent> startPhone({required String phone, String? country}) async {
+    calls.add(country == null ? 'phoneStart $phone' : 'phoneStart $phone $country');
+    _reach();
+    return PhoneCodeSent(
+      phone: phone.startsWith('+') ? phone : '+20${phone.replaceFirst(RegExp('^0'), '')}',
+      channel: 'whatsapp',
+      expiresInSeconds: 600,
+      resendInSeconds: 60,
+    );
+  }
+
+  @override
+  Future<void> verifyPhone({
+    required String phone,
+    required String otp,
+    Future<String?> Function()? askName,
+  }) async {
+    calls.add('phoneVerify $phone $otp');
+    _reach();
+    if (phoneIsNew && askName != null) askedName = await askName();
+    state = memberAuth();
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -70,7 +71,7 @@ class AuthStage extends StatelessWidget {
     super.key,
     this.jokes = const [],
     this.onBuddyTap,
-    this.buddySize = 92,
+    this.buddySize = 76,
   });
 
   final NourBuddyController buddy;
@@ -81,10 +82,16 @@ class AuthStage extends StatelessWidget {
   final VoidCallback? onBuddyTap;
   final double buddySize;
 
+  /// Below this screen height (an iPhone SE) Nour and the card's padding shrink, so a
+  /// form as long as sign-up still fits without scrolling.
+  static const _shortHeight = 700.0;
+
   @override
   Widget build(BuildContext context) {
+    final short = MediaQuery.sizeOf(context).height < _shortHeight;
+    final nour = short ? math.min(buddySize, 60.0) : buddySize;
     // How far the card rises over Nour's feet, so she seems to sit behind it.
-    final overlap = buddySize * 0.18;
+    final overlap = nour * 0.18;
     return LammaScaffold(
       appBar: const LammaAppBar(),
       ambient: true,
@@ -94,13 +101,13 @@ class AuthStage extends StatelessWidget {
           SafeArea(
             top: false,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(LammaSpace.xl, 0, LammaSpace.xl, LammaSpace.xxl),
+              padding: const EdgeInsets.fromLTRB(LammaSpace.xl, 0, LammaSpace.xl, LammaSpace.sm),
               children: [
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: LammaSpace.sm),
                   child: NourBuddy(
                     controller: buddy,
-                    size: buddySize,
+                    size: nour,
                     jokes: jokes,
                     onTap: onBuddyTap,
                     heroTag: 'mascot',
@@ -113,7 +120,10 @@ class AuthStage extends StatelessWidget {
                     amplitude: 10,
                     child: GlowCard(
                       radius: LammaRadius.xl,
-                      padding: const EdgeInsets.all(LammaSpace.xl),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: LammaSpace.xl,
+                        vertical: short ? LammaSpace.md : LammaSpace.lg,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: children,

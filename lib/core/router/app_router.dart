@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/auth/presentation/email_auth_screens.dart';
 import '../../features/auth/presentation/otp_screen.dart';
+import '../../features/auth/presentation/phone_code_screen.dart';
 import '../../features/community/presentation/favorites_screen.dart';
 import '../../features/curation/presentation/curation_screen.dart';
 import '../../features/curation/presentation/pack_review_screens.dart';
@@ -115,6 +116,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => OtpScreen(
               email: s.uri.queryParameters['email'] ?? '',
               guestUpgrade: s.uri.queryParameters['claim'] == '1',
+            ),
+          ),
+          GoRoute(
+            path: 'phone',
+            builder: (_, s) => PhoneCodeScreen(
+              phone: s.uri.queryParameters['phone'] ?? '',
+              wait: int.tryParse(s.uri.queryParameters['wait'] ?? '') ?? 60,
+              channel: s.uri.queryParameters['channel'] ?? PhoneCodeScreen.whatsapp,
             ),
           ),
           GoRoute(

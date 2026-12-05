@@ -10,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../analytics/analytics_service.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_state.dart';
+import '../auth/default_names.dart';
 import '../auth/session_manager.dart';
 import '../auth/signup_pow.dart';
 import '../auth/social_sign_in.dart';
@@ -223,6 +224,19 @@ class FeatureFlagsController extends _$FeatureFlagsController {
   }
 }
 
+/// The phone sign-in picker's countries in the app's language. The built-in fallback
+/// answers when the list cannot be read, so the form always works.
+@riverpod
+Future<PhoneCountries> phoneCountries(Ref ref) async {
+  ref.watch(localeControllerProvider);
+  try {
+    final list = await ref.read(authRepositoryProvider).phoneCountries();
+    return list.countries.isEmpty ? PhoneCountries.fallback : list;
+  } on ApiException {
+    return PhoneCountries.fallback;
+  }
+}
+
 /// `ref.watch(flagProvider(FlagKeys.rooms))` rebuilds only for that flag.
 @riverpod
 bool flag(Ref ref, String key) =>
@@ -397,6 +411,49 @@ class AuthController extends _$AuthController {
     );
     await _adopt(result.session);
     return true;
+  }
+
+  /// Sends a code to the number on WhatsApp; also the resend. [country] reads a
+  /// number typed without its code. Each code is a paid message, so every call
+  /// carries a fresh proof of work while the server asks for one.
+  Future<PhoneCodeSent> startPhone({required String phone, String? country}) async {
+    final sent = await _repo.phoneStart(
+      phone: phone,
+      country: country,
+      locale: ref.read(localeControllerProvider).wire,
+      powSolution: await _signupProof(),
+    );
+    if (country != null) await _prefs.setLastPhoneCountry(country);
+    return sent;
+  }
+
+  /// Signs in with the code, or makes the account for a new number. A new account
+  /// still on a name the server made up is asked for one through [askName] first:
+  /// once signed in, the router leaves the sign-in screens.
+  Future<void> verifyPhone({
+    required String phone,
+    required String otp,
+    Future<String?> Function()? askName,
+  }) async {
+    final result = await _repo.phoneVerify(
+      phone: phone,
+      otp: otp,
+      guestUserId: await _guestCarryOver(),
+    );
+    var session = result.session;
+    if (result.isNewUser && askName != null && isServerGivenName(session.user.name)) {
+      // `PATCH me` needs the new account's bearer before the app is told about it.
+      await _session.save(session);
+      final name = await askName();
+      if (name != null) {
+        try {
+          session = session.copyWith(user: await _repo.patchMe({'name': name}));
+        } on ApiException {
+          // The account is made either way; the name can be changed in the profile.
+        }
+      }
+    }
+    await _adopt(session);
   }
 
   Future<void> forgotPassword(String email) => _repo.forgotPassword(email);

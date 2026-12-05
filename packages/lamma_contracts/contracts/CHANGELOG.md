@@ -3,6 +3,45 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.24.0 (2026-12-05)
+Sign-in with a phone number: the server sends a 6-digit code to the number on WhatsApp and
+checks it itself (no Firebase Auth, no SMS). Additions only: a client that knows 0.23 keeps
+working and simply never shows the phone entry point.
+
+- New: `GET /auth/phone/countries` → 200 `{ defaultCountry, countries: [{ code, dialCode, name }] }`,
+  the countries a number may be from, for the app's country picker: ISO code, `+` and the
+  calling code, and the name in the caller's language (`Accept-Language`), sorted by that name.
+  Every country when the server opens them all (production does), a short list otherwise.
+  `defaultCountry` is where a number typed without its code is read.
+- New: `POST /auth/phone/start { phone, country?, locale?, powSolution?, turnstileToken? }` →
+  201 `{ message, phone, channel, expiresInSeconds, resendInSeconds }`. `phone` in the answer is
+  E.164; `channel` is `whatsapp`. The answer is the same whether or not the number has an
+  account. The same call is the resend. `country` is the picked country's `code`.
+- New: `POST /auth/phone/verify { phone, otp, ageConfirmed: true, name?, signupSource?, guestUserId? }`
+  → 201 `{ user, accessToken, refreshToken, isNewUser }`. A number with no account gets one; a
+  known number signs into its account. With a guest's bearer and `guestUserId` a new number
+  upgrades that guest in place, as `google/mobile` and `apple/mobile` do.
+- The session user and `GET /auth/me` gain `phone` (E.164 or `null`). For an account that signed
+  up with a phone number `email` is `null`, as it already is for a guest, and `isEmailVerified`
+  is `true`.
+- `GET /feature-flags` gains `phone_auth` (off unless `true`). It is worked out on every read:
+  `true` only when an admin turned it on and the server can send a code.
+- New error codes: 403 `PHONE_AUTH_OFF`, 503 `PHONE_AUTH_UNAVAILABLE`, 400 `PHONE_INVALID`,
+  400 `PHONE_COUNTRY_UNSUPPORTED` (`params.countries`), 400 `PHONE_UNREACHABLE`,
+  429 `PHONE_CODE_COOLDOWN` (`params.seconds`, and `params.phone`, the number in E.164, so the
+  code screen can open: the code already sent still works), 429 `PHONE_CODE_LIMIT`.
+  `PHONE_COUNTRY_UNSUPPORTED` comes only from a server that opens a short list of countries. The two routes also
+  answer the existing `OTP_INVALID`, `OTP_LOCKED`, `POW_FAILED`, `CAPTCHA_FAILED`,
+  `SIGNUP_VELOCITY`, `ACCOUNT_SUSPENDED` and `ACCOUNT_SUSPENDED_REASON`.
+- Limits: one code per number per 60 s and 5 per 24 h, 30 codes per address per 24 h, a code
+  lives 10 minutes and works once, five wrong codes lock the number for 15 minutes.
+  `phone/start` is 3 per minute and 10 per hour, `phone/verify` 5 per minute and 40 per hour.
+- A solved `pow/challenge` is now accepted exactly as issued: a solution whose `salt` or `number`
+  was rewritten is 400 `POW_FAILED`. An app that sends back what it solved sees no change.
+- Admin (not used by the app): `GET /admin/users` and `/admin/users/{id}` add `phone`, the
+  search also matches a phone number, and `GET /admin/analytics/monetization` adds
+  `signIn.phoneCodesSent`.
+
 ## 0.23.0 (2026-12-02)
 Question banks ("topics"): a quiz that holds a large pool of questions and is played one round
 at a time. Additions only: a client that knows 0.22 keeps working, and plays rounds without

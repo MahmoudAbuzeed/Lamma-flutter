@@ -9,6 +9,9 @@ abstract class User with _$User {
     required String id,
     required String name,
     String? email,
+
+    /// E.164, set only for an account made with a phone number (its `email` is null).
+    String? phone,
     String? username,
     String? avatarUrl,
     String? bio,

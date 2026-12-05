@@ -20,7 +20,6 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../domain/auth_validators.dart';
 import 'auth_upgrade.dart';
-import 'widgets/auth_method_switch.dart';
 import 'widgets/auth_stage.dart';
 import 'widgets/auth_tab_toggle.dart';
 import 'widgets/password_meter.dart';
@@ -54,7 +53,7 @@ List<Widget> _rows(List<Widget> children) => [
     StaggerIn(
       index: i,
       child: Padding(
-        padding: EdgeInsets.only(bottom: i == children.length - 1 ? 0 : LammaSpace.lg),
+        padding: EdgeInsets.only(bottom: i == children.length - 1 ? 0 : LammaSpace.md),
         child: w,
       ),
     ),
@@ -124,7 +123,7 @@ class _PasswordFieldState extends State<_PasswordField> {
 enum AuthTab { login, register }
 
 /// Logging in and making an account, one screen with a toggle between the two. The email
-/// typed on one side goes along to the other. Phone sign-in shows, but is not ready yet.
+/// typed on one side goes along to the other.
 class EmailAuthScreen extends ConsumerStatefulWidget {
   const EmailAuthScreen({super.key, this.initialTab = AuthTab.login, this.initialEmail});
 
@@ -257,11 +256,6 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
     _greet();
   }
 
-  void _phoneTapped() {
-    ref.read(hapticsProvider).light();
-    say(context.l10n.nourPhoneSoon, mood: MascotMood.oops, hop: true);
-  }
-
   /// A guest making an account keeps their id and everything on it.
   bool get _claimsGuest => inAuthUpgrade(context) && ref.read(authControllerProvider).isGuest;
 
@@ -370,17 +364,15 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen>
           index: _tab.index,
           onChanged: (i) => _switchTab(AuthTab.values[i]),
         ),
-        const SizedBox(height: LammaSpace.md),
-        AuthMethodSwitch(onPhoneTap: _phoneTapped),
         if (note != null) ...[
-          const SizedBox(height: LammaSpace.md),
+          const SizedBox(height: LammaSpace.sm),
           Text(
             note,
             style: LammaType.bodySm.copyWith(color: c.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
-        const SizedBox(height: LammaSpace.xl),
+        const SizedBox(height: LammaSpace.lg),
         if (context.motion.structure)
           AnimatedSize(
             duration: Motion.enter,

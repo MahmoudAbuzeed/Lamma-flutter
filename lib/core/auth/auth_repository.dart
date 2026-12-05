@@ -117,6 +117,43 @@ class AuthRepository {
     parse: SocialSignInResult.parse,
   );
 
+  /// The countries a phone number may be from, named in the request's language.
+  Future<PhoneCountries> phoneCountries() =>
+      _api.get('/auth/phone/countries', auth: false, parse: PhoneCountries.parse);
+
+  /// Sends a code to the number on WhatsApp; also the resend. [phone] is what
+  /// the player typed, read in [country] when it has no `+`.
+  Future<PhoneCodeSent> phoneStart({
+    required String phone,
+    String? country,
+    String? locale,
+    String? powSolution,
+  }) => _api.post(
+    '/auth/phone/start',
+    auth: false,
+    data: {'phone': phone, 'country': ?country, 'locale': ?locale, 'powSolution': ?powSolution},
+    parse: PhoneCodeSent.parse,
+  );
+
+  /// Signs in with the code, or makes the account for a new number. As with
+  /// Google and Apple, a guest is carried over only with its own bearer.
+  Future<SocialSignInResult> phoneVerify({
+    required String phone,
+    required String otp,
+    String? guestUserId,
+  }) => _api.post(
+    '/auth/phone/verify',
+    auth: guestUserId != null,
+    data: {
+      'phone': phone,
+      'otp': otp,
+      'ageConfirmed': true,
+      'signupSource': 'mobile',
+      'guestUserId': ?guestUserId,
+    },
+    parse: SocialSignInResult.parse,
+  );
+
   Future<void> forgotPassword(String email) =>
       _api.post('/auth/forgot-password', auth: false, data: {'email': email}, parse: (_) {});
 
@@ -173,4 +210,106 @@ class SocialSignInResult {
 
   final Session session;
   final bool isNewUser;
+}
+
+/// A country in the phone sign-in picker.
+class PhoneCountry {
+  const PhoneCountry({required this.code, required this.dialCode, required this.name});
+
+  factory PhoneCountry.parse(Map<String, dynamic> j) => PhoneCountry(
+    code: j['code'] as String? ?? '',
+    dialCode: j['dialCode'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+  );
+
+  /// ISO 3166-1 alpha-2, sent as `country`.
+  final String code;
+
+  /// `+` and the calling code, e.g. `+20`.
+  final String dialCode;
+
+  /// In the language the list was asked in.
+  final String name;
+
+  static const egypt = PhoneCountry(code: 'EG', dialCode: '+20', name: 'Egypt');
+}
+
+class PhoneCountries {
+  const PhoneCountries({required this.defaultCountry, required this.countries});
+
+  factory PhoneCountries.parse(dynamic json) {
+    final j = asJson(json);
+    final rows = j['countries'];
+    return PhoneCountries(
+      defaultCountry: j['defaultCountry'] as String? ?? PhoneCountry.egypt.code,
+      countries: [
+        if (rows is List)
+          for (final row in rows)
+            if (row is Map<String, dynamic>) PhoneCountry.parse(row),
+      ].where((c) => c.code.isNotEmpty && c.dialCode.isNotEmpty).toList(),
+    );
+  }
+
+  /// What the picker offers when the list cannot be read: the server still
+  /// reads a number typed with its `+`.
+  static const fallback = PhoneCountries(defaultCountry: 'EG', countries: [PhoneCountry.egypt]);
+
+  /// Where a number typed without its code is read.
+  final String defaultCountry;
+  final List<PhoneCountry> countries;
+
+  /// The country the picker opens on: the one used last, else the device's region,
+  /// else the server's default.
+  PhoneCountry initial({String? last, String? region}) =>
+      byCode(last) ?? byCode(region) ?? byCode(defaultCountry) ?? countries.first;
+
+  PhoneCountry? byCode(String? code) {
+    if (code == null) return null;
+    final upper = code.toUpperCase();
+    for (final c in countries) {
+      if (c.code == upper) return c;
+    }
+    return null;
+  }
+
+  /// [e164] with its dial code set apart (`+966 501234567`) by a space that does not
+  /// break the line, using the longest dial code listed that starts it; unchanged
+  /// when none does.
+  String spaced(String e164) {
+    var dial = '';
+    for (final c in countries) {
+      if (c.dialCode.length > dial.length &&
+          e164.length > c.dialCode.length &&
+          e164.startsWith(c.dialCode)) {
+        dial = c.dialCode;
+      }
+    }
+    return dial.isEmpty ? e164 : '$dial\u00A0${e164.substring(dial.length)}';
+  }
+}
+
+/// `phone/start` answered: a code is on its way.
+class PhoneCodeSent {
+  const PhoneCodeSent({
+    required this.phone,
+    required this.channel,
+    required this.expiresInSeconds,
+    required this.resendInSeconds,
+  });
+
+  factory PhoneCodeSent.parse(dynamic json) {
+    final j = asJson(json);
+    return PhoneCodeSent(
+      phone: j['phone'] as String? ?? '',
+      channel: j['channel'] as String? ?? 'whatsapp',
+      expiresInSeconds: (j['expiresInSeconds'] as num?)?.toInt() ?? 600,
+      resendInSeconds: (j['resendInSeconds'] as num?)?.toInt() ?? 60,
+    );
+  }
+
+  /// E.164: `phone/verify` takes it in exactly this form.
+  final String phone;
+  final String channel;
+  final int expiresInSeconds;
+  final int resendInSeconds;
 }
