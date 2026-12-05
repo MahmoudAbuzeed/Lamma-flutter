@@ -16,6 +16,7 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/domain/auth_validators.dart';
 import 'widgets/intro_art_strip.dart';
+import 'widgets/language_pill.dart';
 import 'widgets/page_parallax.dart';
 
 /// The intro before anything else: three slides, the style choice, then the age gate. Nour
@@ -43,7 +44,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _ageConfirmed = false;
   bool _nameOk = false;
   bool _busy = false;
-  bool _greeted = false;
+
+  /// The language Nour last spoke in: a switch on the first pages says her line again.
+  Locale? _greetedIn;
 
   /// While Skip runs the pages past, Nour keeps quiet until it lands.
   bool _skipping = false;
@@ -51,10 +54,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_greeted) {
-      _greeted = true;
-      _sayFor(0, hop: false);
-    }
+    final locale = Localizations.localeOf(context);
+    if (locale == _greetedIn) return;
+    final first = _greetedIn == null;
+    _greetedIn = locale;
+    if (first || !_skipping) _sayFor(_index, hop: !first);
   }
 
   @override
@@ -113,6 +117,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _tapBuddy() {
     ref.read(hapticsProvider).light();
     _play(Sfx.tap, volume: 0.5);
+  }
+
+  Future<void> _pickLanguage(AppLocale locale) async {
+    ref.read(hapticsProvider).tap();
+    try {
+      await ref.read(authControllerProvider.notifier).setLocale(locale);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   void _tapTile() {
@@ -216,17 +229,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: isLast
-                  ? const SizedBox(height: 48)
-                  : TextButton(
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: LammaSpace.lg, end: LammaSpace.xs),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: LanguagePill(
+                      locale: ref.watch(localeControllerProvider),
+                      onChanged: _pickLanguage,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (!isLast)
+                    TextButton(
                       onPressed: _skip,
                       child: Text(
                         l10n.skip,
                         style: LammaType.labelLg.copyWith(color: c.textSecondary),
                       ),
                     ),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
