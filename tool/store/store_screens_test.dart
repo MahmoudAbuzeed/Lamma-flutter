@@ -24,6 +24,7 @@ import 'package:lamma/features/play/engine/play_session_state.dart';
 import 'package:lamma/features/play/engine/reveal_hold.dart';
 import 'package:lamma/features/play/presentation/play_screen.dart';
 import 'package:lamma/features/play/presentation/results_screen.dart';
+import 'package:lamma/features/play/renderers/paged_renderer.dart';
 import 'package:lamma/features/profile/presentation/me_tab.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
@@ -50,7 +51,7 @@ import 'store_fixtures.dart';
 
 const _out = 'build/store/raw';
 
-const _devices = [Device.iphone];
+const _devices = [Device.iphone, Device.duoOuter, Device.duoInner];
 
 List<Object> _homeData() => [
   discoverFeedProvider.overrideWith((ref) async => storeFeed),
@@ -305,10 +306,12 @@ void main() {
       await _frames(tester, 40);
       for (final id in ['q1', 'q2']) {
         await tester.enterText(find.byType(TextField).first, answers[id]!);
-        await _frames(tester, 25, 60);
+        await _frames(tester, 12, 60);
+        await tester.tap(find.byKey(AnswerPanel.nextKey));
+        await _frames(tester, 12, 60);
       }
       await tester.enterText(find.byType(TextField).first, answers['q3']!);
-      await _frames(tester, 3, 60);
+      await _frames(tester, 12, 60);
       await shoot(tester, '$dir/typed.png');
       await finish(tester);
     });

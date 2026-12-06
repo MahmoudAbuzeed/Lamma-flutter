@@ -2,9 +2,9 @@
   "API_URL": "https://api.lamma.archeticto.com/api",
   "APP_LINK_BASE": "https://lamma.archeticto.com",
   "FLAVOR": "dev",
-  "GOOGLE_CLIENT_ID": "",
-  "GOOGLE_SERVER_CLIENT_ID": "",
-  "PRIVACY_URL": "",
-  "TERMS_URL": "",
+  "GOOGLE_CLIENT_ID": "847261472007-a64gf4u0p2cj4a9v0p50pms8msvnk06t.apps.googleusercontent.com",
+  "GOOGLE_SERVER_CLIENT_ID": "847261472007-dssr47phj2kpob286al7arpusjsiaish.apps.googleusercontent.com",
+  "PRIVACY_URL": "https://lamma.archeticto.com/privacy",
+  "TERMS_URL": "https://lamma.archeticto.com/terms",
   "REVENUECAT_IOS_KEY": ""
 }

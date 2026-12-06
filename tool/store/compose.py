@@ -5,8 +5,8 @@
     python3 tool/store/compose.py                      # store images → build/store/out
 
 Each image is an HTML page drawn by headless Chrome at the store's exact pixel size, then
-flattened (no alpha channel: App Store Connect refuses one). Only macOS tools are used:
-Chrome and `sips`.
+flattened (no alpha channel: App Store Connect refuses one). Needs Google Chrome (or Edge on
+Windows) and Pillow (`pip install pillow`); runs on macOS and Windows.
 """
 
 import html
@@ -15,14 +15,30 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
+
+from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-RAW = os.path.join(ROOT, 'build', 'store', 'raw', 'iphone')
+RAW_ROOT = os.path.join(ROOT, 'build', 'store', 'raw')
+RAW = os.path.join(RAW_ROOT, 'iphone')
 OUT = os.path.join(ROOT, 'build', 'store', 'out')
 FONTS = os.path.join(ROOT, 'assets', 'fonts')
 MARK = os.path.join(ROOT, 'assets', 'images', 'lamma_mark.png')
 ICON = os.path.join(ROOT, 'assets', 'brand', 'app_icon_1024.png')
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+CHROMES = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+    r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+    r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+]
+CHROME = next((c for c in CHROMES if os.path.exists(c)), CHROMES[0])
+
+
+def uri(path):
+    """A file:// URL that Chrome reads on macOS and Windows alike."""
+    return Path(path).resolve().as_uri()
+
 
 TEAL = ('#1A8478', '#0E4B44')
 PINK = ('#C2187A', '#6E0C45')
@@ -48,8 +64,8 @@ SLIDES = [
 ]
 
 FONT_FACES = f"""
-@font-face {{ font-family: Baloo; src: url('file://{FONTS}/BalooBhaijaan2-Variable.ttf'); font-weight: 400 800; }}
-@font-face {{ font-family: Readex; src: url('file://{FONTS}/ReadexPro-Variable.ttf'); font-weight: 200 700; }}
+@font-face {{ font-family: Baloo; src: url('{uri(os.path.join(FONTS, 'BalooBhaijaan2-Variable.ttf'))}'); font-weight: 400 800; }}
+@font-face {{ font-family: Readex; src: url('{uri(os.path.join(FONTS, 'ReadexPro-Variable.ttf'))}'); font-weight: 200 700; }}
 """
 
 LATTICE = """
@@ -85,27 +101,35 @@ def headline(text):
     return out.replace('[', '<span class="accent">').replace(']', '</span>')
 
 
-def phone(raw, width_px):
-    """A black iPhone frame around the raw render, sized by its outer width."""
+def aspect(raw):
+    """Height over width of a raw render."""
+    with Image.open(raw) as im:
+        return im.height / im.width
+
+
+def phone(raw, width_px, status=.1542, island=True):
+    """A black phone frame around the raw render, sized by its outer width. The frame takes
+    the render's own proportions; [status] is the status bar's height over the screen width."""
+    a = aspect(raw)
     return f"""
-<div class="phone" style="--w:{width_px}px">
+<div class="phone" style="--w:{width_px}px; --a:{a}; --st:{status}">
   <div class="screen">
-    <img src="file://{raw}">
+    <img src="{uri(raw)}">
     {STATUS_BAR}
-    <div class="island"></div>
+    {'<div class="island"></div>' if island else ''}
   </div>
 </div>"""
 
 
 PHONE_CSS = """
-.phone { width: var(--w); aspect-ratio: 1206 / 2622; padding: calc(var(--w) * .028);
+.phone { width: var(--w); aspect-ratio: 1 / var(--a); padding: calc(var(--w) * .028);
   box-sizing: content-box; background: #0b0f0e; border-radius: calc(var(--w) * .165);
   box-shadow: 0 calc(var(--w)*.05) calc(var(--w)*.12) rgba(0,0,0,.35),
               inset 0 0 0 calc(var(--w)*.006) #3a403f; position: relative; }
 .screen { position: absolute; inset: calc(var(--w) * .028); border-radius: calc(var(--w) * .14);
   overflow: hidden; background: #eef3f1; }
 .screen img { width: 100%; height: 100%; display: block; }
-.status { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--w) * .1542);
+.status { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--w) * var(--st));
   display: flex; align-items: center; justify-content: space-between; direction: ltr;
   padding: 0 calc(var(--w) * .085) 0 calc(var(--w) * .1); color: #111;
   font: 600 calc(var(--w) * .043)/1 -apple-system, 'SF Pro Text', Helvetica, sans-serif; }
@@ -132,11 +156,19 @@ body {{ background: radial-gradient(120% 80% at 50% 0%, {top} 0%, {bottom} 100%)
 </style></head><body>{LATTICE}{body}</body></html>"""
 
 
-def screenshot_page(width, height, slide):
+def screenshot_page(width, height, slide, raw_dir=None, status=.1542, island=True):
     _, raw, title, sub, colours = slide
-    phone_h = height * (0.735 if height / width > 2 else 0.70)
-    phone_w = phone_h / (2622 / 1206) / 1.056
-    title_size = width * (0.083 if height / width > 2 else 0.078)
+    raw_path = os.path.join(raw_dir or RAW, raw + '.png')
+    a = aspect(raw_path)
+    ratio = height / width
+    # A squat canvas (a foldable's screen) has room above the phone: let it grow.
+    phone_h = height * (0.735 if ratio > 2 else 0.70 if ratio > 1.6 else 0.79)
+    phone_w = phone_h / (a + 0.056)
+    if ratio > 1.6:
+        title_size = width * (0.083 if ratio > 2 else 0.078)
+    else:
+        # The type follows the height there, so the copy and the phone still share it.
+        title_size = height * 0.040
     css = f"""
 .copy {{ position: absolute; top: {height * 0.055}px; left: {width * 0.07}px; right: {width * 0.07}px;
   text-align: center; }}
@@ -148,7 +180,7 @@ p {{ margin: {height * 0.012}px 0 0; font-family: Readex, sans-serif; font-weigh
 """
     body = f"""
 <div class="copy"><h1>{headline(title)}</h1><p>{html.escape(sub)}</p></div>
-<div class="stage">{phone(os.path.join(RAW, raw + '.png'), phone_w)}</div>"""
+<div class="stage">{phone(raw_path, phone_w, status, island)}</div>"""
     return page(width, height, body, css, colours)
 
 
@@ -171,7 +203,7 @@ def banner_page(width, height, tagline):
     body = f"""
 <div class="row">
   <div class="phones">{phone(os.path.join(RAW, 'map.png'), phone_w)}{phone(os.path.join(RAW, 'party_judge.png'), phone_w)}</div>
-  <div class="brand"><img src="file://{MARK}"><div><div class="name">لمّة</div>
+  <div class="brand"><img src="{uri(MARK)}"><div><div class="name">لمّة</div>
   <div class="tag">{html.escape(tagline)}</div></div></div>
 </div>"""
     return page(width, height, body, css, TEAL)
@@ -189,53 +221,67 @@ def render(markup, width, height, out_path, fmt='png'):
             [CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars',
              '--allow-file-access-from-files', '--force-device-scale-factor=1',
              '--virtual-time-budget=3000', f'--window-size={width},{height}',
-             f'--screenshot={shot}', f'file://{page_path}'],
+             f'--screenshot={shot}', uri(page_path)],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         flatten(shot, out_path, fmt)
     check_size(out_path, width, height)
 
 
 def flatten(src, dst, fmt):
-    """Drops the alpha channel by going through JPEG (best quality)."""
+    """Drops the alpha channel onto white."""
+    with Image.open(src) as im:
+        rgb = Image.new('RGB', im.size, 'white')
+        rgb.paste(im, mask=im.getchannel('A') if 'A' in im.getbands() else None)
     if fmt == 'jpg':
-        subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '95', src,
-                        '--out', dst], check=True, stdout=subprocess.DEVNULL)
-        return
-    jpg = dst + '.tmp.jpg'
-    subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '100', src,
-                    '--out', jpg], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(['sips', '-s', 'format', 'png', jpg, '--out', dst], check=True,
-                   stdout=subprocess.DEVNULL)
-    os.remove(jpg)
+        rgb.save(dst, 'JPEG', quality=95)
+    else:
+        rgb.save(dst, 'PNG', optimize=True)
 
 
 def check_size(path, width, height):
-    info = subprocess.run(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha',
-                           path], check=True, capture_output=True, text=True).stdout
-    values = dict(line.strip().split(': ') for line in info.splitlines()[1:])
-    got = (int(values['pixelWidth']), int(values['pixelHeight']))
-    if got != (width, height) or values.get('hasAlpha') == 'yes':
-        sys.exit(f'{path}: {got}, alpha {values.get("hasAlpha")}; wanted {width}x{height}')
+    with Image.open(path) as im:
+        got, alpha = im.size, 'A' in im.getbands()
+    if got != (width, height) or alpha:
+        sys.exit(f'{path}: {got}, alpha {alpha}; wanted {width}x{height}')
     print(f'{os.path.relpath(path, OUT)}  {width}x{height}  {os.path.getsize(path) / 1e6:.1f} MB')
 
 
 def icon(size, out_path):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    subprocess.run(['sips', '-z', str(size), str(size), ICON, '--out', out_path], check=True,
-                   stdout=subprocess.DEVNULL)
+    with Image.open(ICON) as im:
+        im.convert('RGB').resize((size, size), Image.LANCZOS).save(out_path, 'PNG', optimize=True)
     print(f'{os.path.relpath(out_path, OUT)}  {size}x{size}  {os.path.getsize(out_path) / 1e6:.2f} MB')
+
+
+# The foldable iPhone's two screens, rendered by the store test at their own size. The status
+# bar height is the safe-area top over the screen width (harness.dart, Device).
+DUO = [
+    ('duo_outer', 1398, 2034, 44 / 466),
+    ('duo_inner', 2007, 2853, 44 / 669),
+]
 
 
 def main():
     for raw in {s[1] for s in SLIDES} | {'map', 'party_judge'}:
         if not os.path.exists(os.path.join(RAW, raw + '.png')):
             sys.exit(f'missing raw render {raw}.png: run the flutter test first')
-    shutil.rmtree(OUT, ignore_errors=True)
+    # Only the images: listing.py's texts in the same folder stay.
+    for store in ('app-store', 'google-play', 'huawei'):
+        shutil.rmtree(os.path.join(OUT, store), ignore_errors=True)
 
     for slide in SLIDES:
         name = slide[0]
         render(screenshot_page(1206, 2622, slide), 1206, 2622,
                os.path.join(OUT, 'app-store', 'iphone-6.3in-1206x2622', name + '.png'))
+        render(screenshot_page(1179, 2556, slide), 1179, 2556,
+               os.path.join(OUT, 'app-store', 'iphone-6.1in-1179x2556', name + '.png'))
+        for device, width, height, status in DUO:
+            raw_dir = os.path.join(RAW_ROOT, device)
+            if os.path.exists(os.path.join(raw_dir, slide[1] + '.png')):
+                render(screenshot_page(width, height, slide, raw_dir, status, island=False),
+                       width, height,
+                       os.path.join(OUT, 'app-store', f'iphone-duo-{device[4:]}-{width}x{height}',
+                                    name + '.png'))
         render(screenshot_page(1080, 1920, slide), 1080, 1920,
                os.path.join(OUT, 'google-play', 'phone-1080x1920', name + '.png'))
         render(screenshot_page(1080, 1920, slide), 1080, 1920,
@@ -250,7 +296,10 @@ def main():
            os.path.join(OUT, 'app-store', 'optional-artwork', 'header-3840x1646.png'))
     render(banner_page(3840, 2560, tagline), 3840, 2560,
            os.path.join(OUT, 'app-store', 'optional-artwork', 'search-results-3840x2560.png'))
+    render(banner_page(1920, 1280, tagline), 1920, 1280,
+           os.path.join(OUT, 'app-store', 'optional-artwork', 'search-results-1920x1280.png'))
 
+    icon(1024, os.path.join(OUT, 'app-store', 'icon-1024x1024.png'))
     icon(512, os.path.join(OUT, 'google-play', 'icon-512x512.png'))
     icon(512, os.path.join(OUT, 'huawei', 'icon-512x512.png'))
     icon(216, os.path.join(OUT, 'huawei', 'icon-216x216.png'))

@@ -1114,10 +1114,6 @@
   "leftAppLiveLost": "You left the app, so this question is lost.",
   "leftAppPartySeen": "You left the app during the question. Everyone can see that, and the host decides.",
   "leftAppMark": "Left the app",
-  "authMethodEmail": "Email",
-  "authMethodPhone": "Phone",
-  "authPhoneSoonLabel": "Phone sign-in, coming soon",
-  "nourPhoneSoon": "Phone numbers are coming soon 😎 Email works great for now!",
   "nourHello1": "Ready to show off that brain? 🧠",
   "nourHello2": "Psst… I know all the answers. Kidding! 😂",
   "nourHello3": "Welcome, trivia star ⭐",
@@ -1317,6 +1313,35 @@
   "topicFinishedBody": "You have seen all its questions. New ones are on the way; try another topic for now.",
   "topicFinishedMark": "Finished",
   "nextRound": "Next round",
+  "answerRight": "Correct!",
+  "answerWrong": "Wrong",
+  "rightAnswerIs": "The right answer: {answer}",
+  "@rightAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "seeResult": "See the result",
   "noTopics": "No topics yet",
-  "otherTopics": "Other topics"
+  "otherTopics": "Other topics",
+  "phoneNumber": "Mobile number",
+  "phoneSendCode": "Send code",
+  "phoneViaWhatsApp": "We'll send you a code on WhatsApp",
+  "phoneFinePrint": "By continuing you confirm you're 13 or older. Your account stays tied to this number, so keep it.",
+  "phoneTooShort": "That number looks too short",
+  "phoneUpgradeNote": "A new number keeps everything you've earned as a guest.",
+  "orContinueWith": "or continue with",
+  "signInWithPhone": "Continue with phone number",
+  "countryPickerTitle": "Choose your country",
+  "countrySearchHint": "Search a country or code",
+  "countryNoMatch": "No country matches",
+  "countryCodeLabel": "Country: {country} {dialCode}. Tap to change",
+  "phoneCodeBodyWhatsApp": "We sent a 6-digit code on WhatsApp to {phone}.",
+  "phoneCodeBody": "We sent a 6-digit code to {phone}.",
+  "phoneCodeHint": "WhatsApp messages can take a minute. Nothing yet? Check the number.",
+  "phoneChangeNumber": "Change number",
+  "nourCodeWhatsApp": "Check WhatsApp, your code is waiting 🎈",
+  "nourPhone": "Type your number and I'll send a code 💬"
 }

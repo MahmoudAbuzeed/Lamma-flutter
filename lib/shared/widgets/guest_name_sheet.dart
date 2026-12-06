@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../core/auth/default_names.dart';
 import '../../core/errors/error_presenter.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/providers/core_providers.dart';
@@ -10,17 +11,10 @@ import 'lamma_button.dart';
 import 'lamma_text_field.dart';
 import 'mascot.dart';
 
+export '../../core/auth/default_names.dart';
+
 /// The longest name a guest picks here: room rows and score tables show it whole.
 const int guestNameMaxLength = 24;
-
-final _defaultGuestName = RegExp(r'^(Guest|ضيف)( \d{4})?$');
-
-/// The name the server gives a guest who did not choose one ("Guest", or "Guest 4821" /
-/// "ضيف 4821" from contracts 0.21.0).
-bool isDefaultGuestName(String name) {
-  final n = name.trim();
-  return n.isEmpty || _defaultGuestName.hasMatch(n);
-}
 
 /// The words under a name box for what [checkName] found, or null.
 String? guestNameError(BuildContext context, String? value) {

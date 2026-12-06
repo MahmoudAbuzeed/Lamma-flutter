@@ -55,7 +55,9 @@ typedef NavLog = List<String>;
 /// overridden by the caller; the socket is always off. [location] is where
 /// the screen believes it is: `/?upgrade=1` for a guest's sign-in screens.
 /// [authController] replaces the pinned [auth] with a controller the test
-/// keeps hold of (a `RecordingAuth`).
+/// keeps hold of (a `RecordingAuth`). With [followLocale] the app speaks the
+/// language the player chose (the prefs' `locale`, else the test device's)
+/// in place of [locale], so a switch on screen takes effect.
 Future<NavLog> pumpScreen(
   WidgetTester tester,
   Widget screen, {
@@ -67,6 +69,7 @@ Future<NavLog> pumpScreen(
   MotionScale motion = MotionScale.off,
   String location = '/',
   LammaLook look = LammaLook.classic,
+  bool followLocale = false,
 }) async {
   // Phone width, and tall enough that every section of a tab is built, so
   // "not on this screen" assertions mean what they say.
@@ -104,15 +107,17 @@ Future<NavLog> pumpScreen(
         analyticsProvider.overrideWithValue(SilentAnalytics()),
         ...overrides.cast(),
       ],
-      child: MaterialApp.router(
-        routerConfig: router,
-        theme: buildLammaTheme(Brightness.light, look),
-        locale: locale,
-        supportedLocales: L10n.supportedLocales,
-        localizationsDelegates: L10n.localizationsDelegates,
-        builder: (context, child) => MotionScope(
-          scale: motion,
-          child: LammaBackground(child: child!),
+      child: Consumer(
+        builder: (context, ref, _) => MaterialApp.router(
+          routerConfig: router,
+          theme: buildLammaTheme(Brightness.light, look),
+          locale: followLocale ? ref.watch(localeControllerProvider).locale : locale,
+          supportedLocales: L10n.supportedLocales,
+          localizationsDelegates: L10n.localizationsDelegates,
+          builder: (context, child) => MotionScope(
+            scale: motion,
+            child: LammaBackground(child: child!),
+          ),
         ),
       ),
     ),

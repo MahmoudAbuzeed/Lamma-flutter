@@ -1,4 +1,5 @@
 // Google sign-in hands the player back to the app through this URL scheme: GOOGLE_CLIENT_ID
-// (env/<flavor>.json) reversed, REVERSED_CLIENT_ID in GoogleService-Info.plist. One iOS client
+// (env/<flavor>.json) reversed. The client is "Lamma iOS" in the Google Cloud project
+// lamma-516811, not in Firebase: GoogleService-Info.plist holds no client id. One iOS client
 // serves every flavor. dart run tool/release/preflight.dart checks the two agree.
-GOOGLE_REVERSED_CLIENT_ID =
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.847261472007-a64gf4u0p2cj4a9v0p50pms8msvnk06t

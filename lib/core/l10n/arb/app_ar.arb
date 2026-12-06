@@ -1111,10 +1111,6 @@
   "leftAppLiveLost": "خرجت من التطبيق، فخسرت هذا السؤال.",
   "leftAppPartySeen": "خرجت من التطبيق أثناء السؤال. الجميع يرون ذلك، والحكم للمضيف.",
   "leftAppMark": "خرج من التطبيق",
-  "authMethodEmail": "البريد",
-  "authMethodPhone": "الهاتف",
-  "authPhoneSoonLabel": "الدخول برقم الهاتف، قريبًا",
-  "nourPhoneSoon": "الدخول برقم الهاتف قادم قريبًا 😎 البريد يعمل جيدًا الآن!",
   "nourHello1": "مستعد لتُريني ذكاءك؟ 🧠",
   "nourHello2": "سرّ صغير: أعرف كل الإجابات. أمزح! 😂",
   "nourHello3": "أهلًا بنجم الأسئلة ⭐",
@@ -1300,6 +1296,35 @@
   "topicFinishedBody": "شاهدت كل أسئلته. أسئلة جديدة في الطريق، جرّب موضوعًا آخر الآن.",
   "topicFinishedMark": "أنهيته",
   "nextRound": "الجولة التالية",
+  "answerRight": "إجابة صحيحة!",
+  "answerWrong": "إجابة خاطئة",
+  "rightAnswerIs": "الإجابة الصحيحة: {answer}",
+  "@rightAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "seeResult": "عرض النتيجة",
   "noTopics": "لا توجد مواضيع بعد",
-  "otherTopics": "مواضيع أخرى"
+  "otherTopics": "مواضيع أخرى",
+  "phoneNumber": "رقم الهاتف المحمول",
+  "phoneSendCode": "أرسل الرمز",
+  "phoneViaWhatsApp": "سنرسل إليك رمزًا عبر واتساب",
+  "phoneFinePrint": "بالمتابعة تؤكد أن عمرك 13 عامًا أو أكثر. سيبقى حسابك مرتبطًا بهذا الرقم، فاحتفظ به.",
+  "phoneTooShort": "يبدو أن الرقم ناقص",
+  "phoneUpgradeNote": "إذا كان الرقم جديدًا، يبقى معك كل ما كسبته كضيف.",
+  "orContinueWith": "أو تابع باستخدام",
+  "signInWithPhone": "المتابعة برقم الهاتف",
+  "countryPickerTitle": "اختر بلدك",
+  "countrySearchHint": "ابحث باسم البلد أو الرمز",
+  "countryNoMatch": "لا يوجد بلد مطابق",
+  "countryCodeLabel": "البلد: {country} {dialCode}، انقر للتغيير",
+  "phoneCodeBodyWhatsApp": "أرسلنا رمزًا من 6 أرقام عبر واتساب إلى {phone}.",
+  "phoneCodeBody": "أرسلنا رمزًا من 6 أرقام إلى {phone}.",
+  "phoneCodeHint": "قد تستغرق رسالة واتساب دقيقة. إن لم تصل، تحقّق من الرقم.",
+  "phoneChangeNumber": "غيّر الرقم",
+  "nourCodeWhatsApp": "تفقّد واتساب، الرمز بانتظارك 🎈",
+  "nourPhone": "اكتب رقمك وسأرسل لك رمزًا 💬"
 }

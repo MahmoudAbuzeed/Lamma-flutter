@@ -5,10 +5,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/auth/auth_repository.dart';
 import '../../../core/auth/auth_state.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
@@ -17,12 +20,17 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'auth_upgrade.dart';
+import 'phone_code_screen.dart';
 import 'widgets/auth_backdrop.dart';
+import 'widgets/phone_sign_in_form.dart';
 
 /// The welcome screen. New players never see it: the intro makes them a guest
 /// and opens the app. It is what a signed-out player lands on (after logging
 /// out, an expired session, or when no guest could be made), and what a guest
 /// opens to sign in.
+///
+/// A phone number leads while the server can send codes; Google, Apple and email
+/// sit under it as round buttons. Without phone sign-in, email leads.
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
@@ -31,6 +39,9 @@ class AuthScreen extends ConsumerStatefulWidget {
 }
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
+  /// Below this much room (an iPhone SE), the welcome card gives up its second line.
+  static const _shortHeight = 680.0;
+
   final _buddy = NourBuddyController();
   final _doodles = DoodleController();
   String? _busy;
@@ -38,7 +49,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   int _greeting = 0;
   bool _greeted = false;
 
-  /// Set when the player taps Nour, so her greetings stop talking over her jokes.
+  /// Why the last phone try failed, under the form's button.
+  String? _phoneError;
+
+  /// The number box has the keyboard, which takes half the screen: Nour steps back.
+  bool _typing = false;
+
+  /// Set when the player taps Nour or starts on the number, so her greetings stop
+  /// talking over her jokes and hints.
   bool _chatted = false;
 
   @override
@@ -91,6 +109,69 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
+  Future<void> _sendCode(String phone, PhoneCountry country) async {
+    final l10n = context.l10n;
+    setState(() {
+      _busy = 'phone';
+      _phoneError = null;
+    });
+    _buddy.say(l10n.nourChecking, mood: MascotMood.thinking);
+    try {
+      final sent = await ref
+          .read(authControllerProvider.notifier)
+          .startPhone(phone: phone, country: country.code);
+      if (!mounted) return;
+      _buddy.say(l10n.nourCodeWhatsApp, mood: MascotMood.cheer, hop: true);
+      unawaited(
+        context.push(
+          phoneCodeLocation(
+            context,
+            phone: sent.phone,
+            wait: sent.resendInSeconds,
+            channel: sent.channel,
+          ),
+        ),
+      );
+    } on ApiHttpError catch (e) {
+      if (!mounted) return;
+      // A code went out under a minute ago and still works: type that one.
+      if (e.code == ErrorCodes.phoneCodeCooldown && e.params?['phone'] is String) {
+        unawaited(
+          context.push(
+            phoneCodeLocation(
+              context,
+              phone: e.params!['phone'] as String,
+              wait: (e.params?['seconds'] as num?)?.toInt() ?? 60,
+            ),
+          ),
+        );
+        return;
+      }
+      _doodles.startle();
+      _buddy.say(l10n.nourOops, mood: MascotMood.oops);
+      if (e.isFlagOff) {
+        // Phone sign-in closed meanwhile: the flags hide the form and email leads.
+        unawaited(ref.read(featureFlagsControllerProvider.notifier).refresh());
+      } else {
+        setState(() => _phoneError = describeError(context, e));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _doodles.startle();
+      _buddy.say(l10n.nourOops, mood: MascotMood.oops);
+      setState(() => _phoneError = describeError(context, e));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  void _phoneFocusChanged(bool focused) {
+    setState(() => _typing = focused);
+    if (!focused) return;
+    _chatted = true;
+    _buddy.say(context.l10n.nourPhone, mood: MascotMood.thinking);
+  }
+
   /// A guest is asked for a name first, so friends playing together can tell who is who.
   Future<void> _continueAsGuest() async {
     final name = await askGuestName(context);
@@ -113,6 +194,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     // account" (they already are), and email leads to making an account.
     final upgrade = inAuthUpgrade(context);
     final guestOn = ref.watch(flagProvider(FlagKeys.guestPlay));
+    final phoneOn = ref.watch(flagProvider(FlagKeys.phoneAuth));
     final reason = ref.watch(
       authControllerProvider.select((s) => s is SignedOut ? s.reason : null),
     );
@@ -135,7 +217,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   child: IntrinsicHeight(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _content(context, upgrade: upgrade, guestOn: guestOn, ended: ended),
+                      children: _content(
+                        context,
+                        upgrade: upgrade,
+                        guestOn: guestOn,
+                        phoneOn: phoneOn,
+                        ended: ended,
+                        short: box.maxHeight < _shortHeight,
+                      ),
                     ),
                   ),
                 ),
@@ -151,7 +240,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     BuildContext context, {
     required bool upgrade,
     required bool guestOn,
+    required bool phoneOn,
     required bool ended,
+    required bool short,
   }) {
     final l10n = context.l10n;
     final c = context.colors;
@@ -163,80 +254,83 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       (_, _, true) => l10n.authSubtitle,
       _ => l10n.signInBody,
     };
-
-    // The first way to sign in on offer is the one the screen leads with.
-    var leading = true;
-    LammaButtonKind kind() {
-      final k = leading ? LammaButtonKind.primary : LammaButtonKind.secondary;
-      leading = false;
-      return k;
-    }
+    final typing = _typing && phoneOn;
+    // A short phone keeps the line under the title only when it says the session ended,
+    // so every way in still fits without scrolling.
+    final showSubtitle = !typing && (!short || ended);
+    final idle = _busy == null;
+    void email() => context.push(upgrade ? Routes.registerUpgrade : Routes.login);
 
     var order = 0;
     Widget bounce(Widget child) => _BounceIn(index: order++, child: child);
 
     return [
       const Spacer(),
-      const SizedBox(height: LammaSpace.lg),
+      const SizedBox(height: LammaSpace.md),
       _PaneEntrance(
         child: _WelcomePane(
           buddy: _buddy,
-          buddySize: upgrade ? 100 : 120,
+          buddySize: typing ? 56 : (short ? 64 : 80),
           title: upgrade ? l10n.signInTitle : l10n.authTitle,
-          subtitle: subtitle,
+          subtitle: showSubtitle ? subtitle : null,
           jokes: [l10n.nourJoke1, l10n.nourJoke2, l10n.nourJoke3, l10n.nourJoke4],
           onBuddyTap: _tapBuddy,
         ),
       ),
       const Spacer(),
-      const SizedBox(height: LammaSpace.xl),
-      if (social.googleAvailable) ...[
+      const SizedBox(height: LammaSpace.lg),
+      if (phoneOn)
         bounce(
-          GoogleSignInButton(
-            loading: _busy == 'google',
-            onPressed: _busy != null ? null : () => _run('google', auth.signInWithGoogle),
+          PhoneSignInForm(
+            loading: _busy == 'phone',
+            enabled: idle,
+            error: _phoneError,
+            onSubmit: _sendCode,
+            onFocusChanged: _phoneFocusChanged,
+          ),
+        )
+      else
+        bounce(
+          LammaButton(
+            label: l10n.signInWithEmail,
+            icon: const Icon(LammaIcons.mail),
+            onPressed: idle ? email : null,
           ),
         ),
-        const SizedBox(height: LammaSpace.md),
-      ],
-      if (social.appleAvailable) ...[
-        bounce(
-          AppleSignInButton(
-            loading: _busy == 'apple',
-            onPressed: _busy != null ? null : () => _run('apple', auth.signInWithApple),
-          ),
-        ),
-        const SizedBox(height: LammaSpace.md),
-      ],
-      bounce(
-        LammaButton(
-          label: l10n.signInWithEmail,
-          kind: kind(),
-          icon: const Icon(LammaIcons.mail),
-          onPressed: _busy != null
-              ? null
-              : () => context.push(upgrade ? Routes.registerUpgrade : Routes.login),
-        ),
-      ),
       if (upgrade) ...[
         const SizedBox(height: LammaSpace.sm),
         Text(
-          l10n.signInEmailNote,
+          phoneOn ? l10n.phoneUpgradeNote : l10n.signInEmailNote,
           style: LammaType.labelMd.copyWith(color: c.textMuted),
           textAlign: TextAlign.center,
         ),
-      ] else if (guestOn) ...[
+      ],
+      const SizedBox(height: LammaSpace.lg),
+      bounce(
+        SignInCircles(
+          onGoogle: social.googleAvailable ? () => _run('google', auth.signInWithGoogle) : null,
+          onApple: social.appleAvailable ? () => _run('apple', auth.signInWithApple) : null,
+          onEmail: phoneOn ? email : null,
+          busy: switch (_busy) {
+            'google' => SignInMethod.google,
+            'apple' => SignInMethod.apple,
+            _ => null,
+          },
+          enabled: idle,
+        ),
+      ),
+      if (!upgrade && guestOn) ...[
         const SizedBox(height: LammaSpace.md),
         bounce(
           LammaButton(
             label: l10n.continueAsGuest,
             kind: LammaButtonKind.ghost,
             loading: _busy == 'guest',
-            onPressed: _busy != null ? null : _continueAsGuest,
+            onPressed: idle ? _continueAsGuest : null,
           ),
         ),
       ],
-      const SizedBox(height: LammaSpace.xl),
+      const SizedBox(height: LammaSpace.lg),
     ];
   }
 }
@@ -247,15 +341,17 @@ class _WelcomePane extends StatelessWidget {
     required this.buddy,
     required this.buddySize,
     required this.title,
-    required this.subtitle,
     required this.jokes,
     required this.onBuddyTap,
+    this.subtitle,
   });
 
   final NourBuddyController buddy;
   final double buddySize;
   final String title;
-  final String subtitle;
+
+  /// Left out while the keyboard is up.
+  final String? subtitle;
   final List<String> jokes;
   final VoidCallback onBuddyTap;
 
@@ -269,9 +365,9 @@ class _WelcomePane extends StatelessWidget {
       glowAt: AlignmentDirectional.topStart,
       padding: const EdgeInsets.fromLTRB(
         LammaSpace.lg,
+        LammaSpace.md,
         LammaSpace.lg,
         LammaSpace.lg,
-        LammaSpace.xl,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,14 +379,16 @@ class _WelcomePane extends StatelessWidget {
             onTap: onBuddyTap,
             heroTag: 'mascot',
           ),
-          const SizedBox(height: LammaSpace.md),
-          _BouncyTitle(title, style: LammaType.displayXl.copyWith(color: pane.on)),
           const SizedBox(height: LammaSpace.sm),
-          Text(
-            subtitle,
-            style: LammaType.bodyLg.copyWith(color: pane.on.withValues(alpha: 0.88)),
-            textAlign: TextAlign.center,
-          ),
+          _BouncyTitle(title, style: LammaType.displayLg.copyWith(color: pane.on)),
+          if (subtitle case final subtitle?) ...[
+            const SizedBox(height: LammaSpace.xs),
+            Text(
+              subtitle,
+              style: LammaType.bodyMd.copyWith(color: pane.on.withValues(alpha: 0.88)),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );

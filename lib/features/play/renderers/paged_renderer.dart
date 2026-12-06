@@ -20,13 +20,15 @@ import '../inputs/discrete_inputs.dart';
 import '../inputs/handwriting_input.dart';
 import '../inputs/typed_answer_field.dart';
 import '../inputs/voice_input.dart';
+import '../presentation/review_answer_text.dart';
 import '../prompts/prompt_view.dart';
 import 'common.dart';
 import 'question_deck.dart';
 
 /// One item at a time (MULTIPLE_CHOICE, SLIDESHOW, a CLASSIC quiz of questions): the
 /// question's card on the deck of those still waiting, the input it asks for under it, and
-/// dots for where every question stands. The session moves on after each answer.
+/// dots for where every question stands. An answered question stays, with what it says back
+/// pinned under the page, until the player moves on.
 class PagedRenderer extends ConsumerStatefulWidget {
   const PagedRenderer({required this.args, super.key});
 
@@ -46,6 +48,33 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
   /// The answer field has the keyboard: the card's picture makes room for it.
   final _typing = ValueNotifier<bool>(false);
 
+  /// The page shows its end, where the choices are. The answer panel takes room from the
+  /// page as it grows, and the page follows only while it was there.
+  bool _atEnd = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final p = _scroll.position;
+      _atEnd = p.pixels >= p.maxScrollExtent - 1;
+    });
+  }
+
+  /// Brings the end of the page back into view once the frame has made room for the panel.
+  void _showEnd({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      if (end <= _scroll.offset) return;
+      if (animate && context.motion.structure) {
+        _scroll.animateTo(end, duration: Motion.base, curve: Motion.standard);
+      } else {
+        _scroll.jumpTo(end);
+      }
+    });
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -64,6 +93,12 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
         _ => 0x70,
       },
   ]);
+
+  /// The question on screen has its answer, so the panel is up.
+  static bool _answered(PlaySessionState s) {
+    final cur = s.currentItem;
+    return cur != null && s.isAnswered(cur.id);
+  }
 
   static PickState? _markState(int code) => switch (code) {
     0x63 => PickState.correct,
@@ -86,12 +121,14 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
     final total = ref.watch(provider.select((s) => s.items.length));
     final marks = ref.watch(provider.select(_marks));
     final free = ref.watch(provider.select((s) => s.rules.order != OrderKind.forced));
-    final revealing = ref.watch(provider.select((s) => s.isRevealing));
+    final answered = ref.watch(provider.select(_answered));
+    // The panel comes in under the page: keep the choices and their verdict in view.
+    ref.listen(provider.select(_answered), (_, now) {
+      if (now) _showEnd(animate: true);
+    });
     if (item == null) return const SizedBox.shrink();
     final notifier = ref.read(provider.notifier);
     final waiting = marks.codeUnits.indexed.where((e) => e.$1 != index && e.$2 == 0x6f).length;
-    // A tap anywhere on an answered page ends the reveal hold early; answered tiles have no
-    // tap of their own, so it falls through to here.
     final typed = item.input.kind.isText;
     final deck = Column(
       mainAxisSize: MainAxisSize.min,
@@ -117,25 +154,27 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
         ),
       ],
     );
-    // A tap anywhere on an answered page ends the reveal hold early; answered tiles have no
-    // tap of their own, so it falls through to here.
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: revealing ? notifier.skipReveal : null,
-      child: Column(
-        children: [
-          if (total > 1 && total <= QuestionDots.maxShown)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-              child: RepaintBoundary(
-                child: QuestionDots(
-                  states: [for (final m in marks.codeUnits) _markState(m)],
-                  current: index,
-                  onPick: free ? notifier.itemShown : null,
-                ),
+    return Column(
+      children: [
+        if (total > 1 && total <= QuestionDots.maxShown)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+            child: RepaintBoundary(
+              child: QuestionDots(
+                states: [for (final m in marks.codeUnits) _markState(m)],
+                current: index,
+                onPick: free ? notifier.pickItem : null,
               ),
             ),
-          Expanded(
+          ),
+        Expanded(
+          // The play screen leaves the bottom edge to this page: the panel runs down to it,
+          // and the page keeps clear of it while there is no panel.
+          child: SafeArea(
+            top: false,
+            left: false,
+            right: false,
+            bottom: !answered,
             child: LayoutBuilder(
               builder: (context, box) {
                 const pad = EdgeInsets.fromLTRB(
@@ -161,6 +200,164 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
                 );
               },
             ),
+          ),
+        ),
+        if (answered)
+          // The fact arrives a moment after the verdict and makes the panel taller.
+          NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              if (_atEnd) _showEnd(animate: false);
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(
+              child: AnswerPanel(key: ValueKey(item.id), args: args, item: item),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// What an answered question says back, pinned under the page: the verdict, the right
+/// answer after a miss, the fact once the server has sent it, and the way on. Nothing moves
+/// until the player taps it.
+class AnswerPanel extends ConsumerWidget {
+  const AnswerPanel({required this.args, required this.item, super.key});
+
+  final PlayArgs args;
+  final QuizItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final motion = context.motion;
+    final provider = playSessionProvider(args);
+    final answer = ref.answerOf(args, item.id);
+    final ends = ref.watch(provider.select((s) => s.nextEndsPlay));
+    final doc = ref.watch(provider.select((s) => s.doc));
+    if (answer == null) return const SizedBox.shrink();
+    final payload = answer.payload;
+    final timedOut = answer.correct == false && payload is TextAnswer && payload.text.isEmpty;
+    final (IconData? icon, String? verdict, Color tone, Color tint) = switch (answer.correct) {
+      true => (LammaIcons.check, l10n.answerRight, c.correct, c.correctSoft),
+      false => (LammaIcons.close, timedOut ? l10n.timeUp : l10n.answerWrong, c.wrong, c.wrongSoft),
+      null => (null, null, c.textSecondary, c.surfaceRaised),
+    };
+    // The two tiles of a true/false question already say which one was right.
+    final right = answer.correct == false && item.input.kind != InputKind.trueFalse
+        ? ReviewAnswerText(
+            item: item,
+            doc: doc,
+            trueLabel: l10n.answerTrue,
+            falseLabel: l10n.answerFalse,
+            position: l10n.orderPosition,
+          ).right(answer.reveal)
+        : null;
+    final fact = answer.explanation;
+    final radius = Radius.circular(LammaRadius.xl + context.feel.radiusBoost);
+    final panel = DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(tint, c.surface),
+        borderRadius: BorderRadius.vertical(top: radius),
+      ),
+      child: SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        minimum: const EdgeInsets.only(bottom: LammaSpace.md),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            LammaSpace.gutter,
+            LammaSpace.lg,
+            LammaSpace.gutter,
+            0,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (verdict != null)
+                // Read out as it lands: the colour and the mark say nothing to a screen reader.
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    children: [
+                      Icon(icon, color: tone, size: LammaIconSize.lg),
+                      const SizedBox(width: LammaSpace.sm),
+                      Expanded(
+                        child: Text(verdict, style: LammaType.titleLg.copyWith(color: tone)),
+                      ),
+                    ],
+                  ),
+                ),
+              if (right != null) ...[
+                const SizedBox(height: LammaSpace.xs),
+                EmojiText(
+                  l10n.rightAnswerIs(right),
+                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                ),
+              ],
+              AnimatedSize(
+                duration: motion.structure ? Motion.base : Duration.zero,
+                curve: Motion.emphasized,
+                alignment: Alignment.topCenter,
+                child: fact == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: LammaSpace.md),
+                        child: _Fact(text: fact),
+                      ),
+              ),
+              const SizedBox(height: LammaSpace.md),
+              LammaButton(
+                key: AnswerPanel.nextKey,
+                label: ends ? l10n.seeResult : l10n.next,
+                trailing: const Icon(LammaIcons.arrowForward),
+                onPressed: ref.read(provider.notifier).nextItem,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!motion.structure) return panel;
+    // Comes up once with the answer; nothing in it moves after that but the fact arriving.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.enter,
+      curve: Motion.emphasized,
+      builder: (context, t, child) => FractionalTranslation(
+        translation: Offset(0, (1 - t) * 0.25),
+        child: Opacity(opacity: t, child: child),
+      ),
+      child: panel,
+    );
+  }
+
+  /// The way on, for tests and the walk-through driver.
+  static const nextKey = ValueKey('play-next');
+}
+
+/// The fact of an answered question, on paper so it reads as text and not as a verdict.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return GlowCard(
+      padding: const EdgeInsets.all(LammaSpace.md),
+      radius: LammaRadius.md,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const LammaEmoji('💡', size: LammaIconSize.md),
+          const SizedBox(width: LammaSpace.sm),
+          Expanded(
+            child: EmojiText(text, style: LammaType.bodyMd.copyWith(color: c.textPrimary)),
           ),
         ],
       ),
@@ -353,7 +550,7 @@ class _CardAnswerField extends ConsumerWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: Padding(
             padding: const EdgeInsets.only(top: LammaSpace.sm),
-            child: NextQuestionButton(args: args),
+            child: SkipQuestionButton(args: args),
           ),
         ),
       ],
@@ -361,9 +558,8 @@ class _CardAnswerField extends ConsumerWidget {
   }
 }
 
-/// The input under the card for choices, true/false, sliders and emoji, then the
-/// explanation of a wrong answer and the next button. A typed question answers on its card,
-/// which carries its own next button.
+/// The input under the card for choices, true/false, sliders and emoji. A typed question
+/// answers on its card.
 class _Input extends ConsumerWidget {
   const _Input({required this.args, required this.item, super.key});
 
@@ -372,7 +568,6 @@ class _Input extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final provider = playSessionProvider(args);
     final notifier = ref.read(provider.notifier);
     final answer = ref.answerOf(args, item.id);
@@ -424,35 +619,7 @@ class _Input extends ConsumerWidget {
       InputKind.typed || InputKind.handwriting || InputKind.voice => null,
       _ => InputComingSoon(label: item.input.kind.wire),
     };
-    final typed = item.input.kind.isText;
-    // A false statement is never set right by a right "false": its explanation is the fact.
-    final falseStatement = switch ((answer?.reveal?.value, answer?.payload, answer?.correct)) {
-      (final bool truth, _, _) => !truth,
-      (_, TrueFalseAnswer(:final value), final bool ok) => ok != value,
-      _ => false,
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ?input,
-        if (answer != null &&
-            (state == PickState.wrong || falseStatement) &&
-            item.explanation != null) ...[
-          const SizedBox(height: LammaSpace.md),
-          GlowCard(
-            padding: const EdgeInsets.all(LammaSpace.md),
-            child: Text(
-              item.explanation!,
-              style: LammaType.bodySm.copyWith(color: c.textSecondary),
-            ),
-          ),
-        ],
-        if (!typed) ...[
-          const SizedBox(height: LammaSpace.lg),
-          Center(child: NextQuestionButton(args: args)),
-        ],
-      ],
-    );
+    return input ?? const SizedBox.shrink();
   }
 }
 
@@ -487,33 +654,29 @@ class _InputSwap extends StatelessWidget {
   }
 }
 
-/// A paged quiz's way on: «كمّل» after an answer while other questions are open (it also
-/// ends the reveal hold), «عدّي» on an open typed question when the order is free and
-/// another one waits. Shows nothing otherwise.
-class NextQuestionButton extends ConsumerWidget {
-  const NextQuestionButton({required this.args, super.key});
+/// «عدّي» on an open typed question of a paged quiz, when the order is free and another one
+/// waits: the skipped question comes back once the others are done. Shows nothing otherwise;
+/// an answered question's way on is in its [AnswerPanel].
+class SkipQuestionButton extends ConsumerWidget {
+  const SkipQuestionButton({required this.args, super.key});
 
   final PlayArgs args;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = playSessionProvider(args);
-    final (show, answered) = ref.watch(
+    final show = ref.watch(
       provider.select((s) {
         final item = s.currentItem;
-        if (item == null) return (false, false);
-        final answered = s.isAnswered(item.id);
-        final forced = s.rules.order == OrderKind.forced;
-        final othersOpen = s.items.any((i) => i.id != item.id && !s.isAnswered(i.id));
-        if (!othersOpen || forced) return (false, answered);
-        return (answered || item.input.kind.isText, answered);
+        if (item == null || s.isAnswered(item.id) || !item.input.kind.isText) return false;
+        if (s.rules.order == OrderKind.forced) return false;
+        return s.items.any((i) => i.id != item.id && !s.isAnswered(i.id));
       }),
     );
     if (!show) return const SizedBox.shrink();
-    final l10n = context.l10n;
     return LammaButton(
-      label: answered ? l10n.next : l10n.skip,
-      kind: answered ? LammaButtonKind.primary : LammaButtonKind.secondary,
+      label: context.l10n.skip,
+      kind: LammaButtonKind.secondary,
       size: LammaButtonSize.md,
       expand: false,
       trailing: const Icon(LammaIcons.arrowForward),

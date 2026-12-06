@@ -1131,10 +1131,6 @@
   "leftAppLiveLost": "خرجت من التطبيق، فالسؤال ده راح عليك.",
   "leftAppPartySeen": "خرجت من التطبيق وقت السؤال. الكل شايف ده، والمضيف هو اللي يحكم.",
   "leftAppMark": "خرج من التطبيق",
-  "authMethodEmail": "إيميل",
-  "authMethodPhone": "موبايل",
-  "authPhoneSoonLabel": "الدخول بالموبايل، قريب أوي",
-  "nourPhoneSoon": "الدخول بالموبايل جاي قريب 😎 الإيميل شغّال تمام دلوقتي!",
   "nourHello1": "جاهز توريني ذكاءك؟ 🧠",
   "nourHello2": "بص… أنا عارفة كل الإجابات. بهزر! 😂",
   "nourHello3": "نوّرت يا نجم الأسئلة ⭐",
@@ -1341,6 +1337,59 @@
   "topicFinishedBody": "شفت كل أسئلته. أسئلة جديدة جاية في الطريق، جرّب موضوع تاني دلوقتي.",
   "topicFinishedMark": "خلّصته",
   "nextRound": "الجولة الجاية",
+  "answerRight": "صح!",
+  "answerWrong": "غلط",
+  "rightAnswerIs": "الإجابة الصح: {answer}",
+  "@rightAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "seeResult": "شوف النتيجة",
   "noTopics": "لسه مفيش مواضيع",
-  "otherTopics": "مواضيع تانية"
+  "otherTopics": "مواضيع تانية",
+  "phoneNumber": "رقم الموبايل",
+  "phoneSendCode": "ابعتلي الكود",
+  "phoneViaWhatsApp": "هنبعتلك كود على واتساب",
+  "phoneFinePrint": "لما تكمّل بتأكد إن سنك 13 سنة أو أكتر. حسابك هيفضل مربوط بالرقم ده، فخلّيه معاك.",
+  "phoneTooShort": "الرقم ده شكله ناقص",
+  "phoneUpgradeNote": "لو الرقم جديد، كل اللي كسبته كضيف هيفضل معاك.",
+  "orContinueWith": "أو كمّل بـ",
+  "signInWithPhone": "كمّل برقم الموبايل",
+  "countryPickerTitle": "اختار بلدك",
+  "countrySearchHint": "دوّر باسم البلد أو الكود",
+  "countryNoMatch": "مفيش بلد بالاسم ده",
+  "countryCodeLabel": "البلد: {country} {dialCode}، دوس عشان تغيّره",
+  "@countryCodeLabel": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      },
+      "dialCode": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneCodeBodyWhatsApp": "بعتنالك كود من 6 أرقام على واتساب على {phone}.",
+  "@phoneCodeBodyWhatsApp": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneCodeBody": "بعتنالك كود من 6 أرقام على {phone}.",
+  "@phoneCodeBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneCodeHint": "رسالة واتساب ممكن تاخد دقيقة. لو موصلتش، اتأكد من الرقم.",
+  "phoneChangeNumber": "غيّر الرقم",
+  "nourCodeWhatsApp": "بص على واتساب، الكود مستنيك 🎈",
+  "nourPhone": "اكتب رقمك وأنا أبعتلك كود 💬"
 }

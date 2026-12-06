@@ -30,22 +30,43 @@ const _short = RevealHoldPolicy(
   fatal: Duration(milliseconds: 60),
 );
 
-ProviderContainer _container(QuizDetail detail) {
+ProviderContainer _container(QuizDetail detail, {_Repo? repo}) {
   registerFallbackValue(_FakeRequest());
-  final repo = _Repo();
-  when(() => repo.submitPlay(any(), any())).thenAnswer(
+  registerFallbackValue(const RegionAnswer('fallback'));
+  final quizzes = repo ?? _Repo();
+  when(() => quizzes.submitPlay(any(), any())).thenAnswer(
     (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
   );
   final c = ProviderContainer(
     overrides: [
       quizDetailProvider(detail.id).overrideWith((ref) async => detail),
-      quizRepositoryProvider.overrideWithValue(repo),
+      quizRepositoryProvider.overrideWithValue(quizzes),
       progressVersionProvider.overrideWith(_Version.new),
       revealHoldPolicyProvider.overrideWithValue(_short),
     ],
   );
   addTearDown(c.dispose);
   return c;
+}
+
+/// A repository whose check call answers with [result], or fails when there is none.
+_Repo _checking(CheckResult? result) {
+  final repo = _Repo();
+  final call = when(
+    () => repo.check(
+      any(),
+      version: any(named: 'version'),
+      itemId: any(named: 'itemId'),
+      payload: any(named: 'payload'),
+      modeId: any(named: 'modeId'),
+    ),
+  );
+  if (result == null) {
+    call.thenThrow(StateError('offline'));
+  } else {
+    call.thenAnswer((_) async => result);
+  }
+  return repo;
 }
 
 Future<void> _wait([int ms = 120]) => Future<void>.delayed(Duration(milliseconds: ms));
@@ -75,7 +96,8 @@ AnswerPayload _right(Map<String, dynamic> fx) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a paged answer holds, refuses input, then moves on with a fresh clock', () async {
+  test('an answered question stays until the player moves on, then the next gets a fresh '
+      'clock', () async {
     final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
@@ -89,35 +111,56 @@ void main() {
     expect(n.answer(first.id, _wrong(answers[first.id]!)), isFalse);
     var s = c.read(playSessionProvider(args));
     expect(s.isRevealing, isTrue);
+    expect(s.awaitingNext, isTrue);
+    expect(s.nextEndsPlay, isFalse);
     expect(s.canAnswer, isFalse);
     expect(s.currentIndex, 0);
     expect(s.lastAnsweredId, first.id);
-    expect(s.deadline, s0.deadline, reason: 'the per-item clock stands during the hold');
+    expect(s.clockFrozenAt, isNotNull);
     expect(n.answer(second.id, _right(answers[second.id]!)), isNull);
     expect(c.read(playSessionProvider(args)).isAnswered(second.id), isFalse);
+    // Nothing moves by itself, however long the player reads.
     await _wait();
     s = c.read(playSessionProvider(args));
+    expect(s.isRevealing, isTrue);
+    expect(s.currentIndex, 0);
+    expect(s.deadline, s0.deadline);
+    n.nextItem();
+    s = c.read(playSessionProvider(args));
     expect(s.isRevealing, isFalse);
+    expect(s.awaitingNext, isFalse);
+    expect(s.clockFrozenAt, isNull);
     expect(s.currentIndex, 1);
-    expect(s.itemShownAt!.isAfter(before.add(const Duration(milliseconds: 50))), isTrue);
+    expect(s.itemShownAt!.isAfter(before.add(const Duration(milliseconds: 100))), isTrue);
     expect(s.deadline!.isAfter(s0.deadline!), isTrue, reason: 'a fresh per-item deadline');
     expect(n.answer(second.id, _right(answers[second.id]!)), isTrue);
   });
 
-  test('a tap skips the hold at once', () async {
-    final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
+  test('the wait takes nothing from a quiz clock and stays out of the play time', () async {
+    final detail = fixtureDetail('mcq-1');
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
-    final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
     await ready(c, args);
     final n = c.read(playSessionProvider(args).notifier)..start();
-    final first = c.read(playSessionProvider(args)).items.first;
+    final s0 = c.read(playSessionProvider(args));
+    final first = s0.items.first;
     n.answer(first.id, _right(answers[first.id]!));
-    expect(c.read(playSessionProvider(args)).isRevealing, isTrue);
-    n.skipReveal();
+    expect(c.read(playSessionProvider(args)).clockFrozenAt, isNotNull);
+    await _wait(400);
+    // A clock that stands still cannot run out.
+    n.onTimeUp();
+    expect(c.read(playSessionProvider(args)).isRunning, isTrue);
+    n.nextItem();
     final s = c.read(playSessionProvider(args));
-    expect(s.isRevealing, isFalse);
-    expect(s.currentIndex, 1);
+    expect(s.heldMs, greaterThanOrEqualTo(380));
+    expect(
+      s.deadline!.difference(s0.deadline!).inMilliseconds,
+      s.heldMs,
+      reason: 'the clock gets the wait back',
+    );
+    n.giveUp();
+    expect(n.buildRequest().durationMs, lessThan(s.heldMs), reason: 'reading is not playing');
   });
 
   test('the right answer is known locally as soon as a pick lands', () async {
@@ -138,11 +181,11 @@ void main() {
         case 'true_false':
           expect(reveal?.value, input['correct']);
       }
-      n.skipReveal();
+      n.nextItem();
     }
   });
 
-  test('the last answer is seen before the play finishes', () async {
+  test('the last answer waits too, and moving on from it ends the play', () async {
     final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
@@ -152,20 +195,23 @@ void main() {
     final items = c.read(playSessionProvider(args)).items;
     for (final item in items.take(items.length - 1)) {
       n.answer(item.id, _right(answers[item.id]!));
-      n.skipReveal();
+      n.nextItem();
     }
     n.answer(items.last.id, _right(answers[items.last.id]!));
+    await _wait();
     var s = c.read(playSessionProvider(args));
     expect(s.allAnswered, isTrue);
     expect(s.isRunning, isTrue, reason: 'still on the last verdict');
-    expect(s.isRevealing, isTrue);
-    await _wait();
+    expect(s.awaitingNext, isTrue);
+    expect(s.nextEndsPlay, isTrue);
+    n.nextItem();
     s = c.read(playSessionProvider(args));
     expect(s.isRunning, isFalse);
     expect(s.stopReason, StopReason.completed);
+    expect(s.awaitingNext, isFalse);
   });
 
-  test('giving up during the hold ends the play and nothing fires later', () async {
+  test('giving up during the wait ends the play and counts the wait out', () async {
     final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
@@ -174,46 +220,45 @@ void main() {
     final n = c.read(playSessionProvider(args).notifier)..start();
     final first = c.read(playSessionProvider(args)).items.first;
     n.answer(first.id, _right(answers[first.id]!));
+    await _wait(60);
     n.giveUp();
     var s = c.read(playSessionProvider(args));
     expect(s.stopReason, StopReason.gaveUp);
     expect(s.isRevealing, isFalse);
+    expect(s.heldMs, greaterThanOrEqualTo(50));
+    n.nextItem();
     await _wait();
     s = c.read(playSessionProvider(args));
     expect(s.stopReason, StopReason.gaveUp);
     expect(s.currentIndex, 0);
   });
 
-  test('time cannot run out on a frozen per-item ring, but a quiz clock can', () async {
+  test('a question that ran out of time shows its answer and waits', () async {
+    final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
     final answers = fixtureAnswers('mcq-1');
-    // Per item: ignored during the hold.
-    var detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
-    var c = _container(detail);
-    var args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+    final c = _container(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
     await ready(c, args);
-    var n = c.read(playSessionProvider(args).notifier)..start();
-    var first = c.read(playSessionProvider(args)).items.first;
-    n.answer(first.id, _right(answers[first.id]!));
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
     n.onTimeUp();
-    expect(c.read(playSessionProvider(args)).isRevealing, isTrue);
-    await _wait();
+    var s = c.read(playSessionProvider(args));
+    expect(s.answers[first.id]!.correct, isFalse);
+    expect(s.awaitingNext, isTrue);
+    final input = answers[first.id]!['input'] as Map;
+    if (input['kind'] == 'mcq') {
+      expect(s.answers[first.id]!.reveal?.optionId, input['correctOptionId']);
+    }
+    // The ring is frozen on the lost question: it cannot run out a second time.
+    n.onTimeUp();
+    s = c.read(playSessionProvider(args));
+    expect(s.currentIndex, 0);
+    expect(s.answers.length, 1);
+    n.nextItem();
     expect(c.read(playSessionProvider(args)).currentIndex, 1);
-    // Quiz clock: the play ends.
-    detail = fixtureDetail('mcq-1');
-    c = _container(detail);
-    args = PlayArgs(quizId: detail.id, modeRef: 'classic');
-    await ready(c, args);
-    n = c.read(playSessionProvider(args).notifier)..start();
-    first = c.read(playSessionProvider(args)).items.first;
-    n.answer(first.id, _right(answers[first.id]!));
-    expect(c.read(playSessionProvider(args)).isRevealing, isTrue);
-    n.onTimeUp();
-    final s = c.read(playSessionProvider(args));
-    expect(s.isRunning, isFalse);
-    expect(s.stopReason, StopReason.timeUp);
   });
 
-  test('sudden death shows the fatal answer before it ends the play', () async {
+  test('sudden death waits on the fatal answer, then ends the play', () async {
     final detail = fixtureDetail('mcq-1', modes: [officialMode('sudden-death')]);
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
@@ -222,14 +267,159 @@ void main() {
     final n = c.read(playSessionProvider(args).notifier)..start();
     final first = c.read(playSessionProvider(args)).items.first;
     expect(n.answer(first.id, _wrong(answers[first.id]!)), isFalse);
+    await _wait();
     var s = c.read(playSessionProvider(args));
     expect(s.isRunning, isTrue);
-    expect(s.isRevealing, isTrue);
+    expect(s.awaitingNext, isTrue);
+    expect(s.pendingStop, StopReason.suddenDeath);
+    expect(s.nextEndsPlay, isTrue);
     expect(s.stopReason, StopReason.none);
-    await _wait();
+    n.nextItem();
     s = c.read(playSessionProvider(args));
     expect(s.isRunning, isFalse);
     expect(s.stopReason, StopReason.suddenDeath);
+    expect(s.pendingStop, StopReason.none);
+  });
+
+  test('a dot moves on from a held question to the one picked', () async {
+    final detail = fixtureDetail('mcq-1');
+    final answers = fixtureAnswers('mcq-1');
+    final c = _container(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    n.answer(first.id, _right(answers[first.id]!));
+    n.pickItem(3);
+    final s = c.read(playSessionProvider(args));
+    expect(s.isRevealing, isFalse);
+    expect(s.currentIndex, 3);
+    expect(s.canAnswer, isTrue);
+  });
+
+  test('a typed question of a paged quiz waits as well', () async {
+    final detail = fixtureDetail('classic-1', layout: 'paged');
+    final answers = fixtureAnswers('classic-1');
+    final c = _container(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    final canonical = (answers[first.id]!['answer'] as Map)['canonical'] as String;
+    expect(n.answerTyped(canonical), first.id);
+    var s = c.read(playSessionProvider(args));
+    expect(s.awaitingNext, isTrue);
+    expect(s.currentIndex, 0);
+    n.nextItem();
+    s = c.read(playSessionProvider(args));
+    expect(s.currentIndex, 1);
+    expect(s.canAnswer, isTrue);
+  });
+
+  test('the fact comes with the answer, and the verdict the keys gave stands', () async {
+    final detail = fixtureDetail('mcq-1');
+    final answers = fixtureAnswers('mcq-1');
+    // A server that disagrees on everything but the fact.
+    final repo = _checking(
+      const CheckResult(
+        closeness: 0.3,
+        reveal: Reveal(optionId: 'not-this-one'),
+        explanation: '  القاهرة عاصمة مصر من سنة 969.  ',
+      ),
+    );
+    final c = _container(detail, repo: repo);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    final fx = answers[first.id]!;
+    final payload = _right(fx);
+    expect(n.answer(first.id, payload), isTrue);
+    final local = c.read(playSessionProvider(args)).answers[first.id]!;
+    expect(local.explanation, isNull);
+    await _wait(20);
+    final s = c.read(playSessionProvider(args));
+    final a = s.answers[first.id]!;
+    expect(a.explanation, 'القاهرة عاصمة مصر من سنة 969.');
+    expect(a.correct, isTrue);
+    expect(a.closeness, isNull);
+    expect(a.reveal, local.reveal);
+    expect(a.points, local.points);
+    expect(s.localScore, greaterThan(0));
+    expect(s.awaitingNext, isTrue, reason: 'the fact does not move the play on');
+    final sent = verify(
+      () => repo.check(
+        detail.id,
+        version: 1,
+        itemId: first.id,
+        payload: captureAny(named: 'payload'),
+        modeId: 'classic',
+      ),
+    )..called(1);
+    expect((sent.captured.single as AnswerPayload).toJson(), payload.toJson());
+  });
+
+  test('a typed question that was missed learns its answer from the server', () async {
+    final detail = fixtureDetail('classic-1', layout: 'paged', modes: [officialMode('speed-run')]);
+    final repo = _checking(const CheckResult(reveal: Reveal(text: 'القاهرة')));
+    final c = _container(detail, repo: repo);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    n.onTimeUp();
+    expect(c.read(playSessionProvider(args)).answers[first.id]!.reveal, isNull);
+    await _wait(20);
+    final a = c.read(playSessionProvider(args)).answers[first.id]!;
+    expect(a.correct, isFalse);
+    expect(a.reveal?.text, 'القاهرة');
+    expect(a.explanation, isNull);
+  });
+
+  test('a check that fails leaves the answer as it was', () async {
+    final detail = fixtureDetail('mcq-1');
+    final answers = fixtureAnswers('mcq-1');
+    final c = _container(detail, repo: _checking(null));
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    n.answer(first.id, _right(answers[first.id]!));
+    final local = c.read(playSessionProvider(args)).answers[first.id];
+    await _wait(20);
+    final s = c.read(playSessionProvider(args));
+    expect(s.answers[first.id], local);
+    expect(s.awaitingNext, isTrue);
+    n.nextItem();
+    expect(c.read(playSessionProvider(args)).currentIndex, 1);
+  });
+
+  test('a map prompt has no next button: it holds for a beat and moves on', () async {
+    final detail = fixtureDetail('map-1');
+    final c = _container(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final d0 = c.read(playSessionProvider(args)).deadline;
+    expect(n.answerRegion('SA'), isFalse);
+    var s = c.read(playSessionProvider(args));
+    expect(s.isRevealing, isTrue);
+    expect(s.awaitingNext, isFalse);
+    expect(s.clockFrozenAt, isNull, reason: 'a quiz clock keeps going through a timed hold');
+    expect(n.answerRegion('SA'), isNull);
+    await _wait();
+    s = c.read(playSessionProvider(args));
+    expect(s.isRevealing, isFalse);
+    expect(s.openItemIds.first, 'm1');
+    expect(s.deadline, d0);
+    expect(s.heldMs, 0);
+    // A quiz clock that runs out during such a hold ends the play.
+    expect(n.answerRegion('SA'), isTrue);
+    expect(c.read(playSessionProvider(args)).isRevealing, isTrue);
+    n.onTimeUp();
+    s = c.read(playSessionProvider(args));
+    expect(s.isRunning, isFalse);
+    expect(s.stopReason, StopReason.timeUp);
   });
 
   test('typed classic rows never hold', () async {

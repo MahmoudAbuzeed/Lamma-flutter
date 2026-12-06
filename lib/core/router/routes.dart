@@ -14,6 +14,9 @@ abstract final class Routes {
   /// returning to one.
   static const registerUpgrade = '/auth/register?upgrade=1';
   static const otp = '/auth/otp';
+
+  /// The code a phone number got, `?phone=<E.164>&wait=<seconds>`.
+  static const phoneCode = '/auth/phone';
   static const forgot = '/auth/forgot';
   static const reset = '/auth/reset';
 

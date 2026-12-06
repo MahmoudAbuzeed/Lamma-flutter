@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-/// `GET /feature-flags`. A missing flag is ON, except the money and AI-pack
-/// flags, which are OFF unless explicitly true (fail-closed).
+/// `GET /feature-flags`. A missing flag is ON, except the money, AI-pack and
+/// phone sign-in flags, which are OFF unless explicitly true (fail-closed).
 class FeatureFlags {
   const FeatureFlags(this.raw);
 
@@ -45,6 +45,7 @@ class FeatureFlags {
     FlagKeys.coinsStore,
     FlagKeys.gifting,
     FlagKeys.aiPacks,
+    FlagKeys.phoneAuth,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -96,6 +97,9 @@ abstract final class FlagKeys {
   static const gifting = 'gifting';
   static const aiPacks = 'ai_packs';
 
+  /// Computed by the server: true only while an admin turned it on and a code can be sent.
+  static const phoneAuth = 'phone_auth';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -124,5 +128,6 @@ abstract final class FlagKeys {
     coinsStore,
     gifting,
     aiPacks,
+    phoneAuth,
   ];
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/auth/auth_state.dart';
+import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -30,6 +31,7 @@ Future<(NavLog, RecordingAuth, List<bool>)> _pump(
   AuthState? state,
   AccountAction action = AccountAction.comment,
   bool social = true,
+  bool phone = true,
   Locale locale = en,
 }) async {
   final auth = RecordingAuth(state ?? guestAuth());
@@ -39,7 +41,10 @@ Future<(NavLog, RecordingAuth, List<bool>)> _pump(
     _Page(action, results),
     authController: () => auth,
     locale: locale,
-    overrides: [socialSignInProvider.overrideWithValue(FakeSocial(google: social, apple: social))],
+    overrides: [
+      socialSignInProvider.overrideWithValue(FakeSocial(google: social, apple: social)),
+      flagProvider(FlagKeys.phoneAuth).overrideWithValue(phone),
+    ],
   );
   return (nav, auth, results);
 }
@@ -50,6 +55,8 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 Finder _button(String label) => find.widgetWithText(LammaButton, label);
+Finder _circle(SignInMethod method) =>
+    find.byWidgetPredicate((w) => w is SignInCircle && w.method == method);
 
 void main() {
   testWidgets('a member goes straight through', (tester) async {
@@ -103,7 +110,7 @@ void main() {
   testWidgets('Google finishes in the sheet and the action carries on', (tester) async {
     final (nav, auth, results) = await _pump(tester);
     await _open(tester);
-    await tester.tap(_button('Continue with Google'));
+    await tester.tap(_circle(SignInMethod.google));
     await settle(tester);
     expect(auth.calls, ['google']);
     expect(results, [true]);
@@ -119,7 +126,7 @@ void main() {
     final (_, auth, results) = await _pump(tester);
     auth.socialSucceeds = false;
     await _open(tester);
-    await tester.tap(_button('Continue with Google'));
+    await tester.tap(_circle(SignInMethod.google));
     await settle(tester);
     expect(find.byType(AccountGateSheet), findsOneWidget);
     expect(results, isEmpty);
@@ -130,7 +137,7 @@ void main() {
     final (_, auth, results) = await _pump(tester);
     auth.fail = const ApiNetworkError();
     await _open(tester);
-    await tester.tap(_button('Continue with Apple'));
+    await tester.tap(_circle(SignInMethod.apple));
     await settle(tester);
     expect(
       find.descendant(
@@ -142,9 +149,37 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(results, isEmpty);
     // The next try works and clears the message.
-    await tester.tap(_button('Continue with Apple'));
+    await tester.tap(_circle(SignInMethod.apple));
     await settle(tester);
     expect(results, [true]);
+  });
+
+  testWidgets('a phone number leads, with Google, Apple and email as circles under it', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _open(tester);
+    final lead = _button('Continue with phone number');
+    expect(tester.widget<LammaButton>(lead).kind, LammaButtonKind.primary);
+    expect(find.byType(SignInCircle), findsNWidgets(3));
+    expect(
+      tester.getTopLeft(lead).dy,
+      lessThan(tester.getTopLeft(_circle(SignInMethod.google)).dy),
+    );
+    expect(_button('Continue with email'), findsNothing);
+  });
+
+  testWidgets('the phone number closes the sheet and opens sign-in; the action waits', (
+    tester,
+  ) async {
+    final (nav, auth, results) = await _pump(tester);
+    await _open(tester);
+    await tester.tap(_button('Continue with phone number'));
+    await settle(tester);
+    expect(results, [false]);
+    expect(nav, ['/auth?upgrade=1']);
+    expect(auth.calls, isEmpty);
+    expect(find.byType(AccountGateSheet), findsNothing);
   });
 
   testWidgets('email closes the sheet and opens sign-up; the action is not run for them', (
@@ -152,7 +187,7 @@ void main() {
   ) async {
     final (nav, auth, results) = await _pump(tester);
     await _open(tester);
-    await tester.tap(_button('Continue with email'));
+    await tester.tap(_circle(SignInMethod.email));
     await settle(tester);
     expect(results, [false]);
     expect(nav, ['/auth/register?upgrade=1']);
@@ -160,15 +195,25 @@ void main() {
     expect(find.byType(AccountGateSheet), findsNothing);
   });
 
-  testWidgets('with neither Google nor Apple, email is the one way offered', (tester) async {
-    await _pump(tester, social: false);
+  testWidgets('without phone sign-in, email leads', (tester) async {
+    final (nav, _, _) = await _pump(tester, phone: false);
     await _open(tester);
-    expect(_button('Continue with Google'), findsNothing);
-    expect(_button('Continue with Apple'), findsNothing);
+    expect(_button('Continue with phone number'), findsNothing);
+    expect(_circle(SignInMethod.email), findsNothing);
     expect(
       tester.widget<LammaButton>(_button('Continue with email')).kind,
       LammaButtonKind.primary,
     );
+    await tester.tap(_button('Continue with email'));
+    await settle(tester);
+    expect(nav, ['/auth/register?upgrade=1']);
+  });
+
+  testWidgets('with neither Google nor Apple, there are no circles to offer', (tester) async {
+    await _pump(tester, social: false, phone: false);
+    await _open(tester);
+    expect(find.byType(SignInCircle), findsNothing);
+    expect(_button('Continue with email'), findsOne);
   });
 
   for (final locale in [arEG, en]) {
