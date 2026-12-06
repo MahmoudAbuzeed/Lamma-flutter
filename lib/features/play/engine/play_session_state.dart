@@ -48,6 +48,12 @@ abstract class ItemAnswer with _$ItemAnswer {
 
     /// null = unknown until the server answers (slider, point_map).
     bool? correct,
+
+    /// Given up with «معرفش» rather than answered or timed out.
+    @Default(false) bool passed,
+
+    /// What the player typed for a choice question, shown on its card.
+    String? typed,
     @Default(0) int points,
     int? wager,
     String? revealMediaId,
@@ -124,11 +130,17 @@ abstract class PlaySessionState with _$PlaySessionState {
 
   bool get isRunning => status == PlayStatus.running;
 
-  /// One item at a time: MULTIPLE_CHOICE, SLIDESHOW, and a CLASSIC quiz of questions.
+  /// One item at a time: MULTIPLE_CHOICE, SLIDESHOW, a CLASSIC quiz of questions, and a
+  /// PICTURE_BOX of choices (each clue asked on its own, its picture shown once answered).
   bool get isPaged {
     final format = detail?.card.format;
     if (format == null) return false;
-    return format.isPaged || format == QuizFormat.classic && (doc?.settings.paged ?? false);
+    if (format.isPaged) return true;
+    return switch (format) {
+      QuizFormat.classic => doc?.settings.paged ?? false,
+      QuizFormat.pictureBox => items.isNotEmpty && !items.any((i) => i.input.kind.isText),
+      _ => false,
+    };
   }
 
   /// The item on screen while it is still open, as the only typed candidate of a paged quiz.
@@ -202,4 +214,12 @@ abstract class PlaySessionState with _$PlaySessionState {
         : (localScore > w.min ? localScore : w.min);
     return (w.min, hi);
   }
+}
+
+/// A choice question that can be answered by typing: every choice is words, not a picture.
+bool typableChoices(QuizItem item) {
+  if (item.input.kind != InputKind.mcq) return false;
+  final options = item.input.options ?? const <Option>[];
+  return options.length >= 2 &&
+      options.every((o) => o.mediaId == null && (o.text?.trim().isNotEmpty ?? false));
 }

@@ -11,6 +11,7 @@ import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../data/choice_typing_controller.dart';
 import '../domain/answer_payload.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -25,10 +26,11 @@ import '../prompts/prompt_view.dart';
 import 'common.dart';
 import 'question_deck.dart';
 
-/// One item at a time (MULTIPLE_CHOICE, SLIDESHOW, a CLASSIC quiz of questions): the
-/// question's card on the deck of those still waiting, the input it asks for under it, and
-/// dots for where every question stands. An answered question stays, with what it says back
-/// pinned under the page, until the player moves on.
+/// One item at a time (MULTIPLE_CHOICE, SLIDESHOW, a CLASSIC quiz of questions, a
+/// PICTURE_BOX of choices): the question's card on the deck of those still waiting, the
+/// input it asks for under it, and dots for where every question stands. The questions come
+/// in order: the dots only show progress, and an answered question stays, with what it says
+/// back pinned under the page, until the player moves on.
 class PagedRenderer extends ConsumerStatefulWidget {
   const PagedRenderer({required this.args, super.key});
 
@@ -120,16 +122,15 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
     final item = ref.watch(provider.select((s) => s.currentItem));
     final total = ref.watch(provider.select((s) => s.items.length));
     final marks = ref.watch(provider.select(_marks));
-    final free = ref.watch(provider.select((s) => s.rules.order != OrderKind.forced));
     final answered = ref.watch(provider.select(_answered));
     // The panel comes in under the page: keep the choices and their verdict in view.
     ref.listen(provider.select(_answered), (_, now) {
       if (now) _showEnd(animate: true);
     });
+    final typingChoices = ref.watch(choiceTypingControllerProvider);
     if (item == null) return const SizedBox.shrink();
-    final notifier = ref.read(provider.notifier);
     final waiting = marks.codeUnits.indexed.where((e) => e.$1 != index && e.$2 == 0x6f).length;
-    final typed = item.input.kind.isText;
+    final typed = item.input.kind.isText || (typingChoices && typableChoices(item));
     final deck = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,7 +164,6 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
               child: QuestionDots(
                 states: [for (final m in marks.codeUnits) _markState(m)],
                 current: index,
-                onPick: free ? notifier.pickItem : null,
               ),
             ),
           ),
@@ -241,7 +241,16 @@ class AnswerPanel extends ConsumerWidget {
     final timedOut = answer.correct == false && payload is TextAnswer && payload.text.isEmpty;
     final (IconData? icon, String? verdict, Color tone, Color tint) = switch (answer.correct) {
       true => (LammaIcons.check, l10n.answerRight, c.correct, c.correctSoft),
-      false => (LammaIcons.close, timedOut ? l10n.timeUp : l10n.answerWrong, c.wrong, c.wrongSoft),
+      false => (
+        LammaIcons.close,
+        answer.passed
+            ? l10n.answerPassed
+            : timedOut
+            ? l10n.timeUp
+            : l10n.answerWrong,
+        c.wrong,
+        c.wrongSoft,
+      ),
       null => (null, null, c.textSecondary, c.surfaceRaised),
     };
     // The two tiles of a true/false question already say which one was right.
@@ -365,8 +374,8 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// The question's card: emblem, number, level, prompt, and for a typed question the field
-/// the answer is typed in, then the answer, and the hint.
+/// The question's card: emblem, number, level, prompt, and for a typed question (or a choice
+/// question the player types) the field the answer is typed in, then the answer, and the hint.
 class _Card extends ConsumerWidget {
   const _Card({
     required this.args,
@@ -392,18 +401,25 @@ class _Card extends ConsumerWidget {
     final total = ref.watch(provider.select((s) => s.items.length));
     final card = ref.watch(provider.select((s) => s.detail?.card));
     final slideshow = card?.format == QuizFormat.slideshow;
+    final pictureBox = card?.format == QuizFormat.pictureBox;
     final hintsAllowed = ref.watch(provider.select((s) => s.hintsAllowed));
     final hintDelay = ref.watch(
       provider.select((s) => s.rules.hints == HintsKind.afterSeconds ? s.rules.hintDelaySec : 0),
     );
     final revealed = ref.watch(provider.select((s) => s.hintsRevealed.contains(item.id)));
-    final promptMedia = item.prompt.mediaId ?? (slideshow ? item.mediaId : null);
+    // A picture box keeps each clue's picture back as its reward: it shows once answered.
+    final promptMedia =
+        item.prompt.mediaId ??
+        (slideshow ? item.mediaId : null) ??
+        (pictureBox ? answer?.revealMediaId : null);
     final mediaUrl = ref.mediaUrl(
       args,
       promptMedia,
       audio: item.prompt.kind == PromptKind.audio || item.prompt.kind == PromptKind.tts,
     );
-    final typed = item.input.kind.isText;
+    final choice = typableChoices(item) && ref.watch(choiceTypingControllerProvider);
+    final typed = item.input.kind.isText || choice;
+    final typedText = answer?.typed ?? answer?.payload.toJson()['text'] as String?;
     // Only the card on top holds the field; one leaving shows what was answered.
     final current = ref.watch(provider.select((s) => s.currentItem?.id == item.id));
     final hint = hintsAllowed && item.hint != null
@@ -421,7 +437,13 @@ class _Card extends ConsumerWidget {
       art: card?.art,
       hue: card?.hue,
       difficulty: item.difficulty,
-      prompt: typed && item.prompt.kind == PromptKind.image
+      prompt: promptMedia != null && item.prompt.kind == PromptKind.text
+          ? PromptView(
+              prompt: item.prompt.copyWith(kind: PromptKind.image, mediaId: promptMedia),
+              mediaUrl: mediaUrl,
+              mediaCredit: ref.mediaCredit(args, promptMedia),
+            )
+          : typed && item.prompt.kind == PromptKind.image
           ? ValueListenableBuilder<bool>(
               valueListenable: typing,
               builder: (context, up, _) => TweenAnimationBuilder<double>(
@@ -451,12 +473,11 @@ class _Card extends ConsumerWidget {
                     args: args,
                     field: field,
                     typing: typing,
-                    answered: answer != null
-                        ? AnswerLine(text: answer.payload.toJson()['text'] as String?, state: state)
-                        : null,
+                    choice: choice,
+                    answered: answer != null ? AnswerLine(text: typedText, state: state) : null,
                   )
                 else if (typed)
-                  AnswerLine(text: answer?.payload.toJson()['text'] as String?, state: state),
+                  AnswerLine(text: typedText, state: state),
                 if (typed && hint != null) const SizedBox(height: LammaSpace.md),
                 if (hint != null) Center(child: hint),
               ],
@@ -467,19 +488,23 @@ class _Card extends ConsumerWidget {
 }
 
 /// A typed question's answer, typed on its card: the field, a way to write or say it when
-/// the quiz allows, and «عدّي». Once answered the result takes the field's place, and the
-/// field stays in the tree out of sight so the keyboard is still up for the next question.
+/// the quiz allows, and «معرفش». A [choice] question typed is judged when sent instead, and
+/// its way out is back to the choices. Once answered the result takes the field's place,
+/// and the field stays in the tree out of sight so the keyboard is still up for the next
+/// question.
 class _CardAnswerField extends ConsumerWidget {
   const _CardAnswerField({
     required this.args,
     required this.field,
     required this.typing,
+    required this.choice,
     required this.answered,
   });
 
   final PlayArgs args;
   final GlobalKey<TypedAnswerFieldState> field;
   final ValueNotifier<bool> typing;
+  final bool choice;
 
   /// The result, once the question is answered.
   final Widget? answered;
@@ -497,9 +522,13 @@ class _CardAnswerField extends ConsumerWidget {
       provider.select((s) => s.doc?.settings.allowedInputs ?? const <InputKind>[]),
     );
     final handwriting =
+        !choice &&
         ref.watch(flagProvider(FlagKeys.handwritingInput)) &&
         allowed.contains(InputKind.handwriting);
-    final voice = ref.watch(flagProvider(FlagKeys.voiceInput)) && allowed.contains(InputKind.voice);
+    final voice =
+        !choice &&
+        ref.watch(flagProvider(FlagKeys.voiceInput)) &&
+        allowed.contains(InputKind.voice);
     final row = Row(
       children: [
         Expanded(
@@ -509,10 +538,11 @@ class _CardAnswerField extends ConsumerWidget {
             onFocusChange: (has) => typing.value = has,
             child: TypedAnswerField(
               key: field,
-              hint: l10n.answerFieldHint,
+              hint: choice ? l10n.typeChoiceHint : l10n.answerFieldHint,
               textDirection: AppLocale.directionFor(lang),
-              onText: (text) => notifier.answerTyped(text),
-              onSubmitMiss: explicit ? notifier.submitTypedMiss : null,
+              onText: choice ? notifier.typeChoice : (text) => notifier.answerTyped(text),
+              onSubmitMiss: explicit && !choice ? notifier.submitTypedMiss : null,
+              onSend: choice ? notifier.sendTypedChoice : null,
             ),
           ),
         ),
@@ -546,20 +576,22 @@ class _CardAnswerField extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (result != null) ...[result, Offstage(child: row)] else row,
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Padding(
-            padding: const EdgeInsets.only(top: LammaSpace.sm),
-            child: SkipQuestionButton(args: args),
+        if (!choice)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsets.only(top: LammaSpace.sm),
+              child: PassQuestionButton(args: args),
+            ),
           ),
-        ),
       ],
     );
   }
 }
 
-/// The input under the card for choices, true/false, sliders and emoji. A typed question
-/// answers on its card.
+/// The input under the card for choices, true/false, sliders and emoji, and the way between
+/// picking a choice and typing it. A typed question, and a choice question typed, answer on
+/// the card.
 class _Input extends ConsumerWidget {
   const _Input({required this.args, required this.item, super.key});
 
@@ -582,6 +614,16 @@ class _Input extends ConsumerWidget {
       if (correct == true) ScoreFly.run(context, ref, args, itemId: item.id, from: origin);
     }
 
+    final typable = typableChoices(item);
+    final typingChoices = typable && ref.watch(choiceTypingControllerProvider);
+    // Open questions only: an answered one has nothing left to switch.
+    final way = typable && answer == null
+        ? Padding(
+            padding: const EdgeInsets.only(top: LammaSpace.md),
+            child: Center(child: AnswerWaySwitch(typing: typingChoices)),
+          )
+        : null;
+    if (typingChoices) return way ?? const SizedBox.shrink();
     final Widget? input = switch (item.input.kind) {
       InputKind.mcq => McqOptions(
         options: item.input.options ?? const [],
@@ -619,8 +661,40 @@ class _Input extends ConsumerWidget {
       InputKind.typed || InputKind.handwriting || InputKind.voice => null,
       _ => InputComingSoon(label: item.input.kind.wire),
     };
-    return input ?? const SizedBox.shrink();
+    if (input == null) return const SizedBox.shrink();
+    if (way == null) return input;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [input, way],
+    );
   }
+}
+
+/// Between picking a choice and typing the answer: [typing] says which way the question is
+/// answered now, and the button offers the other. The pick stays for the next questions.
+class AnswerWaySwitch extends ConsumerWidget {
+  const AnswerWaySwitch({required this.typing, super.key});
+
+  final bool typing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return LammaButton(
+      key: typing ? choicesKey : typeKey,
+      label: typing ? l10n.showTheChoices : l10n.typeTheAnswer,
+      icon: Icon(typing ? LammaIcons.listChecks : LammaIcons.keyboard),
+      kind: LammaButtonKind.ghost,
+      size: LammaButtonSize.md,
+      expand: false,
+      onPressed: () => ref.read(choiceTypingControllerProvider.notifier).set(typing: !typing),
+    );
+  }
+
+  /// To typing, and back to the choices: for tests and the walk-through driver.
+  static const typeKey = ValueKey('answer-type');
+  static const choicesKey = ValueKey('answer-choices');
 }
 
 /// The input of a new question rises in under its card; the old one fades out and takes no
@@ -654,11 +728,11 @@ class _InputSwap extends StatelessWidget {
   }
 }
 
-/// «عدّي» on an open typed question of a paged quiz, when the order is free and another one
-/// waits: the skipped question comes back once the others are done. Shows nothing otherwise;
-/// an answered question's way on is in its [AnswerPanel].
-class SkipQuestionButton extends ConsumerWidget {
-  const SkipQuestionButton({required this.args, super.key});
+/// «معرفش» on an open typed question of a paged quiz: the question counts as a miss and
+/// shows its answer, so nothing is skipped for later. Shows nothing otherwise; an answered
+/// question's way on is in its [AnswerPanel].
+class PassQuestionButton extends ConsumerWidget {
+  const PassQuestionButton({required this.args, super.key});
 
   final PlayArgs args;
 
@@ -668,19 +742,19 @@ class SkipQuestionButton extends ConsumerWidget {
     final show = ref.watch(
       provider.select((s) {
         final item = s.currentItem;
-        if (item == null || s.isAnswered(item.id) || !item.input.kind.isText) return false;
-        if (s.rules.order == OrderKind.forced) return false;
-        return s.items.any((i) => i.id != item.id && !s.isAnswered(i.id));
+        return s.isPaged && item != null && !s.isAnswered(item.id) && item.input.kind.isText;
       }),
     );
     if (!show) return const SizedBox.shrink();
     return LammaButton(
-      label: context.l10n.skip,
+      key: passKey,
+      label: context.l10n.passQuestion,
       kind: LammaButtonKind.secondary,
       size: LammaButtonSize.md,
       expand: false,
-      trailing: const Icon(LammaIcons.arrowForward),
-      onPressed: ref.read(provider.notifier).nextItem,
+      onPressed: ref.read(provider.notifier).passItem,
     );
   }
+
+  static const passKey = ValueKey('play-pass');
 }

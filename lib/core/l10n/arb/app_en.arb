@@ -639,7 +639,16 @@
   "removeChoice": "Remove choice",
   "addQuestion": "Add a question",
   "pasteQuestions": "Paste questions",
-  "pasteQuestionsHint": "One question per line, then its answer, e.g.\nCapital of France? - Paris",
+  "pasteQuestionsHint": "A question on one line, its choices under it, the right one marked with ✓, e.g.\nCapital of France?\na) Paris ✓\nb) London\nc) Rome",
+  "packChoicesHint": "Add at least one wrong choice",
+  "packNeedsChoices": "Question {n} needs a wrong choice",
+  "@packNeedsChoices": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "pasteNothingFound": "No questions found in that text",
   "addQuestions": "Add them",
   "packDone": "{n, plural, =0{Done} other{Done ({n} ready)}}",
@@ -1315,6 +1324,11 @@
   "nextRound": "Next round",
   "answerRight": "Correct!",
   "answerWrong": "Wrong",
+  "passQuestion": "I don't know",
+  "answerPassed": "No answer",
+  "typeTheAnswer": "Type the answer",
+  "showTheChoices": "Show the choices",
+  "typeChoiceHint": "Type the answer and send it",
   "rightAnswerIs": "The right answer: {answer}",
   "@rightAnswerIs": {
     "placeholders": {

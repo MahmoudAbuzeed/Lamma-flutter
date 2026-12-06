@@ -154,7 +154,7 @@ void main() {
   });
 
   test(
-    'a CLASSIC quiz of questions asks one at a time; next skips and the skipped one returns',
+    'a CLASSIC quiz of questions asks one at a time, in order: next never skips, «معرفش» passes',
     () async {
       final detail = fixtureDetail('classic-1', layout: 'paged');
       final answers = fixtureAnswers('classic-1');
@@ -168,21 +168,20 @@ void main() {
       final ids = s().items.map((i) => i.id).toList();
       expect(s().currentIndex, 0);
 
-      // The second question's answer does nothing while the first is shown.
+      // The second question's answer does nothing while the first is shown, and next does
+      // not move past an open question.
       expect(n.answerTyped(canonical(ids[1])), isNull);
       n.nextItem();
-      expect(s().currentIndex, 1);
-      expect(n.answerTyped(canonical(ids[1])), ids[1]);
-      expect(s().currentIndex, 2, reason: 'a hit moves on by itself');
+      expect(s().currentIndex, 0);
 
-      // Answer the rest; the skipped first question comes back last.
-      for (final id in ids.skip(2)) {
+      // «معرفش» counts the open question as a miss and the play goes on to the next one.
+      n.passItem();
+      expect(s().answers[ids[0]]!.correct, isFalse);
+      expect(s().answers[ids[0]]!.passed, isTrue);
+      expect(s().currentIndex, 1);
+      for (final id in ids.skip(1)) {
         expect(n.answerTyped(canonical(id)), id);
       }
-      expect(s().currentIndex, 0);
-      n.nextItem();
-      expect(s().currentIndex, 0, reason: 'nothing else is open');
-      expect(n.answerTyped(canonical(ids[0])), ids[0]);
       expect(s().allAnswered, isTrue);
     },
   );
@@ -223,6 +222,54 @@ void main() {
     }
     final s = c.read(playSessionProvider(args));
     expect(s.allAnswered, isTrue);
+  });
+
+  test('a choice question typed: the right choice answers as it is typed, the send key judges '
+      'anything else', () async {
+    final detail = fixtureDetail('mcq-1');
+    final c = containerFor(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    PlaySessionState s() => c.read(playSessionProvider(args));
+    for (var q = 0; q < 5 && !s().allAnswered; q++) {
+      final id = s().currentItem!.id;
+      switch (id) {
+        case 'm1':
+          // Nothing is said while typing toward it; «النيل» answers the moment it is typed.
+          expect(n.typeChoice('ال'), isNull);
+          expect(n.typeChoice('النيل'), 'm1');
+          expect(s().answers['m1']!.payload.toJson(), const OptionAnswer('m1o1').toJson());
+          expect(s().answers['m1']!.correct, isTrue);
+          expect(s().answers['m1']!.typed, 'النيل');
+        case 'm2':
+          // A wrong choice typed in full is not judged until it is sent.
+          expect(n.typeChoice('10'), isNull);
+          expect(s().isAnswered('m2'), isFalse);
+          expect(n.sendTypedChoice('10'), isFalse);
+          expect(s().answers['m2']!.payload.toJson(), const OptionAnswer('m2o1').toJson());
+          expect(s().answers['m2']!.reveal?.optionId, 'm2o2');
+        case 'm3':
+          // Text that names no choice is a miss, with the right one to show.
+          expect(n.sendTypedChoice('بكين'), isFalse);
+          expect(s().answers['m3']!.payload.toJson(), const TextAnswer('بكين').toJson());
+          expect(s().answers['m3']!.typed, 'بكين');
+          expect(s().answers['m3']!.reveal?.optionId, 'm3o2');
+        case 'm4':
+          // True/false is no choice of words: it is only picked.
+          expect(n.typeChoice('صح'), isNull);
+          expect(n.sendTypedChoice('صح'), isNull);
+          expect(n.answer('m4', const TrueFalseAnswer(false)), isTrue);
+        case 'm5':
+          // Part of a choice answers only once sent.
+          expect(n.typeChoice('حسين'), isNull);
+          expect(n.sendTypedChoice('   '), isNull);
+          expect(n.sendTypedChoice('حسين'), isTrue);
+          expect(s().answers['m5']!.payload.toJson(), const OptionAnswer('m5o1').toJson());
+      }
+    }
+    expect(s().allAnswered, isTrue);
+    expect(s().correctCount, 3);
   });
 
   test('orderup-1 and sortable-1: whole-document payloads score every item', () async {

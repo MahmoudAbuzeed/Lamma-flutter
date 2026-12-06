@@ -636,7 +636,9 @@
   "removeChoice": "احذف الخيار",
   "addQuestion": "أضف سؤالًا",
   "pasteQuestions": "الصق أسئلة",
-  "pasteQuestionsHint": "كل سطر سؤال ثم الإجابة، مثلًا:\nعاصمة فرنسا؟ - باريس",
+  "pasteQuestionsHint": "السؤال في سطر، وتحته الاختيارات، وعلّم الصحيح بـ ✓، مثلًا:\nعاصمة فرنسا؟\nأ) باريس ✓\nب) لندن\nج) روما",
+  "packChoicesHint": "أضف اختيارًا خاطئًا واحدًا على الأقل",
+  "packNeedsChoices": "السؤال {n} يحتاج اختيارًا خاطئًا",
   "pasteNothingFound": "لم نجد أسئلة في هذا النص",
   "addQuestions": "أضفها",
   "packDone": "{n, plural, =0{تم} one{تم (سؤال واحد جاهز)} two{تم (سؤالان جاهزان)} few{تم ({n} أسئلة جاهزة)} other{تم ({n} سؤالًا جاهزًا)}}",
@@ -1298,6 +1300,11 @@
   "nextRound": "الجولة التالية",
   "answerRight": "إجابة صحيحة!",
   "answerWrong": "إجابة خاطئة",
+  "passQuestion": "لا أعرف",
+  "answerPassed": "بلا إجابة",
+  "typeTheAnswer": "اكتب الإجابة بنفسك",
+  "showTheChoices": "اعرض الاختيارات",
+  "typeChoiceHint": "اكتب الإجابة ثم أرسلها",
   "rightAnswerIs": "الإجابة الصحيحة: {answer}",
   "@rightAnswerIs": {
     "placeholders": {

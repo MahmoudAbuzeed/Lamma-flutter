@@ -281,19 +281,42 @@ void main() {
     expect(s.pendingStop, StopReason.none);
   });
 
-  test('a dot moves on from a held question to the one picked', () async {
+  test('next moves on only from an answered question, in order', () async {
     final detail = fixtureDetail('mcq-1');
     final answers = fixtureAnswers('mcq-1');
     final c = _container(detail);
     final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
     await ready(c, args);
     final n = c.read(playSessionProvider(args).notifier)..start();
+    n.nextItem();
+    expect(c.read(playSessionProvider(args)).currentIndex, 0, reason: 'nothing skips');
     final first = c.read(playSessionProvider(args)).items.first;
     n.answer(first.id, _right(answers[first.id]!));
-    n.pickItem(3);
+    n.nextItem();
     final s = c.read(playSessionProvider(args));
     expect(s.isRevealing, isFalse);
-    expect(s.currentIndex, 3);
+    expect(s.currentIndex, 1);
+    expect(s.canAnswer, isTrue);
+  });
+
+  test('«معرفش» on a typed question waits with its answer like a miss', () async {
+    final detail = fixtureDetail('classic-1', layout: 'paged');
+    final c = _container(detail);
+    final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+    await ready(c, args);
+    final n = c.read(playSessionProvider(args).notifier)..start();
+    final first = c.read(playSessionProvider(args)).items.first;
+    n.passItem();
+    var s = c.read(playSessionProvider(args));
+    expect(s.answers[first.id]?.correct, isFalse);
+    expect(s.answers[first.id]?.passed, isTrue);
+    expect(s.awaitingNext, isTrue);
+    expect(s.currentIndex, 0);
+    n.passItem();
+    expect(c.read(playSessionProvider(args)).answers.length, 1, reason: 'one pass per question');
+    n.nextItem();
+    s = c.read(playSessionProvider(args));
+    expect(s.currentIndex, 1);
     expect(s.canAnswer, isTrue);
   });
 

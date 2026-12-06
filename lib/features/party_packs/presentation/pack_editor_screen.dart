@@ -20,7 +20,8 @@ import '../../studio/data/studio_repository.dart';
 import '../domain/pack_question.dart';
 
 /// Makes or edits a player's own question pack: a name, the language, and the
-/// questions, each with a typed answer or choices and an optional picture.
+/// questions, each with its choices (the right one and up to three wrong ones)
+/// and an optional picture.
 /// Saved as a studio draft as you go; «خلّص» publishes it privately and pops
 /// with its card, so the party it was opened from can use it at once.
 class PackEditorScreen extends ConsumerStatefulWidget {
@@ -121,7 +122,7 @@ class _PackEditorScreenState extends ConsumerState<PackEditorScreen> {
   Future<void> _saveNow() async {
     final repo = ref.read(studioRepositoryProvider);
     final title = _title.text.trim();
-    final ready = _questions.where((q) => q.complete).toList();
+    final ready = _questions.where((q) => q.saved).toList();
     if (_quizId == null && title.isEmpty && ready.isEmpty) return;
     _dirty = false;
     try {
@@ -167,8 +168,9 @@ class _PackEditorScreenState extends ConsumerState<PackEditorScreen> {
     _markDirty();
   }
 
-  /// Pasted lines become questions: "question - answer", or a question with
-  /// choices under it (the server's import parser).
+  /// Pasted lines become questions: a question with its choices under it, or
+  /// "question - answer", whose answer becomes the right choice and waits for
+  /// wrong ones (the server's import parser).
   Future<void> _paste() async {
     final l10n = context.l10n;
     final text = await showDialog<String>(context: context, builder: (_) => const _PasteDialog());
@@ -186,15 +188,16 @@ class _PackEditorScreenState extends ConsumerState<PackEditorScreen> {
         _questions.removeWhere((q) => q.blank);
         for (final it in items) {
           final options = (it['options'] as List<dynamic>? ?? const []).cast<String>();
-          final q = _blank()
-            ..text = it['prompt']?.toString() ?? ''
-            ..answer = it['answer']?.toString() ?? ''
-            ..aliases = (it['aliases'] as List<dynamic>? ?? const []).join('، ');
+          final q = _blank()..text = it['prompt']?.toString() ?? '';
           if (options.length >= PackQuestion.minOptions) {
             q
-              ..choices = true
               ..options = options.take(PackQuestion.maxOptions).toList()
               ..correct = ((it['correctIndex'] as num?)?.toInt() ?? 0).clamp(0, options.length - 1);
+          } else {
+            q.withAnswer(
+              it['answer']?.toString() ?? '',
+              (it['aliases'] as List<dynamic>? ?? const []).cast<String>(),
+            );
           }
           _questions.add(q);
         }
@@ -210,6 +213,11 @@ class _PackEditorScreenState extends ConsumerState<PackEditorScreen> {
     final ready = _questions.where((q) => q.complete).length;
     if (_title.text.trim().length < _minTitle) {
       showToast(context, l10n.packNeedsName);
+      return;
+    }
+    final unfinished = _questions.indexWhere((q) => q.needsChoices);
+    if (unfinished >= 0) {
+      showToast(context, l10n.packNeedsChoices(unfinished + 1));
       return;
     }
     if (ready < PackEditorScreen.minQuestions) {
@@ -366,8 +374,6 @@ class _QuestionCard extends ConsumerStatefulWidget {
 class _QuestionCardState extends ConsumerState<_QuestionCard> {
   PackQuestion get _q => widget.question;
   late final _text = TextEditingController(text: _q.text);
-  late final _answer = TextEditingController(text: _q.answer);
-  late final _aliases = TextEditingController(text: _q.aliases);
   late final List<TextEditingController> _options = [
     for (final o in _q.options) TextEditingController(text: o),
   ];
@@ -378,8 +384,6 @@ class _QuestionCardState extends ConsumerState<_QuestionCard> {
   void initState() {
     super.initState();
     _text.addListener(() => _set(() => _q.text = _text.text));
-    _answer.addListener(() => _set(() => _q.answer = _answer.text));
-    _aliases.addListener(() => _set(() => _q.aliases = _aliases.text));
     for (final (i, o) in _options.indexed) {
       o.addListener(() => _setOption(i, o.text));
     }
@@ -388,7 +392,7 @@ class _QuestionCardState extends ConsumerState<_QuestionCard> {
 
   @override
   void dispose() {
-    for (final c in [_text, _answer, _aliases, ..._options]) {
+    for (final c in [_text, ..._options]) {
       c.dispose();
     }
     super.dispose();
@@ -535,29 +539,8 @@ class _QuestionCardState extends ConsumerState<_QuestionCard> {
               onPick: _pickPicture,
               onRemove: _dropPicture,
             ),
-            const SizedBox(height: LammaSpace.sm),
-            PartySegments<bool>(
-              values: const [false, true],
-              selected: _q.choices,
-              label: (choices) => choices ? l10n.useChoices : l10n.typedAnswer,
-              onChanged: (v) => _set(() => setState(() => _q.choices = v)),
-            ),
-            const SizedBox(height: LammaSpace.sm),
-            if (!_q.choices) ...[
-              LammaTextField(
-                label: l10n.answerLabel,
-                controller: _answer,
-                maxLength: 200,
-                textDirection: widget.direction,
-              ),
-              const SizedBox(height: LammaSpace.xs),
-              LammaTextField(
-                label: l10n.otherSpellings,
-                hint: l10n.otherSpellingsHint,
-                controller: _aliases,
-                textDirection: widget.direction,
-              ),
-            ] else ...[
+            const SizedBox(height: LammaSpace.md),
+            ...[
               for (final (i, controller) in _options.indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: LammaSpace.xs),
@@ -594,6 +577,11 @@ class _QuestionCardState extends ConsumerState<_QuestionCard> {
                     icon: const Icon(LammaIcons.add, size: LammaIconSize.sm),
                     label: Text(l10n.addChoice),
                   ),
+                ),
+              if (_q.needsChoices)
+                Text(
+                  l10n.packChoicesHint,
+                  style: LammaType.bodySm.copyWith(color: c.textSecondary),
                 ),
             ],
           ],

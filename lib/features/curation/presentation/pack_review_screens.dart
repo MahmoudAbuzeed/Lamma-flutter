@@ -382,19 +382,20 @@ class _QuestionCard extends StatelessWidget {
             const SizedBox(height: LammaSpace.sm),
             if (q == null)
               const SizedBox.shrink()
-            else if (q.choices)
+            else if (!q.needsChoices) ...[
               for (final (i, option) in q.options.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '${i == q.correct ? '✓' : '•'} $option',
-                    style: LammaType.bodyMd.copyWith(
-                      color: i == q.correct ? c.correct : c.textSecondary,
-                      fontWeight: i == q.correct ? FontWeight.w700 : null,
+                if (option.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${i == q.correct ? '✓' : '•'} $option',
+                      style: LammaType.bodyMd.copyWith(
+                        color: i == q.correct ? c.correct : c.textSecondary,
+                        fontWeight: i == q.correct ? FontWeight.w700 : null,
+                      ),
                     ),
                   ),
-                )
-            else ...[
+            ] else ...[
               Text(
                 '${l10n.answerIs}: ${q.answer}',
                 style: LammaType.bodyMd.copyWith(color: c.correct, fontWeight: FontWeight.w700),

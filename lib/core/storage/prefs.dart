@@ -30,6 +30,7 @@ class Prefs {
   static const _purchasePending = 'purchase_pending_since';
   static const _pushAsked = 'push_asked';
   static const _lastPhoneCountry = 'last_phone_country';
+  static const _typeChoices = 'type_choices';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
 
@@ -54,6 +55,10 @@ class Prefs {
 
   String? get themeLook => _prefs.getString(_look);
   Future<void> setThemeLook(String v) => _prefs.setString(_look, v);
+
+  /// Choice questions are answered by typing rather than picking.
+  bool get typeChoices => _prefs.getBool(_typeChoices) ?? false;
+  Future<void> setTypeChoices(bool v) => _prefs.setBool(_typeChoices, v);
 
   bool get sound => _prefs.getBool(_sound) ?? true;
   Future<void> setSound(bool v) => _prefs.setBool(_sound, v);

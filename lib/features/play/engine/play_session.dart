@@ -17,6 +17,7 @@ import '../data/play_outbox.dart';
 import '../domain/answer_payload.dart';
 import '../domain/play_models.dart';
 import 'answer_checker.dart';
+import 'choice_matcher.dart';
 import 'play_session_state.dart';
 import 'reveal_hold.dart';
 
@@ -29,6 +30,8 @@ part 'play_session.g.dart';
 class PlaySession extends _$PlaySession {
   AnswerChecker? _checker;
   final Map<String, Future<CheckResult?>> _checks = {};
+  final Map<String, ChoiceMatcher> _matchers = {};
+  final Map<String, String?> _rightChoices = {};
   Timer? _revealTimer;
   void Function()? _afterReveal;
 
@@ -139,31 +142,20 @@ class PlaySession extends _$PlaySession {
     );
   }
 
-  /// A dot of a paged quiz: shows that question. From an answered one still held up the
-  /// play moves on first, as the next button would, and may end there.
-  void pickItem(int index) {
-    if (state.awaitingNext) _endReveal();
-    itemShown(index);
+  /// A paged quiz's next button, on an answered question still held up: moves the play on,
+  /// to the next question or to its end. A paged quiz goes in order, so an open question
+  /// is answered (or passed) first and nothing here jumps past it.
+  void nextItem() {
+    if (state.isRevealing) _endReveal();
   }
 
-  /// A paged quiz's next button: on an answered question still held up it moves the play
-  /// on (to the next question, or to its end); otherwise it shows the next open item after
-  /// the current one, wrapping round, so a skipped question comes back once the others are
-  /// done.
-  void nextItem() {
-    if (state.isRevealing) {
-      _endReveal();
-      return;
-    }
-    if (!state.canAnswer) return;
-    final items = state.items;
-    for (var step = 1; step < items.length; step++) {
-      final i = (state.currentIndex + step) % items.length;
-      if (!state.isAnswered(items[i].id)) {
-        itemShown(i);
-        return;
-      }
-    }
+  /// «معرفش» on an open typed question of a paged quiz: it counts as a miss, and the
+  /// question waits with its right answer like any other answered one.
+  void passItem() {
+    if (!state.canAnswer || !state.isPaged) return;
+    final cur = state.currentItem;
+    if (cur == null || state.isAnswered(cur.id)) return;
+    _record(cur.id, const TextAnswer(''), correct: false, passed: true);
   }
 
   int _latency() {
@@ -193,6 +185,59 @@ class PlaySession extends _$PlaySession {
     }
     return null;
   }
+
+  /// A keystroke on a choice question being typed: text that names the right choice
+  /// answers it. Nothing wrong is said while typing; the send key judges.
+  String? typeChoice(String text) {
+    final item = _typableChoice();
+    if (item == null) return null;
+    final right = _rightChoice(item);
+    if (right == null || _matcherOf(item).match(text) != right) return null;
+    _record(item.id, OptionAnswer(right), correct: true, typed: text);
+    return item.id;
+  }
+
+  /// The send key of a choice question being typed: what was typed is judged now. Text
+  /// that names a choice answers with it; anything else is a miss. Returns the verdict,
+  /// null when nothing was sent or only the server can tell.
+  bool? sendTypedChoice(String text) {
+    final item = _typableChoice();
+    if (item == null || text.trim().isEmpty) return null;
+    final picked = _matcherOf(item).match(text, words: true);
+    if (picked == null) {
+      _record(item.id, TextAnswer(text), correct: false, typed: text);
+      return false;
+    }
+    final correct = switch (_checker?.check(item.id, InputKind.mcq, OptionAnswer(picked))) {
+      Hit() => true,
+      Miss() => false,
+      _ => null,
+    };
+    _record(item.id, OptionAnswer(picked), correct: correct, typed: text);
+    return correct;
+  }
+
+  /// The open choice question on screen, when its choices are words that can be typed.
+  QuizItem? _typableChoice() {
+    if (!state.canAnswer || !state.isPaged) return null;
+    final item = state.currentItem;
+    if (item == null || state.isAnswered(item.id) || !typableChoices(item)) return null;
+    return item;
+  }
+
+  ChoiceMatcher _matcherOf(QuizItem item) => _matchers[item.id] ??= ChoiceMatcher({
+    for (final o in item.input.options ?? const <Option>[]) o.id: o.text ?? '',
+  }, opts: state.doc?.settings.matchOptions ?? NormalizeOptions.defaults);
+
+  /// The right choice as the salted keys tell it; null without keys.
+  String? _rightChoice(QuizItem item) => _rightChoices.putIfAbsent(item.id, () {
+    final checker = _checker;
+    if (checker == null || !checker.available) return null;
+    for (final o in item.input.options ?? const <Option>[]) {
+      if (checker.check(item.id, InputKind.mcq, OptionAnswer(o.id)) is Hit) return o.id;
+    }
+    return null;
+  });
 
   /// Explicit submit of a typed guess (minefield / sudden death only): a miss
   /// costs a life and is charged to the first open item.
@@ -278,13 +323,21 @@ class PlaySession extends _$PlaySession {
     _finishIfDone(StopReason.completed);
   }
 
-  void _record(String itemId, AnswerPayload payload, {required bool? correct}) {
+  void _record(
+    String itemId,
+    AnswerPayload payload, {
+    required bool? correct,
+    bool passed = false,
+    String? typed,
+  }) {
     final rules = state.rules;
     final answers = Map<String, ItemAnswer>.of(state.answers)
       ..[itemId] = ItemAnswer(
         payload: payload,
         latencyMs: _latency(),
         correct: correct,
+        passed: passed,
+        typed: typed,
         wager: state.pendingWager,
         reveal: _localReveal(itemId, payload, correct),
       );

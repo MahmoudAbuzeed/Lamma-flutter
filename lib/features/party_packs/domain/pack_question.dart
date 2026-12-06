@@ -1,28 +1,30 @@
 /// One question of a player's own pack, as the pack editor holds it. A pack is
-/// a CLASSIC quiz whose items are typed answers or choices, so a party plays
-/// every one of them in full.
+/// a CLASSIC quiz of choice questions played a page at a time, so a party plays
+/// every one of them in full and nobody has to type an answer.
 class PackQuestion {
   PackQuestion({
     required this.id,
     this.text = '',
     this.answer = '',
     this.aliases = '',
-    this.choices = false,
     List<String>? options,
     this.correct = 0,
     this.mediaId,
     this.assetId,
-  }) : options = options ?? ['', ''];
+  }) : options = options ?? List.filled(maxOptions, '', growable: true);
 
   final String id;
   String text;
+
+  /// The right answer of a question that has no wrong choices yet: a pasted
+  /// "question - answer" line, or a typed question saved before packs were all
+  /// choices. Until its choices are complete it is saved as that typed item, so
+  /// nothing the author wrote is lost.
   String answer;
 
-  /// Other ways to write the answer, separated by commas.
+  /// Other ways to write [answer], separated by commas.
   String aliases;
 
-  /// Choices instead of a typed answer.
-  bool choices;
   List<String> options;
   int correct;
 
@@ -33,10 +35,16 @@ class PackQuestion {
   static const int minOptions = 2;
   static const int maxOptions = 4;
 
+  /// The right answer as it stands: the box marked right, or [answer] while that is empty.
+  String get _right {
+    final box = correct < options.length ? options[correct].trim() : '';
+    return box.isEmpty ? answer.trim() : box;
+  }
+
   List<String> get aliasList => aliases
       .split(RegExp('[,،]'))
       .map((a) => a.trim())
-      .where((a) => a.isNotEmpty && a != answer.trim())
+      .where((a) => a.isNotEmpty && a != _right)
       .toSet()
       .toList();
 
@@ -45,15 +53,21 @@ class PackQuestion {
       if (o.trim().isNotEmpty) o.trim(),
   ];
 
-  /// Something to ask and a way to be right: ready to play.
-  bool get complete {
-    final asks = text.trim().isNotEmpty || assetId != null;
-    if (!asks) return false;
-    if (!choices) return answer.trim().isNotEmpty;
-    return filledOptions.length >= minOptions &&
-        correct < options.length &&
-        options[correct].trim().isNotEmpty;
-  }
+  bool get _asks => text.trim().isNotEmpty || assetId != null;
+
+  /// Something to ask, the right choice and at least one wrong one: ready to play.
+  bool get complete =>
+      _asks &&
+      filledOptions.length >= minOptions &&
+      correct < options.length &&
+      options[correct].trim().isNotEmpty;
+
+  /// Still only a right answer with no wrong choice: saved as a typed item, and
+  /// the pack cannot be finished until it gets its choices.
+  bool get needsChoices => !complete && _asks && answer.trim().isNotEmpty;
+
+  /// Goes into the saved document, as choices or still as its typed answer.
+  bool get saved => complete || needsChoices;
 
   /// Nothing typed yet.
   bool get blank =>
@@ -62,6 +76,15 @@ class PackQuestion {
       assetId == null &&
       options.every((o) => o.trim().isEmpty);
 
+  /// A question known only by its right answer: that answer is the first
+  /// choice, and the other boxes wait for the wrong ones.
+  void withAnswer(String right, [List<String> others = const []]) {
+    answer = right.trim();
+    aliases = others.join('، ');
+    options = [answer, ...List.filled(maxOptions - 1, '')];
+    correct = 0;
+  }
+
   /// The quiz-document item (contracts/schemas/quiz-document.schema.json).
   Map<String, dynamic> toItem() {
     final prompt = <String, dynamic>{
@@ -69,7 +92,7 @@ class PackQuestion {
       if (text.trim().isNotEmpty) 'text': text.trim(),
       'mediaId': ?(assetId != null ? mediaId : null),
     };
-    if (choices) {
+    if (complete) {
       final kept = <Map<String, String>>[];
       String? correctId;
       for (final (i, o) in options.indexed) {
@@ -88,7 +111,7 @@ class PackQuestion {
       'id': id,
       'prompt': prompt,
       'input': {'kind': 'typed'},
-      'answer': {'canonical': answer.trim(), 'aliases': aliasList},
+      'answer': {'canonical': _right, 'aliases': aliasList},
     };
   }
 
@@ -109,15 +132,15 @@ class PackQuestion {
     switch (input['kind']) {
       case 'typed':
         final answer = item['answer'] as Map<String, dynamic>? ?? const {};
-        return base
-          ..answer = answer['canonical'] as String? ?? ''
-          ..aliases = (answer['aliases'] as List<dynamic>? ?? const []).join('، ');
+        return base..withAnswer(
+          answer['canonical'] as String? ?? '',
+          (answer['aliases'] as List<dynamic>? ?? const []).cast<String>(),
+        );
       case 'mcq':
         final options = (input['options'] as List<dynamic>? ?? const [])
             .cast<Map<String, dynamic>>();
         final index = options.indexWhere((o) => o['id'] == input['correctOptionId']);
         return base
-          ..choices = true
           ..options = [for (final o in options) o['text'] as String? ?? '']
           ..correct = index < 0 ? 0 : index;
     }
@@ -125,14 +148,19 @@ class PackQuestion {
   }
 }
 
-/// A pack as a CLASSIC document: the ready questions, their pictures, and any
-/// item the editor does not make, kept unchanged.
+/// A pack as a CLASSIC document, a page per question: the saved questions,
+/// their pictures, and any item the editor does not make, kept unchanged.
 Map<String, dynamic> packDocument(
   List<PackQuestion> questions, {
   List<Map<String, dynamic>> keep = const [],
   List<Map<String, dynamic>> keepMedia = const [],
 }) {
-  final ready = questions.where((q) => q.complete).toList();
+  final ready = questions.where((q) => q.saved).toList();
+  final items = [...ready.map((q) => q.toItem()), ...keep];
+  final inputs = <String>{
+    'mcq',
+    for (final item in items) ?((item['input'] as Map<String, dynamic>?)?['kind'] as String?),
+  };
   final media = <Map<String, dynamic>>[
     ...keepMedia,
     for (final q in ready)
@@ -141,13 +169,9 @@ Map<String, dynamic> packDocument(
   return {
     'version': 1,
     'format': 'CLASSIC',
-    'settings': {
-      'defaultInput': 'typed',
-      'allowedInputs': ['typed', 'mcq'],
-      'layout': 'paged',
-    },
+    'settings': {'defaultInput': 'mcq', 'allowedInputs': inputs.toList(), 'layout': 'paged'},
     'media': ?(media.isEmpty ? null : media),
-    'items': [...ready.map((q) => q.toItem()), ...keep],
+    'items': items,
   };
 }
 

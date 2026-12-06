@@ -484,7 +484,6 @@ class _TypedDock extends ConsumerWidget {
       playSessionProvider(args).select((s) => s.rules.minefield.enabled || s.rules.suddenDeath),
     );
     final lang = ref.watch(playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'));
-    final paged = ref.watch(playSessionProvider(args).select((s) => s.isPaged));
     final handwriting =
         ref.watch(flagProvider(FlagKeys.handwritingInput)) &&
         ref.watch(
@@ -550,7 +549,6 @@ class _TypedDock extends ConsumerWidget {
                     onCandidate: notifier.answerTyped,
                   ),
                 ),
-              if (paged) ...[const SizedBox(width: LammaSpace.sm), SkipQuestionButton(args: args)],
             ],
           ),
         ],

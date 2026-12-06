@@ -87,9 +87,11 @@ void main() {
         await tester.tap(find.text('Add a question'));
         await tester.pump();
       }
-      // The name, then three fields per typed question: question, answer, other spellings.
-      await tester.enterText(find.byType(TextField).at(1 + 3 * i), 'Question ${i + 1}?');
-      await tester.enterText(find.byType(TextField).at(2 + 3 * i), 'Answer ${i + 1}');
+      // The name, then five fields per question: the question and its four choices, the
+      // first one marked right.
+      await tester.enterText(find.byType(TextField).at(1 + 5 * i), 'Question ${i + 1}?');
+      await tester.enterText(find.byType(TextField).at(2 + 5 * i), 'Answer ${i + 1}');
+      await tester.enterText(find.byType(TextField).at(3 + 5 * i), 'Wrong ${i + 1}');
       await tester.pump();
     }
   }
@@ -117,10 +119,12 @@ void main() {
     expect(patch['title'], 'Family night');
     expect(doc['format'], 'CLASSIC');
     expect((doc['items'] as List).length, 5);
-    expect(((doc['items'] as List).first as Map)['answer'], {
-      'canonical': 'Answer 1',
-      'aliases': <String>[],
-    });
+    final input = ((doc['items'] as List).first as Map)['input'] as Map;
+    expect(input['kind'], 'mcq');
+    final options = (input['options'] as List).cast<Map<String, dynamic>>();
+    expect(options.map((o) => o['text']), ['Answer 1', 'Wrong 1']);
+    expect(input['correctOptionId'], options.first['id']);
+    expect((doc['settings'] as Map)['allowedInputs'], ['mcq']);
     verify(() => studio.publish('p1', visibility: 'private')).called(1);
     expect(picked?.id, 'p1');
     expect(picked?.status, 'PRIVATE');
@@ -134,6 +138,53 @@ void main() {
     expect(find.text('At least 5 ready questions'), findsOneWidget);
     verifyNever(() => studio.publish(any(), visibility: any(named: 'visibility')));
     // Leave without waiting for the autosave.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a question has choices only, never a typed answer', (tester) async {
+    await open(tester)();
+    expect(find.text('Typed answer'), findsNothing);
+    expect(find.text('Choice 4'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a typed question from before keeps its answer and waits for a wrong choice', (
+    tester,
+  ) async {
+    when(() => studio.get('p1')).thenAnswer(
+      (_) async => StudioDraft(
+        card: card,
+        doc: {
+          'version': 1,
+          'format': 'CLASSIC',
+          'settings': {
+            'defaultInput': 'typed',
+            'allowedInputs': ['typed'],
+          },
+          'items': [
+            for (var i = 1; i <= 5; i++)
+              {
+                'id': 'q$i',
+                'prompt': {'kind': 'text', 'text': 'Question $i?'},
+                'input': {'kind': 'typed'},
+                'answer': {'canonical': 'Answer $i', 'aliases': <String>[]},
+              },
+          ],
+        },
+      ),
+    );
+    await pumpScreen(
+      tester,
+      const PackEditorScreen(quizId: 'p1'),
+      overrides: [studioRepositoryProvider.overrideWithValue(studio)],
+    );
+    await settle(tester);
+    expect(find.text('Answer 1'), findsOneWidget, reason: 'the answer is the first choice');
+    expect(find.text('Add at least one wrong choice'), findsWidgets);
+    await tester.tap(find.textContaining('Done'));
+    await tester.pump();
+    expect(find.text('Question 1 needs a wrong choice'), findsOneWidget);
+    verifyNever(() => studio.publish(any(), visibility: any(named: 'visibility')));
     await tester.pump(const Duration(seconds: 2));
   });
 

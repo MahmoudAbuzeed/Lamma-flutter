@@ -132,7 +132,9 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only
   `partyFormats` (`features/party_packs/data/party_packs.dart`): open the picker with
   `Routes.partyQuizPicker` for a party, `Routes.quizPicker` for any other room. A player's pack is a
-  CLASSIC quiz made in `PackEditorScreen` (a studio draft, then `publish(visibility: 'private')`):
+  CLASSIC quiz of choice questions made in `PackEditorScreen` (a studio draft, then
+  `publish(visibility: 'private')`; a question with only its right answer is saved typed until it
+  gets a wrong choice, and blocks «خلّص»):
   status `PRIVATE`, never listed, played in rooms its author is in. A picture whose licence asks
   for a credit shows `PreloadEntry.attribution` (`MediaCredit`), and the quiz page lists them all.
 - **A topic is a pool, and the server deals the round.** A topic («موضوع») is a quiz with
@@ -155,7 +157,19 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `heldMs` stays out of `durationMs`. The fact is never in the document a play starts from
   (`explanation` is removed with the answers): the engine asks `POST /quizzes/:id/check` after each
   answer, keeps the verdict the keys gave, and shows no fact when the call fails. A map prompt has
-  no next button and still moves on after a beat (`RevealHoldPolicy`).
+  no next button and still moves on after a beat (`RevealHoldPolicy`). A paged quiz goes in
+  order: the dots only show progress and `nextItem()` never skips an open question.
+- **Every question is a choice, and typing it is the player's pick.** Every catalogue question is
+  a choice (the seed refuses a format change, so a quiz keeps its format and its items became
+  `mcq`); the one typed quiz left is the GRID crossword. In a paged play a choice question of
+  words (`typableChoices`) can be typed instead (`AnswerWaySwitch`, kept per device by
+  `choiceTypingControllerProvider`): the field sits on the card, the right choice answers as it is
+  typed (`typeChoice`), and the send key judges anything else (`sendTypedChoice`, matched to a
+  choice by `ChoiceMatcher`; text that names none is a miss). The server still gets an
+  `OptionAnswer`, so nothing on the wire changed. The way out of typing is back to the choices,
+  never a skip. A typed question that still reaches a paged play (a studio quiz, an old pack)
+  gets «معرفش» (`passItem`, a miss that shows the answer). A PICTURE_BOX of choices plays paged,
+  its picture shown once answered.
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an

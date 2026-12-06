@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
@@ -14,6 +15,7 @@ class TypedAnswerField extends ConsumerStatefulWidget {
     required this.onText,
     super.key,
     this.onSubmitMiss,
+    this.onSend,
     this.hint,
     this.enabled = true,
     this.textDirection,
@@ -25,12 +27,20 @@ class TypedAnswerField extends ConsumerStatefulWidget {
   /// Explicit submit (minefield / sudden death): called with the text when
   /// Enter is pressed without a hit.
   final void Function(String text)? onSubmitMiss;
+
+  /// An answer judged when it is sent (a choice question typed): the send key and a send
+  /// button call it with the text when it is not a hit, and it returns the verdict, null
+  /// when nothing was judged.
+  final bool? Function(String text)? onSend;
   final String? hint;
   final bool enabled;
   final TextDirection? textDirection;
 
   @override
   ConsumerState<TypedAnswerField> createState() => TypedAnswerFieldState();
+
+  /// The send button of [onSend], for tests and the walk-through driver.
+  static const sendKey = ValueKey('typed-send');
 }
 
 class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
@@ -103,17 +113,30 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
       _celebrate();
       return;
     }
-    if (widget.onSubmitMiss != null) {
+    if (widget.onSend case final send?) {
+      switch (send(text)) {
+        case true:
+          _celebrate();
+          return;
+        case false:
+          _missed();
+        case null:
+      }
+    } else if (widget.onSubmitMiss != null) {
       widget.onSubmitMiss!(text);
-      ref.read(hapticsProvider).wrong();
-      ref.read(sfxServiceProvider).play(Sfx.wrong);
-      _shake.shake();
-      _clearing = true;
-      _ctrl.clear();
-      _last = '';
-      _clearing = false;
+      _missed();
     }
     _focus.requestFocus();
+  }
+
+  void _missed() {
+    ref.read(hapticsProvider).wrong();
+    ref.read(sfxServiceProvider).play(Sfx.wrong);
+    _shake.shake();
+    _clearing = true;
+    _ctrl.clear();
+    _last = '';
+    _clearing = false;
   }
 
   void requestFocus() => _focus.requestFocus();
@@ -182,7 +205,9 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
       enableIMEPersonalizedLearning: false,
       smartDashesType: SmartDashesType.disabled,
       smartQuotesType: SmartQuotesType.disabled,
-      textInputAction: widget.onSubmitMiss == null ? TextInputAction.done : TextInputAction.send,
+      textInputAction: widget.onSubmitMiss == null && widget.onSend == null
+          ? TextInputAction.done
+          : TextInputAction.send,
       keyboardType: TextInputType.text,
       textCapitalization: TextCapitalization.none,
       textDirection: widget.textDirection,
@@ -195,6 +220,14 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
         focusedBorder: InputBorder.none,
         filled: false,
         prefixIcon: Icon(LammaIcons.keyboard, color: c.textMuted),
+        suffixIcon: widget.onSend == null
+            ? null
+            : IconButton(
+                key: TypedAnswerField.sendKey,
+                tooltip: context.l10n.sendAnswer,
+                icon: Icon(LammaIcons.send, color: c.saffronText),
+                onPressed: widget.enabled ? () => _submitted(_ctrl.text) : null,
+              ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
     ),

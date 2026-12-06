@@ -22,7 +22,8 @@ export 'picture_box_grid.dart';
 export 'picture_click_board.dart';
 export 'sortable_buckets.dart';
 
-/// Picks the renderer for a format; [paged] turns a CLASSIC quiz of questions into pages.
+/// Picks the renderer for a format; [paged] turns a CLASSIC quiz of questions, or a
+/// PICTURE_BOX of choices, into pages.
 class FormatRenderer extends StatelessWidget {
   const FormatRenderer({required this.format, required this.args, super.key, this.paged = false});
 
@@ -32,7 +33,7 @@ class FormatRenderer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (format) {
-    QuizFormat.classic when paged => PagedRenderer(args: args),
+    QuizFormat.classic || QuizFormat.pictureBox when paged => PagedRenderer(args: args),
     QuizFormat.classic => ClassicList(args: args),
     QuizFormat.multipleChoice || QuizFormat.slideshow => PagedRenderer(args: args),
     QuizFormat.clickable => ClickablePool(args: args),
