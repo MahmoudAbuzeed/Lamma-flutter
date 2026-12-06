@@ -31,6 +31,17 @@ abstract final class Env {
 
   static bool get isDev => flavor == 'dev';
 
+  /// Dev builds only: comma-separated flag keys read as on whatever the server
+  /// says, to look at an entry point the server still hides.
+  static const String _forceFlags = String.fromEnvironment('FORCE_FLAGS');
+
+  static Set<String> get forcedFlags => isDev
+      ? {
+          for (final key in _forceFlags.split(','))
+            if (key.trim().isNotEmpty) key.trim(),
+        }
+      : const {};
+
   /// Google sign-in needs an iOS OAuth client id; the button hides without one.
   static bool get googleSignInConfigured => googleClientId.isNotEmpty;
 }

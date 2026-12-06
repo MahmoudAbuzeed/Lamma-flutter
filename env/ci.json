@@ -4,5 +4,6 @@
   "FLAVOR": "ci",
   "GOOGLE_CLIENT_ID": "",
   "GOOGLE_SERVER_CLIENT_ID": "",
-  "REVENUECAT_IOS_KEY": ""
+  "REVENUECAT_IOS_KEY": "",
+  "FORCE_FLAGS": ""
 }

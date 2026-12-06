@@ -6,5 +6,6 @@
   "GOOGLE_SERVER_CLIENT_ID": "847261472007-dssr47phj2kpob286al7arpusjsiaish.apps.googleusercontent.com",
   "PRIVACY_URL": "https://lamma.archeticto.com/privacy",
   "TERMS_URL": "https://lamma.archeticto.com/terms",
-  "REVENUECAT_IOS_KEY": ""
+  "REVENUECAT_IOS_KEY": "",
+  "FORCE_FLAGS": ""
 }

@@ -15,6 +15,7 @@ import '../auth/session_manager.dart';
 import '../auth/signup_pow.dart';
 import '../auth/social_sign_in.dart';
 import '../auth/user.dart';
+import '../config/env.dart';
 import '../flags/feature_flags.dart';
 import '../l10n/app_locale.dart';
 import '../network/api_client.dart';
@@ -190,10 +191,11 @@ class ThemeLookController extends _$ThemeLookController {
 
 @Riverpod(keepAlive: true)
 class FeatureFlagsController extends _$FeatureFlagsController {
-  final Map<String, bool> _overrides = {};
+  final Map<String, bool> _overrides = {for (final key in Env.forcedFlags) key: true};
 
   @override
-  FeatureFlags build() => FeatureFlags.fromCache(ref.watch(prefsProvider).flagsCache);
+  FeatureFlags build() =>
+      _applyOverrides(FeatureFlags.fromCache(ref.watch(prefsProvider).flagsCache));
 
   Future<void> refresh() async {
     try {

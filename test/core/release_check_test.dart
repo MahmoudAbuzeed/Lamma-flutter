@@ -13,6 +13,7 @@ const _live = <String, Object?>{
   'PRIVACY_URL': 'https://lamma.game/privacy',
   'TERMS_URL': 'https://lamma.game/terms',
   'REVENUECAT_IOS_KEY': '',
+  'FORCE_FLAGS': '',
 };
 
 Map<String, Object?> _with(Map<String, Object?> changes) => {..._live, ...changes};
