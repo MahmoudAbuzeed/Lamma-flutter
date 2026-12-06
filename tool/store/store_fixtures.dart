@@ -226,6 +226,11 @@ final storeModes = [
     storeMode(slug),
 ];
 
+/// The backend checkout's launch catalogue: `../lamma-backend` unless `LAMMA_BACKEND` names
+/// another clone.
+String get _catalog =>
+    '${Platform.environment['LAMMA_BACKEND'] ?? '../lamma-backend'}/content/catalog';
+
 /// A quiz of the launch catalogue (`lamma-backend/content/catalog/<slug>`), shaped like
 /// `GET /quizzes/:id`: the sanitized document and salted answer keys.
 QuizDetail catalogDetail(
@@ -234,7 +239,7 @@ QuizDetail catalogDetail(
   String? layout,
   bool shuffle = false,
 }) {
-  final file = File('../lamma-backend/content/catalog/$slug/quiz.json');
+  final file = File('$_catalog/$slug/quiz.json');
   final quiz = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
   final doc = quiz['doc'] as Map<String, dynamic>;
   final settings = doc['settings'] as Map<String, dynamic>;
@@ -264,7 +269,7 @@ QuizDetail catalogDetail(
 
 /// The canonical answers of a catalogue quiz, by item id.
 Map<String, String> catalogAnswers(String slug) {
-  final file = File('../lamma-backend/content/catalog/$slug/quiz.json');
+  final file = File('$_catalog/$slug/quiz.json');
   final doc = (jsonDecode(file.readAsStringSync()) as Map<String, dynamic>)['doc'] as Map;
   return {
     for (final i in (doc['items'] ?? const []) as List)

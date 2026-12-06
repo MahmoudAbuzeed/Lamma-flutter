@@ -38,6 +38,12 @@ class Device {
   /// iPhone 17 Pro: 1206 × 2622, the size App Store Connect requires.
   static const iphone = Device('iphone', Size(402, 874), 3, top: 62, bottom: 34);
 
+  /// The foldable iPhone, folded (outer display): 1398 × 2034.
+  static const duoOuter = Device('duo_outer', Size(466, 678), 3, top: 44, bottom: 20);
+
+  /// The foldable iPhone, open (inner display): 2007 × 2853.
+  static const duoInner = Device('duo_inner', Size(669, 951), 3, top: 44, bottom: 20);
+
   /// iPad Pro 13-inch: 2064 × 2752.
   static const ipad = Device('ipad', Size(1032, 1376), 2, top: 24, bottom: 20);
 }

@@ -73,6 +73,16 @@ Your way
 • Play without an account, and sign up whenever you like.
 • No ads."""
 
+SITE = 'https://lamma.archeticto.com'
+PRIVACY = f'{SITE}/privacy'
+SUPPORT = f'{SITE}/support'
+TERMS = f'{SITE}/terms'
+EMAIL = 'support@lamma.archeticto.com'
+
+SHORT_AR = 'مسابقات بالمصري كل يوم، ولمّة صحاب تسألوا فيها وتحكموا وتراهنوا'
+SHORT_EN = 'Daily trivia in Egyptian Arabic, and party nights where you host and judge'
+
+# A limit of None is a link or an address: shown, not counted.
 FIELDS = [
     # store, field, limit, unit, Arabic, English
     ('App Store', 'App Name', 30, 'chars', 'لمّة: لعبة أسئلة مع صحابك', 'Lamma: Trivia with Friends'),
@@ -87,20 +97,28 @@ FIELDS = [
     ('App Store', "What's New", 4000, 'chars',
      'أول نسخة من لمّة! مسابقة جديدة كل يوم، ولمّة الصحاب على ترابيزة واحدة، وأشكال لعب كتير. قولولنا رأيكم من صفحة الدعم.',
      'The first Lamma! A new quiz every day, party nights around one table, and many ways to play. Tell us what you think from the support page.'),
+    ('App Store', 'Privacy Policy URL', None, '', PRIVACY, PRIVACY),
+    ('App Store', 'Support URL', None, '', SUPPORT, SUPPORT),
+    ('App Store', 'Marketing URL (optional)', None, '', SITE, SITE),
     ('Google Play', 'App Name', 30, 'chars', 'لمّة: لعبة أسئلة مع صحابك', 'Lamma: Trivia with Friends'),
-    ('Google Play', 'Short Description', 80, 'chars',
-     'مسابقات بالمصري كل يوم، ولمّة صحاب تسألوا فيها وتحكموا وتراهنوا',
-     'Daily trivia in Egyptian Arabic, and party nights where you host and judge'),
+    ('Google Play', 'Short Description', 80, 'chars', SHORT_AR, SHORT_EN),
     ('Google Play', 'Full Description', 4000, 'chars', DESC_AR, DESC_EN),
     ('Google Play', "What's New", 500, 'chars',
      'أول نسخة من لمّة! مسابقة جديدة كل يوم، ولمّة الصحاب على ترابيزة واحدة، وأشكال لعب كتير.',
      'The first Lamma! A new quiz every day, party nights around one table, and many ways to play.'),
-    ('Huawei AppGallery', 'App Name', 30, 'chars', 'لمّة: لعبة أسئلة مع صحابك', 'Lamma: Trivia with Friends'),
-    ('Huawei AppGallery', 'Brief Introduction', 80, 'chars', 'مسابقات ولمّة صحاب', 'Trivia with friends'),
+    ('Google Play', 'Privacy Policy URL', None, '', PRIVACY, PRIVACY),
+    ('Google Play', 'Support Email', None, '', EMAIL, EMAIL),
+    ('Google Play', 'Website (optional)', None, '', SITE, SITE),
+    # AppGallery wants the name the APK shows (android:label in AndroidManifest.xml).
+    ('Huawei AppGallery', 'App Name', 30, 'chars', 'لمّة', 'Lamma'),
+    ('Huawei AppGallery', 'Brief Introduction', 80, 'chars', SHORT_AR, SHORT_EN),
     ('Huawei AppGallery', 'Full Introduction', 8000, 'chars', DESC_AR, DESC_EN),
     ('Huawei AppGallery', 'New Features', 500, 'chars',
      'أول نسخة من لمّة! مسابقة جديدة كل يوم، ولمّة الصحاب على ترابيزة واحدة، وأشكال لعب كتير.',
      'The first Lamma! A new quiz every day, party nights around one table, and many ways to play.'),
+    ('Huawei AppGallery', 'Privacy Policy URL', None, '', PRIVACY, PRIVACY),
+    ('Huawei AppGallery', 'Support Information', None, '',
+     f'{EMAIL}\n{SUPPORT}', f'{EMAIL}\n{SUPPORT}'),
 ]
 
 
@@ -117,6 +135,9 @@ def main():
         if s != store:
             store = s
             lines += [f'## {s}', '']
+        if limit is None:
+            lines += [f'### {field}', '', '```', ar, '```', '']
+            continue
         for lang, text in (('Arabic (primary)', ar), ('English', en)):
             n = size(text, unit)
             if n > limit:
@@ -128,7 +149,7 @@ def main():
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))
     for s, field, limit, unit, ar, en in FIELDS:
-        if field not in ('Description', 'Full Description', 'Full Introduction'):
+        if limit and field not in ('Description', 'Full Description', 'Full Introduction'):
             print(f'{s:18} {field:20} ar {size(ar, unit):4}  en {size(en, unit):4}  / {limit} {unit}')
     print(f'description ar {len(DESC_AR)}  en {len(DESC_EN)} chars')
 

@@ -51,7 +51,7 @@ import 'store_fixtures.dart';
 
 const _out = 'build/store/raw';
 
-const _devices = [Device.iphone];
+const _devices = [Device.iphone, Device.duoOuter, Device.duoInner];
 
 List<Object> _homeData() => [
   discoverFeedProvider.overrideWith((ref) async => storeFeed),
