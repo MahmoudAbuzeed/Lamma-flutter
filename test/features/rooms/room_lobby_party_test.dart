@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lamma/core/router/routes.dart';
 import 'package:lamma/core/socket/ack.dart';
 import 'package:lamma/features/call/data/call_controller.dart';
+import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/mode.dart';
@@ -27,12 +30,13 @@ const _table = RoomSettings(
 );
 
 class _Room extends RoomController {
-  _Room({required this.settings, this.host = true, this.players = 2, this.matchId});
+  _Room({required this.settings, this.host = true, this.players = 2, this.matchId, this.rematchAt});
 
   final RoomSettings settings;
   final bool host;
   final int players;
   final String? matchId;
+  final DateTime? rematchAt;
   final patches = <Map<String, dynamic>>[];
   final starts = <(String, String)>[];
 
@@ -40,6 +44,7 @@ class _Room extends RoomController {
   RoomSession build(String roomId) => RoomSession(
     status: RoomStatus.joined,
     matchId: matchId,
+    rematchAt: rematchAt,
     state: RoomState(
       room: Room(id: 'r1', code: 'ABCD12', settings: settings),
       players: [
@@ -59,9 +64,18 @@ class _Room extends RoomController {
   @override
   Future<bool> join({String? code, String? inviteCode}) async => true;
 
+  /// The server's `match:pending`: a game starts in the room.
+  void matchStarts(String id) => state = state.copyWith(matchId: id);
+
+  /// Saved as the server would, so a start after a patch plays the patch.
   @override
   Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) async {
     patches.add(patch);
+    final s = state.state!;
+    final saved = RoomSettings.fromJson({...s.room.settings.toJson(), ...patch});
+    state = state.copyWith(
+      state: s.copyWith(room: s.room.copyWith(settings: saved)),
+    );
     return null;
   }
 
@@ -103,6 +117,17 @@ const _party = Mode(
 );
 const _classic = Mode(id: 'classic', slug: 'classic', name: 'Classic');
 
+const _otherPack = QuizCard(
+  id: 'q2',
+  title: 'Cairo street food',
+  format: QuizFormat.classic,
+  itemCount: 6,
+);
+
+/// Pops the stub page on top, as the match screen or the picker would.
+void _popTop(WidgetTester tester, Object? result) =>
+    GoRouter.of(tester.element(find.textContaining('stub:').last)).pop(result);
+
 void main() {
   Future<(_Room, NavLog)> lobby(
     WidgetTester tester,
@@ -120,6 +145,7 @@ void main() {
         roomControllerProvider('r1').overrideWith(() => room),
         callControllerProvider('r1').overrideWith(_Call.new),
         entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+        quizDetailProvider('q2').overrideWith((ref) async => const QuizDetail(card: _otherPack)),
         quizDetailProvider('q1').overrideWith(
           (ref) async => QuizDetail(
             card: QuizCard(
@@ -248,6 +274,93 @@ void main() {
     await settle(tester);
     expect(room.starts, [('q1', 'classic')]);
     expect(room.patches, isEmpty);
+  });
+
+  testWidgets('the host changes the quiz from a button beside the game line', (tester) async {
+    final (_, nav) = await lobby(tester, _Room(settings: _table));
+    await tester.tap(find.widgetWithText(LammaButton, 'Change'));
+    await settle(tester);
+    expect(nav, [Routes.partyQuizPicker]);
+  });
+
+  testWidgets('everyone else has no Change button', (tester) async {
+    await lobby(tester, _Room(settings: _table, host: false));
+    expect(find.widgetWithText(LammaButton, 'Change'), findsNothing);
+  });
+
+  group('another pack after a party', () {
+    testWidgets('the host picks a pack and the next game starts on it, in the same room', (
+      tester,
+    ) async {
+      final room = _Room(settings: _table);
+      final (_, nav) = await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      expect(nav, [Routes.roomMatch('m1', roomId: 'r1', party: true)]);
+
+      _popTop(tester, MatchExit.change);
+      await settle(tester);
+      expect(nav.last, Routes.partyQuizPicker);
+      _popTop(tester, _otherPack);
+      await settle(tester);
+
+      expect(room.patches, hasLength(1));
+      expect(room.patches.single, containsPair('nextQuizId', 'q2'));
+      expect(room.patches.single, containsPair('nextModeId', 'party'));
+      // Ten questions do not fit a pack of six: it is played whole.
+      expect(room.patches.single, containsPair('nextItemCount', null));
+      expect(room.patches.single, containsPair('nextItemSeconds', 30));
+      expect(room.starts, [('q2', 'party')]);
+    });
+
+    testWidgets('backing out of the picker keeps everyone in the lobby', (tester) async {
+      final room = _Room(settings: _table);
+      final (_, nav) = await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.change);
+      await settle(tester);
+      _popTop(tester, null);
+      await settle(tester);
+
+      expect(room.patches, isEmpty);
+      expect(room.starts, isEmpty);
+      expect(find.text('ABCD12'), findsOneWidget);
+      expect(nav, hasLength(2));
+    });
+
+    testWidgets('an auto-rematch waits while the host picks, then stays on', (tester) async {
+      final room = _Room(
+        settings: _table.copyWith(autoRematch: true),
+        rematchAt: DateTime.now().add(const Duration(seconds: 20)),
+      );
+      await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.change);
+      await settle(tester);
+      // The countdown would replay the last pack under the picker.
+      expect(room.patches, [
+        {'autoRematch': false},
+      ]);
+      _popTop(tester, _otherPack);
+      await settle(tester);
+
+      expect(room.patches.last, containsPair('autoRematch', true));
+      expect(room.patches.last, containsPair('nextQuizId', 'q2'));
+      expect(room.starts, [('q2', 'party')]);
+    });
+
+    testWidgets('Play again keeps the pack', (tester) async {
+      final room = _Room(settings: _table);
+      await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.again);
+      await settle(tester);
+      expect(room.patches, isEmpty);
+      expect(room.starts, [('q1', 'party')]);
+    });
   });
 
   testWidgets('a running party opens on the party screens', (tester) async {

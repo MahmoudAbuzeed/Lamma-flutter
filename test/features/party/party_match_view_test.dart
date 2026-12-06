@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/socket/ack.dart';
 import 'package:lamma/core/theme/theme.dart';
+import 'package:lamma/features/call/data/call_controller.dart';
 import 'package:lamma/features/match/data/match_controller.dart';
 import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/match/presentation/live_match_screen.dart';
@@ -26,6 +29,9 @@ class _Match extends MatchController {
   final LiveMatchState initial;
   final answers = <(AnswerPayload, int?)>[];
   final verdicts = <(String, bool)>[];
+
+  /// Holds the server's answer to a verdict while it is not completed.
+  Completer<void>? verdictReply;
   final votes = <String>[];
   final bets = <int>[];
   final changedTo = <int>[];
@@ -51,6 +57,7 @@ class _Match extends MatchController {
   @override
   Future<AckErr<Map<String, dynamic>>?> overrideVerdict(String userId, bool isCorrect) async {
     verdicts.add((userId, isCorrect));
+    await verdictReply?.future;
     return null;
   }
 
@@ -76,6 +83,11 @@ class _Match extends MatchController {
 
   @override
   Future<void> resync() async {}
+}
+
+class _Call extends CallController {
+  @override
+  CallState build(String roomId) => const CallState();
 }
 
 Widget _stressed(Widget screen) => Builder(
@@ -228,16 +240,20 @@ Future<_Match> _pump(
   LiveMatchState state, {
   Locale locale = en,
   bool stressed = true,
+  String? roomId,
 }) async {
   final match = _Match(state);
-  const screen = LiveMatchScreen(matchId: 'm1', party: true);
+  final screen = LiveMatchScreen(matchId: 'm1', party: true, roomId: roomId);
   // A scope keeps the overrides it was built with, so each state gets a new tree.
   await tester.pumpWidget(const SizedBox());
   await pumpScreen(
     tester,
     stressed ? _stressed(screen) : screen,
     locale: locale,
-    overrides: [matchControllerProvider('m1').overrideWith(() => match)],
+    overrides: [
+      matchControllerProvider('m1').overrideWith(() => match),
+      if (roomId != null) callControllerProvider(roomId).overrideWith(_Call.new),
+    ],
   );
   return match;
 }
@@ -580,10 +596,20 @@ void main() {
       expect(find.byType(VerdictSwitch), findsNWidgets(2));
       expect(find.text('No answer'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Mark wrong').first);
-      await tester.tap(find.bySemanticsLabel('Mark correct').last);
-      await settle(tester);
+      final switches = find.byType(VerdictSwitch);
+      bool on(Finder f) => tester.widget<VerdictSwitch>(f).correct;
+      expect((on(switches.first), on(switches.last)), (true, false));
+      match.verdictReply = Completer<void>();
+      await tester.tap(switches.first);
+      await tester.tap(switches.last);
+      await tester.pump();
       expect(match.verdicts, [('u1', false), ('u2', true)]);
+      expect((on(switches.first), on(switches.last)), (false, true), reason: 'shown at once');
+
+      // This server kept the verdicts as they were: the rows go back to them.
+      match.verdictReply!.complete();
+      await settle(tester);
+      expect((on(switches.first), on(switches.last)), (true, false));
 
       await tester.tap(find.byTooltip('Players'));
       await settle(tester);
@@ -776,6 +802,33 @@ void main() {
       expect(find.widgetWithText(LammaButton, 'Play again'), findsOneWidget);
       expect(find.widgetWithText(LammaButton, 'Quit'), findsOneWidget);
       expect(find.byType(GlassPane), findsOneWidget);
+    });
+
+    for (final locale in [en, arEG]) {
+      testWidgets('the host can go on with another pack (${locale.toLanguageTag()})', (
+        tester,
+      ) async {
+        await _pump(tester, screens['winner']!(_Seat.tableHost), locale: locale, roomId: 'r1');
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(LammaIcons.swap), findsOneWidget);
+        expect(find.byIcon(LammaIcons.replay), findsOneWidget);
+        if (locale == en) {
+          expect(_button(tester, 'Another pack').onPressed, isNotNull);
+          expect(_button(tester, 'Play again').onPressed, isNotNull);
+          expect(_button(tester, 'Quit').onPressed, isNotNull);
+        }
+      });
+    }
+
+    testWidgets('only the host picks the next pack', (tester) async {
+      await _pump(tester, screens['winner']!(_Seat.tablePlayer), roomId: 'r1');
+      expect(find.widgetWithText(LammaButton, 'Another pack'), findsNothing);
+      expect(find.widgetWithText(LammaButton, 'Play again'), findsOneWidget);
+    });
+
+    testWidgets('with no room under the match there is no other pack', (tester) async {
+      await _pump(tester, screens['winner']!(_Seat.tableHost));
+      expect(find.widgetWithText(LammaButton, 'Another pack'), findsNothing);
     });
 
     testWidgets('everyone else is told who did', (tester) async {

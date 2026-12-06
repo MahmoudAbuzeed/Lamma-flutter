@@ -176,13 +176,7 @@ class RoomController extends _$RoomController {
           ),
         );
       case 'room:settings_changed':
-        if (s == null) return;
-        final settings = data['settings'];
-        if (settings is Map<String, dynamic>) {
-          state = state.copyWith(
-            state: s.copyWith(room: s.room.copyWith(settings: RoomSettings.fromJson(settings))),
-          );
-        }
+        _applySettings(data['settings']);
       case 'room:role_changed':
         if (s == null) return;
         final id = data['userId'] as String?;
@@ -259,8 +253,25 @@ class RoomController extends _$RoomController {
     return ack.errorOrNull;
   }
 
-  Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) =>
-      _hostEmit('room:settings', {'patch': patch});
+  /// The ack carries the settings as saved: they are applied at once, so a
+  /// start right after a patch plays what was just picked even when the
+  /// broadcast comes later.
+  Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('room:settings', {'roomId': roomId, 'patch': patch});
+    if (ack is AckOk<Map<String, dynamic>>) _applySettings(ack.data['settings']);
+    return ack.errorOrNull;
+  }
+
+  void _applySettings(Object? settings) {
+    final s = state.state;
+    if (s == null || settings is! Map) return;
+    final next = RoomSettings.fromJson(Map<String, dynamic>.from(settings));
+    state = state.copyWith(
+      state: s.copyWith(room: s.room.copyWith(settings: next)),
+    );
+  }
 
   Future<AckErr<Map<String, dynamic>>?> kick(String userId) =>
       _hostEmit('room:kick', {'userId': userId});

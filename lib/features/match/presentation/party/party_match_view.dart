@@ -134,6 +134,7 @@ class PartyMatchView extends ConsumerWidget {
         bottom: PartyActionBar(
           matchId: matchId,
           onPlayAgain: () => context.pop(MatchExit.again),
+          onChangePack: room == null ? null : () => context.pop(MatchExit.change),
           onQuit: () => context.pop(MatchExit.quit),
         ),
         body: SafeArea(

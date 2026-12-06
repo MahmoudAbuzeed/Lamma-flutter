@@ -17,11 +17,16 @@ class PartyActionBar extends ConsumerStatefulWidget {
     required this.onPlayAgain,
     required this.onQuit,
     super.key,
+    this.onChangePack,
   });
 
   final String matchId;
   final VoidCallback onPlayAgain;
   final VoidCallback onQuit;
+
+  /// The host's way to the next game on another pack, with the same people;
+  /// null where no room is under the match.
+  final VoidCallback? onChangePack;
 
   @override
   ConsumerState<PartyActionBar> createState() => _PartyActionBarState();
@@ -107,24 +112,52 @@ class _PartyActionBarState extends ConsumerState<PartyActionBar> {
     };
     final Widget? content;
     if (a.stage == PartyStage.winner) {
-      content = Row(
-        children: [
-          Expanded(
-            child: LammaButton(
-              label: l10n.playAgain,
-              icon: const Icon(LammaIcons.replay),
-              onPressed: widget.onPlayAgain,
-            ),
-          ),
-          const SizedBox(width: LammaSpace.md),
-          LammaButton(
-            label: l10n.quitParty,
-            kind: LammaButtonKind.ghost,
-            expand: false,
-            onPressed: widget.onQuit,
-          ),
-        ],
+      final again = LammaButton(
+        label: l10n.playAgain,
+        icon: const Icon(LammaIcons.replay),
+        onPressed: widget.onPlayAgain,
       );
+      final changePack = a.host ? widget.onChangePack : null;
+      content = changePack == null
+          ? Row(
+              children: [
+                Expanded(child: again),
+                const SizedBox(width: LammaSpace.md),
+                LammaButton(
+                  label: l10n.quitParty,
+                  kind: LammaButtonKind.ghost,
+                  expand: false,
+                  onPressed: widget.onQuit,
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: again),
+                    const SizedBox(width: LammaSpace.sm),
+                    Expanded(
+                      child: LammaButton(
+                        label: l10n.anotherPack,
+                        icon: const Icon(LammaIcons.swap),
+                        kind: LammaButtonKind.secondary,
+                        onPressed: changePack,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: LammaSpace.xs),
+                LammaButton(
+                  label: l10n.quitParty,
+                  kind: LammaButtonKind.ghost,
+                  size: LammaButtonSize.md,
+                  expand: false,
+                  onPressed: widget.onQuit,
+                ),
+              ],
+            );
     } else if (step != null) {
       content = LammaButton(
         label: step.$1,

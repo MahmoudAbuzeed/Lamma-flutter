@@ -75,6 +75,7 @@ class _PartyJudgeViewState extends ConsumerState<PartyJudgeView> {
   }
 
   Future<void> _judge(String userId, bool isCorrect) async {
+    ref.read(hapticsProvider).tap();
     final err = await ref
         .read(matchControllerProvider(widget.matchId).notifier)
         .overrideVerdict(userId, isCorrect);
@@ -120,37 +121,28 @@ class _PartyJudgeViewState extends ConsumerState<PartyJudgeView> {
           children: [
             for (final (i, s) in m.standings.indexed)
               if (reveal?.forUser(s.userId) case final row?)
-                _corrected(
-                  m,
-                  s.userId,
-                  _VerdictRow(
-                    key: ValueKey('verdict-${s.userId}'),
-                    order: i,
-                    standing: s,
-                    row: row,
-                    answer: describeAnswer(item, row.payload),
-                    shown: shown,
-                    mine: s.userId == m.me,
-                    host: s.userId == m.hostUserId,
-                    leftApp: m.leftApp.contains(s.userId),
-                    // A row with no answer has nothing stored to judge; outside
-                    // the table flow the host's own row is not theirs to judge.
-                    onJudge:
-                        shown && m.isHost && row.payload != null && (m.isTable || s.userId != m.me)
-                        ? (v) => _judge(s.userId, v)
-                        : null,
-                  ),
+                _VerdictRow(
+                  key: ValueKey('verdict-${s.userId}'),
+                  order: i,
+                  standing: s,
+                  row: row,
+                  answer: describeAnswer(item, row.payload),
+                  shown: shown,
+                  mine: s.userId == m.me,
+                  host: s.userId == m.hostUserId,
+                  leftApp: m.leftApp.contains(s.userId),
+                  // A row with no answer has nothing stored to judge; outside
+                  // the table flow the host's own row is not theirs to judge.
+                  onJudge:
+                      shown && m.isHost && row.payload != null && (m.isTable || s.userId != m.me)
+                      ? (v) => _judge(s.userId, v)
+                      : null,
                 ),
           ],
         ),
       ],
     );
   }
-
-  Widget _corrected(LiveMatchState m, String userId, Widget child) =>
-      m.lastCorrectedUserId == userId && m.correctionSeq > 0
-      ? PopIn(key: ValueKey('pop-$userId-${m.correctionSeq}'), child: child)
-      : child;
 }
 
 /// The screen's one lit pane: a beat of suspense, then the answer.
@@ -256,7 +248,9 @@ class _VerdictRow extends StatefulWidget {
   final bool shown;
   final bool mine;
   final bool host;
-  final ValueChanged<bool>? onJudge;
+
+  /// Completes once the server has taken the verdict or refused it.
+  final Future<void> Function(bool isCorrect)? onJudge;
 
   /// Left the app while the question was open: shown so the host can judge.
   final bool leftApp;
@@ -274,9 +268,29 @@ class _VerdictRowState extends State<_VerdictRow> {
   bool _pop = false;
   Timer? _turn;
 
+  /// The host's call, shown at once while the server takes it; the row goes
+  /// back to the server's verdict when it answers.
+  bool? _pending;
+  int _calls = 0;
+
+  Future<void> _judge(bool isCorrect) async {
+    final onJudge = widget.onJudge;
+    if (onJudge == null) return;
+    final call = ++_calls;
+    setState(() => _pending = isCorrect);
+    await onJudge(isCorrect);
+    // A later flip owns the row until its own answer comes.
+    if (!mounted || call != _calls) return;
+    setState(() => _pending = null);
+  }
+
   @override
   void didUpdateWidget(_VerdictRow old) {
     super.didUpdateWidget(old);
+    // Someone watching sees the host's change land on the mark.
+    if (_landed && old.row.isCorrect != widget.row.isCorrect && widget.onJudge == null) {
+      _pop = true;
+    }
     if (widget.shown == _landed) return;
     _turn?.cancel();
     if (!widget.shown || !context.motion.decor) {
@@ -309,11 +323,12 @@ class _VerdictRowState extends State<_VerdictRow> {
     final shown = _landed;
     final silent = answer == null;
     final judged = shown && !silent;
-    final tone = !judged ? c.textPrimary : (row.isCorrect ? c.correct : c.wrong);
+    final correct = _pending ?? row.isCorrect;
+    final tone = !judged ? c.textPrimary : (correct ? c.correct : c.wrong);
     return RepaintBoundary(
       child: PartyRow(
         mine: widget.mine,
-        tint: judged ? (row.isCorrect ? c.correctSoft : c.wrongSoft) : null,
+        tint: judged ? (correct ? c.correctSoft : c.wrongSoft) : null,
         children: [
           PlayerFace(name: standing.name, avatarUrl: standing.avatarUrl, host: widget.host),
           const SizedBox(width: LammaSpace.md),
@@ -328,11 +343,16 @@ class _VerdictRowState extends State<_VerdictRow> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                EmojiText(
-                  answer ?? l10n.noAnswer,
-                  style: LammaType.titleMd.copyWith(color: silent ? c.textMuted : tone),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: silent ? c.textMuted : tone),
+                  duration: context.motion.structure ? Motion.base : Duration.zero,
+                  curve: Motion.standard,
+                  builder: (context, ink, _) => EmojiText(
+                    answer ?? l10n.noAnswer,
+                    style: LammaType.titleMd.copyWith(color: ink),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 if (widget.leftApp) const LeftAppMark(),
               ],
@@ -340,10 +360,11 @@ class _VerdictRowState extends State<_VerdictRow> {
           ),
           const SizedBox(width: LammaSpace.sm),
           if (onJudge != null)
-            VerdictSwitch(correct: row.isCorrect, onChanged: onJudge)
+            VerdictSwitch(correct: correct, onChanged: _judge)
           else if (judged)
             _popped(
-              Icon(row.isCorrect ? LammaIcons.checkCircle : LammaIcons.cancelCircle, color: tone),
+              correct,
+              Icon(correct ? LammaIcons.checkCircle : LammaIcons.cancelCircle, color: tone),
             )
           else
             ValueBadge(value: row.wager, forfeit: shown && silent),
@@ -352,57 +373,184 @@ class _VerdictRowState extends State<_VerdictRow> {
     );
   }
 
-  Widget _popped(Widget icon) => _pop ? PopIn(child: icon) : icon;
+  Widget _popped(bool correct, Widget icon) =>
+      _pop ? PopIn(key: ValueKey(correct), child: icon) : icon;
 }
 
-/// The host's call on one answer: wrong on the left, right on the right, in
-/// every locale, like the marks themselves.
-class VerdictSwitch extends StatelessWidget {
+/// The host's call on one answer, a toggle: wrong on the left, right on the
+/// right in every locale, like the marks themselves. A tap anywhere flips it,
+/// and the thumb can be dragged across.
+class VerdictSwitch extends StatefulWidget {
   const VerdictSwitch({required this.correct, required this.onChanged, super.key});
+
+  static const Size size = Size(96, 48);
 
   final bool correct;
   final ValueChanged<bool> onChanged;
 
   @override
+  State<VerdictSwitch> createState() => _VerdictSwitchState();
+}
+
+class _VerdictSwitchState extends State<VerdictSwitch> with TickerProviderStateMixin {
+  static const double _inset = 4;
+  static const double _thumb = 52;
+
+  /// How far a pressed thumb stretches, the way a held switch does.
+  static const double _stretch = 8;
+
+  /// 0 is wrong, 1 is right.
+  late final AnimationController _at = AnimationController(
+    vsync: this,
+    value: widget.correct ? 1 : 0,
+  );
+  late final AnimationController _press = AnimationController(
+    vsync: this,
+    duration: Motion.instant,
+    reverseDuration: Motion.snappy,
+  );
+  bool _dragging = false;
+
+  double get _travel => VerdictSwitch.size.width - 2 * _inset - _thumb;
+
+  @override
+  void didUpdateWidget(VerdictSwitch old) {
+    super.didUpdateWidget(old);
+    if (old.correct != widget.correct && !_dragging) _slideTo(widget.correct);
+  }
+
+  @override
+  void dispose() {
+    _at.dispose();
+    _press.dispose();
+    super.dispose();
+  }
+
+  void _slideTo(bool correct) {
+    final target = correct ? 1.0 : 0.0;
+    final distance = (target - _at.value).abs();
+    if (!context.motion.structure || distance == 0) {
+      _at.value = target;
+      return;
+    }
+    _at.animateTo(target, duration: Motion.base * distance, curve: Motion.emphasized);
+  }
+
+  void _set(bool correct) {
+    _slideTo(correct);
+    if (correct != widget.correct) widget.onChanged(correct);
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    _dragging = false;
+    _press.reverse();
+    final v = d.primaryVelocity ?? 0;
+    _set(v.abs() > 300 ? v > 0 : _at.value >= 0.5);
+  }
+
+  void _dragCancel() {
+    _dragging = false;
+    _press.reverse();
+    _slideTo(widget.correct);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final l10n = context.l10n;
-    Widget side({required bool value}) {
-      final active = correct == value;
-      final fill = value ? c.correct : c.wrong;
-      final ink = value ? c.onCorrect : c.onWrong;
-      return Squishy(
-        onTap: active ? null : () => onChanged(value),
-        enabled: !active,
-        semanticLabel: value ? l10n.markCorrect : l10n.markWrong,
-        child: Container(
-          width: 44,
-          height: 38,
-          alignment: Alignment.center,
+    Widget mark(IconData icon, Color color) => SizedBox(
+      width: _thumb,
+      child: Icon(icon, size: LammaIconSize.md, color: color),
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      toggled: widget.correct,
+      label: context.l10n.markCorrect,
+      onTap: () => _set(!widget.correct),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _press.forward(),
+        onTapCancel: _press.reverse,
+        onTapUp: (_) => _press.reverse(),
+        onTap: () => _set(!widget.correct),
+        onHorizontalDragStart: (_) {
+          _dragging = true;
+          _at.stop();
+          _press.forward();
+        },
+        onHorizontalDragUpdate: (d) => _at.value += (d.primaryDelta ?? 0) / _travel,
+        onHorizontalDragEnd: _dragEnd,
+        onHorizontalDragCancel: _dragCancel,
+        child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: active ? fill : Colors.transparent,
-            shape: const StadiumBorder(),
+            color: c.surface,
+            shape: StadiumBorder(side: BorderSide(color: c.outlineStrong)),
           ),
-          child: Icon(
-            value ? LammaIcons.check : LammaIcons.close,
-            size: LammaIconSize.md,
-            color: active ? ink : c.textMuted,
+          child: SizedBox.fromSize(
+            size: VerdictSwitch.size,
+            child: Padding(
+              padding: const EdgeInsets.all(_inset),
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_at, _press]),
+                builder: (context, _) {
+                  final t = _at.value;
+                  // The thumb changes colour only near the middle, and one mark leaves
+                  // before the other comes, so a drag never shows a blend of both.
+                  final side = Curves.easeInOut.transform(((t - 0.4) / 0.2).clamp(0.0, 1.0));
+                  final width = _thumb + _stretch * _press.value;
+                  return Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: mark(LammaIcons.close, c.textMuted),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: mark(LammaIcons.check, c.textMuted),
+                      ),
+                      Positioned(
+                        left: t * (_travel - _stretch * _press.value),
+                        top: 0,
+                        bottom: 0,
+                        width: width,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: Color.lerp(c.wrong, c.correct, side),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Opacity(
+                                opacity: (1 - 2 * side).clamp(0.0, 1.0),
+                                child: Icon(
+                                  LammaIcons.close,
+                                  size: LammaIconSize.md,
+                                  color: c.onWrong,
+                                ),
+                              ),
+                              Opacity(
+                                opacity: (2 * side - 1).clamp(0.0, 1.0),
+                                child: Icon(
+                                  LammaIcons.check,
+                                  size: LammaIconSize.md,
+                                  color: c.onCorrect,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-      );
-    }
-
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: ShapeDecoration(
-          color: c.surface,
-          shape: StadiumBorder(side: BorderSide(color: c.outlineStrong)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [side(value: false), side(value: true)],
         ),
       ),
     );

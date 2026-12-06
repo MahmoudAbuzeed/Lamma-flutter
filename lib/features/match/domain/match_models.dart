@@ -32,9 +32,10 @@ enum MatchPhase {
   bool get isOver => this == ended || this == aborted;
 }
 
-/// How a player left a finished party: straight into another game, or out of
-/// the room. The lobby under the match screen acts on it.
-enum MatchExit { again, quit }
+/// How a player left a finished party: straight into another game, into
+/// another game on a pack the host picks now, or out of the room. The lobby
+/// under the match screen acts on it.
+enum MatchExit { again, change, quit }
 
 /// A player's place in the match (`match:started.players`, standings).
 @freezed

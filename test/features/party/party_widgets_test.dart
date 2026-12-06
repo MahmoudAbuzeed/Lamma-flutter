@@ -190,26 +190,75 @@ void main() {
 
   group('VerdictSwitch', () {
     for (final locale in [en, arEG]) {
-      testWidgets(
-        'wrong sits left of right and only the other side answers (${locale.toLanguageTag()})',
-        (tester) async {
-          final calls = <bool>[];
-          await pumpScreen(
-            tester,
-            _stressed(_page(Center(child: VerdictSwitch(correct: false, onChanged: calls.add)))),
-            locale: locale,
-          );
-          final wrong = find.byIcon(LammaIcons.close);
-          final right = find.byIcon(LammaIcons.check);
-          expect(tester.getCenter(wrong).dx, lessThan(tester.getCenter(right).dx));
-          await tester.tap(wrong);
-          expect(calls, isEmpty);
-          await tester.tap(right);
-          expect(calls, [true]);
-          expect(tester.getSize(find.byType(VerdictSwitch)).height, greaterThanOrEqualTo(44));
-        },
-      );
+      testWidgets('wrong sits left of right and any tap flips it (${locale.toLanguageTag()})', (
+        tester,
+      ) async {
+        final calls = <bool>[];
+        await pumpScreen(
+          tester,
+          _stressed(_page(Center(child: VerdictSwitch(correct: false, onChanged: calls.add)))),
+          locale: locale,
+        );
+        final box = tester.getRect(find.byType(VerdictSwitch));
+        final wrong = find.byIcon(LammaIcons.close).first;
+        final right = find.byIcon(LammaIcons.check).first;
+        expect(tester.getCenter(wrong).dx, lessThan(tester.getCenter(right).dx));
+        expect(tester.getSize(find.byType(VerdictSwitch)).height, greaterThanOrEqualTo(44));
+        expect(
+          tester.getSemantics(find.byType(VerdictSwitch)),
+          matchesSemantics(
+            label: locale == en ? 'Mark correct' : 'احسبها صح',
+            hasToggledState: true,
+            hasTapAction: true,
+          ),
+        );
+
+        await tester.tapAt(box.centerLeft + const Offset(12, 0));
+        await settle(tester);
+        expect(calls, [true], reason: 'a toggle flips wherever it is tapped');
+      });
     }
+
+    testWidgets('the thumb follows a drag and lands on the side it is let go on', (tester) async {
+      var correct = true;
+      final calls = <bool>[];
+      await pumpScreen(
+        tester,
+        _page(
+          Center(
+            child: StatefulBuilder(
+              builder: (context, setState) => VerdictSwitch(
+                correct: correct,
+                onChanged: (v) {
+                  calls.add(v);
+                  setState(() => correct = v);
+                },
+              ),
+            ),
+          ),
+        ),
+        motion: MotionScale.full,
+      );
+      final box = tester.getRect(find.byType(VerdictSwitch));
+      final drag = await tester.startGesture(box.centerRight - const Offset(20, 0));
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(-10, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await drag.up();
+      await settle(tester);
+      expect(calls, [false]);
+
+      // A short drag that ends on its own side changes nothing.
+      final nudge = await tester.startGesture(box.centerLeft + const Offset(20, 0));
+      await nudge.moveBy(const Offset(10, 0));
+      await nudge.moveBy(const Offset(12, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      await nudge.up();
+      await settle(tester);
+      expect(calls, [false]);
+    });
   });
 
   group('small parts', () {

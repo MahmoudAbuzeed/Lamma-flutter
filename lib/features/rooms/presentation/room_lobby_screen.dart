@@ -431,7 +431,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   }
 
   /// Opens the match over the lobby and, when a party ends, does what the
-  /// player chose there: another game, or out of the room.
+  /// player chose there: another game, another game on a new pack, or out of
+  /// the room.
   Future<void> _openMatch(String matchId) async {
     final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     final modeRef = settings?.nextModeId;
@@ -452,15 +453,21 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         _leaveRoom();
       case MatchExit.again:
         if (ref.read(roomControllerProvider(widget.roomId)).iAmHost) await _start();
+      case MatchExit.change:
+        if (ref.read(roomControllerProvider(widget.roomId)).iAmHost && await _pickQuiz()) {
+          await _start();
+        }
       case null:
         break;
     }
   }
 
-  /// The host changes something about the next game.
-  Future<void> _patch(Map<String, dynamic> patch) async {
+  /// The host changes something about the next game; false when the server
+  /// refused it.
+  Future<bool> _patch(Map<String, dynamic> patch) async {
     final err = await _room.updateSettings(patch);
     if (err != null && mounted) showToast(context, err.message.isEmpty ? err.code : err.message);
+    return err == null;
   }
 
   /// A party mode is always played around the table in this app.
@@ -481,17 +488,31 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     };
   }
 
-  Future<void> _pickQuiz() async {
-    final current = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
+  /// The host picks the next game's quiz; true once the room has it.
+  ///
+  /// An auto-rematch counting down replays the last quiz, and would start it
+  /// under the picker: it is turned off while the host picks, and back on
+  /// after, so the games after this one rematch again.
+  Future<bool> _pickQuiz() async {
+    final session = ref.read(roomControllerProvider(widget.roomId));
+    final current = session.state?.room.settings;
     final party = current?.tableParty ?? false;
+    final paused = session.rematchAt != null && (current?.autoRematch ?? false);
+    if (paused) await _room.updateSettings({'autoRematch': false});
+    if (!mounted) return false;
     final card = await context.push<QuizCard>(party ? Routes.partyQuizPicker : Routes.quizPicker);
-    if (card == null || !mounted) return;
+    if (!mounted) return false;
+    if (card == null) {
+      if (paused) await _patch({'autoRematch': true});
+      return false;
+    }
     final modes = await ref.read(modesProvider(format: card.format.wire).future);
     final mode = modes.where((m) => m.isParty).firstOrNull ?? modes.firstOrNull;
     final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
-    await _patch({
+    return await _patch({
       'nextQuizId': card.id,
       'nextModeId': ?mode?.ref,
+      if (paused) 'autoRematch': true,
       if (mode?.isParty ?? false) ...{
         ...tablePartySettings(),
         // A count the new quiz cannot fill plays it whole.
@@ -921,7 +942,8 @@ class _PaneAction extends StatelessWidget {
 }
 
 /// The room's quiz, the first thing in the lobby, with how the next game is
-/// set up in a line under it. The host taps it to change the quiz.
+/// set up in a line under it. The host changes the quiz from the tile or the
+/// Change button beside that line.
 class _PickedQuiz extends ConsumerWidget {
   const _PickedQuiz({required this.settings, required this.isHost, required this.onPickQuiz});
 
@@ -964,14 +986,30 @@ class _PickedQuiz extends ConsumerWidget {
       children: [
         QuizCardTile(card: card, horizontal: true, onTap: isHost ? onPickQuiz : null),
         const SizedBox(height: LammaSpace.sm),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: party
-              ? GameSummary(settings: settings, quizItems: card.itemCount)
+        // On a narrow phone the button goes under the line instead of squeezing it.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: LammaSpace.sm,
+          runSpacing: LammaSpace.sm,
+          children: [
+            if (party)
+              GameSummary(settings: settings, quizItems: card.itemCount)
+            else
               // A party's timer is the host's own number; other modes play at a level.
-              : DifficultyBadge(
-                  choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
-                ),
+              DifficultyBadge(
+                choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+              ),
+            if (isHost)
+              LammaButton(
+                label: l10n.changeQuiz,
+                icon: const Icon(LammaIcons.swap),
+                kind: LammaButtonKind.secondary,
+                size: LammaButtonSize.md,
+                expand: false,
+                onPressed: onPickQuiz,
+              ),
+          ],
         ),
       ],
     );

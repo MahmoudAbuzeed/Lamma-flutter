@@ -208,10 +208,11 @@ void main() {
         if (s.phaseKind == MatchPhase.leaderboard && s.phase.itemIdx == 0) {
           await _until(() => st(p3).phaseKind == MatchPhase.leaderboard, 'scores on a player');
           guard(() {
-            // p2 +3, p3 -1, and the host -3 after judging their own right answer wrong.
+            // p2 +3; a wrong main answer scores 0 (contracts 0.21.0), for p3 and
+            // for the host after judging their own right answer wrong.
             expect(st(p3).standingOf(t2.id)!.score, 3);
-            expect(st(p3).standingOf(t3.id)!.score, -1);
-            expect(st(p3).standingOf(t1.id)!.score, -3);
+            expect(st(p3).standingOf(t3.id)!.score, 0);
+            expect(st(p3).standingOf(t1.id)!.score, 0);
             expect(
               st(p3).reveal?.forUser(t2.id)?.points,
               3,
@@ -282,6 +283,34 @@ void main() {
         '1',
         reason: "the host's call on their own answer is stored",
       );
+
+      // Another pack from the winner screen: the same room and the same people.
+      await _until(
+        () async => await sql('SELECT status FROM "Room" WHERE id = ${q(room.id)}') == 'OPEN',
+        'room open again',
+      );
+      final nextQuizId = (await fixtureCards(t1))['mcq-2']!['id'] as String;
+      final hostRoom = host.read(roomControllerProvider(room.id).notifier);
+      final patchErr = await hostRoom.updateSettings({
+        'nextQuizId': nextQuizId,
+        'nextModeId': 'party',
+      });
+      expect(patchErr, isNull, reason: '${patchErr?.code} ${patchErr?.message}');
+      expect(
+        host.read(roomControllerProvider(room.id)).state!.room.settings.nextQuizId,
+        nextQuizId,
+      );
+      final againErr = await hostRoom.start(quizId: nextQuizId, modeRef: 'party');
+      expect(againErr, isNull, reason: '${againErr?.code} ${againErr?.message}');
+      final nextMatchId = host.read(roomControllerProvider(room.id)).matchId!;
+      expect(nextMatchId, isNot(matchId));
+      for (final c in [p2, p3]) {
+        await _until(
+          () => c.read(roomControllerProvider(room.id)).matchId == nextMatchId,
+          'the next match',
+        );
+      }
+      expect(await sql('SELECT "quizId" FROM "Match" WHERE id = ${q(nextMatchId)}'), nextQuizId);
     } finally {
       await RoomsRepository(t1.api).close(room.id).catchError((_) {});
     }
