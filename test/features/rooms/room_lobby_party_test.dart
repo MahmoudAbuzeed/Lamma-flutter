@@ -288,6 +288,32 @@ void main() {
     expect(find.widgetWithText(LammaButton, 'Change'), findsNothing);
   });
 
+  group('the host ended the game', () {
+    testWidgets('everyone else is told, and stays in the room', (tester) async {
+      final room = _Room(settings: _table, host: false);
+      await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.endedByHost);
+      await settle(tester);
+      expect(find.text('The host ended the game'), findsOneWidget);
+      expect(find.text('ABCD12'), findsOneWidget);
+      expect(room.starts, isEmpty);
+    });
+
+    testWidgets('the host is back in the lobby with nothing to read', (tester) async {
+      final room = _Room(settings: _table);
+      await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.endedByHost);
+      await settle(tester);
+      expect(find.text('The host ended the game'), findsNothing);
+      expect(find.text('ABCD12'), findsOneWidget);
+      expect(room.starts, isEmpty);
+    });
+  });
+
   group('another pack after a party', () {
     testWidgets('the host picks a pack and the next game starts on it, in the same room', (
       tester,

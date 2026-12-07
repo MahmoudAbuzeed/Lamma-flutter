@@ -32,10 +32,11 @@ enum MatchPhase {
   bool get isOver => this == ended || this == aborted;
 }
 
-/// How a player left a finished party: straight into another game, into
-/// another game on a pack the host picks now, or out of the room. The lobby
-/// under the match screen acts on it.
-enum MatchExit { again, change, quit }
+/// How a player left a match: straight into another game, into another game
+/// on a pack the host picks now, out of the room, or back to the lobby because
+/// the host ended the game (`match:end`). The lobby under the match screen
+/// acts on it.
+enum MatchExit { again, change, quit, endedByHost }
 
 /// A player's place in the match (`match:started.players`, standings).
 @freezed
@@ -100,6 +101,10 @@ abstract class PhaseInfo with _$PhaseInfo {
     @Default(-1) int itemIdx,
     @Default(0) int roundIdx,
     @Default(0) int itemCount,
+
+    /// ABORTED only: the host who stopped the match with `match:end`. Null
+    /// when the pause timer aborted it.
+    String? endedBy,
   }) = _PhaseInfo;
 
   const PhaseInfo._();

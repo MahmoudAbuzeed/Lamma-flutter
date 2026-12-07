@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/theme/theme.dart';
@@ -171,6 +173,16 @@ void main() {
   test('a cue with a Blossom version plays it only in Blossom', () {
     expect(Sfx.correct.fileFor(LammaLook.classic), 'correct.wav');
     expect(Sfx.correct.fileFor(LammaLook.blossom), 'correct_blossom.wav');
-    expect(Sfx.wrong.fileFor(LammaLook.blossom), 'wrong.wav');
+    expect(Sfx.wrong.fileFor(LammaLook.classic), 'wrong.wav');
+    expect(Sfx.wrong.fileFor(LammaLook.blossom), 'wrong_blossom.wav');
+    expect(Sfx.tick.fileFor(LammaLook.blossom), 'tick.wav');
+  });
+
+  test('every cue and its Blossom version is a file in assets/sfx', () {
+    for (final cue in Sfx.values) {
+      for (final name in {cue.file, ?cue.blossom}) {
+        expect(File('assets/sfx/$name').existsSync(), isTrue, reason: name);
+      }
+    }
   });
 }

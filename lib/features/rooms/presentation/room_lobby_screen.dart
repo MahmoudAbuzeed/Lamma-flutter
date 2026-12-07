@@ -457,6 +457,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         if (ref.read(roomControllerProvider(widget.roomId)).iAmHost && await _pickQuiz()) {
           await _start();
         }
+      case MatchExit.endedByHost:
+        if (!ref.read(roomControllerProvider(widget.roomId)).iAmHost) {
+          showToast(context, context.l10n.gameEndedByHost);
+        }
       case null:
         break;
     }

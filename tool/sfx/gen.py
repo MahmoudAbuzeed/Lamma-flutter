@@ -305,10 +305,40 @@ def s_correct_short():
     return glass("B5", 0.24, decay=0.11), -4
 
 
+def slide_whistle(f0: float, f1: float, dur: float, vel: float = 1.0):
+    """A cartoon slide whistle: a breathy sine that slides from f0 to f1, wobbling."""
+    p = [(1.0, 1.0, 1.0), (2.0, 0.06, 1.0)]
+    x = tone(
+        f0,
+        dur + 0.06,
+        p,
+        attack=0.01,
+        hold=dur,
+        release=0.02,
+        glide_to=f1,
+        glide_time=dur,
+        vib_rate=9,
+        vib_depth=0.012,
+        vib_delay=0,
+    )
+    add(x, filt(noise(dur, 21), "bp", f0 * 2, 1.2, f1 * 2), 0, 0.05)
+    return scale(x, vel)
+
+
+def pop(f0: float = 380, f1: float = 1500, vel: float = 1.0):
+    """A cork pop: a sine that leaps up and dies at once, over a breath of noise."""
+    x = tone(f0, 0.06, [(1.0, 1.0, 1.0)], decay=0.018, attack=0.0005, glide_to=f1, glide_time=0.02)
+    add(x, ramp_out(filt(noise(0.01, 22), "bp", 2200, 1.0), 0.002), 0, 0.35)
+    return scale(x, vel)
+
+
 def s_correct():
-    x = marimba("E5", 0.45, decay=0.25)
-    add(x, marimba("B5", 0.5, decay=0.3), 0.09)
-    add(x, glass("B6", 0.45, decay=0.3), 0.09, 0.25)
+    # Funny and bright: a slide whistle up, a pop, and a two-bell ding.
+    x = slide_whistle(620, 1650, 0.17, vel=0.55)
+    add(x, pop(), 0.17, 0.9)
+    add(x, glass("B6", 0.45, decay=0.22), 0.2, 0.7)
+    add(x, glass("E7", 0.5, decay=0.3), 0.27, 0.55)
+    add(x, marimba("E6", 0.3, decay=0.15), 0.2, 0.45)
     return reverb(x, 0.12, tail=0.15), -1
 
 
@@ -327,18 +357,93 @@ def s_correct_short_blossom():
     return reverb(x, 0.1, tail=0.12), -6
 
 
+def boing(f0: float, f1: float, dur: float, *, rate: float = 16, depth: float = 0.08, vel=1.0):
+    """A spring: a glide whose wobble starts wide and settles."""
+    p = [(1.0, 1.0, 1.0), (2.0, 0.2, 0.7), (3.0, 0.06, 0.5)]
+    x = tone(
+        f0,
+        dur,
+        p,
+        decay=dur * 0.45,
+        attack=0.003,
+        glide_to=f1,
+        glide_time=dur * 0.6,
+        vib_rate=rate,
+        vib_depth=depth,
+        vib_delay=0,
+    )
+    return scale(x, vel)
+
+
 def s_correct_blossom():
-    x = kalimba("E6", 0.4, decay=0.22, vel=0.8)
-    add(x, kalimba("G#6", 0.4, decay=0.22, vel=0.8), 0.06)
-    add(x, kalimba("B6", 0.55, decay=0.3), 0.12)
-    add(x, sparkle(["E7", "G#7", "B7"], gap=0.035, vel=0.18, decay=0.25), 0.16)
+    # A squeaky rubber toy springing up, then sparkles.
+    x = boing(hz("E5"), hz("E6"), 0.32, rate=22, depth=0.05, vel=0.8)
+    add(x, kalimba("B6", 0.45, decay=0.25), 0.2, 0.8)
+    add(x, kalimba("E7", 0.5, decay=0.3), 0.26, 0.6)
+    add(x, sparkle(["E7", "G#7", "B7"], gap=0.035, vel=0.18, decay=0.25), 0.3)
     return reverb(x, 0.16, tail=0.2), -3
 
 
+def kazoo(f0: float, f1: float, hold: float, vel: float = 1.0):
+    """A kazoo: a buzzy reed sliding from f0 to f1."""
+    x = tone(
+        f0,
+        hold + 0.1,
+        BUZZ,
+        attack=0.02,
+        hold=hold,
+        release=0.04,
+        glide_to=f1,
+        glide_time=hold,
+        vib_rate=7,
+        vib_depth=0.02,
+        vib_delay=hold * 0.3,
+    )
+    return scale(filt(filt(x, "bp", 1100, 0.9), "lp", 2600), vel)
+
+
+def s_wrong_blossom():
+    # A spring boinging down, then a kazoo that sighs «aww».
+    x = boing(hz("B5"), hz("E4"), 0.3, rate=18, depth=0.07, vel=0.7)
+    add(x, kazoo(hz("G4"), hz("D4"), 0.34), 0.24, 0.8)
+    return reverb(x, 0.1, tail=0.15), -4
+
+
+def trombone(f: float, hold: float, *, droop: float = 1.0, wobble: float = 0.0, vel: float = 1.0):
+    """A muted trombone note: brass partials through a "wah" low-pass that opens and
+    closes, sagging to f * droop, with a wobble that grows on a held note."""
+    dur = hold + 0.12
+    x = tone(
+        f,
+        dur,
+        BRASS,
+        attack=0.03,
+        hold=hold,
+        release=0.05,
+        glide_to=f * droop if droop != 1.0 else None,
+        glide_time=hold,
+        vib_rate=6.5 if wobble else 0.0,
+        vib_depth=wobble,
+        vib_delay=hold * 0.4,
+    )
+    n = len(x)
+    wah = filt(x, "lp", 500, 2.2, 1800)
+    # The plunger opens fast and closes slowly: blend the swept and a closed copy.
+    closed = filt(x, "lp", 650, 1.0)
+    for i in range(n):
+        t = i / n
+        k = min(1.0, t / 0.25) * (1 - t) ** 0.5
+        x[i] = wah[i] * k + closed[i] * (1 - k)
+    return scale(drive(x, 1.4), vel)
+
+
 def s_wrong():
-    x = knock(170, 95, vel=0.9)
-    add(x, filt(marimba("A3", 0.4, decay=0.2), "lp", 1200), 0.02, 0.7)
-    add(x, filt(marimba("G3", 0.45, decay=0.25), "lp", 1000), 0.16, 0.7)
+    # Funny, never mean: a sad trombone «wah wah wahhh» that droops and wobbles out.
+    x = silence(0.1)
+    add(x, trombone(hz("D4"), 0.13), 0.0, 0.8)
+    add(x, trombone(hz("C#4"), 0.13), 0.17, 0.8)
+    add(x, trombone(hz("C4"), 0.38, droop=0.94, wobble=0.035), 0.34, 0.9)
+    add(x, knock(120, 70, vel=0.35), 0.74)
     return x, -2
 
 
@@ -410,6 +515,16 @@ def s_notify():
     return reverb(x, 0.15, tail=0.2), -2
 
 
+def s_call_join():
+    # Someone came on the call: a friendly phone «ring-ring», two quick doubles.
+    x = silence(0.1)
+    for at in (0.0, 0.2):
+        add(x, marimba("E6", 0.2, decay=0.09), at, 0.8)
+        add(x, marimba("B5", 0.2, decay=0.09), at + 0.065, 0.8)
+    add(x, glass("G#6", 0.6, decay=0.35), 0.33, 0.45)
+    return reverb(x, 0.14, tail=0.2), -3
+
+
 def s_badge():
     x = silence(0.1)
     for i, n in enumerate(("E5", "G#5", "B5", "E6")):
@@ -466,6 +581,8 @@ SOUNDS = {
     "correct_short_blossom": (s_correct_short_blossom, "wav"),
     "correct_blossom": (s_correct_blossom, "wav"),
     "wrong": (s_wrong, "wav"),
+    "wrong_blossom": (s_wrong_blossom, "wav"),
+    "call_join": (s_call_join, "wav"),
     "streak": (s_streak, "wav"),
     "timer_end": (s_timer_end, "wav"),
     "countdown": (s_countdown, "wav"),

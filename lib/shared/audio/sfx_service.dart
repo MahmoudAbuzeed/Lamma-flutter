@@ -13,7 +13,7 @@ enum Sfx {
   tap('tap.wav', blossom: 'tap_blossom.wav'),
   correct('correct.wav', blossom: 'correct_blossom.wav'),
   correctShort('correct_short.wav', blossom: 'correct_short_blossom.wav'),
-  wrong('wrong.wav'),
+  wrong('wrong.wav', blossom: 'wrong_blossom.wav'),
   streak('streak.wav'),
   tick('tick.wav'),
   timerEnd('timer_end.wav'),
@@ -25,6 +25,9 @@ enum Sfx {
   coin('coin.wav'),
   eliminated('eliminated.wav'),
   notify('notify.wav'),
+
+  /// Someone else in the room came on the voice or video call.
+  callJoin('call_join.wav'),
   badge('badge.m4a'),
   podium('podium.m4a'),
   promote('promote.m4a'),

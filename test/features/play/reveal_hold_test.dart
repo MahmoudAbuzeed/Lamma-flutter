@@ -258,6 +258,148 @@ void main() {
     expect(c.read(playSessionProvider(args)).currentIndex, 1);
   });
 
+  group('time runs out on what the player typed or set', () {
+    test('a typed guess not sent counts as the answer, a miss that shows what was typed', () async {
+      final detail = fixtureDetail(
+        'classic-1',
+        layout: 'paged',
+        modes: [officialMode('speed-run')],
+      );
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      n
+        ..setPendingText('nowhere town')
+        ..onTimeUp();
+      final s = c.read(playSessionProvider(args));
+      expect(s.answers[first.id]!.payload.toJson(), const TextAnswer('nowhere town').toJson());
+      expect(s.answers[first.id]!.correct, isFalse);
+      expect(s.awaitingNext, isTrue);
+      expect(n.buildRequest().answers.map((a) => a.itemId), contains(first.id));
+    });
+
+    test('a right answer still in the box when time runs out is right', () async {
+      final detail = fixtureDetail(
+        'classic-1',
+        layout: 'paged',
+        modes: [officialMode('speed-run')],
+      );
+      final answers = fixtureAnswers('classic-1');
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      final canonical = (answers[first.id]!['answer'] as Map)['canonical'] as String;
+      n
+        ..setPendingText(canonical)
+        ..onTimeUp();
+      expect(c.read(playSessionProvider(args)).answers[first.id]!.correct, isTrue);
+    });
+
+    test('a choice typed and not sent is the pick', () async {
+      final detail = fixtureDetail('mcq-1', modes: [officialMode('speed-run')]);
+      final answers = fixtureAnswers('mcq-1');
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      expect(typableChoices(first), isTrue);
+      final right = (answers[first.id]!['input'] as Map)['correctOptionId'] as String;
+      final text = first.input.options!.firstWhere((o) => o.id == right).text!;
+      n
+        ..setPendingText(text)
+        ..onTimeUp();
+      final a = c.read(playSessionProvider(args)).answers[first.id]!;
+      expect(a.payload.toJson(), OptionAnswer(right).toJson());
+      expect(a.correct, isTrue);
+    });
+
+    test('with nothing typed the question is lost as before', () async {
+      final detail = fixtureDetail(
+        'classic-1',
+        layout: 'paged',
+        modes: [officialMode('speed-run')],
+      );
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      n
+        ..setPendingText('half')
+        ..setPendingText('')
+        ..onTimeUp();
+      expect(
+        c.read(playSessionProvider(args)).answers[first.id]!.payload.toJson(),
+        const TextAnswer('').toJson(),
+      );
+    });
+
+    test('what was typed on one question never answers the next', () async {
+      final detail = fixtureDetail(
+        'classic-1',
+        layout: 'paged',
+        modes: [officialMode('speed-run')],
+      );
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final items = c.read(playSessionProvider(args)).items;
+      n
+        ..setPendingText('nowhere town')
+        ..passItem()
+        ..nextItem()
+        ..onTimeUp();
+      expect(
+        c.read(playSessionProvider(args)).answers[items[1].id]!.payload.toJson(),
+        const TextAnswer('').toJson(),
+      );
+    });
+
+    test('a slider moved and not confirmed counts', () async {
+      final detail = fixtureDetail(
+        'classic-1',
+        layout: 'paged',
+        modes: [officialMode('speed-run')],
+      );
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'speed-run');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      n
+        ..setPending(first.id, const SliderAnswer(42))
+        ..onTimeUp();
+      expect(
+        c.read(playSessionProvider(args)).answers[first.id]!.payload.toJson(),
+        const SliderAnswer(42).toJson(),
+      );
+    });
+
+    test('one clock for the quiz: the question on screen takes it, then the play ends', () async {
+      final detail = fixtureDetail('mcq-1');
+      final answers = fixtureAnswers('mcq-1');
+      final c = _container(detail);
+      final args = PlayArgs(quizId: detail.id, modeRef: 'classic');
+      await ready(c, args);
+      final n = c.read(playSessionProvider(args).notifier)..start();
+      final first = c.read(playSessionProvider(args)).items.first;
+      final right = (answers[first.id]!['input'] as Map)['correctOptionId'] as String;
+      final text = first.input.options!.firstWhere((o) => o.id == right).text!;
+      n
+        ..setPendingText(text)
+        ..onTimeUp();
+      final s = c.read(playSessionProvider(args));
+      expect(s.isRunning, isFalse);
+      expect(s.answers[first.id]!.correct, isTrue);
+    });
+  });
+
   test('sudden death waits on the fatal answer, then ends the play', () async {
     final detail = fixtureDetail('mcq-1', modes: [officialMode('sudden-death')]);
     final answers = fixtureAnswers('mcq-1');

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/media_url.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
@@ -15,6 +16,32 @@ void showToastShort(BuildContext context, String text) {
   ScaffoldMessenger.maybeOf(context)
     ?..clearSnackBars()
     ..showSnackBar(SnackBar(content: EmojiText(text), duration: const Duration(milliseconds: 900)));
+}
+
+/// Host: asks, then stops the match for everyone (`match:end`). Every match
+/// screen closes back to the lobby on the ABORTED that follows.
+Future<void> confirmEndGame(BuildContext context, WidgetRef ref, String matchId) async {
+  final l10n = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.endGameConfirm),
+      content: Text(l10n.endGameBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: ctx.colors.wrong),
+          child: Text(l10n.endGame),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final err = await ref.read(matchControllerProvider(matchId).notifier).endGame();
+  if (err != null && context.mounted) {
+    showToastShort(context, err.message.isEmpty ? err.code : err.message);
+  }
 }
 
 /// What a live match sounds like, whatever it looks like: a cue when the phase

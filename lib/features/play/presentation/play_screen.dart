@@ -525,6 +525,7 @@ class _TypedDock extends ConsumerWidget {
                   textDirection: AppLocale.directionFor(lang),
                   onText: (text) => notifier.answerTyped(text),
                   onSubmitMiss: explicit ? notifier.submitTypedMiss : null,
+                  onPending: notifier.setPendingText,
                 ),
               ),
               if (handwriting)

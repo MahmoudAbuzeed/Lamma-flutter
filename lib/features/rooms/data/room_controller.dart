@@ -7,6 +7,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
+import '../../../shared/audio/sfx_service.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../domain/room_models.dart';
@@ -48,6 +49,10 @@ abstract class RoomSession with _$RoomSession {
 @riverpod
 class RoomController extends _$RoomController {
   StreamSubscription<GameEvent>? _sub;
+  DateTime? _lastChime;
+
+  /// Two people joining together ring once.
+  static const chimeGap = Duration(seconds: 2);
 
   @override
   RoomSession build(String roomId) {
@@ -214,15 +219,23 @@ class RoomController extends _$RoomController {
     final userId = d['userId'] as String?;
     switch (e.name) {
       case 'media:state' when userId != null:
-        final m = state.media[userId] ?? const MemberMedia(inCall: true);
+        final before = state.media[userId];
+        final m = before ?? const MemberMedia(inCall: true);
+        final mic = d['mic'] == true;
+        final cam = d['cam'] == true;
         state = state.copyWith(
           media: {
             ...state.media,
-            userId: m.copyWith(mic: d['mic'] == true, cam: d['cam'] == true),
+            userId: m.copyWith(mic: mic, cam: cam),
           },
         );
+        // A first word from someone off the call means they came on it; a camera
+        // turning on is news too. A mirror with everything off is someone leaving.
+        final cameOn = (before == null || !before.inCall) && (mic || cam);
+        if (cameOn || (cam && !(before?.cam ?? false))) _chime(userId);
       case 'media:participant' when userId != null:
         final joined = d['joined'] == true;
+        if (joined && !(state.media[userId]?.inCall ?? false)) _chime(userId);
         state = state.copyWith(
           media: {
             ...state.media,
@@ -241,6 +254,16 @@ class RoomController extends _$RoomController {
         }
         state = state.copyWith(mutedSeq: state.mutedSeq + 1, mutedUserId: userId);
     }
+  }
+
+  /// Tells the room someone else came on the voice or video call.
+  void _chime(String userId) {
+    if (userId == _myUserId) return;
+    final now = DateTime.now();
+    final last = _lastChime;
+    if (last != null && now.difference(last) < chimeGap) return;
+    _lastChime = now;
+    unawaited(ref.read(sfxServiceProvider).play(Sfx.callJoin));
   }
 
   Future<AckErr<Map<String, dynamic>>?> _hostEmit(

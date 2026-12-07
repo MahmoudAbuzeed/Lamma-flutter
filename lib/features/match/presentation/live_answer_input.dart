@@ -27,6 +27,7 @@ class LiveAnswerInput extends StatefulWidget {
     this.onSubmitDraft,
     this.hint,
     this.matchId,
+    this.onPending,
   });
 
   final MatchItem item;
@@ -38,6 +39,10 @@ class LiveAnswerInput extends StatefulWidget {
 
   /// The keyboard's send key in draft mode.
   final VoidCallback? onSubmitDraft;
+
+  /// Without [onDraft]: what is typed or set and not sent yet, null when
+  /// there is nothing. It goes out as the answer if time runs out first.
+  final ValueChanged<AnswerPayload?>? onPending;
 
   /// Placeholder of the typed field.
   final String? hint;
@@ -121,6 +126,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           range: input.range ?? const SliderRange(min: 0, max: 100),
           answered: answered,
           onSubmit: (v) => _commit(SliderAnswer(v)),
+          onChanged: _drafting ? null : (v) => widget.onPending?.call(SliderAnswer(v)),
         );
       case InputKind.tapRegion:
         final chips =
@@ -217,7 +223,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
                     onPressed: answered ? null : _sendText,
                   ),
           ),
-          onChanged: _drafting ? _draftText : null,
+          onChanged: _drafting ? _draftText : _pendingText,
           onSubmitted: (_) => _drafting ? widget.onSubmitDraft?.call() : _sendText(),
         );
       default:
@@ -228,6 +234,11 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
   void _draftText(String value) {
     final t = value.trim();
     widget.onDraft?.call(t.isEmpty ? null : TextAnswer(t));
+  }
+
+  void _pendingText(String value) {
+    final t = value.trim();
+    widget.onPending?.call(t.isEmpty ? null : TextAnswer(t));
   }
 
   void _sendText() {

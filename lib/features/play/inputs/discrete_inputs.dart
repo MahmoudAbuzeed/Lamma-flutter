@@ -384,10 +384,14 @@ class SliderInput extends StatefulWidget {
     this.revealValue,
     this.closeness,
     this.onSubmitAt,
+    this.onChanged,
   });
 
   final SliderRange range;
   final ValueChanged<double> onSubmit;
+
+  /// Every move of the thumb before the confirm: the value a time-up takes.
+  final ValueChanged<double>? onChanged;
 
   /// Takes the submit instead of [onSubmit], with the input's global centre.
   final void Function(double value, Offset origin)? onSubmitAt;
@@ -428,7 +432,12 @@ class _SliderInputState extends State<SliderInput> {
           max: widget.range.max,
           divisions: divisions,
           activeColor: c.saffron,
-          onChanged: widget.answered ? null : (v) => setState(() => _value = v),
+          onChanged: widget.answered
+              ? null
+              : (v) {
+                  setState(() => _value = v);
+                  widget.onChanged?.call(v);
+                },
         ),
         Row(
           children: [

@@ -172,6 +172,47 @@ class PlaySession extends _$PlaySession {
   void revealHint(String itemId) =>
       state = state.copyWith(hintsRevealed: {...state.hintsRevealed, itemId});
 
+  /// What the player has on the question on screen and has not sent: typed text, or a
+  /// slider moved without its confirm. A plain field, not state: it changes on every
+  /// keystroke and nothing draws it. When the time runs out it counts as the answer.
+  AnswerPayload? _pending;
+  String? _pendingItemId;
+
+  /// Keeps [payload] (null for nothing) as the unsent answer of [itemId].
+  void setPending(String itemId, AnswerPayload? payload) {
+    _pending = payload;
+    _pendingItemId = payload == null ? null : itemId;
+  }
+
+  /// The typed field's text as it stands, kept for the question on screen.
+  void setPendingText(String text) {
+    final id = state.currentItem?.id;
+    if (id == null) return;
+    setPending(id, text.trim().isEmpty ? null : TextAnswer(text));
+  }
+
+  /// Time ran out on the question on screen: what the player typed or set counts as
+  /// their answer, judged as if they had sent it. True when it was recorded.
+  bool _sendPending() {
+    final id = _pendingItemId;
+    final payload = _pending;
+    _pending = null;
+    _pendingItemId = null;
+    if (id == null || payload == null || !state.canAnswer) return false;
+    if (state.currentItem?.id != id || state.isAnswered(id)) return false;
+    if (payload is TextAnswer) {
+      if (_typableChoice()?.id == id) {
+        sendTypedChoice(payload.text);
+        return state.isAnswered(id);
+      }
+      if (answerTyped(payload.text, candidates: [id]) != null) return true;
+      _record(id, payload, correct: false);
+      return true;
+    }
+    answer(id, payload);
+    return state.isAnswered(id);
+  }
+
   /// Typed path: returns the hit item id, or null on a miss.
   String? answerTyped(String text, {Iterable<String>? candidates}) {
     if (!state.canAnswer) return null;
@@ -657,7 +698,8 @@ class PlaySession extends _$PlaySession {
       return;
     }
     if (state.perItemTimeMs != null) {
-      // Per-item timer: the current item is lost; move on.
+      // Per-item timer: what the player typed or set counts; with nothing, the item is
+      // lost. Then move on.
       final cur = state.currentItem;
       if (cur != null && !state.isAnswered(cur.id)) {
         final open = state.openItemIds;
@@ -665,12 +707,18 @@ class PlaySession extends _$PlaySession {
           _finish(StopReason.timeUp);
           return;
         }
-        _record(cur.id, const TextAnswer(''), correct: false);
+        if (!_sendPending()) _record(cur.id, const TextAnswer(''), correct: false);
       }
       if (state.isRunning && !state.isRevealing && state.allAnswered) {
         _finish(StopReason.completed);
       }
       return;
+    }
+    // One clock for the quiz: the question on screen takes what was typed or set, then
+    // the play ends.
+    if (state.isPaged && _sendPending()) {
+      if (!state.isRunning) return;
+      if (state.isRevealing) _cancelReveal();
     }
     _finish(StopReason.timeUp);
   }

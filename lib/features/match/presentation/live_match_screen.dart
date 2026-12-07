@@ -51,6 +51,12 @@ class LiveMatchScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
+    // The host ended the game: back to the room's lobby, still in the room.
+    ref.listen(matchControllerProvider(matchId).select((s) => s.endedByHost), (_, ended) {
+      if (ended && roomId != null && context.mounted && context.canPop()) {
+        context.pop(MatchExit.endedByHost);
+      }
+    });
     return MatchFocusReporter(
       matchId: matchId,
       child: MatchSoundtrack(
@@ -95,6 +101,9 @@ class _ClassicMatch extends ConsumerWidget {
                 m: m,
                 deadline: deadline,
                 onLeave: isOver ? () => context.pop() : null,
+                onEndGame: roomId != null && !showdown && m.canEndGame
+                    ? () => confirmEndGame(context, ref, matchId)
+                    : null,
                 onResync: notifier.resync,
               ),
               _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
@@ -183,12 +192,16 @@ class _PhaseBar extends StatelessWidget {
     required this.deadline,
     required this.onLeave,
     required this.onResync,
+    this.onEndGame,
   });
 
   final LiveMatchState m;
   final DateTime? deadline;
   final VoidCallback? onLeave;
   final VoidCallback onResync;
+
+  /// Host, while the match runs: stop it and take the room back to the lobby.
+  final VoidCallback? onEndGame;
 
   @override
   Widget build(BuildContext context) {
@@ -213,13 +226,20 @@ class _PhaseBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onLeave,
-            icon: Icon(
-              onLeave == null ? LammaIcons.live : LammaIcons.close,
-              color: c.textSecondary,
+          if (onLeave == null && onEndGame != null)
+            IconButton(
+              tooltip: context.l10n.endGame,
+              onPressed: onEndGame,
+              icon: Icon(LammaIcons.close, color: c.textSecondary),
+            )
+          else
+            IconButton(
+              onPressed: onLeave,
+              icon: Icon(
+                onLeave == null ? LammaIcons.live : LammaIcons.close,
+                color: c.textSecondary,
+              ),
             ),
-          ),
           TimerRing(
             deadline: m.phaseKind == MatchPhase.question ? deadline : null,
             totalMs: totalMs,
@@ -420,6 +440,7 @@ class _PhaseBody extends ConsumerWidget {
                     matchId: matchId,
                     answered: m.myAnswer != null,
                     onAnswer: onAnswer,
+                    onPending: ref.read(matchControllerProvider(matchId).notifier).setPending,
                   ),
                 ),
               ),

@@ -130,7 +130,11 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
                       answered: false,
                       hint: l10n.answerFieldHint,
                       onAnswer: (_) async {},
-                      onDraft: (p) => _draft.value = p,
+                      onDraft: (p) {
+                        _draft.value = p;
+                        // Time running out before Send still counts this answer.
+                        ref.read(provider.notifier).setPending(p);
+                      },
                       onSubmitDraft: _send,
                     ),
                   ),

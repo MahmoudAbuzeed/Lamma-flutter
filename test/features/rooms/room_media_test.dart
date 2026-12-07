@@ -3,18 +3,29 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/socket/ack.dart';
 import 'package:lamma/features/rooms/data/room_controller.dart';
+import 'package:lamma/shared/audio/sfx_service.dart';
 
 import '../../helpers/fake_socket.dart';
 import '../../helpers/pump_screen.dart';
 
+/// Records the cues the room plays.
+class _Sfx extends Fake implements SfxService {
+  final played = <Sfx>[];
+
+  @override
+  Future<void> play(Sfx sfx, {double volume = 1, double rate = 1}) async => played.add(sfx);
+}
+
 void main() {
   late FakeGameSocket socket;
   late ProviderContainer container;
+  late _Sfx sfx;
 
   RoomSession read() => container.read(roomControllerProvider('r1'));
 
   setUp(() async {
     socket = FakeGameSocket();
+    sfx = _Sfx();
     socket.acks['room:join'] = (_) => const AckOk({
       'ok': true,
       'snapshot': {
@@ -32,6 +43,7 @@ void main() {
       overrides: [
         gameSocketProvider.overrideWithValue(socket),
         authControllerProvider.overrideWith(() => FixedAuth(memberAuth())),
+        sfxServiceProvider.overrideWithValue(sfx),
       ],
     )..listen(roomControllerProvider('r1'), (_, _) {});
     await container.read(roomControllerProvider('r1').notifier).join();
@@ -54,6 +66,61 @@ void main() {
     socket.push('media:participant', {'userId': 'u2', 'joined': false});
     await flush();
     expect(read().media['u2']!.inCall, isFalse);
+  });
+
+  group('the call chime', () {
+    test('rings when someone else comes on the call', () async {
+      socket.push('media:participant', {'userId': 'u2', 'joined': true});
+      await flush();
+      expect(sfx.played, [Sfx.callJoin]);
+    });
+
+    test('rings on the first mirror of someone who joined, once', () async {
+      socket
+        ..push('media:state', {'userId': 'u2', 'mic': true, 'cam': false})
+        ..push('media:participant', {'userId': 'u2', 'joined': true})
+        ..push('media:state', {'userId': 'u2', 'mic': false, 'cam': false});
+      await flush();
+      expect(sfx.played, [Sfx.callJoin]);
+    });
+
+    test('rings when someone turns their camera on', () async {
+      socket.push('media:participant', {'userId': 'u2', 'joined': true});
+      await flush();
+      sfx.played.clear();
+      await Future<void>.delayed(RoomController.chimeGap);
+      socket.push('media:state', {'userId': 'u2', 'mic': true, 'cam': true});
+      await flush();
+      expect(sfx.played, [Sfx.callJoin]);
+    });
+
+    test('never rings for me', () async {
+      socket
+        ..push('media:participant', {'userId': 'u1', 'joined': true})
+        ..push('media:state', {'userId': 'u1', 'mic': true, 'cam': true});
+      await flush();
+      expect(sfx.played, isEmpty);
+    });
+
+    test('someone leaving does not ring', () async {
+      socket.push('media:participant', {'userId': 'u2', 'joined': true});
+      await flush();
+      sfx.played.clear();
+      await Future<void>.delayed(RoomController.chimeGap);
+      socket
+        ..push('media:participant', {'userId': 'u2', 'joined': false})
+        ..push('media:state', {'userId': 'u2', 'mic': false, 'cam': false});
+      await flush();
+      expect(sfx.played, isEmpty);
+    });
+
+    test('two joining together ring once', () async {
+      socket
+        ..push('media:participant', {'userId': 'u2', 'joined': true})
+        ..push('media:participant', {'userId': 'h1', 'joined': true});
+      await flush();
+      expect(sfx.played, [Sfx.callJoin]);
+    });
   });
 
   test('a host mute of me or everyone bumps mutedSeq; of someone else does not', () async {

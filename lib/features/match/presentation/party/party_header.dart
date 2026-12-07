@@ -13,10 +13,13 @@ import 'party_format.dart';
 /// The top of every party screen: the countdown while one is running, what
 /// is being played, and the way out.
 class PartyHeader extends ConsumerWidget {
-  const PartyHeader({required this.matchId, required this.onQuit, super.key});
+  const PartyHeader({required this.matchId, required this.onQuit, super.key, this.onEndGame});
 
   final String matchId;
   final VoidCallback onQuit;
+
+  /// Host: stop the game for everyone and go back to the lobby. Null outside a room.
+  final VoidCallback? onEndGame;
 
   /// The match's own title, or the quiz's from the catalogue when the match
   /// was learned from a snapshot, which names the quiz by id only.
@@ -45,6 +48,7 @@ class PartyHeader extends ConsumerWidget {
           finale: s.isFinaleItem,
           level: s.item?.difficulty ?? s.finale?.difficulty,
           over: s.phaseKind.isOver,
+          canEnd: s.canEndGame,
         ),
       ),
     );
@@ -94,7 +98,11 @@ class PartyHeader extends ConsumerWidget {
           PopupMenuButton<String>(
             tooltip: l10n.moreOptions,
             icon: Icon(LammaIcons.more, color: c.textSecondary),
-            onSelected: (v) => v == 'quit' ? onQuit() : ref.read(provider.notifier).resync(),
+            onSelected: (v) => switch (v) {
+              'quit' => onQuit(),
+              'end' => onEndGame?.call(),
+              _ => ref.read(provider.notifier).resync(),
+            },
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'refresh',
@@ -103,6 +111,14 @@ class PartyHeader extends ConsumerWidget {
                   title: Text(l10n.refreshMatch),
                 ),
               ),
+              if (h.canEnd && onEndGame != null)
+                PopupMenuItem(
+                  value: 'end',
+                  child: ListTile(
+                    leading: Icon(LammaIcons.close, color: c.wrong),
+                    title: Text(l10n.endGame),
+                  ),
+                ),
               if (!h.over)
                 PopupMenuItem(
                   value: 'quit',

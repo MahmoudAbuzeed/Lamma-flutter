@@ -162,6 +162,13 @@ abstract class LiveMatchState with _$LiveMatchState {
   DateTime? get endsAt =>
       phase.endsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(phase.endsAt!);
 
+  /// The host stopped the match (`match:end`): everyone goes back to the lobby.
+  bool get endedByHost => phaseKind == MatchPhase.aborted && phase.endedBy != null;
+
+  /// The host may still stop the match: it has started and is not at the podium or over.
+  bool get canEndGame =>
+      isHost && !phaseKind.isOver && phaseKind != MatchPhase.podium && started != null;
+
   Standing? standingOf(String userId) {
     for (final s in standings) {
       if (s.userId == userId) return s;
@@ -178,11 +185,26 @@ class MatchController extends _$MatchController {
   static const _uuid = Uuid();
   String? _answerId;
 
+  /// What the player has typed or chosen on the open item and not sent yet.
+  /// A plain field, not state: it changes on every keystroke and nothing
+  /// draws it. At the deadline it goes out as the answer ([_sendPending]).
+  AnswerPayload? _pending;
+  int _pendingItem = -1;
+  Timer? _deadlineTimer;
+
+  /// How long before the question's deadline the unsent answer goes out. The
+  /// server takes an answer until 250 ms after the deadline (plus RTT credit),
+  /// so this leaves room for the trip.
+  static const pendingLeadMs = 150;
+
   @override
   LiveMatchState build(String matchId) {
     final socket = ref.watch(gameSocketProvider);
     _sub = socket?.events.listen(_onEvent);
-    ref.onDispose(() => _sub?.cancel());
+    ref.onDispose(() {
+      _sub?.cancel();
+      _deadlineTimer?.cancel();
+    });
     // `match:started` often goes out before this controller exists (it is
     // built when the match screen opens); a snapshot brings the rules, host
     // and phase in.
@@ -274,6 +296,43 @@ class MatchController extends _$MatchController {
           : state.copyWith(pick: wager);
     }
     if (state.isReferee && state.spectating) state = state.copyWith(spectating: false);
+    _armDeadline();
+  }
+
+  /// Keeps what the player has on the open item, to send when time runs out
+  /// before they do. Null when the box is empty or nothing is chosen.
+  void setPending(AnswerPayload? payload) {
+    _pending = payload;
+    _pendingItem = state.phase.itemIdx;
+  }
+
+  /// Schedules [_sendPending] just before the open question's deadline, or
+  /// cancels it when no question is open.
+  void _armDeadline() {
+    _deadlineTimer?.cancel();
+    _deadlineTimer = null;
+    final endsAt = state.phase.endsAt;
+    if (state.phaseKind != MatchPhase.question || endsAt == null) return;
+    final offset = ref.read(gameSocketProvider)?.clockOffsetMs ?? 0;
+    final ms = endsAt - offset - DateTime.now().millisecondsSinceEpoch - pendingLeadMs;
+    final seq = state.phase.phaseSeq;
+    _deadlineTimer = Timer(Duration(milliseconds: math.max(0, ms)), () => _sendPending(seq));
+  }
+
+  /// Time is up and the player has not sent: what they typed or chose counts
+  /// as their answer. A party sends the chosen value, or else the lowest one
+  /// still free, which is what the server would spend on a silent player.
+  Future<void> _sendPending(int phaseSeq) async {
+    final payload = _pending;
+    if (payload == null || _pendingItem != state.phase.itemIdx) return;
+    if (state.phase.phaseSeq != phaseSeq || !state.canAnswer) return;
+    final buzzer = state.rules?['buzzer'];
+    if (buzzer is Map && buzzer['enabled'] == true && state.buzzWinnerId != _me) return;
+    int? wager;
+    if (state.isParty && !state.isFinaleItem) {
+      wager = state.draftPick ?? state.remaining.firstOrNull;
+    }
+    await answer(payload, wager: wager);
   }
 
   void _onEvent(GameEvent e) {
@@ -348,7 +407,11 @@ class MatchController extends _$MatchController {
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
         );
-        if (newItem) _answerId = null;
+        if (newItem) {
+          _answerId = null;
+          _pending = null;
+        }
+        _armDeadline();
       case 'match:item':
         final item = MatchItem.fromJson(d);
         state = state.copyWith(item: item, reveal: null, myAnswer: null, answerStatus: null);
@@ -794,6 +857,15 @@ class MatchController extends _$MatchController {
       'matchId': matchId,
       'phaseSeq': state.phase.phaseSeq,
     });
+    return ack.errorOrNull;
+  }
+
+  /// Host: stops the match for everyone; the room goes back to its lobby
+  /// (`match:end`, contracts 0.26.0). The screens close on the ABORTED that follows.
+  Future<AckErr<Map<String, dynamic>>?> endGame() async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('match:end', {'matchId': matchId});
     return ack.errorOrNull;
   }
 

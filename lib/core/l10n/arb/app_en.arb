@@ -1357,5 +1357,9 @@
   "phoneCodeHint": "WhatsApp messages can take a minute. Nothing yet? Check the number.",
   "phoneChangeNumber": "Change number",
   "nourCodeWhatsApp": "Check WhatsApp, your code is waiting 🎈",
-  "nourPhone": "Type your number and I'll send a code 💬"
+  "nourPhone": "Type your number and I'll send a code 💬",
+  "endGame": "End game",
+  "endGameConfirm": "End the game?",
+  "endGameBody": "The game stops for everyone and you all go back to the room together.",
+  "gameEndedByHost": "The host ended the game"
 }

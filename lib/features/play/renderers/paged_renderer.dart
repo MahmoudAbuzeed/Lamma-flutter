@@ -543,6 +543,7 @@ class _CardAnswerField extends ConsumerWidget {
               onText: choice ? notifier.typeChoice : (text) => notifier.answerTyped(text),
               onSubmitMiss: explicit && !choice ? notifier.submitTypedMiss : null,
               onSend: choice ? notifier.sendTypedChoice : null,
+              onPending: notifier.setPendingText,
             ),
           ),
         ),
@@ -650,6 +651,7 @@ class _Input extends ConsumerWidget {
         revealValue: (answer?.reveal?.value as num?)?.toDouble(),
         onSubmit: (v) => answerAt(SliderAnswer(v), Offset.zero),
         onSubmitAt: (v, origin) => answerAt(SliderAnswer(v), origin),
+        onChanged: (v) => notifier.setPending(item.id, SliderAnswer(v)),
       ),
       InputKind.emoji => EmojiInput(
         options: item.input.emojiOptions ?? const [],

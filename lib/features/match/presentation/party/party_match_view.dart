@@ -144,6 +144,7 @@ class PartyMatchView extends ConsumerWidget {
               PartyHeader(
                 matchId: matchId,
                 onQuit: () => _confirmQuit(context, host: ref.read(provider).isHost),
+                onEndGame: room == null ? null : () => confirmEndGame(context, ref, matchId),
               ),
               if (room != null) VideoStrip(roomId: room, compact: v.stage == PartyStage.answering),
               if (room != null && _social.contains(v.stage))

@@ -16,6 +16,7 @@ class TypedAnswerField extends ConsumerStatefulWidget {
     super.key,
     this.onSubmitMiss,
     this.onSend,
+    this.onPending,
     this.hint,
     this.enabled = true,
     this.textDirection,
@@ -32,6 +33,10 @@ class TypedAnswerField extends ConsumerStatefulWidget {
   /// button call it with the text when it is not a hit, and it returns the verdict, null
   /// when nothing was judged.
   final bool? Function(String text)? onSend;
+
+  /// The text as it stands after every change (empty once cleared), so a time-up can
+  /// take it as the answer. Called from the controller listener: nothing rebuilds.
+  final ValueChanged<String>? onPending;
   final String? hint;
   final bool enabled;
   final TextDirection? textDirection;
@@ -89,6 +94,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
     final text = _ctrl.text;
     if (text == _last) return;
     _last = text;
+    widget.onPending?.call(text);
     if (text.trim().isEmpty) return;
     final hit = widget.onText(text);
     if (hit != null) _celebrate();
@@ -99,6 +105,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
     _ctrl.clear();
     _last = '';
     _clearing = false;
+    widget.onPending?.call('');
     ref.read(hapticsProvider).correct();
     ref.read(sfxServiceProvider).play(Sfx.correctShort);
     SparkleBurst.fromWidget(context);
@@ -137,6 +144,7 @@ class TypedAnswerFieldState extends ConsumerState<TypedAnswerField>
     _ctrl.clear();
     _last = '';
     _clearing = false;
+    widget.onPending?.call('');
   }
 
   void requestFocus() => _focus.requestFocus();
