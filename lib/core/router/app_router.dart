@@ -41,6 +41,7 @@ import '../../features/rooms/presentation/host_party_screen.dart';
 import '../../features/rooms/presentation/quiz_picker_screen.dart';
 import '../../features/rooms/presentation/room_lobby_screen.dart';
 import '../../features/showdown/presentation/showdown_screen.dart';
+import '../../features/social/presentation/blocked_users_screen.dart';
 import '../../features/social/presentation/friends_screen.dart';
 import '../../features/studio/presentation/quiz_analytics_screen.dart';
 import '../../features/studio/presentation/quiz_editor_screen.dart';
@@ -393,7 +394,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         path: Routes.settings,
         builder: (_, _) => const SettingsScreen(),
-        routes: [GoRoute(path: 'debug', builder: (_, _) => const DebugScreen())],
+        routes: [
+          GoRoute(path: 'debug', builder: (_, _) => const DebugScreen()),
+          GoRoute(path: 'blocked', builder: (_, _) => const BlockedUsersScreen()),
+        ],
       ),
     ],
     errorBuilder: (context, state) => const NotFoundScreen(),

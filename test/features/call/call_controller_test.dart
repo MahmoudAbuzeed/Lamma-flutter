@@ -11,6 +11,8 @@ import 'package:lamma/features/call/data/call_controller.dart';
 import 'package:lamma/features/rooms/data/room_controller.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
+import 'package:lamma/features/social/data/social_repository.dart';
+import 'package:lamma/features/social/domain/social_models.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 
@@ -69,6 +71,14 @@ class _Camera extends Fake implements lk.RemoteTrackPublication<lk.RemoteVideoTr
   bool muted = false;
   @override
   bool get subscribed => track != null;
+
+  int unsubscribes = 0;
+
+  @override
+  Future<void> unsubscribe() async {
+    unsubscribes++;
+    track = null;
+  }
 }
 
 class _Remote extends Fake implements lk.RemoteParticipant {
@@ -158,6 +168,14 @@ class _Events extends Fake implements AnalyticsService {
   void track(String name, {Map<String, dynamic>? props}) => sent.add((name, props));
 }
 
+/// The people I blocked, set by the test.
+class _Blocked extends BlockedUsers {
+  @override
+  Future<List<Friend>> build() async => const [];
+
+  void set(List<Friend> people) => state = AsyncData(people);
+}
+
 class _Sfx extends Fake implements SfxService {
   int reclaimed = 0;
 
@@ -175,6 +193,7 @@ class _Call {
         roomControllerProvider(_roomId).overrideWith(() => members),
         sfxServiceProvider.overrideWithValue(sfx),
         analyticsProvider.overrideWithValue(events),
+        blockedUsersProvider.overrideWith(() => blocked),
       ],
     );
     // Stands for the lobby, which keeps the room and its call alive while the player is in it.
@@ -187,6 +206,7 @@ class _Call {
   final members = _Members();
   final sfx = _Sfx();
   final events = _Events();
+  final blocked = _Blocked();
   late final ProviderContainer container;
   late final ProviderSubscription<CallState> _lobby;
 
@@ -281,6 +301,32 @@ void main() {
     camera.muted = true;
     await call.emit(lk.TrackMutedEvent(participant: omar, publication: camera));
     expect(call.state.videoTracks, isEmpty);
+    await call.leaveRoom();
+  });
+
+  test('someone I block drops out of my call at once, picture and sound', () async {
+    final call = _Call();
+    await call.controller.connect();
+    final omar = _Remote('u2', 'Omar');
+    final camera = _Camera('TR_cam')..track = _VideoTrack();
+    omar.cameras.add(camera);
+    call.room.remotes['u2'] = omar;
+    await call.emit(
+      lk.TrackSubscribedEvent(participant: omar, publication: camera, track: camera.track!),
+    );
+    expect(call.state.videoTracks, ['TR_cam']);
+
+    call.blocked.set(const [Friend(id: 'u2', name: 'Omar')]);
+    await pumpEventQueue();
+
+    expect(call.state.participants.map((p) => p.identity), ['me']);
+    expect(call.state.videoTracks, isEmpty);
+    expect(camera.unsubscribes, 1, reason: 'their camera is no longer received');
+
+    // Unblocked: they are back on the next refresh.
+    call.blocked.set(const []);
+    await pumpEventQueue();
+    expect(call.state.participants.map((p) => p.identity), ['me', 'u2']);
     await call.leaveRoom();
   });
 

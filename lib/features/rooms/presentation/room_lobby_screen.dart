@@ -18,6 +18,8 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../call/data/call_controller.dart';
 import '../../call/presentation/call_widgets.dart';
+import '../../community/data/community_repository.dart';
+import '../../community/presentation/community_widgets.dart';
 import '../../home/presentation/widgets/home_widgets.dart';
 import '../../match/domain/match_models.dart';
 import '../../monetization/data/subscription_repository.dart';
@@ -32,6 +34,7 @@ import '../domain/room_models.dart';
 import 'host_party_screen.dart';
 import 'invite_friends_sheet.dart';
 import 'party_options.dart';
+import 'room_player_sheet.dart';
 import 'room_size_picker.dart';
 
 /// Resolves a share link / code and lands in the lobby.
@@ -212,6 +215,21 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                 ],
               ),
             ],
+            if (!session.iAmHost && room != null)
+              PopupMenuButton<String>(
+                onSelected: (_) => unawaited(
+                  showReportSheet(context, target: ReportTarget.room, targetId: widget.roomId),
+                ),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'report',
+                    child: ListTile(
+                      leading: const Icon(LammaIcons.flag),
+                      title: Text(l10n.reportRoom),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
         body: session.status == RoomStatus.joining || state == null || room == null
@@ -260,7 +278,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                   ),
                   const SizedBox(height: LammaSpace.md),
                   CallBar(roomId: widget.roomId),
-                  VideoStrip(roomId: widget.roomId),
+                  VideoStrip(roomId: widget.roomId, onParticipantTap: _openPlayer),
                   const SizedBox(height: LammaSpace.md),
                   if (session.rematchAt != null) ...[
                     GlowCard(
@@ -332,9 +350,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                               roomId: widget.roomId,
                               player: p,
                               isMe: p.userId == myId,
-                              onLongPress: session.iAmHost && p.userId != myId
-                                  ? () => _playerSheet(context, p, callOff: callOff)
-                                  : null,
+                              onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
                             ),
                           ),
                         if (state.players.length > _rows)
@@ -354,9 +370,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                                     roomId: widget.roomId,
                                     player: p,
                                     isMe: p.userId == myId,
-                                    onLongPress: session.iAmHost && p.userId != myId
-                                        ? () => _playerSheet(context, p, callOff: callOff)
-                                        : null,
+                                    onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
                                   ),
                               ],
                             ),
@@ -579,78 +593,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     }
   }
 
-  void _playerSheet(BuildContext context, RoomPlayer p, {required bool callOff}) {
-    final l10n = context.l10n;
-    final repo = ref.read(roomsRepositoryProvider);
-    final inCall = ref.read(roomControllerProvider(widget.roomId)).media[p.userId]?.inCall ?? false;
-    Future<void> run(BuildContext ctx, Future<void> Function() action) async {
-      Navigator.pop(ctx);
-      try {
-        await action();
-      } catch (e) {
-        if (context.mounted) showError(context, e);
-      }
-    }
-
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(LammaSpace.gutter),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  UserAvatar(name: p.name, imageUrl: p.avatarUrl, size: 40),
-                  const SizedBox(width: LammaSpace.md),
-                  Expanded(
-                    child: Text(
-                      p.name,
-                      style: LammaType.titleLg.copyWith(color: ctx.colors.textPrimary),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: LammaSpace.md),
-              RowGroup(
-                children: [
-                  LammaListRow(
-                    icon: p.isSpectator ? LammaIcons.gamepad : LammaIcons.eye,
-                    title: p.isSpectator ? l10n.makePlayer : l10n.makeSpectator,
-                    onTap: () => run(
-                      ctx,
-                      () => _room.promote(p.userId, p.isSpectator ? 'PLAYER' : 'SPECTATOR'),
-                    ),
-                  ),
-                  if (!callOff && inCall) ...[
-                    LammaListRow(
-                      icon: LammaIcons.micOff,
-                      title: l10n.muteMic,
-                      onTap: () =>
-                          run(ctx, () => repo.livekitMute(widget.roomId, userId: p.userId)),
-                    ),
-                    LammaListRow(
-                      icon: LammaIcons.phoneOff,
-                      title: l10n.removeFromCall,
-                      onTap: () => run(ctx, () => repo.livekitKick(widget.roomId, p.userId)),
-                    ),
-                  ],
-                  LammaListRow(
-                    icon: LammaIcons.userRemove,
-                    title: l10n.kick,
-                    danger: true,
-                    onTap: () => run(ctx, () => _room.kick(p.userId)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _openPlayer(String userId) =>
+      unawaited(showRoomPlayerSheet(context, ref, roomId: widget.roomId, userId: userId));
 
   void _settingsSheet(BuildContext context, Room room) {
     var s = room.settings;
@@ -1141,17 +1085,14 @@ class _StartButton extends ConsumerWidget {
 /// One player in the lobby's list: who they are, whether they host, whether
 /// they are in the call, and whether they are here right now.
 class _PlayerRow extends ConsumerWidget {
-  const _PlayerRow({
-    required this.roomId,
-    required this.player,
-    required this.isMe,
-    this.onLongPress,
-  });
+  const _PlayerRow({required this.roomId, required this.player, required this.isMe, this.onOpen});
 
   final String roomId;
   final RoomPlayer player;
   final bool isMe;
-  final VoidCallback? onLongPress;
+
+  /// Opens what I can do about this player (none for me).
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1159,8 +1100,9 @@ class _PlayerRow extends ConsumerWidget {
     final media = ref.watch(roomControllerProvider(roomId).select((s) => s.media[player.userId]));
     final inCall = media?.inCall ?? false;
     return Squishy(
-      enabled: onLongPress != null,
-      onLongPress: onLongPress,
+      enabled: onOpen != null,
+      onTap: onOpen,
+      onLongPress: onOpen,
       pressedScale: 0.98,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 2),
@@ -1223,20 +1165,24 @@ class _PlayerAvatar extends ConsumerWidget {
     required this.roomId,
     required this.player,
     required this.isMe,
-    this.onLongPress,
+    this.onOpen,
   });
 
   final String roomId;
   final RoomPlayer player;
   final bool isMe;
-  final VoidCallback? onLongPress;
+
+  /// Opens what I can do about this player (none for me).
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final media = ref.watch(roomControllerProvider(roomId).select((s) => s.media[player.userId]));
     return Squishy(
-      onLongPress: onLongPress,
+      enabled: onOpen != null,
+      onTap: onOpen,
+      onLongPress: onOpen,
       child: SizedBox(
         width: 72,
         child: Column(

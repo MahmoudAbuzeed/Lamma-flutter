@@ -181,6 +181,18 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          if (auth.isSignedIn) ...[
+            gap,
+            RowGroup(
+              children: [
+                LammaListRow(
+                  icon: LammaIcons.block,
+                  title: l10n.blockedUsers,
+                  onTap: () => context.push(Routes.blockedUsers),
+                ),
+              ],
+            ),
+          ],
           gap,
           RowGroup(
             title: l10n.aboutApp,

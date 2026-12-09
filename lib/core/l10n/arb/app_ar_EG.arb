@@ -569,6 +569,27 @@
   "howToPictureBox": "كل صندوق مخبّي صورة. اكتب إجابة سؤاله والصورة هتبان.",
   "unfriend": "شيله من أصحابك",
   "block": "بلوك",
+  "unblock": "شيل البلوك",
+  "blockConfirmTitle": "تعمل بلوك لـ{name}؟",
+  "@blockConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockConfirmBody": "مش هتشوفه ولا هتسمعه في المكالمة، ومش هتتقابلوا في روم تاني. تقدر تشيل البلوك من الإعدادات.",
+  "blockedToast": "عملت بلوك لـ{name}",
+  "@blockedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockedUsers": "اللي عاملهم بلوك",
+  "blockedEmpty": "مش عامل بلوك لحد.",
+  "reportRoom": "بلّغ عن الروم",
   "pending": "مستني الرد",
   "accept": "اقبل",
   "decline": "ارفض",

@@ -10,6 +10,7 @@ import '../../../../shared/widgets/widgets.dart';
 import '../../../call/presentation/call_widgets.dart';
 import '../../../play/prompts/prompt_view.dart';
 import '../../../quiz/data/quiz_repository.dart';
+import '../../../rooms/presentation/room_player_sheet.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
 import '../match_widgets.dart';
@@ -146,7 +147,13 @@ class PartyMatchView extends ConsumerWidget {
                 onQuit: () => _confirmQuit(context, host: ref.read(provider).isHost),
                 onEndGame: room == null ? null : () => confirmEndGame(context, ref, matchId),
               ),
-              if (room != null) VideoStrip(roomId: room, compact: v.stage == PartyStage.answering),
+              if (room != null)
+                VideoStrip(
+                  roomId: room,
+                  compact: v.stage == PartyStage.answering,
+                  onParticipantTap: (id) =>
+                      showRoomPlayerSheet(context, ref, roomId: room, userId: id),
+                ),
               if (room != null && _social.contains(v.stage))
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),

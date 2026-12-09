@@ -9,6 +9,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../social/data/social_repository.dart';
 import '../data/call_controller.dart';
 
 /// Join button, then mic / camera toggles and who is in the call. Renders
@@ -198,10 +199,14 @@ class SpeakingRing extends ConsumerWidget {
 /// during a question, so the strip is also what tells the player about their
 /// call (a blocked mic, a dropped connection).
 class VideoStrip extends ConsumerWidget {
-  const VideoStrip({required this.roomId, super.key, this.compact = false});
+  const VideoStrip({required this.roomId, super.key, this.compact = false, this.onParticipantTap});
 
   final String roomId;
   final bool compact;
+
+  /// A tap on someone else's tile, with their user id: the room opens what it
+  /// offers for that player (report, block, the host's actions).
+  final ValueChanged<String>? onParticipantTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,18 +227,23 @@ class VideoStrip extends ConsumerWidget {
     final view = ref.watch(
       callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
     );
+    final blocked = ref.watch(blockedIdsProvider);
     final room = ref.read(callControllerProvider(roomId).notifier).room;
     if (room == null || view.$1 != CallStatus.connected) return const SizedBox.shrink();
-    final tracks = <(String, lk.VideoTrack)>[];
+    // (name, track, user id of someone else, null for me)
+    final tracks = <(String, lk.VideoTrack, String?)>[];
     final local = room.localParticipant;
     if (local != null) {
       for (final pub in local.videoTrackPublications) {
-        if (pub.track != null && !pub.muted) tracks.add((local.name, pub.track!));
+        if (pub.track != null && !pub.muted) tracks.add((local.name, pub.track!, null));
       }
     }
     for (final p in room.remoteParticipants.values) {
+      if (blocked.contains(p.identity)) continue;
       for (final pub in p.videoTrackPublications) {
-        if (pub.track != null && !pub.muted && pub.subscribed) tracks.add((p.name, pub.track!));
+        if (pub.track != null && !pub.muted && pub.subscribed) {
+          tracks.add((p.name, pub.track!, p.identity));
+        }
       }
     }
     if (tracks.isEmpty) return const SizedBox.shrink();
@@ -248,40 +258,47 @@ class VideoStrip extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
           itemCount: shown.length,
           separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
-          itemBuilder: (context, i) => ClipRRect(
+          itemBuilder: (context, i) => _TileTap(
             key: ValueKey(shown[i].$2.sid),
-            borderRadius: BorderRadius.circular(LammaRadius.md),
-            child: SizedBox(
-              width: size * 1.3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fills the tile: a letterboxed picture would leave the name on the page.
-                  lk.VideoTrackRenderer(shown[i].$2, fit: lk.VideoViewFit.cover),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.center,
-                          end: Alignment.bottomCenter,
-                          colors: [scrim.withValues(alpha: 0), scrim],
+            label: shown[i].$1,
+            onTap: switch ((shown[i].$3, onParticipantTap)) {
+              (final String id, final ValueChanged<String> tap) => () => tap(id),
+              _ => null,
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(LammaRadius.md),
+              child: SizedBox(
+                width: size * 1.3,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Fills the tile: a letterboxed picture would leave the name on the page.
+                    lk.VideoTrackRenderer(shown[i].$2, fit: lk.VideoViewFit.cover),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.center,
+                            end: Alignment.bottomCenter,
+                            colors: [scrim.withValues(alpha: 0), scrim],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  PositionedDirectional(
-                    start: LammaSpace.sm - 2,
-                    end: LammaSpace.sm - 2,
-                    bottom: LammaSpace.xs,
-                    child: Text(
-                      shown[i].$1,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      // Over video in either theme, so the pane ink rather than a text token.
-                      style: LammaType.labelSm.copyWith(color: LammaPanes.cream),
+                    PositionedDirectional(
+                      start: LammaSpace.sm - 2,
+                      end: LammaSpace.sm - 2,
+                      bottom: LammaSpace.xs,
+                      child: Text(
+                        shown[i].$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        // Over video in either theme, so the pane ink rather than a text token.
+                        style: LammaType.labelSm.copyWith(color: LammaPanes.cream),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -289,4 +306,22 @@ class VideoStrip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Someone else's video tile, tappable when the room handles it.
+class _TileTap extends StatelessWidget {
+  const _TileTap({required this.label, required this.onTap, required this.child, super.key});
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onTap == null
+      ? child
+      : Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: child),
+        );
 }

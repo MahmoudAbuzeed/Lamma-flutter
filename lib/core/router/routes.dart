@@ -33,6 +33,7 @@ abstract final class Routes {
 
   static const settings = '/settings';
   static const debug = '/settings/debug';
+  static const blockedUsers = '/settings/blocked';
   static const editProfile = '/me/edit';
   static const badges = '/me/badges';
   static const league = '/me/league';

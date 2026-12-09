@@ -11,6 +11,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/data/rooms_repository.dart';
 import '../../rooms/domain/room_models.dart';
+import '../../social/data/social_repository.dart';
 
 part 'call_controller.freezed.dart';
 part 'call_controller.g.dart';
@@ -102,12 +103,19 @@ class CallController extends _$CallController {
   /// The mic and camera state the room was last told about.
   (bool, bool)? _mirrored;
 
+  /// People I blocked: never heard or seen in my calls.
+  Set<String> _blocked = const {};
+
   @override
   CallState build(String roomId) {
     _sfx = ref.watch(sfxServiceProvider);
     // The provider goes when the player leaves the room. Its state cannot be
     // read by then, so the teardown works on the LiveKit room alone.
     ref.onDispose(() => unawaited(_hangUp()));
+    ref.listen(blockedIdsProvider, (_, next) {
+      _blocked = next;
+      _refresh();
+    }, fireImmediately: true);
     return const CallState();
   }
 
@@ -235,6 +243,10 @@ class CallController extends _$CallController {
       }
     }
     for (final p in room.remoteParticipants.values) {
+      if (_blocked.contains(p.identity)) {
+        _silence(p);
+        continue;
+      }
       list.add(
         CallParticipant(
           identity: p.identity,
@@ -250,6 +262,14 @@ class CallController extends _$CallController {
     }
     state = state.copyWith(participants: list, videoTracks: videos, micOn: mic, camOn: cam);
     _mirror();
+  }
+
+  /// Stops receiving [p]'s microphone and camera. LiveKit subscribes to a new
+  /// track on its own, so this runs again on every refresh.
+  void _silence(lk.RemoteParticipant p) {
+    for (final pub in [...p.audioTrackPublications, ...p.videoTrackPublications]) {
+      if (pub.subscribed) unawaited(pub.unsubscribe());
+    }
   }
 
   /// A host changing my role changes what I may publish, mid-call.

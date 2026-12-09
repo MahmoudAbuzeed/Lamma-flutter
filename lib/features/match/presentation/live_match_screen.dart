@@ -19,6 +19,7 @@ import '../../play/hud/play_hud.dart';
 import '../../play/prompts/prompt_view.dart';
 import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
+import '../../rooms/presentation/room_player_sheet.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
 import 'live_answer_input.dart';
@@ -108,7 +109,12 @@ class _ClassicMatch extends ConsumerWidget {
               ),
               _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
               if (roomId != null)
-                VideoStrip(roomId: roomId!, compact: m.phaseKind == MatchPhase.question),
+                VideoStrip(
+                  roomId: roomId!,
+                  compact: m.phaseKind == MatchPhase.question,
+                  onParticipantTap: (id) =>
+                      showRoomPlayerSheet(context, ref, roomId: roomId!, userId: id),
+                ),
               if (m.hostLine != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(

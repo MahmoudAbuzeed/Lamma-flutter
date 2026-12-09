@@ -1,6 +1,8 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/game_event.dart';
 import '../../../core/utils/cache_for.dart';
@@ -37,6 +39,10 @@ class SocialRepository {
   Future<void> block(String userId) => _api.post('/social/block/$userId', parse: (_) {});
 
   Future<void> unblock(String userId) => _api.delete('/social/block/$userId', parse: (_) {});
+
+  /// The people I blocked, newest first (`GET /social/blocked`).
+  Future<List<Friend>> blocked() =>
+      _api.get('/social/blocked', parse: (j) => asJsonList(j).map(Friend.fromJson).toList());
 
   Future<List<Friend>> search(String q) => _api.get(
     '/social/users',
@@ -109,3 +115,39 @@ Future<List<Friend>> userSearch(Ref ref, String q) {
   if (q.trim().length < 2) return Future.value(const []);
   return ref.watch(socialRepositoryProvider).search(q.trim());
 }
+
+/// The people the signed-in player blocked. Read again for each account; a
+/// failed read is no one, so play is never held up by it.
+@Riverpod(keepAlive: true)
+class BlockedUsers extends _$BlockedUsers {
+  @override
+  Future<List<Friend>> build() async {
+    final id = ref.watch(authControllerProvider.select((s) => s.user?.id));
+    if (id == null) return const [];
+    try {
+      return await ref.watch(socialRepositoryProvider).blocked();
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  /// Blocks [user]: they drop out of my calls at once, and the server keeps
+  /// the two of us out of each other's rooms from now on.
+  Future<void> block(Friend user) async {
+    await ref.read(socialRepositoryProvider).block(user.id);
+    final now = state.value ?? const <Friend>[];
+    state = AsyncData([user, ...now.where((f) => f.id != user.id)]);
+  }
+
+  Future<void> unblock(String userId) async {
+    await ref.read(socialRepositoryProvider).unblock(userId);
+    final now = state.value ?? const <Friend>[];
+    state = AsyncData([...now.where((f) => f.id != userId)]);
+  }
+}
+
+/// Ids of [blockedUsersProvider], empty until it is read.
+@Riverpod(keepAlive: true)
+Set<String> blockedIds(Ref ref) => {
+  for (final f in ref.watch(blockedUsersProvider).value ?? const <Friend>[]) f.id,
+};
