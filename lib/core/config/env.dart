@@ -41,7 +41,4 @@ abstract final class Env {
             if (key.trim().isNotEmpty) key.trim(),
         }
       : const {};
-
-  /// Google sign-in needs an iOS OAuth client id; the button hides without one.
-  static bool get googleSignInConfigured => googleClientId.isNotEmpty;
 }

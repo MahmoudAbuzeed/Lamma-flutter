@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-import '../../firebase_options.dart';
+import '../config/firebase_app.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await initializeFirebase();
   developer.log('Handling background FCM message: ${message.messageId}', name: 'push');
 }
 
@@ -22,7 +21,9 @@ enum PushPermission { unavailable, notDetermined, granted, denied }
 /// per install, so it waits for [requestPermission] at a moment the player
 /// can see why (`maybeAskForPush`, or the Settings switch).
 class PushNotificationService {
-  PushNotificationService();
+  PushNotificationService({this.available = true});
+
+  final bool available;
 
   // Read on use: touching it without Firebase set up throws.
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
@@ -39,6 +40,7 @@ class PushNotificationService {
     void Function(RemoteMessage message)? onForegroundMessage,
     void Function(RemoteMessage message)? onNotificationOpened,
   }) async {
+    if (!available) return;
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
     if (await permission() == PushPermission.granted) await _loadToken();
@@ -61,6 +63,7 @@ class PushNotificationService {
   }
 
   Future<PushPermission> permission() async {
+    if (!available) return PushPermission.unavailable;
     try {
       final settings = await _messaging.getNotificationSettings();
       return _permissionOf(settings.authorizationStatus);
@@ -73,6 +76,7 @@ class PushNotificationService {
   /// Shows the system prompt if it was never answered; once denied, only the
   /// system Settings app can turn notifications on.
   Future<PushPermission> requestPermission() async {
+    if (!available) return PushPermission.unavailable;
     try {
       final settings = await _messaging.requestPermission();
       final result = _permissionOf(settings.authorizationStatus);

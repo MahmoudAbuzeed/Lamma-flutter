@@ -59,8 +59,87 @@ one per distinct error, at most 20 a session) through the same `/analytics/event
 product events. The admin analytics summary counts them per day; the details are the `props` of
 the `ClientEvent` rows named `app_error`.
 
-## Not part of this release
+## Android release for Google Play and Huawei AppGallery
 
-- **Push notifications**: the backend can send them, but the app registers no device token yet
-  (it needs a Firebase project and the `aps-environment` entitlement).
-- **Android**: `android/` builds in CI, with debug signing and no app-link intent filter.
+The Google Play and Huawei AppGallery builds use `app.lamma.lammah` and share one Firebase registration, **Lamma Android**.
+Android treats the previous package, `app.lamma.lamma`, as a separate installation. The Kotlin
+namespace and the iOS bundle ID are still `app.lamma.lamma`.
+
+### Remote registrations
+
+| Use this value | Production setting |
+|---|---|
+| Android package | `app.lamma.lammah` |
+| Firebase project | `lamma-1af5c` (project number `1076695723508`) |
+| Firebase Android app | `Lamma Android` · `1:1076695723508:android:d24893c8c062c3c3569da1` |
+| Google Cloud project owning the production OAuth clients | `847261472007` (from `GOOGLE_SERVER_CLIENT_ID` in `env/prod.json`) |
+| Local release certificate SHA-1 | `BE:B0:6E:B2:6A:E7:43:3D:DF:F9:EC:BE:8F:7C:6C:4C:ED:20:C3:01` |
+| Local release certificate SHA-256 | `A5:99:86:65:73:77:E8:28:46:EA:D0:76:30:77:CB:E6:C4:C1:A6:09:67:A8:57:AD:44:4E:7F:29:27:76:EF:5D` |
+
+The local fingerprints come from `:app:signingReport`. For production OAuth and API key
+restrictions, use the app signing certificate of the build each store delivers.
+
+- [ ] **Google Play Console.** Confirm the listing uses `app.lamma.lammah`. Under App integrity,
+  copy the SHA-1 of the **app signing key certificate**. The upload key authenticates the AAB
+  submission. [Google client authentication](https://developers.google.com/android/guides/client-auth)
+
+- [ ] **AppGallery Connect.** Confirm the Android app record uses `app.lamma.lammah`.
+  If the old package is already bound to a record, create a record for the new package.
+  Under App Signing → Method 2, the existing `sign.zip` can be reused when using the same
+  release key. Record the SHA-1 of the AppGallery app signing certificate and store a copy of
+  `sign.zip` outside `build/`, which Flutter can clean.
+  [Huawei release FAQ](https://developer.huawei.com/consumer/en/doc/app/agc-help-releasefaq-0000001110342644/)
+- [x] **Firebase registration and configuration.** Firebase project `lamma-1af5c` contains
+  **Lamma Android** for `app.lamma.lammah`. The SDK configuration in `android/app/google-services.json`
+  includes both Android packages. Gradle selects the client matching the release application ID.
+  Its Firebase App ID matches the Android entries in `firebase.json` and `lib/firebase_options.dart`.
+  Both app startup and background messaging use the generated Android resources.
+- [x] **Firebase build verification.** `:app:processReleaseGoogleServices` passed. The signed
+  production AAB was verified as `app.lamma.lammah`, version `1.0.0`, build `1`.
+- [ ] **Firebase device verification.** Install a test release from each store. Select
+  **Lamma Android** in Firebase, confirm an Analytics event from a device with analytics debug
+  mode enabled, and confirm a controlled test crash reaches Crashlytics after relaunch.
+- [ ] **Google Sign-In.** In Google Cloud project `847261472007`, open Google Auth Platform →
+  Clients. Verify an Android OAuth client for `app.lamma.lammah` and each distinct store signing
+  SHA-1. One client covers both stores if their certificates match. Register the debug SHA-1
+  separately if development builds use Google Sign-In. The backend verifies ID tokens against
+  the web OAuth client ID in `GOOGLE_SERVER_CLIENT_ID`. [Google client authentication](https://developers.google.com/android/guides/client-auth)
+- [ ] **Invite links.** Check the hosted invite page and any Android download buttons for
+  links targeting the old package or store listing. The Android manifest handles the
+  `lamma://` scheme. If both apps are installed, test which app opens an invitation.
+- [ ] **Google API restrictions.** If any production API key has an Android app restriction,
+  allow the package with each distinct distribution SHA-1. Preserve entries used by live versions.
+
+To refresh the SDK configuration for the registered app and verify the release package match,
+run these commands from the project root.
+
+```bash
+npx -y firebase-tools@latest apps:sdkconfig ANDROID '1:1076695723508:android:d24893c8c062c3c3569da1' --project lamma-1af5c --out android/app/google-services.json
+(cd android && ./gradlew :app:processReleaseGoogleServices)
+```
+
+### Other services used by the app
+
+| Service | Action for this Android release |
+|---|---|
+| Lamma backend and LiveKit | Test login, joining a room, and a voice call against production. LiveKit uses a room token issued by the backend. Review any package allowlist maintained outside this repository. |
+| Hosted checkout | If enabled for the account, complete a test checkout and check the return link. Update an external return or download page if it explicitly targets the old package. |
+| Apple Sign-In and RevenueCat | These integrations are iOS-only in this app. Their registrations follow the existing iOS bundle ID. |
+| Huawei push on devices without Google Play services | The app skips FCM on those devices. If push is required, enable Huawei Push Kit for the new app and implement HMS token handling in the client and delivery to those tokens on the backend. |
+
+### Build and verify
+
+With the release keystore configured in `android/key.properties`, run from the project root:
+
+```bash
+dart run tool/release/preflight.dart
+flutter build appbundle --release --dart-define-from-file=env/prod.json
+```
+
+- [ ] For each store being released to, upload `build/app/outputs/bundle/release/app-release.aab`
+  to its `app.lamma.lammah` listing and confirm the package name shown by the store.
+- [ ] Install a test release from each store. On devices with Google Play services, verify that
+  Google login reaches the backend and a test push arrives after notifications are enabled.
+- [ ] On a Huawei device without Google Play services, verify startup, email or enabled
+  phone sign-in, and invite handling. Confirm the Google button is hidden and the app skips
+  FCM registration and its permission prompt.

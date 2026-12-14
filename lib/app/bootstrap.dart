@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:io';
 import 'dart:ui';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../core/config/firebase_app.dart';
 import '../core/errors/error_reporter.dart';
 import '../core/providers/core_providers.dart';
 import '../core/router/app_router.dart';
 import '../core/storage/prefs.dart';
 import '../core/storage/token_store.dart';
 import '../features/push/notify_banner.dart';
-import '../firebase_options.dart';
 import '../shared/audio/sfx_service.dart';
 import '../shared/widgets/mascot.dart';
 import 'lamma_app.dart';
@@ -27,7 +27,7 @@ Future<void> bootstrap() async {
       await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
       SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
 
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await initializeFirebase();
 
       final prefs = await Prefs.load();
       final tokens = TokenStore();
@@ -36,8 +36,10 @@ Future<void> bootstrap() async {
       // with no intro behind it belongs to an earlier install, maybe of another
       // server, and the new one starts at the intro.
       if (!prefs.onboardingDone && tokens.hasSession) await tokens.clear();
+      final googleServicesAvailable = await _googleServicesAvailable();
       final container = ProviderContainer(
         overrides: [
+          googleServicesAvailableProvider.overrideWithValue(googleServicesAvailable),
           prefsProvider.overrideWithValue(prefs),
           tokenStoreProvider.overrideWithValue(tokens),
         ],
@@ -83,4 +85,16 @@ Future<void> bootstrap() async {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
     },
   );
+}
+
+Future<bool> _googleServicesAvailable() async {
+  if (!Platform.isAndroid) return true;
+  const channel = MethodChannel('lamma/google_play_services');
+  try {
+    return await channel.invokeMethod<bool>('isAvailable') ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
 }

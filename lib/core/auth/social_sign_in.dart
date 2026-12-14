@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -9,16 +8,23 @@ import '../config/env.dart';
 /// answer null when the player closes the system sheet: that is a change of
 /// mind, not an error to show.
 class SocialSignIn {
+  SocialSignIn({this.googleServicesAvailable = true});
+
+  final bool googleServicesAvailable;
   bool _googleReady = false;
 
-  bool get googleAvailable => Env.googleSignInConfigured;
-  bool get appleAvailable => Platform.isIOS;
+  bool get googleAvailable => switch (defaultTargetPlatform) {
+    TargetPlatform.android => googleServicesAvailable && Env.googleServerClientId.isNotEmpty,
+    TargetPlatform.iOS => Env.googleClientId.isNotEmpty,
+    _ => false,
+  };
+  bool get appleAvailable => defaultTargetPlatform == TargetPlatform.iOS;
 
   Future<String?> googleIdToken() async {
     if (!googleAvailable) return null;
     if (!_googleReady) {
       await GoogleSignIn.instance.initialize(
-        clientId: Env.googleClientId,
+        clientId: defaultTargetPlatform == TargetPlatform.iOS ? Env.googleClientId : null,
         serverClientId: Env.googleServerClientId.isEmpty ? null : Env.googleServerClientId,
       );
       _googleReady = true;

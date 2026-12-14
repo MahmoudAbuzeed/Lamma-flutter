@@ -48,7 +48,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyA3grR_7i4_Q3WA_p7cIsmxGCITA-xi4zk',
-    appId: '1:1076695723508:android:677a415f93019168569da1',
+    appId: '1:1076695723508:android:d24893c8c062c3c3569da1',
     messagingSenderId: '1076695723508',
     projectId: 'lamma-1af5c',
     storageBucket: 'lamma-1af5c.firebasestorage.app',

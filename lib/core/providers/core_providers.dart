@@ -59,8 +59,12 @@ ApiClient apiClient(Ref ref) {
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepository(ref.watch(apiClientProvider));
 
+// Bootstrap checks the installed Play services version on Android.
+final googleServicesAvailableProvider = Provider<bool>((ref) => true);
+
 @Riverpod(keepAlive: true)
-SocialSignIn socialSignIn(Ref ref) => SocialSignIn();
+SocialSignIn socialSignIn(Ref ref) =>
+    SocialSignIn(googleServicesAvailable: ref.watch(googleServicesAvailableProvider));
 
 @Riverpod(keepAlive: true)
 AnalyticsService analytics(Ref ref) {
@@ -75,7 +79,7 @@ AnalyticsService analytics(Ref ref) {
 
 @Riverpod(keepAlive: true)
 PushNotificationService pushNotificationService(Ref ref) {
-  final service = PushNotificationService();
+  final service = PushNotificationService(available: ref.watch(googleServicesAvailableProvider));
   ref.onDispose(service.dispose);
   return service;
 }

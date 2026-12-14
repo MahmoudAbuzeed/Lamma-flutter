@@ -48,7 +48,9 @@ void main(List<String> args) {
 
   final notes = <String>[
     if ((env['GOOGLE_CLIENT_ID'] as String? ?? '').isEmpty)
-      'GOOGLE_CLIENT_ID is empty: the Google sign-in button stays hidden',
+      'GOOGLE_CLIENT_ID is empty: Google sign-in is hidden on iOS',
+    if ((env['GOOGLE_SERVER_CLIENT_ID'] as String? ?? '').isEmpty)
+      'GOOGLE_SERVER_CLIENT_ID is empty: Google sign-in is hidden on Android',
   ];
 
   if (problems.isEmpty) {
