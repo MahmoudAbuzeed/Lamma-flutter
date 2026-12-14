@@ -3,6 +3,74 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.32.0 (2026-12-14)
+Phone sign-in can send its code by SMS, and production starts that way. The two calls are the
+same; `channel` now has two values and is named in more places. Additions only: a client that
+knows 0.31 keeps working, but words the code as a WhatsApp message until it reads the field.
+
+- `channel` is `sms` or `whatsapp`: where this server sends a code (a server without provider
+  keys answers `sms`, or what its `PHONE_CODE_CHANNEL` names). `POST /auth/phone/start`
+  already returned it; its `message` now follows it ("We sent you a code by text message." /
+  "We sent you a code on WhatsApp.").
+- `GET /auth/phone/countries` gains `channel`, so the phone screen can say where the code will
+  go before the player asks for one.
+- 429 `PHONE_CODE_COOLDOWN` gains `params.channel` (beside `seconds` and `phone`) and 400
+  `PHONE_UNREACHABLE` gains `params.channel`. The text of `PHONE_UNREACHABLE` no longer names
+  WhatsApp.
+- A text message is one line in the language of `locale`, sender first: «لمّة: كود الدخول
+  123456. …» / "Lamma: your sign-in code is 123456. …". Its only six-digit run is the code.
+- The label of the `phone_auth` flag reads "Phone sign-in (code by SMS or WhatsApp)".
+
+## 0.31.0 (2026-12-13)
+Admin routes only; nothing the app calls changes.
+
+- `GET /admin/quizzes` takes `limit` (1 to 200, 30 when absent): the whole catalogue comes in
+  one page (`source=catalog&limit=200`).
+- `GET /admin/questions` and `GET /admin/content/stats` answer as before, from an in-memory
+  index of the published catalogue (a search took about 300 ms of database time, now a few
+  milliseconds). Questions are ordered by quiz title as Arabic sorts it, then by their place.
+- CORS preflight answers carry `Access-Control-Max-Age: 7200`.
+
+## 0.30.0 (2026-12-13)
+Admin routes only: how much content Lamma holds and how it divides. Nothing the app calls
+changes; a client that knows 0.29 keeps working.
+
+- `GET /admin/content/stats` counts what players get (published versions, the admins' changes
+  included). `catalog`: `quizzes`, `topics` (question banks), `questions`, `levels` (`EASY`,
+  `MEDIUM`, `HARD`; expert content counts as hard), `topicBanks` and `fixedQuizzes` (each
+  `quizzes`, `questions`), `pictures` (questions that show one), `edited` and `removed` (by an
+  admin); `byLanguage`, `byFormat` and `byAnswerType` (`input.kind`), largest first;
+  `byCategory`, every category in its order with its `subcategories` (each `quizzes`, `topics`,
+  `questions`, `levels`; a last row with a null id for quizzes filed under none); `byQuiz`, each
+  catalogue quiz with `slug`, `lang`, `format`, `status`, `topic`, `drawCount`, `categoryId`,
+  `subcategoryId`, `questions`, `levels`, `pictures`, `edited`, `removed` and `plays`, most
+  questions first. `outsideCatalog`: the published quizzes outside it (`quizzes`, `questions`,
+  `aiMade`, `bySource` house / ai / players, `byStatus`).
+
+## 0.29.0 (2026-12-13)
+Admin routes only: catalogue questions are found, rewritten and taken out from the admin pages.
+Nothing the app calls changes; a client that knows 0.28 keeps working.
+
+- `GET /admin/questions`: catalogue questions (content/catalog) by their words (`q`: the
+  question, its choices, answer or explanation, or a question id; tashkil, tatweel and the forms
+  of alef, yaa and taa marbuta are ignored), by quiz (`quizId`) and level (`difficulty`), 30 a
+  page (`page` from 0). `state=edited` lists the ones an admin rewrote, `state=removed` the ones
+  taken out. Each row: `quizId`, `quizTitle`, `slug`, `format`, `bank`, `index`, `item` (as
+  players get it), `pictures` (`id`, `assetId`, `url`) and `edit` (`removed`, `reason`,
+  `policyKept`, `original`, `editedAt`, `editedBy`, `setAside`) or null; with `total`, `page`
+  and `pageSize`.
+- `PUT /admin/questions/:quizId/:itemId` `{ item, reason?, keep? }` rewrites a question and
+  `DELETE /admin/questions/:quizId/:itemId` `{ reason? }` takes it out; each publishes the quiz's
+  next version at once, and the seed applies the change over the files on every start.
+  `POST /admin/questions/:quizId/:itemId/restore` gives the question back as the files have it.
+  Each answers `{ question, publishedVersion }` (null when nothing was published).
+- A question keeps its id and its pictures (`400 QUESTION_PICTURES_FIXED`). What would stop the
+  quiz from seeding refuses the change: `400 INVALID_DOCUMENT` with the problems in `errors` (two
+  questions alike, a bank left with fewer than 31 questions or too few of a level), `400
+  CONTENT_POLICY` for what the content rules refuse, and `400 CONTENT_NEEDS_READING` for a sign
+  a reader must judge, which `keep: true` lets stand. A quiz outside the catalogue is `409
+  NOT_CATALOG_QUIZ`; an id not in its files is `404 QUESTION_NOT_FOUND`.
+
 ## 0.28.0 (2026-12-09)
 A block reaches rooms. A client that knows 0.27 keeps working: it meets one new error code and
 never calls the new route.

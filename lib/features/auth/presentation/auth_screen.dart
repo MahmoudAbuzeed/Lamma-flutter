@@ -22,6 +22,7 @@ import '../../../shared/widgets/widgets.dart';
 import 'auth_upgrade.dart';
 import 'phone_code_screen.dart';
 import 'widgets/auth_backdrop.dart';
+import 'widgets/phone_code_words.dart';
 import 'widgets/phone_sign_in_form.dart';
 
 /// The welcome screen. New players never see it: the intro makes them a guest
@@ -121,7 +122,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           .read(authControllerProvider.notifier)
           .startPhone(phone: phone, country: country.code);
       if (!mounted) return;
-      _buddy.say(l10n.nourCodeWhatsApp, mood: MascotMood.cheer, hop: true);
+      _buddy.say(PhoneCodeWords(l10n, sent.channel).nourSent, mood: MascotMood.cheer, hop: true);
       unawaited(
         context.push(
           phoneCodeLocation(
@@ -142,6 +143,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               context,
               phone: e.params!['phone'] as String,
               wait: (e.params?['seconds'] as num?)?.toInt() ?? 60,
+              channel: e.params?['channel'] as String?,
             ),
           ),
         );

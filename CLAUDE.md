@@ -79,7 +79,12 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Phone sign-in leads** while the server's `phone_auth` flag is true (fail-closed, worked
   out by the server); with it off email leads. The welcome screen's `PhoneSignInForm` sends
   the digits and the picked country's ISO code (`startPhone`, a fresh `powSolution` every
-  time), then `PhoneCodeScreen` (`/auth/phone?phone=<E.164>&wait=`) calls `verifyPhone`. A
+  time), then `PhoneCodeScreen` (`/auth/phone?phone=<E.164>&wait=&channel=`) calls `verifyPhone`.
+  The code comes by SMS or on WhatsApp, as the server says (`channel`, contracts 0.32): every
+  line that names where it went is worded by `PhoneCodeWords` from `phone/countries` before a
+  code is asked for, from the answer of `phone/start` after, and from `params.channel` of a
+  cooldown; a channel this build does not know names no place. Never write a channel's name
+  into a screen. A
   new account still on a server-made name (`isServerGivenName`) is asked for one before
   `_adopt`, because signing in moves a signed-out player off `/auth`. The country list is
   the server's (`GET auth/phone/countries`, `phoneCountriesProvider`, every country in

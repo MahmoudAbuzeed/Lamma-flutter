@@ -14,37 +14,35 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'auth_upgrade.dart';
 import 'widgets/auth_stage.dart';
+import 'widgets/phone_code_words.dart';
 import 'widgets/resend_code_button.dart';
 
 /// Where the code for [phone] (E.164) is typed; [wait] is the server's seconds until a
-/// resend, [channel] where the code went.
+/// resend, [channel] where the server said the code went.
 String phoneCodeLocation(
   BuildContext context, {
   required String phone,
   required int wait,
-  String channel = PhoneCodeScreen.whatsapp,
+  String? channel,
 }) => keepAuthUpgrade(
   context,
   Uri(
     path: Routes.phoneCode,
-    queryParameters: {
-      'phone': phone,
-      'wait': '$wait',
-      if (channel != PhoneCodeScreen.whatsapp) 'channel': channel,
-    },
+    queryParameters: {'phone': phone, 'wait': '$wait', 'channel': ?channel},
   ).toString(),
 );
 
-/// The second step of phone sign-in: the code that came on WhatsApp. A new number becomes
-/// an account here, and one still on a made-up name is asked for a name first.
+/// The second step of phone sign-in: the code that came by SMS or on WhatsApp. A new
+/// number becomes an account here, and one still on a made-up name is asked for a name
+/// first.
 class PhoneCodeScreen extends ConsumerStatefulWidget {
-  const PhoneCodeScreen({required this.phone, super.key, this.wait = 60, this.channel = whatsapp});
-
-  static const whatsapp = 'whatsapp';
+  const PhoneCodeScreen({required this.phone, super.key, this.wait = 60, this.channel});
 
   final String phone;
   final int wait;
-  final String channel;
+
+  /// Where this code went; without it, where the server sends codes now.
+  final String? channel;
 
   @override
   ConsumerState<PhoneCodeScreen> createState() => _PhoneCodeScreenState();
@@ -58,14 +56,15 @@ class _PhoneCodeScreenState extends ConsumerState<PhoneCodeScreen>
   bool _busy = false;
   bool _greeted = false;
 
-  bool get _onWhatsApp => widget.channel == PhoneCodeScreen.whatsapp;
+  PhoneCodeWords get _words =>
+      PhoneCodeWords.of(context, widget.channel ?? ref.read(phoneCountriesProvider).value?.channel);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_greeted) return;
     _greeted = true;
-    say(_onWhatsApp ? context.l10n.nourCodeWhatsApp : context.l10n.nourChecking);
+    say(_words.nourSent);
   }
 
   @override
@@ -106,7 +105,7 @@ class _PhoneCodeScreenState extends ConsumerState<PhoneCodeScreen>
     await ref.read(authControllerProvider.notifier).startPhone(phone: widget.phone);
     if (!mounted) return;
     play(Sfx.notify, volume: 0.5);
-    say(context.l10n.nourCodeWhatsApp, mood: MascotMood.cheer, hop: true);
+    say(_words.nourSent, mood: MascotMood.cheer, hop: true);
   }
 
   @override
@@ -114,6 +113,7 @@ class _PhoneCodeScreenState extends ConsumerState<PhoneCodeScreen>
     final l10n = context.l10n;
     final c = context.colors;
     final countries = ref.watch(phoneCountriesProvider).value ?? PhoneCountries.fallback;
+    final words = PhoneCodeWords(l10n, widget.channel ?? countries.channel);
     // Kept whole and left to right inside Arabic text.
     final shown = '\u2066${countries.spaced(widget.phone)}\u2069';
     return AuthStage(
@@ -123,10 +123,7 @@ class _PhoneCodeScreenState extends ConsumerState<PhoneCodeScreen>
       jokes: jokes,
       onBuddyTap: onBuddyTap,
       children: [
-        AuthCardTitle(
-          title: l10n.otpTitle,
-          subtitle: _onWhatsApp ? l10n.phoneCodeBodyWhatsApp(shown) : l10n.phoneCodeBody(shown),
-        ),
+        AuthCardTitle(title: l10n.otpTitle, subtitle: words.sent(shown)),
         const SizedBox(height: LammaSpace.xl),
         OtpField(key: _otp, shake: _shake, onCompleted: _busy ? (_) {} : _verify),
         const SizedBox(height: LammaSpace.sm),
@@ -143,7 +140,7 @@ class _PhoneCodeScreenState extends ConsumerState<PhoneCodeScreen>
         ),
         ResendCodeButton(
           wait: Duration(seconds: widget.wait),
-          hint: _onWhatsApp ? l10n.phoneCodeHint : null,
+          hint: words.slowHint,
           onResend: _resend,
         ),
         const SizedBox(height: LammaSpace.sm),

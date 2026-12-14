@@ -419,7 +419,7 @@ class AuthController extends _$AuthController {
     return true;
   }
 
-  /// Sends a code to the number on WhatsApp; also the resend. [country] reads a
+  /// Sends a code to the number, by SMS or on WhatsApp; also the resend. [country] reads a
   /// number typed without its code. Each code is a paid message, so every call
   /// carries a fresh proof of work while the server asks for one.
   Future<PhoneCodeSent> startPhone({required String phone, String? country}) async {

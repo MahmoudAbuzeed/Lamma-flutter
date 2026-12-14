@@ -17,7 +17,8 @@ const _shown = '\u2066+20\u00A01001234567\u2069';
 Future<(NavLog, RecordingAuth)> _pump(
   WidgetTester tester, {
   int wait = 60,
-  String channel = PhoneCodeScreen.whatsapp,
+  String? channel,
+  String? serverChannel = 'sms',
   AuthState state = const SignedOut(reason: SignOutReason.userAction),
   Locale locale = en,
   String phone = _phone,
@@ -30,9 +31,10 @@ Future<(NavLog, RecordingAuth)> _pump(
     locale: locale,
     overrides: [
       phoneCountriesProvider.overrideWith(
-        (ref) async => const PhoneCountries(
+        (ref) async => PhoneCountries(
           defaultCountry: 'EG',
-          countries: [
+          channel: serverChannel,
+          countries: const [
             PhoneCountry.egypt,
             PhoneCountry(code: 'SA', dialCode: '+966', name: 'Saudi Arabia'),
           ],
@@ -50,12 +52,14 @@ Future<void> _enter(WidgetTester tester, String code) async {
 
 void main() {
   testWidgets('says where the code went and signs in with it', (tester) async {
-    final (_, auth) = await _pump(tester);
-    expect(find.text('We sent a 6-digit code on WhatsApp to $_shown.'), findsOne);
+    final (_, auth) = await _pump(tester, channel: 'sms');
+    expect(find.text('We texted a 6-digit code to $_shown.'), findsOne);
+    expect(find.text('Texts can take a minute. Nothing yet? Check the number.'), findsOne);
     expect(
-      find.text('WhatsApp messages can take a minute. Nothing yet? Check the number.'),
+      find.textContaining('Check your messages, your code is waiting', findRichText: true),
       findsOne,
     );
+    expect(find.textContaining('WhatsApp', findRichText: true), findsNothing);
     await _enter(tester, '١٢٣٤٥٦');
     expect(auth.calls, ['phoneVerify $_phone 123456']);
     expect(auth.state.isGuest, isFalse);
@@ -63,16 +67,40 @@ void main() {
 
   testWidgets('the number shows with its dial code apart', (tester) async {
     await _pump(tester, phone: '+966501234567');
+    expect(find.text('We texted a 6-digit code to \u2066+966\u00A0501234567\u2069.'), findsOne);
+  });
+
+  testWidgets('a code that went on WhatsApp says so', (tester) async {
+    await _pump(tester, channel: 'whatsapp');
+    expect(find.text('We sent a 6-digit code on WhatsApp to $_shown.'), findsOne);
     expect(
-      find.text('We sent a 6-digit code on WhatsApp to \u2066+966\u00A0501234567\u2069.'),
+      find.text('WhatsApp messages can take a minute. Nothing yet? Check the number.'),
+      findsOne,
+    );
+    expect(
+      find.textContaining('Check WhatsApp, your code is waiting', findRichText: true),
       findsOne,
     );
   });
 
-  testWidgets('a code that went another way says so', (tester) async {
-    await _pump(tester, channel: 'sms');
-    expect(find.text('We sent a 6-digit code to $_shown.'), findsOne);
+  testWidgets('opened with no channel, it says where the server sends codes now', (tester) async {
+    await _pump(tester, serverChannel: 'whatsapp');
+    expect(find.text('We sent a 6-digit code on WhatsApp to $_shown.'), findsOne);
   });
+
+  testWidgets('the channel a code went on wins over where codes go now', (tester) async {
+    await _pump(tester, channel: 'sms', serverChannel: 'whatsapp');
+    expect(find.text('We texted a 6-digit code to $_shown.'), findsOne);
+  });
+
+  for (final unknown in ['pigeon', null]) {
+    testWidgets('a channel this build does not know ($unknown) names no place', (tester) async {
+      await _pump(tester, channel: unknown, serverChannel: unknown);
+      expect(find.text('We sent a 6-digit code to $_shown.'), findsOne);
+      expect(find.text('The code can take a minute. Nothing yet? Check the number.'), findsOne);
+      expect(find.textContaining('Your code is on its way', findRichText: true), findsOne);
+    });
+  }
 
   testWidgets('a new account is asked for a name before the app moves on', (tester) async {
     final (_, auth) = await _pump(tester);

@@ -121,8 +121,9 @@ class AuthRepository {
   Future<PhoneCountries> phoneCountries() =>
       _api.get('/auth/phone/countries', auth: false, parse: PhoneCountries.parse);
 
-  /// Sends a code to the number on WhatsApp; also the resend. [phone] is what
-  /// the player typed, read in [country] when it has no `+`.
+  /// Sends a code to the number, by SMS or on WhatsApp as the server chooses
+  /// ([PhoneCodeSent.channel]); also the resend. [phone] is what the player
+  /// typed, read in [country] when it has no `+`.
   Future<PhoneCodeSent> phoneStart({
     required String phone,
     String? country,
@@ -234,14 +235,24 @@ class PhoneCountry {
   static const egypt = PhoneCountry(code: 'EG', dialCode: '+20', name: 'Egypt');
 }
 
+/// Where the server sends a sign-in code. It may name one this build does not
+/// know: the screens then say a code was sent and name no place.
+abstract final class PhoneCodeChannel {
+  static const sms = 'sms';
+  static const whatsapp = 'whatsapp';
+}
+
 class PhoneCountries {
-  const PhoneCountries({required this.defaultCountry, required this.countries});
+  const PhoneCountries({required this.defaultCountry, required this.countries, this.channel});
 
   factory PhoneCountries.parse(dynamic json) {
     final j = asJson(json);
     final rows = j['countries'];
     return PhoneCountries(
       defaultCountry: j['defaultCountry'] as String? ?? PhoneCountry.egypt.code,
+      // A server from before contracts 0.32 names no channel and sent every code
+      // on WhatsApp.
+      channel: j['channel'] as String? ?? PhoneCodeChannel.whatsapp,
       countries: [
         if (rows is List)
           for (final row in rows)
@@ -257,6 +268,9 @@ class PhoneCountries {
   /// Where a number typed without its code is read.
   final String defaultCountry;
   final List<PhoneCountry> countries;
+
+  /// Where a code asked for now would go; null until the server has said.
+  final String? channel;
 
   /// The country the picker opens on: the one used last, else the device's region,
   /// else the server's default.
@@ -301,7 +315,7 @@ class PhoneCodeSent {
     final j = asJson(json);
     return PhoneCodeSent(
       phone: j['phone'] as String? ?? '',
-      channel: j['channel'] as String? ?? 'whatsapp',
+      channel: j['channel'] as String? ?? PhoneCodeChannel.whatsapp,
       expiresInSeconds: (j['expiresInSeconds'] as num?)?.toInt() ?? 600,
       resendInSeconds: (j['resendInSeconds'] as num?)?.toInt() ?? 60,
     );

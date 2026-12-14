@@ -6,6 +6,7 @@ import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/network/error_envelope.dart';
 import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/auth/presentation/auth_screen.dart';
 import 'package:lamma/features/auth/presentation/widgets/phone_sign_in_form.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -15,6 +16,7 @@ import '../../helpers/recording_auth.dart';
 
 const _countries = PhoneCountries(
   defaultCountry: 'EG',
+  channel: 'sms',
   countries: [
     PhoneCountry.egypt,
     PhoneCountry(code: 'SA', dialCode: '+966', name: 'Saudi Arabia'),
@@ -33,6 +35,7 @@ Future<(NavLog, RecordingAuth)> _pump(
   Locale locale = en,
   Map<String, Object> prefs = const {},
   Locale region = const Locale('en', 'EG'),
+  PhoneCountries countries = _countries,
 }) async {
   final auth = RecordingAuth(state);
   tester.platformDispatcher.localeTestValue = region;
@@ -48,7 +51,7 @@ Future<(NavLog, RecordingAuth)> _pump(
       socialSignInProvider.overrideWithValue(FakeSocial(google: social, apple: social)),
       flagProvider(FlagKeys.guestPlay).overrideWithValue(guestPlay),
       flagProvider(FlagKeys.phoneAuth).overrideWithValue(phone),
-      phoneCountriesProvider.overrideWith((ref) async => _countries),
+      phoneCountriesProvider.overrideWith((ref) async => countries),
     ],
   );
   return (nav, auth);
@@ -87,7 +90,8 @@ void main() {
         findsOne,
       );
       expect(find.text('Mobile number'), findsOne);
-      expect(find.text("We'll send you a code on WhatsApp"), findsOne);
+      expect(find.text("We'll text you a code"), findsOne);
+      expect(find.byIcon(LammaIcons.whatsapp), findsNothing);
       expect(find.text('or continue with'), findsOne);
       final order = [
         _number,
@@ -128,7 +132,26 @@ void main() {
       expect(find.text('+20'), findsOne);
       await _sendNumber(tester, '010 0123 4567');
       expect(auth.calls, ['phoneStart 01001234567 EG']);
-      expect(nav, ['/auth/phone?phone=%2B201001234567&wait=60']);
+      expect(nav, ['/auth/phone?phone=%2B201001234567&wait=60&channel=sms']);
+    });
+
+    testWidgets('says the code comes on WhatsApp when the server sends it there', (tester) async {
+      await _pump(
+        tester,
+        countries: const PhoneCountries(
+          defaultCountry: 'EG',
+          channel: 'whatsapp',
+          countries: [PhoneCountry.egypt],
+        ),
+      );
+      expect(find.text("We'll send you a code on WhatsApp"), findsOne);
+      expect(find.byIcon(LammaIcons.whatsapp), findsOne);
+    });
+
+    testWidgets('names no place while the server has not said where codes go', (tester) async {
+      await _pump(tester, countries: PhoneCountries.fallback);
+      expect(find.text("We'll send you a code"), findsOne);
+      expect(find.byIcon(LammaIcons.whatsapp), findsNothing);
     });
 
     testWidgets("opens on the country used last, else the phone's region", (tester) async {
@@ -188,6 +211,19 @@ void main() {
     });
 
     testWidgets('a code asked for under a minute ago still opens the code screen', (tester) async {
+      final (nav, auth) = await _pump(tester);
+      auth.fail = _server(
+        'PHONE_CODE_COOLDOWN',
+        429,
+        params: {'seconds': 41, 'phone': '+201001234567', 'channel': 'sms'},
+      );
+      await _sendNumber(tester, '01001234567');
+      expect(nav, ['/auth/phone?phone=%2B201001234567&wait=41&channel=sms']);
+    });
+
+    testWidgets('a cooldown from a server that names no channel opens the code all the same', (
+      tester,
+    ) async {
       final (nav, auth) = await _pump(tester);
       auth.fail = _server(
         'PHONE_CODE_COOLDOWN',
@@ -316,7 +352,7 @@ void main() {
     testWidgets('the code screen keeps them in the sign-in flow', (tester) async {
       final (nav, _) = await _pump(tester, state: guestAuth(), upgrade: true);
       await _sendNumber(tester, '01001234567');
-      expect(nav, ['/auth/phone?phone=%2B201001234567&wait=60&upgrade=1']);
+      expect(nav, ['/auth/phone?phone=%2B201001234567&wait=60&channel=sms&upgrade=1']);
     });
 
     testWidgets('without phone sign-in, email leads with its own note', (tester) async {

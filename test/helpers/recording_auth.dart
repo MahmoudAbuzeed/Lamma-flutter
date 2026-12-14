@@ -116,7 +116,7 @@ class RecordingAuth extends FixedAuth {
     _reach();
     return PhoneCodeSent(
       phone: phone.startsWith('+') ? phone : '+20${phone.replaceFirst(RegExp('^0'), '')}',
-      channel: 'whatsapp',
+      channel: 'sms',
       expiresInSeconds: 600,
       resendInSeconds: 60,
     );

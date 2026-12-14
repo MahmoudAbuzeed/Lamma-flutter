@@ -1388,6 +1388,8 @@
   "phoneNumber": "رقم الموبايل",
   "phoneSendCode": "ابعتلي الكود",
   "phoneViaWhatsApp": "هنبعتلك كود على واتساب",
+  "phoneViaSms": "هنبعتلك كود في رسالة SMS",
+  "phoneViaCode": "هنبعتلك كود",
   "phoneFinePrint": "لما تكمّل بتأكد إن سنك 13 سنة أو أكتر. حسابك هيفضل مربوط بالرقم ده، فخلّيه معاك.",
   "phoneTooShort": "الرقم ده شكله ناقص",
   "phoneUpgradeNote": "لو الرقم جديد، كل اللي كسبته كضيف هيفضل معاك.",
@@ -1415,6 +1417,14 @@
       }
     }
   },
+  "phoneCodeBodySms": "بعتنالك كود من 6 أرقام في رسالة SMS على {phone}.",
+  "@phoneCodeBodySms": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "phoneCodeBody": "بعتنالك كود من 6 أرقام على {phone}.",
   "@phoneCodeBody": {
     "placeholders": {
@@ -1424,8 +1434,12 @@
     }
   },
   "phoneCodeHint": "رسالة واتساب ممكن تاخد دقيقة. لو موصلتش، اتأكد من الرقم.",
+  "phoneCodeHintSms": "رسالة الـ SMS ممكن تاخد دقيقة. لو موصلتش، اتأكد من الرقم.",
+  "phoneCodeHintAny": "الكود ممكن ياخد دقيقة. لو موصلش، اتأكد من الرقم.",
   "phoneChangeNumber": "غيّر الرقم",
   "nourCodeWhatsApp": "بص على واتساب، الكود مستنيك 🎈",
+  "nourCodeSms": "بص على رسايلك، الكود مستنيك 🎈",
+  "nourCodeAny": "الكود في السكة 🎈",
   "nourPhone": "اكتب رقمك وأنا أبعتلك كود 💬",
   "endGame": "خلّص اللعبة",
   "endGameConfirm": "تخلّص اللعبة؟",

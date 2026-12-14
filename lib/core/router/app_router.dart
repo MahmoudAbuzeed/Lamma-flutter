@@ -124,7 +124,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => PhoneCodeScreen(
               phone: s.uri.queryParameters['phone'] ?? '',
               wait: int.tryParse(s.uri.queryParameters['wait'] ?? '') ?? 60,
-              channel: s.uri.queryParameters['channel'] ?? PhoneCodeScreen.whatsapp,
+              channel: s.uri.queryParameters['channel'],
             ),
           ),
           GoRoute(

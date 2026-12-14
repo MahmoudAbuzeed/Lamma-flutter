@@ -8,6 +8,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/widgets.dart';
 import 'country_code_picker.dart';
+import 'phone_code_words.dart';
 
 /// The number box with its country, "Send code", and the lines the handoff asks for
 /// beside it. A problem shows under the button: a toast would sit behind the keyboard.
@@ -86,6 +87,7 @@ class _PhoneSignInFormState extends ConsumerState<PhoneSignInForm> {
     final c = context.colors;
     final list = ref.watch(phoneCountriesProvider).value ?? PhoneCountries.fallback;
     final country = _countryIn(list);
+    final words = PhoneCodeWords(l10n, list.channel);
     final active = widget.enabled && !widget.loading;
     final error = _problem ?? widget.error;
     return Column(
@@ -111,8 +113,8 @@ class _PhoneSignInFormState extends ConsumerState<PhoneSignInForm> {
             onSubmitted: (_) => _submit(country),
             // The phone keypad has no key that closes it or sends.
             onTapOutside: (_) => _focus.unfocus(),
-            // So the scroll that lifts the number above the keypad lifts the WhatsApp line
-            // and "Send code" with it.
+            // So the scroll that lifts the number above the keypad lifts the line about
+            // the code and "Send code" with it.
             scrollPadding: EdgeInsets.fromLTRB(
               20,
               20,
@@ -137,11 +139,11 @@ class _PhoneSignInFormState extends ConsumerState<PhoneSignInForm> {
         const SizedBox(height: LammaSpace.sm),
         Row(
           children: [
-            Icon(LammaIcons.whatsapp, size: LammaIconSize.sm, color: c.textSecondary),
+            Icon(words.icon, size: LammaIconSize.sm, color: c.textSecondary),
             const SizedBox(width: LammaSpace.xs + 2),
             Expanded(
               child: Text(
-                l10n.phoneViaWhatsApp,
+                words.willSend,
                 style: LammaType.labelMd.copyWith(color: c.textSecondary),
               ),
             ),

@@ -63,6 +63,12 @@ void main() {
       expect(parsed.countries.map((c) => c.code), ['SA']);
     });
 
+    test('reads where codes go, WhatsApp from a server that does not say', () {
+      expect(PhoneCountries.parse({'channel': 'sms', 'countries': <Object>[]}).channel, 'sms');
+      expect(PhoneCountries.parse({'countries': <Object>[]}).channel, 'whatsapp');
+      expect(PhoneCountries.fallback.channel, isNull);
+    });
+
     test('sets the dial code apart from the number, by the longest that fits', () {
       const withAe = PhoneCountries(
         defaultCountry: 'EG',
