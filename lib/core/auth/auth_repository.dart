@@ -100,8 +100,22 @@ class AuthRepository {
     parse: SocialSignInResult.parse,
   );
 
+  Future<({String challengeId, String nonce})> appleChallenge() => _api.post(
+    '/auth/apple/challenge',
+    auth: false,
+    parse: (json) {
+      if (json case {'challengeId': final String id, 'nonce': final String nonce}
+          when id.trim().isNotEmpty && nonce.trim().isNotEmpty) {
+        return (challengeId: id, nonce: nonce);
+      }
+      throw const FormatException('Invalid Apple sign-in challenge');
+    },
+  );
+
   Future<SocialSignInResult> apple({
     required String identityToken,
+    required String challengeId,
+    required String authorizationCode,
     String? fullName,
     String? guestUserId,
     bool? ageConfirmed,
@@ -110,6 +124,8 @@ class AuthRepository {
     auth: guestUserId != null,
     data: {
       'identityToken': identityToken,
+      'challengeId': challengeId,
+      'authorizationCode': authorizationCode,
       if (fullName != null && fullName.isNotEmpty) 'fullName': fullName,
       'guestUserId': ?guestUserId,
       'ageConfirmed': ?ageConfirmed,

@@ -38,11 +38,14 @@ class SocialSignIn {
     }
   }
 
-  Future<({String identityToken, String? fullName})?> apple() async {
+  Future<({String identityToken, String authorizationCode, String? fullName})?> apple({
+    required String nonce,
+  }) async {
     if (!appleAvailable) return null;
     final AuthorizationCredentialAppleID credential;
     try {
       credential = await SignInWithApple.getAppleIDCredential(
+        nonce: nonce,
         scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
       );
     } on SignInWithAppleAuthorizationException catch (e) {
@@ -50,8 +53,11 @@ class SocialSignIn {
       rethrow;
     }
     final token = credential.identityToken;
-    if (token == null) return null;
+    final code = credential.authorizationCode;
+    if (token == null || token.isEmpty || code.isEmpty) {
+      throw StateError('Incomplete Apple sign-in credentials');
+    }
     final name = [credential.givenName, credential.familyName].whereType<String>().join(' ').trim();
-    return (identityToken: token, fullName: name.isEmpty ? null : name);
+    return (identityToken: token, authorizationCode: code, fullName: name.isEmpty ? null : name);
   }
 }

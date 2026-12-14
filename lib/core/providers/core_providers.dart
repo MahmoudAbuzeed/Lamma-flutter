@@ -407,10 +407,15 @@ class AuthController extends _$AuthController {
   }
 
   Future<bool> signInWithApple() async {
-    final cred = await ref.read(socialSignInProvider).apple();
+    final social = ref.read(socialSignInProvider);
+    if (!social.appleAvailable) return false;
+    final challenge = await _repo.appleChallenge();
+    final cred = await social.apple(nonce: challenge.nonce);
     if (cred == null) return false;
     final result = await _repo.apple(
       identityToken: cred.identityToken,
+      authorizationCode: cred.authorizationCode,
+      challengeId: challenge.challengeId,
       fullName: cred.fullName,
       guestUserId: await _guestCarryOver(),
       ageConfirmed: _prefs.ageConfirmed,

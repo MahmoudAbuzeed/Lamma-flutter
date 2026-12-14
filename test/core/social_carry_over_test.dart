@@ -6,6 +6,8 @@ import 'package:lamma/core/auth/jwt_expiry.dart';
 import 'package:lamma/core/network/api_client.dart';
 import 'package:mocktail/mocktail.dart';
 
+typedef _AppleChallenge = ({String challengeId, String nonce});
+
 class _MockApi extends Mock implements ApiClient;
 
 String _part(Map<String, Object> m) =>
@@ -29,6 +31,32 @@ void main() {
         expect(jwtExpiry(token), isNull, reason: token);
       }
     });
+  });
+
+  test('an anonymous Apple challenge needs an ID and a nonce', () async {
+    final api = _MockApi();
+    final repo = AuthRepository(api);
+    var response = {'challengeId': 'attempt', 'nonce': 'a+B/='};
+    when(
+      () => api.post<_AppleChallenge>(
+        '/auth/apple/challenge',
+        auth: false,
+        parse: any(named: 'parse'),
+      ),
+    ).thenAnswer((invocation) async {
+      final parse = invocation.namedArguments[#parse] as _AppleChallenge Function(dynamic);
+      return parse(response);
+    });
+    expect(await repo.appleChallenge(), (challengeId: 'attempt', nonce: 'a+B/='));
+    for (final invalid in [
+      {'challengeId': 'attempt'},
+      {'nonce': 'nonce'},
+      {'challengeId': 'attempt', 'nonce': '  '},
+      {'challengeId': '', 'nonce': 'nonce'},
+    ]) {
+      response = invalid;
+      await expectLater(repo.appleChallenge(), throwsFormatException);
+    }
   });
 
   group('social sign-in carries a guest over only with its bearer', () {
@@ -75,11 +103,31 @@ void main() {
     });
 
     test('Apple', () async {
-      await run(() => repo.apple(identityToken: 'it', guestUserId: 'g1'));
-      await run(() => repo.apple(identityToken: 'it'));
+      const credentials = {
+        'identityToken': 'it',
+        'challengeId': 'challenge',
+        'authorizationCode': 'code',
+      };
+      await run(
+        () => repo.apple(
+          identityToken: 'it',
+          challengeId: 'challenge',
+          authorizationCode: 'code',
+          guestUserId: 'g1',
+          ageConfirmed: true,
+          fullName: 'Mona',
+        ),
+      );
+      await run(
+        () => repo.apple(identityToken: 'it', challengeId: 'challenge', authorizationCode: 'code'),
+      );
       expect(calls.map((c) => (c.$1, c.$2)), [
         ('/auth/apple/mobile', true),
         ('/auth/apple/mobile', false),
+      ]);
+      expect(calls.map((c) => c.$3), [
+        {...credentials, 'fullName': 'Mona', 'guestUserId': 'g1', 'ageConfirmed': true},
+        credentials,
       ]);
     });
   });
