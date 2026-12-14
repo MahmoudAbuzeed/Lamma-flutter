@@ -82,6 +82,9 @@ restrictions, use the app signing certificate of the build each store delivers.
 - [ ] **Google Play Console.** Confirm the listing uses `app.lamma.lammah`. Under App integrity,
   copy the SHA-1 of the **app signing key certificate**. The upload key authenticates the AAB
   submission. [Google client authentication](https://developers.google.com/android/guides/client-auth)
+  State on 2026-12-14: the listing is public under `app.lamma.lammah`. Still open: the SHA-1 and
+  SHA-256 of the app signing key certificate, which the Google Sign-In and invite link items
+  below both wait for.
 
 - [ ] **AppGallery Connect.** Confirm the Android app record uses `app.lamma.lammah`.
   If the old package is already bound to a record, create a record for the new package.
@@ -104,9 +107,23 @@ restrictions, use the app signing certificate of the build each store delivers.
   SHA-1. One client covers both stores if their certificates match. Register the debug SHA-1
   separately if development builds use Google Sign-In. The backend verifies ID tokens against
   the web OAuth client ID in `GOOGLE_SERVER_CLIENT_ID`. [Google client authentication](https://developers.google.com/android/guides/client-auth)
+  State on 2026-12-14: the project (`lamma-516811`) holds two Android clients for
+  `app.lamma.lammah`. **Lamma Android lammah (release key)** has the local release SHA-1 above.
+  **Lamma Android lammah (debug key, Mahmoud's Mac)** has that machine's debug SHA-1,
+  `18:91:3A:D0:BF:55:8F:D7:BA:51:43:2D:94:2D:30:35:CC:04:B0:FF`; another development machine
+  needs a client with its own. Still open: a client with the SHA-1 of Play's app signing
+  certificate when it is not the release key. Without it, Google Sign-In fails with a
+  configuration error on a build installed from Google Play while the same APK installed by
+  hand signs in. The backend logs a token it refuses with the reason and the clients it names
+  (`Google ID token refused: … (aud …, azp …)`); a failure on the device reaches no backend log.
 - [ ] **Invite links.** Check the hosted invite page and any Android download buttons for
   links targeting the old package or store listing. The Android manifest handles the
   `lamma://` scheme. If both apps are installed, test which app opens an invitation.
+  State on 2026-12-14: no hosted page, redirect or message names a package. The landing page
+  and the invite pages link to the `app.lamma.lammah` Play listing, and `assetlinks.json`
+  lists `app.lamma.lammah` with the local release SHA-256; Play's app signing SHA-256 is added
+  when known, and matters once the manifest gets a verified `https` filter for the link host.
+  Still open: the test with both apps installed.
 - [ ] **Google API restrictions.** If any production API key has an Android app restriction,
   allow the package with each distinct distribution SHA-1. Preserve entries used by live versions.
 
@@ -122,8 +139,8 @@ npx -y firebase-tools@latest apps:sdkconfig ANDROID '1:1076695723508:android:d24
 
 | Service | Action for this Android release |
 |---|---|
-| Lamma backend and LiveKit | Test login, joining a room, and a voice call against production. LiveKit uses a room token issued by the backend. Review any package allowlist maintained outside this repository. |
-| Hosted checkout | If enabled for the account, complete a test checkout and check the return link. Update an external return or download page if it explicitly targets the old package. |
+| Lamma backend and LiveKit | Test login, joining a room, and a voice call against production. LiveKit uses a room token issued by the backend. The backend keeps no package allowlist: room tokens, push and sign-in codes carry no package (checked 2026-12-14). |
+| Hosted checkout | Off in production (`payment_paymob`), and the app has no screen that opens it yet. The checkout returns to `<APP_LINK_BASE>/billing/return`, a backend page that says what happened and holds one button, `lamma://plans`; it names no package. When the app opens a checkout, open `checkoutUrl` in the browser (`LaunchMode.externalApplication`), not a web view, and read `subscription/me` again when the player comes back. Before it is turned on, complete a test checkout and check that it ends on that page. |
 | Apple Sign-In and RevenueCat | These integrations are iOS-only in this app. Their registrations follow the existing iOS bundle ID. |
 | Huawei push on devices without Google Play services | The app skips FCM on those devices. If push is required, enable Huawei Push Kit for the new app and implement HMS token handling in the client and delivery to those tokens on the backend. |
 
