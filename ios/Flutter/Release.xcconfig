@@ -2,3 +2,10 @@
 #include "Generated.xcconfig"
 #include "AppLinks.xcconfig"
 #include "GoogleSignIn.xcconfig"
+// Runner.entitlements reads it as aps-environment. An archive Xcode signs automatically is
+// signed again with production when it is exported for the App Store.
+APS_ENVIRONMENT = development
+// Written by the TestFlight job in CI (.github/workflows/ci.yml) and absent everywhere else: it
+// signs the archive by hand with the distribution certificate and profile, whose
+// aps-environment is production. Without it the project's automatic signing applies.
+#include? "Signing.xcconfig"

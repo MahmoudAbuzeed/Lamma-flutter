@@ -267,4 +267,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   Progress is `LammaProgressBar`, not a raw `LinearProgressIndicator`.
 - Skills: `building-flutter-apps` and `flutter-ui` reference older Riverpod/go_router pins; this repo is on
   Riverpod 3 codegen (`@riverpod` only) and go_router 18 (plain `GoRoute`s over the `Routes` constants). Follow the repo, not the pin.
+- **TestFlight is built by CI** (the `testflight` jobs of `.github/workflows/ci.yml`; `docs/RELEASE.md`,
+  "TestFlight from CI"): a `v*` tag, or `gh workflow run ci --ref main -f testflight=true`. The build
+  number comes from App Store Connect (`tool/release/next_build_number.mjs`), not from `pubspec.yaml`.
+  Signing is automatic on a Mac and manual in CI, through `ios/Flutter/Signing.xcconfig`, which only
+  the job writes (gitignored); `aps-environment` in `Runner.entitlements` is the build setting
+  `APS_ENVIRONMENT`. The certificate, profile and API key live in the GitHub environment `testflight`.
 - Commit only when asked. No AI attribution anywhere.

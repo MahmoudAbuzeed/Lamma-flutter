@@ -52,6 +52,78 @@ flutter build ipa --release --dart-define-from-file=env/prod.json \
 
 Keep `build/symbols` for the build you ship: it turns an obfuscated stack back into names.
 
+## TestFlight from CI
+
+The `testflight` jobs of `.github/workflows/ci.yml` build the signed app on a macOS runner and
+send it to the TestFlight group `internal`. They run for a release tag, and from `main` when
+asked for:
+
+```bash
+gh workflow run ci --ref main -f testflight=true     # or Actions → ci → Run workflow, "testflight" ticked
+git tag v1.0.0 && git push origin v1.0.0             # the tag must be v<version of pubspec.yaml>
+```
+
+What happens, in order:
+
+1. `check`, as for every push, and `testflight-config`, which fails in seconds and names
+   whatever the environment lacks.
+2. `testflight`, on macOS: the preflight above; the build number, one above the highest build
+   App Store Connect holds for the version, uploads made by hand included
+   (`tool/release/next_build_number.mjs`); the certificate into a keychain that lives for the
+   run and the profile into Xcode's folder; `flutter build ipa` with the obfuscation options
+   above. The version is the one in `pubspec.yaml`; its `+build` part is not read.
+3. `testflight-upload`, on Linux: sends the ipa, waits for Apple's processing and adds the
+   build to `internal`. The upload first checks that the app has its TestFlight test
+   information (description, feedback email). When only this job fails, run it again alone
+   (`gh run rerun <run id> --failed`): the ipa is the run's artifact for seven days.
+
+The archive is signed by hand: the job writes `ios/Flutter/Signing.xcconfig`, which
+`Release.xcconfig` includes when it exists. The file is gitignored and never exists on a
+developer's Mac, where signing stays automatic. It also sets `APS_ENVIRONMENT`, the build
+setting `Runner.entitlements` reads as `aps-environment`, to `production`, the value the
+distribution profile has; both xcconfigs default it to `development`.
+
+The symbols of each upload are the run's artifact `symbols-<version>-<build>`: `build/symbols`
+for an obfuscated Dart stack (`flutter symbolize`) and the dSYMs for a native crash. GitHub
+keeps an artifact 90 days; download the one of a build that goes to the App Store and keep it.
+
+### The `testflight` environment
+
+Settings → Environments → `testflight`. Nothing in it is in the repository.
+
+| Kind | Name | Value |
+|---|---|---|
+| variable | `APPSTORE_ISSUER_ID` | The issuer of the App Store Connect API key (Users and Access → Integrations) |
+| variable | `APPSTORE_API_KEY_ID` | That key's id. It needs the App Manager role: it reads the builds, uploads one and adds it to the group |
+| secret | `APPSTORE_API_PRIVATE_KEY` | The text of the key's `.p8`, BEGIN and END lines included. It is not the Sign in with Apple key the backend holds |
+| secret | `BUILD_CERTIFICATE_BASE64` | The Apple Distribution certificate with its private key, exported as a `.p12`, in base64 on one line |
+| secret | `P12_PASSWORD` | The password of that `.p12` |
+| secret | `BUILD_PROVISION_PROFILE_BASE64` | The App Store profile of `app.lamma.lamma` made for that certificate, with Push Notifications, Sign in with Apple and Associated Domains, in base64 on one line |
+
+```bash
+gh variable set APPSTORE_ISSUER_ID --env testflight --body '<issuer id>'
+gh variable set APPSTORE_API_KEY_ID --env testflight --body '<key id>'
+gh secret set APPSTORE_API_PRIVATE_KEY --env testflight < AuthKey_<key id>.p8
+base64 -i distribution.p12 | tr -d '\n' | gh secret set BUILD_CERTIFICATE_BASE64 --env testflight
+gh secret set P12_PASSWORD --env testflight          # asks for the value
+base64 -i profile.mobileprovision | tr -d '\n' | gh secret set BUILD_PROVISION_PROFILE_BASE64 --env testflight
+```
+
+The certificate and the profile in use end on 2027-12-14: after that the job fails at signing
+until both secrets hold new ones. The profile names the certificate, so they are replaced
+together. Limit the environment to `main` and `v*` tags (its "Deployment branches and tags")
+so no other branch can read the secrets.
+
+Once a version is on sale its train is closed in App Store Connect: raise `version:` in
+`pubspec.yaml` before the next upload, or Apple refuses the build.
+
+Apple takes builds made with the iOS 26 SDK until April 2027 (its warning 90725 on every
+upload says so): before then the Xcode pinned in `ci.yml` (`Xcode_26.5`) moves to 27.
+
+A macOS minute is billed as ten on a private repository, which is why only the build runs
+there (about half an hour); the wait for Apple's processing is on Linux. A job that "was not
+started" is the account's Actions budget or payment, under the owner's Billing & plans.
+
 ## What a shipped build reports
 
 Uncaught errors are sent as `app_error` analytics events (type, message, first stack frames;

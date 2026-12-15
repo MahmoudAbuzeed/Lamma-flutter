@@ -6,11 +6,22 @@ on:
     tags: ['v*']
   pull_request:
   # Actions → ci → Run workflow, or `gh workflow run ci --ref main`: every job, the iOS build included.
+  # With "testflight" ticked (`-f testflight=true`, from main only) the iOS job is the signed build
+  # that goes to TestFlight instead of the simulator one.
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: Build a signed iOS release and send it to the TestFlight group "internal"
+        type: boolean
+        default: false
 
+# Runs that upload to TestFlight share one group and are never cancelled: two at once would
+# take the same build number, and a build half sent leaves its number used and nothing to test.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: >-
+    ${{ (inputs.testflight || startsWith(github.ref, 'refs/tags/v')) && 'testflight'
+    || format('{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ !(inputs.testflight || startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   check:
@@ -47,9 +58,10 @@ jobs:
           test "$(cat packages/lamma_contracts/contracts/VERSION | tr -d '[:space:]')" = "$(sed -n "s/.*contractsVersion = '\(.*\)';/\1/p" packages/lamma_contracts/lib/src/version.dart)"
 
   # macOS minutes are the costliest of the account's Actions allowance, so the iOS build runs
-  # for a release tag (`v*`) or when asked for (Run workflow), not for every push to main.
+  # when asked for (Run workflow), not for every push to main. A release tag and a run with
+  # "testflight" ticked build the signed app in the testflight job below instead.
   ios:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' && !inputs.testflight
     needs: check
     runs-on: macos-26
     steps:
@@ -97,3 +109,251 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
       - run: flutter build apk --debug --dart-define-from-file=env/ci.json
+
+  # The signed build, sent to the TestFlight group "internal": for a release tag (`v*`), or from
+  # main with "testflight" ticked (`gh workflow run ci --ref main -f testflight=true`).
+  # docs/RELEASE.md, "TestFlight from CI", lists what the `testflight` environment holds.
+  # Three jobs: the environment is checked on Linux, the app is built and signed on macOS, and
+  # it is sent from Linux again, where the wait for Apple's processing costs a tenth of a macOS
+  # minute and a failed upload is run again without building.
+  testflight-config:
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.testflight)
+    runs-on: ubuntu-latest
+    environment: testflight
+    steps:
+      # Says what is missing in seconds, before a macOS runner is paid for.
+      - name: the testflight environment is filled in
+        env:
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+        run: |
+          missing=0
+          for name in APPSTORE_ISSUER_ID APPSTORE_API_KEY_ID APPSTORE_API_PRIVATE_KEY \
+            BUILD_CERTIFICATE_BASE64 P12_PASSWORD BUILD_PROVISION_PROFILE_BASE64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set in the testflight environment"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  testflight:
+    needs: [check, testflight-config]
+    runs-on: macos-26
+    environment: testflight
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: app.lamma.lamma
+      TEAM_ID: QD4C9C7B75
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      number: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+      # device_info_plus 13 needs the iOS 26.1 SDK; pin the Xcode the app is built with locally.
+      - run: sudo xcode-select -s /Applications/Xcode_26.5.app
+      - id: fvm
+        uses: kuhnroyal/flutter-fvm-config-action@v3
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm.outputs.FLUTTER_CHANNEL }}
+          cache: true
+      - run: flutter config --no-enable-swift-package-manager
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter gen-l10n
+      - run: dart run tool/release/preflight.dart
+
+      - name: version, and the next build number in App Store Connect
+        id: version
+        env:
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          name="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)"
+          test -n "$name" || { echo "::error::pubspec.yaml has no version"; exit 1; }
+          # A tag names the version it releases: v1.2.0 builds 1.2.0 and nothing else.
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$name" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $name in pubspec.yaml"
+            exit 1
+          fi
+          number="$(node tool/release/next_build_number.mjs "$BUNDLE_ID" "$name")"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "Building $name ($number)"
+
+      - name: signing identity and profile, in a keychain of this run
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+        run: |
+          certificate="$RUNNER_TEMP/distribution.p12"
+          profile="$RUNNER_TEMP/profile.mobileprovision"
+          plist="$RUNNER_TEMP/profile.plist"
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$certificate"
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o "$profile"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$certificate" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychain -d user -s "$keychain"
+          rm -f "$certificate"
+
+          security cms -D -i "$profile" > "$plist"
+          read_profile() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+          profile_name="$(read_profile Name)"
+          profile_uuid="$(read_profile UUID)"
+          app_id="$(read_profile Entitlements:application-identifier)"
+          if [ "$app_id" != "$TEAM_ID.$BUNDLE_ID" ]; then
+            echo "::error::the provisioning profile is for $app_id, not $TEAM_ID.$BUNDLE_ID"
+            exit 1
+          fi
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"; then
+            echo "::error::BUILD_CERTIFICATE_BASE64 holds no Apple Distribution certificate with its private key"
+            exit 1
+          fi
+          # Xcode 16 moved the profiles folder; older tools still read the first one.
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$profile_uuid.mobileprovision"
+          done
+          rm -f "$profile" "$plist"
+          echo "PROFILE_UUID=$profile_uuid" >> "$GITHUB_ENV"
+
+          # Release.xcconfig includes this file when it exists: the archive is signed by hand
+          # here, and automatically on a developer's Mac, where the file is absent.
+          cat > ios/Flutter/Signing.xcconfig <<EOF
+          CODE_SIGN_STYLE = Manual
+          DEVELOPMENT_TEAM = $TEAM_ID
+          CODE_SIGN_IDENTITY = Apple Distribution
+          CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER = $profile_name
+          APS_ENVIRONMENT = production
+          EOF
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>export</string>
+            <key>teamID</key>
+            <string>$TEAM_ID</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>$BUNDLE_ID</key>
+              <string>$profile_name</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: build the signed ipa
+        run: >
+          flutter build ipa --release --dart-define-from-file=env/prod.json
+          --obfuscate --split-debug-info=build/symbols
+          --build-name=${{ steps.version.outputs.name }}
+          --build-number=${{ steps.version.outputs.number }}
+          --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: the ipa that was built
+        id: ipa
+        run: |
+          count="$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | wc -l | tr -d ' ')"
+          if [ "$count" != 1 ]; then
+            echo "::error::expected one ipa under build/ios/ipa, found $count"
+            exit 1
+          fi
+          echo "path=$(find build/ios/ipa -maxdepth 1 -name '*.ipa')" >> "$GITHUB_OUTPUT"
+
+      # What turns an obfuscated Dart stack and a native crash of this exact build back into names.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-${{ steps.version.outputs.name }}-${{ steps.version.outputs.number }}
+          path: |
+            build/symbols
+            build/ios/archive/Runner.xcarchive/dSYMs
+          retention-days: 90
+          if-no-files-found: error
+
+      # Handed to the upload job. An ipa is a zip already.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa-${{ steps.version.outputs.name }}-${{ steps.version.outputs.number }}
+          path: ${{ steps.ipa.outputs.path }}
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: remove the keychain, the profile and the signing settings
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision" \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision" \
+            ios/Flutter/Signing.xcconfig "$RUNNER_TEMP/ExportOptions.plist"
+
+  testflight-upload:
+    needs: testflight
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 60
+    env:
+      TESTFLIGHT_GROUP: internal
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa-${{ needs.testflight.outputs.name }}-${{ needs.testflight.outputs.number }}
+          path: ipa
+      - name: the ipa that was built
+        id: ipa
+        run: |
+          count="$(find ipa -name '*.ipa' | wc -l | tr -d ' ')"
+          if [ "$count" != 1 ]; then
+            echo "::error::expected one ipa in the artifact, found $count"
+            exit 1
+          fi
+          echo "path=$(find ipa -name '*.ipa')" >> "$GITHUB_OUTPUT"
+      # The default backend speaks to the App Store Connect API itself and needs no Xcode. It
+      # checks the app's TestFlight test information before sending, waits for Apple to process
+      # the build, then adds it to the group.
+      - name: send to TestFlight, group internal
+        uses: Apple-Actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5.9.0
+        with:
+          app-path: ${{ steps.ipa.outputs.path }}
+          issuer-id: ${{ vars.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ vars.APPSTORE_API_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          wait-for-processing: 'true'
+          groups: ${{ env.TESTFLIGHT_GROUP }}
+      - name: summary
+        env:
+          VERSION: ${{ needs.testflight.outputs.name }}
+          BUILD: ${{ needs.testflight.outputs.number }}
+        run: echo "Sent $VERSION ($BUILD) to the TestFlight group \`$TESTFLIGHT_GROUP\`" >> "$GITHUB_STEP_SUMMARY"
+

@@ -2,3 +2,5 @@
 #include "Generated.xcconfig"
 #include "AppLinks.xcconfig"
 #include "GoogleSignIn.xcconfig"
+// Runner.entitlements reads it as aps-environment.
+APS_ENVIRONMENT = development
