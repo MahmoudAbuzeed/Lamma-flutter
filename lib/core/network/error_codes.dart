@@ -30,6 +30,7 @@ abstract final class ErrorCodes {
 
   static const roomSizePlan = 'ROOM_SIZE_PLAN';
   static const aiDraftQuota = 'AI_DRAFT_QUOTA';
+  static const premiumRequired = 'PREMIUM_REQUIRED';
 
   static const aiUnavailable = 'AI_UNAVAILABLE';
   static const speechUnavailable = 'SPEECH_UNAVAILABLE';
@@ -55,5 +56,5 @@ abstract final class ErrorCodes {
 
   /// Codes that mean "this needs a bigger plan": the paywall is offered in
   /// their place while the store is open to the account.
-  static const Set<String> upgrade = {roomSizePlan, aiDraftQuota};
+  static const Set<String> upgrade = {roomSizePlan, aiDraftQuota, premiumRequired};
 }

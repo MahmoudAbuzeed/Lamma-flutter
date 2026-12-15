@@ -11,13 +11,14 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../discover/domain/discover.dart';
+import '../../monetization/presentation/premium_gate.dart';
 import '../../party_packs/data/party_packs.dart';
 import '../../party_packs/presentation/my_packs_screen.dart';
 import '../../quiz/domain/quiz_card.dart';
 
 /// The host's quiz picker: a category, then one of its quizzes. Pops with the
 /// chosen [QuizCard].
-class QuizPickerScreen extends StatefulWidget {
+class QuizPickerScreen extends ConsumerStatefulWidget {
   const QuizPickerScreen({super.key, this.forParty = false});
 
   /// Picking for a party: my packs and Lamma's party packs first, and only the
@@ -25,12 +26,19 @@ class QuizPickerScreen extends StatefulWidget {
   final bool forParty;
 
   @override
-  State<QuizPickerScreen> createState() => _QuizPickerScreenState();
+  ConsumerState<QuizPickerScreen> createState() => _QuizPickerScreenState();
 }
 
-class _QuizPickerScreenState extends State<QuizPickerScreen> {
+class _QuizPickerScreenState extends ConsumerState<QuizPickerScreen> {
   final _body = GlobalKey<QuizPickerBodyState>();
   String? _title;
+
+  /// The host's plan opens a premium pack for the whole room, so it is asked of the one
+  /// who picks.
+  Future<void> _pick(QuizCard card) async {
+    if (!await ensurePremiumPack(context, ref, card) || !mounted) return;
+    context.pop(card);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +55,7 @@ class _QuizPickerScreenState extends State<QuizPickerScreen> {
         body: QuizPickerBody(
           key: _body,
           forParty: widget.forParty,
-          onPick: (card) => context.pop(card),
+          onPick: _pick,
           onCategory: (name) => setState(() => _title = name),
         ),
       ),

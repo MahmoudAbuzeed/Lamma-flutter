@@ -9,6 +9,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/socket/ack.dart';
@@ -26,6 +27,7 @@ import '../../home/presentation/widgets/home_widgets.dart';
 import '../../match/domain/match_models.dart';
 import '../../monetization/data/subscription_repository.dart';
 import '../../monetization/presentation/paywall.dart';
+import '../../monetization/presentation/premium_gate.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
@@ -620,7 +622,12 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     );
     if (mounted) {
       setState(() => _starting = false);
-      if (err != null) showToast(context, err.message.isEmpty ? err.code : err.message);
+      if (err?.code == ErrorCodes.premiumRequired) {
+        // The host's plan opens a premium pack for the room; nobody else is asked.
+        unawaited(offerPremium(context, ref));
+      } else if (err != null) {
+        showToast(context, err.message.isEmpty ? err.code : err.message);
+      }
     }
     ref
         .read(analyticsProvider)

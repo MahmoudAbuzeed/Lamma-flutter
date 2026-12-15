@@ -27,4 +27,4 @@ enum PurchaseOutcome {
 }
 
 /// Where a paywall was opened from, for the funnel.
-enum PaywallSource { settings, roomSize, aiDraft }
+enum PaywallSource { settings, roomSize, aiDraft, premiumPack }

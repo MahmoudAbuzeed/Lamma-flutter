@@ -33,6 +33,9 @@ abstract class QuizCard with _$QuizCard {
     String? coverMediaId,
     String? coverUrl,
     @Default(false) bool isAiGenerated,
+
+    /// A premium pack: listed for everyone, played by a plan that opens premium packs.
+    @Default(false) bool isPremium,
     @Default(0) int plays,
     @Default(0) int finishes,
     double? avgScorePct,

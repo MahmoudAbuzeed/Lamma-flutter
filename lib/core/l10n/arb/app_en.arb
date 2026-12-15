@@ -1580,5 +1580,12 @@
       }
     }
   },
-  "aflamPaused": "Everyone left. The game waits for the first player back."
+  "aflamPaused": "Everyone left. The game waits for the first player back.",
+  "premiumMark": "Premium",
+  "premiumLockedMark": "Premium, locked",
+  "premiumLockedTitle": "This one is premium",
+  "premiumLockedBodyStore": "Subscribe to open it, with everything else that is premium.",
+  "premiumLockedBodyClosed": "It is not open to your account yet.",
+  "premiumUnlock": "Unlock premium",
+  "premiumLockedLine": "This one is premium, and not open to your account yet."
 }

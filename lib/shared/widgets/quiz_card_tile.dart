@@ -9,6 +9,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/media/media_url.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/theme.dart';
+import '../../features/monetization/presentation/premium_mark.dart';
 import '../../features/quiz/domain/quiz_card.dart';
 import '../../features/quiz/domain/quiz_enums.dart';
 import '../../features/quiz/presentation/format_label.dart';
@@ -27,7 +28,8 @@ List<Color> formatGradient(BuildContext context, QuizFormat f) {
 }
 
 /// Cover art: the quiz's own cover image when it has one, otherwise a glass pane in its
-/// category's colour holding the category's picture.
+/// category's colour holding the category's picture. A premium pack carries its mark in
+/// a corner.
 class QuizCover extends StatelessWidget {
   const QuizCover({
     required this.card,
@@ -46,6 +48,32 @@ class QuizCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cover = _cover(context);
+    if (!card.isPremium) return cover;
+    return Stack(
+      // The cover keeps the box it was given: a loose stack would let a picture shrink.
+      fit: StackFit.passthrough,
+      children: [
+        cover,
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final side = box.biggest.shortestSide;
+              return Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: Padding(
+                  padding: EdgeInsets.all(side >= _roomyFrom ? LammaSpace.sm - 2 : 3),
+                  child: PremiumMark(size: (side * 0.28).clamp(18.0, 30.0)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cover(BuildContext context) {
     // Cards carry the cover's id; its public link never expires (`GET media/:id/cover`).
     final id = card.coverMediaId;
     final url = card.coverUrl ?? (id == null ? null : resolveMediaUrl('/api/media/$id/cover'));

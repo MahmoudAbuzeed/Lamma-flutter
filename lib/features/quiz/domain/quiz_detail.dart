@@ -14,7 +14,7 @@ part 'quiz_detail.g.dart';
 ///
 /// For a topic ([QuizCard.isBank]) the document holds only the round the server dealt this
 /// player, never the pool, and [bank] says where they stand; a finished topic has no
-/// document at all.
+/// document at all. Neither has a premium pack the player's plan does not open ([locked]).
 class QuizDetail {
   const QuizDetail({
     required this.card,
@@ -24,6 +24,7 @@ class QuizDetail {
     this.myBest = const [],
     this.preload = const [],
     this.bank,
+    this.locked = false,
   });
 
   factory QuizDetail.fromJson(Map<String, dynamic> json) {
@@ -43,6 +44,7 @@ class QuizDetail {
           .map((e) => PreloadEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
       bank: bank is Map<String, dynamic> ? BankState.fromJson(bank) : null,
+      locked: json['locked'] == true,
     );
   }
 
@@ -53,6 +55,10 @@ class QuizDetail {
   final List<MyBest> myBest;
   final List<PreloadEntry> preload;
   final BankState? bank;
+
+  /// A premium pack this player's plan does not open: the card is here, and nothing a
+  /// play could be made of (no document, keys, best scores or round).
+  final bool locked;
 
   String get id => card.id;
 
@@ -91,6 +97,15 @@ class QuizDetail {
           (m) => m!.id == card.defaultModeId,
           orElse: () => modes.first,
         ));
+}
+
+/// A premium pack asked for by a plan that does not open it. The server answers such a
+/// pack without a document, and the play has its own screen for it.
+class PremiumLocked implements Exception {
+  const PremiumLocked();
+
+  @override
+  String toString() => 'PremiumLocked';
 }
 
 @freezed

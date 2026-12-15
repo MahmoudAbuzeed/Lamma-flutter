@@ -9,6 +9,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/paged.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/cache_for.dart';
+import '../../monetization/data/subscription_repository.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/domain/play_models.dart';
 import '../../progress/data/progress_repository.dart';
@@ -164,6 +165,16 @@ Future<QuizDetail> quizDetail(Ref ref, String id) {
     ..cacheFor(const Duration(minutes: 5))
     ..watch(localeControllerProvider);
   return ref.watch(quizRepositoryProvider).detail(id);
+}
+
+/// Reads the cached packs again when the plan starts or stops opening premium packs: the
+/// server answers one locked or whole by the plan, and a page kept from before would go on
+/// showing the other.
+@Riverpod(keepAlive: true)
+void premiumPacksRefresh(Ref ref) {
+  ref.listen(premiumPacksLockedProvider, (was, locked) {
+    if (was != locked) ref.invalidate(quizDetailProvider);
+  });
 }
 
 /// The player's progress through their topics, by quiz id. A topic they never played has no

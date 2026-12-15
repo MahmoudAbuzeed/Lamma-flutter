@@ -19,6 +19,7 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../monetization/presentation/premium_gate.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../play/data/play_difficulty_controller.dart';
 import '../../topics/presentation/topic_progress.dart';
@@ -126,15 +127,18 @@ class _Body extends ConsumerWidget {
     // A topic with no round left has nothing to play alone until it gets new questions; a
     // party still can, since a room draws from the whole pool.
     final topicDone = detail.topicFinished;
+    // A premium pack the player's plan does not open: its card, and the way to open it in
+    // place of every way to play. A room they would host is refused the same.
+    final locked = detail.locked;
     // The Daily Dose and party matches run at their own level.
-    final showLevel = playContext != 'DAILY' && !partyRules && !topicDone;
+    final showLevel = playContext != 'DAILY' && !partyRules && !topicDone && !locked;
     final friendsFirst = friendsLead(
       appMode: ref.watch(effectiveAppModeProvider),
       hostPartyOn: hostPartyOn,
       playContext: playContext,
       partyRules: partyRules,
     );
-    final VoidCallback? playAlone = mode == null || topicDone
+    final VoidCallback? playAlone = mode == null || topicDone || locked
         ? null
         : () => context.push(
             Routes.play(
@@ -253,7 +257,7 @@ class _Body extends ConsumerWidget {
                   onMode(m);
                 },
                 onFlipped: () => ref.read(hapticsProvider).light(),
-                onPlay: topicDone
+                onPlay: topicDone || locked
                     ? null
                     : (m) {
                         onMode(m);
@@ -384,7 +388,9 @@ class _Body extends ConsumerWidget {
                     ),
                     const SizedBox(height: LammaSpace.md),
                   ],
-                  if (partyRules) ...[
+                  if (locked)
+                    PremiumLockedPanel(onOpened: () => ref.invalidate(quizDetailProvider(card.id)))
+                  else if (partyRules) ...[
                     if (hostPartyOn)
                       LammaButton(
                         label: l10n.playWithFriends,

@@ -30,9 +30,19 @@ const _table = RoomSettings(
 );
 
 class _Room extends RoomController {
-  _Room({required this.settings, this.host = true, this.players = 2, this.matchId, this.rematchAt});
+  _Room({
+    required this.settings,
+    this.host = true,
+    this.players = 2,
+    this.matchId,
+    this.rematchAt,
+    this.startError,
+  });
 
   final RoomSettings settings;
+
+  /// What the server answers a start with, when it refuses it.
+  final AckErr<Map<String, dynamic>>? startError;
   final bool host;
   final int players;
   final String? matchId;
@@ -87,7 +97,7 @@ class _Room extends RoomController {
     String? difficulty,
   }) async {
     starts.add((quizId, modeRef));
-    return null;
+    return startError;
   }
 }
 
@@ -245,6 +255,24 @@ void main() {
     expect(room.starts, [('q1', 'party')]);
     expect(room.patches, isEmpty);
   });
+
+  testWidgets(
+    'a premium pack the host cannot open is said in the app’s words, and nothing starts',
+    (tester) async {
+      const refusal = AckErr<Map<String, dynamic>>(
+        code: 'PREMIUM_REQUIRED',
+        message: 'This is a premium pack: upgrade to Pro to play it.',
+      );
+      final (room, nav) = await lobby(tester, _Room(settings: _table, startError: refusal));
+      await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
+      await settle(tester);
+      expect(room.starts, [('q1', 'party')]);
+      // The store is closed to this account: no plan is named and no paywall opens.
+      expect(find.text('This one is premium, and not open to your account yet.'), findsOneWidget);
+      expect(find.textContaining('Pro'), findsNothing);
+      expect(nav, isEmpty);
+    },
+  );
 
   testWidgets('a party picked before the table flow is started as one', (tester) async {
     final (room, _) = await lobby(

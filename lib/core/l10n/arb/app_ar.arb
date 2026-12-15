@@ -1556,5 +1556,12 @@
       }
     }
   },
-  "aflamPaused": "خرج الجميع. تنتظر اللعبة أول لاعب يعود."
+  "aflamPaused": "خرج الجميع. تنتظر اللعبة أول لاعب يعود.",
+  "premiumMark": "مميّز",
+  "premiumLockedMark": "مميّز ومقفل",
+  "premiumLockedTitle": "هذا من المحتوى المميّز",
+  "premiumLockedBodyStore": "اشترك لتفتحه مع كل المحتوى المميّز.",
+  "premiumLockedBodyClosed": "غير متاح لحسابك حاليًا.",
+  "premiumUnlock": "افتح المحتوى المميّز",
+  "premiumLockedLine": "هذا محتوى مميّز، وغير متاح لحسابك حاليًا."
 }

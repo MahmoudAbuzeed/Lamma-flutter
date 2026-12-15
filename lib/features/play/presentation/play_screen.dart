@@ -10,6 +10,8 @@ import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/media/media_url.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
@@ -17,7 +19,10 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../monetization/presentation/premium_gate.dart';
+import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/bank.dart';
+import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
@@ -292,6 +297,26 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final c = context.colors;
     if (status == PlayStatus.error) {
       final error = ref.read(playSessionProvider(args)).error;
+      // A premium pack the plan does not open: read as locked, or refused when its
+      // Bingo card was asked for.
+      if (error is PremiumLocked ||
+          (error is ApiHttpError && error.code == ErrorCodes.premiumRequired)) {
+        return LammaScaffold(
+          appBar: const LammaAppBar(),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(LammaSpace.xl),
+              child: GlowCard(
+                child: PremiumLockedPanel(
+                  onOpened: () => ref
+                    ..invalidate(quizDetailProvider(args.quizId))
+                    ..invalidate(playSessionProvider(args)),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       if (error is TopicFinished) {
         final l10n = context.l10n;
         return LammaScaffold(

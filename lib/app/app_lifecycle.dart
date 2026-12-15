@@ -9,6 +9,7 @@ import '../features/discover/data/discover_repository.dart';
 import '../features/monetization/data/subscription_repository.dart';
 import '../features/play/data/play_outbox.dart';
 import '../features/progress/data/progress_repository.dart';
+import '../features/quiz/data/quiz_repository.dart';
 import '../features/rooms/data/rooms_repository.dart';
 import '../features/social/data/social_repository.dart';
 import '../features/studio/data/studio_repository.dart';
@@ -48,6 +49,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
     // The store follows the person signed in, and the plan follows the server.
     ref.listenManual(storeIdentityProvider, (_, _) {});
     ref.listenManual(planRefreshProvider, (_, _) {});
+    ref.listenManual(premiumPacksRefreshProvider, (_, _) {});
     ref.listenManual(
       authControllerProvider.select((s) => (id: s.user?.id, guest: s.isGuest)),
       _onPersonChanged,

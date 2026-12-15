@@ -20,6 +20,10 @@ String describeError(BuildContext context, Object error) {
     ),
     ApiHttpError(:final envelope) when envelope.code == ErrorCodes.guestRestricted =>
       l10n.gateTitle,
+    // The server's line names the paid plan, which an account the store is closed to
+    // is never shown.
+    ApiHttpError(:final envelope) when envelope.code == ErrorCodes.premiumRequired =>
+      l10n.premiumLockedLine,
     ApiHttpError(:final envelope) when envelope.message.isNotEmpty => envelope.message,
     ApiHttpError() => l10n.errorGeneric,
     ApiNetworkError() => l10n.errorNetwork,

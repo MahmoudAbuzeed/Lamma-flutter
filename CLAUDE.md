@@ -110,6 +110,17 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   even started otherwise. `Entitlements.launchPerks` are paid perks open to everyone for now: they
   change wording only (`RoomSizeRow(launchPerk:)`, the creator stats line), never access, and no
   "plan", "Pro" or price is shown to an account the store is closed to.
+- **Premium packs.** `QuizCard.isPremium` is what an admin marked; whether this player may play it
+  is the server's word: `QuizDetail.locked` (no document, the modes still listed) and
+  `PREMIUM_REQUIRED` on a play, a check and `room:start`. A premium pack stays on every list with
+  `PremiumMark` on its cover (`QuizCover` draws it: a lock while `premiumPacksLockedProvider`,
+  else a crown), and its page and a play of it show `PremiumLockedPanel` in place of every way to
+  play; `PlaySession` throws `PremiumLocked` for it. A room host is asked before the pack is
+  picked (`ensurePremiumPack`) and when the server refuses the start (`offerPremium`). The words
+  are the app's own (`premiumLocked…`, "premium", «المحتوى المميز»), never the server's message,
+  which names the plan; the button to the paywall shows only while `storeOpenProvider`. A plan
+  that cannot be read locks nothing (the wait on it is bounded), and `premiumPacksRefreshProvider`
+  reads the cached packs again when the plan starts or stops opening them.
 - **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
   choice at the entry: it decides which side of Home shows (`SoloHome` / `PartyHome`, flipped by
   `AppModeSwitch`) and which button a quiz page leads with. A `Mode` is a ruleset and `PlayContext`

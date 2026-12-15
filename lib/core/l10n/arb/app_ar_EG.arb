@@ -1649,5 +1649,12 @@
       }
     }
   },
-  "aflamPaused": "الكل خرج. اللعبة مستنية أول واحد يرجع."
+  "aflamPaused": "الكل خرج. اللعبة مستنية أول واحد يرجع.",
+  "premiumMark": "مميز",
+  "premiumLockedMark": "مميز ومقفول",
+  "premiumLockedTitle": "ده من المحتوى المميز",
+  "premiumLockedBodyStore": "اشترك وافتحه مع كل المحتوى المميز.",
+  "premiumLockedBodyClosed": "مش مفتوح لحسابك دلوقتي.",
+  "premiumUnlock": "افتح المحتوى المميز",
+  "premiumLockedLine": "ده محتوى مميز، ومش مفتوح لحسابك دلوقتي."
 }

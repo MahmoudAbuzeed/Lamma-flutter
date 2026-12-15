@@ -12,6 +12,9 @@ part 'subscription_repository.g.dart';
 abstract final class Capability {
   static const biggerRooms = 'biggerRooms';
   static const creatorAnalytics = 'creatorAnalytics';
+
+  /// Opens the packs marked premium, alone and as the host of a room.
+  static const premiumPacks = 'premiumPacks';
 }
 
 /// `GET /subscription/me`: what the user's plan allows. Read limits from here,
@@ -54,7 +57,7 @@ class Entitlements {
   final int maxVideoHeight;
 
   /// `videoHd`, `biggerRooms`, `unlimitedAiDrafts`, `creatorAnalytics`,
-  /// `customHostVoice`, `earlyEvents`.
+  /// `customHostVoice`, `earlyEvents`, `premiumPacks`.
   final Map<String, bool> capabilities;
 
   /// Capabilities this user holds only because they are open to everyone for
@@ -245,6 +248,14 @@ Future<Catalogue> catalogue(Ref ref) => ref.watch(subscriptionRepositoryProvider
 bool storeOpen(Ref ref) {
   if (!ref.watch(storeClientProvider).available) return false;
   return ref.watch(entitlementsProvider).value?.offersStore ?? false;
+}
+
+/// Whether the player's plan is known not to open premium packs. False until the plan is
+/// read, so nothing shows a lock on a guess; the server decides at every play anyway.
+@riverpod
+bool premiumPacksLocked(Ref ref) {
+  final plan = ref.watch(entitlementsProvider).value;
+  return plan != null && !plan.has(Capability.premiumPacks);
 }
 
 /// Keeps the store signed in as the Lamma user while the store is open to

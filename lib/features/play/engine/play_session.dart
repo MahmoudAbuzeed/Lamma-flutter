@@ -51,6 +51,7 @@ class PlaySession extends _$PlaySession {
   Future<void> _load() async {
     try {
       final detail = await _detailToPlay();
+      if (detail.locked) throw const PremiumLocked();
       var mode = detail.modeByRef(args.modeRef);
       mode ??= await ref.read(modesRepositoryProvider).get(args.modeRef);
       final doc = detail.doc;
