@@ -120,9 +120,19 @@ Once a version is on sale its train is closed in App Store Connect: raise `versi
 Apple takes builds made with the iOS 26 SDK until April 2027 (its warning 90725 on every
 upload says so): before then the Xcode pinned in `ci.yml` (`Xcode_26.5`) moves to 27.
 
-A macOS minute is billed as ten on a private repository, which is why only the build runs
-there (about half an hour); the wait for Apple's processing is on Linux. A job that "was not
-started" is the account's Actions budget or payment, under the owner's Billing & plans.
+The repository is public, so its Actions minutes are free. Only the build runs on macOS
+(about half an hour) and the wait for Apple's processing is on Linux: were the repository
+private again, a macOS minute is billed as ten, and a job that "was not started" is then the
+account's Actions budget or payment, under the owner's Billing & plans.
+
+GitHub's macOS runners are sometimes short: a `testflight` job that ends as cancelled after a
+quarter of an hour in the queue, with the annotation "The job was not acquired by Runner of
+type hosted", never ran. Run it again alone (`gh run rerun <run id> --failed`); the checks
+before it are kept.
+
+Anyone signed in to GitHub can download a public repository's artifacts and read its logs.
+The ipa artifact is the signed build itself, kept seven days; the symbols say nothing the
+source does not. No step prints or uploads a secret; keep it so when the job changes.
 
 ## What a shipped build reports
 
