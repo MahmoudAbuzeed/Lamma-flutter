@@ -16,6 +16,11 @@ enum MatchPhase {
   leaderboard('LEADERBOARD'),
   finaleVote('FINALE_VOTE'),
   finaleWager('FINALE_WAGER'),
+
+  /// Aflam: a side names the title, the actor is on stage, the turn's result.
+  aflamPick('AFLAM_PICK'),
+  aflamAct('AFLAM_ACT'),
+  aflamResult('AFLAM_RESULT'),
   podium('PODIUM'),
   ended('ENDED'),
   paused('PAUSED'),
@@ -64,8 +69,10 @@ abstract class Standing with _$Standing {
 abstract class MatchStarted with _$MatchStarted {
   const factory MatchStarted({
     required String matchId,
-    required Map<String, dynamic> quiz,
     required Map<String, dynamic> mode,
+
+    /// Empty for a match with no quiz (Aflam sends `quiz: null`).
+    @Default(<String, dynamic>{}) Map<String, dynamic> quiz,
     @Default(<String, dynamic>{}) Map<String, dynamic> rules,
     @Default(<Standing>[]) List<Standing> players,
     @Default(15000) int itemTimeMs,
@@ -357,6 +364,9 @@ abstract class MatchSnapshot with _$MatchSnapshot {
 
     /// The players who left the app during the current item.
     @Default(<String>[]) List<String> leftApp,
+
+    /// An Aflam match: the game as this player may see it.
+    Map<String, dynamic>? aflam,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();

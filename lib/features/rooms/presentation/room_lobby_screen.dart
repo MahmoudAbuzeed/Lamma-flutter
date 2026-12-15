@@ -16,6 +16,8 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../aflam/domain/aflam_models.dart';
+import '../../aflam/presentation/aflam_lobby_panel.dart';
 import '../../call/data/call_controller.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../community/data/community_repository.dart';
@@ -177,6 +179,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       ..listen(entitlementsProvider, (_, _) {});
     final state = session.state;
     final room = state?.room;
+    final aflamOn = ref.watch(flagProvider(FlagKeys.aflam));
+    final aflam = room?.settings.nextModeId == aflamModeRef;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -262,11 +266,19 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
             : ListView(
                 padding: const EdgeInsets.all(LammaSpace.gutter),
                 children: [
-                  _PickedQuiz(
-                    settings: room.settings,
-                    isHost: session.iAmHost,
-                    onPickQuiz: _pickQuiz,
-                  ),
+                  if (aflam)
+                    AflamLobbyHeader(isHost: session.iAmHost, onPickQuiz: _pickQuiz)
+                  else
+                    _PickedQuiz(
+                      settings: room.settings,
+                      isHost: session.iAmHost,
+                      onPickQuiz: _pickQuiz,
+                    ),
+                  // With a quiz picked, Aflam sits in the mode rail below instead.
+                  if (!aflam && aflamOn && session.iAmHost && room.settings.nextQuizId == null) ...[
+                    const SizedBox(height: LammaSpace.sm),
+                    AflamEntryButton(onPressed: _pickAflam),
+                  ],
                   const SizedBox(height: LammaSpace.lg),
                   StaggerIn(
                     index: 0,
@@ -378,12 +390,21 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                       ],
                     ),
                   ),
-                  _GameOptions(
-                    settings: room.settings,
-                    isHost: session.iAmHost,
-                    onPickMode: _pickMode,
-                    onPatch: _patch,
-                  ),
+                  if (aflam)
+                    AflamLobbyPanel(
+                      roomId: widget.roomId,
+                      state: state,
+                      myId: myId,
+                      onPatch: _patch,
+                    )
+                  else
+                    _GameOptions(
+                      settings: room.settings,
+                      isHost: session.iAmHost,
+                      onPickMode: _pickMode,
+                      onPickAflam: aflamOn ? _pickAflam : null,
+                      onPatch: _patch,
+                    ),
                 ],
               ),
         bottom: state == null || room == null || session.status == RoomStatus.joining
@@ -397,12 +418,18 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     LammaSpace.sm,
                   ),
                   child: session.iAmHost
-                      ? _StartButton(
-                          settings: room.settings,
-                          others: state.players.where((p) => p.userId != myId).length,
-                          starting: _starting,
-                          onStart: _start,
-                        )
+                      ? (aflam
+                            ? _AflamStartButton(
+                                blocker: aflamBlocker(state),
+                                starting: _starting,
+                                onStart: _start,
+                              )
+                            : _StartButton(
+                                settings: room.settings,
+                                others: state.players.where((p) => p.userId != myId).length,
+                                starting: _starting,
+                                onStart: _start,
+                              ))
                       : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -450,7 +477,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   Future<void> _openMatch(String matchId) async {
     final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     final modeRef = settings?.nextModeId;
+    final aflam = modeRef == aflamModeRef;
     final party =
+        !aflam &&
         modeRef != null &&
         (modeRef == 'party' || (ref.read(modeByRefProvider(modeRef)).value?.isParty ?? false));
     // A rematch can start while the last game's winner is still on screen:
@@ -458,7 +487,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     if (_openMatchId != null) GoRouter.of(context).pop();
     _openMatchId = matchId;
     final exit = await context.push<MatchExit>(
-      Routes.roomMatch(matchId, roomId: widget.roomId, party: party),
+      Routes.roomMatch(matchId, roomId: widget.roomId, party: party, aflam: aflam),
     );
     if (!mounted) return;
     if (_openMatchId == matchId) _openMatchId = null;
@@ -491,6 +520,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   /// A party mode is always played around the table in this app.
   Future<void> _pickMode(Mode mode) =>
       _patch({'nextModeId': mode.ref, if (mode.isParty) ...tablePartySettings()});
+
+  /// The room plays Aflam next. The picked quiz stays in the settings; Aflam
+  /// starts without one.
+  Future<void> _pickAflam() => _patch({'nextModeId': aflamModeRef});
 
   void _rejoin() => _room.join(code: widget.code, inviteCode: widget.inviteCode);
 
@@ -543,8 +576,35 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     });
   }
 
+  Future<void> _startAflam(RoomSettings s) async {
+    setState(() => _starting = true);
+    final err = await _room.startAflam(
+      targetScore: s.nextTargetScore,
+      actSeconds: s.nextActSeconds,
+      difficulty: s.nextDifficulty,
+    );
+    if (mounted) {
+      setState(() => _starting = false);
+      if (err != null) showToast(context, err.message.isEmpty ? err.code : err.message);
+    }
+    ref
+        .read(analyticsProvider)
+        .track(
+          'aflam_start',
+          props: {
+            'roomId': widget.roomId,
+            'targetScore': s.nextTargetScore ?? aflamDefaultTarget,
+            'actSeconds': s.nextActSeconds ?? aflamDefaultActSeconds,
+          },
+        );
+  }
+
   Future<void> _start() async {
     final s = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
+    if (s != null && s.nextModeId == aflamModeRef) {
+      await _startAflam(s);
+      return;
+    }
     if (s?.nextQuizId == null || s?.nextModeId == null) return;
     setState(() => _starting = true);
     // A party picked before the table flow existed still starts as one, and
@@ -972,12 +1032,16 @@ class _GameOptions extends ConsumerWidget {
     required this.isHost,
     required this.onPickMode,
     required this.onPatch,
+    this.onPickAflam,
   });
 
   final RoomSettings settings;
   final bool isHost;
   final ValueChanged<Mode> onPickMode;
   final ValueChanged<Map<String, dynamic>> onPatch;
+
+  /// The host switches the room to Aflam; null where Aflam is off.
+  final VoidCallback? onPickAflam;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -993,7 +1057,12 @@ class _GameOptions extends ConsumerWidget {
       children: [
         const SizedBox(height: LammaSpace.lg),
         if (isHost)
-          _ModePicker(format: card.format.wire, selected: modeRef, onSelect: onPickMode)
+          _ModePicker(
+            format: card.format.wire,
+            selected: modeRef,
+            onSelect: onPickMode,
+            onPickAflam: onPickAflam,
+          )
         else if (mode != null && !party)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -1073,6 +1142,44 @@ class _StartButton extends ConsumerWidget {
           const SizedBox(height: LammaSpace.xs),
           Text(
             l10n.needOnePlayer,
+            style: LammaType.labelMd.copyWith(color: c.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The host's start button for Aflam, with what is still missing under it.
+class _AflamStartButton extends StatelessWidget {
+  const _AflamStartButton({required this.blocker, required this.starting, required this.onStart});
+
+  final AflamBlocker? blocker;
+  final bool starting;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LammaButton(
+          label: l10n.aflamStart,
+          icon: const Icon(LammaIcons.play),
+          loading: starting,
+          onPressed: blocker == null && !starting ? onStart : null,
+        ),
+        if (blocker != null) ...[
+          const SizedBox(height: LammaSpace.xs),
+          Text(
+            switch (blocker!) {
+              AflamBlocker.video => l10n.aflamNeedVideo,
+              AflamBlocker.players => l10n.aflamNeedPlayers,
+            },
             style: LammaType.labelMd.copyWith(color: c.textSecondary),
             textAlign: TextAlign.center,
           ),
@@ -1254,27 +1361,41 @@ class _PlayerAvatar extends ConsumerWidget {
 double _modeRailHeight(BuildContext context) => MediaQuery.textScalerOf(context).scale(72) + 20;
 
 class _ModePicker extends ConsumerWidget {
-  const _ModePicker({required this.format, required this.selected, required this.onSelect});
+  const _ModePicker({
+    required this.format,
+    required this.selected,
+    required this.onSelect,
+    this.onPickAflam,
+  });
 
   final String format;
   final String? selected;
   final ValueChanged<Mode> onSelect;
 
+  /// Aflam is no mode of a quiz, so `GET /modes?format=` never lists it: the
+  /// rail leads with it where the game is on.
+  final VoidCallback? onPickAflam;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final modes = [...?ref.watch(modesProvider(format: format)).value]
       ..sort((a, b) => (b.isParty ? 1 : 0) - (a.isParty ? 1 : 0));
+    final lead = onPickAflam == null ? 0 : 1;
     return SizedBox(
       height: _modeRailHeight(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: modes.length,
+        itemCount: modes.length + lead,
         separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
-        itemBuilder: (context, i) => ModeChip(
-          mode: modes[i],
-          selected: selected == modes[i].ref || selected == modes[i].id,
-          onTap: () => onSelect(modes[i]),
-        ),
+        itemBuilder: (context, i) {
+          if (i < lead) return AflamModeChip(onTap: onPickAflam);
+          final mode = modes[i - lead];
+          return ModeChip(
+            mode: mode,
+            selected: selected == mode.ref || selected == mode.id,
+            onTap: () => onSelect(mode),
+          );
+        },
       ),
     );
   }

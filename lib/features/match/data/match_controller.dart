@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
+import '../../aflam/domain/aflam_models.dart';
 import '../../play/domain/answer_payload.dart';
 import '../domain/match_models.dart';
 
@@ -84,6 +85,10 @@ abstract class LiveMatchState with _$LiveMatchState {
 
     /// The resolved level of the match (`match:started` / snapshot).
     String? difficulty,
+
+    /// An Aflam match (no quiz): the turn on stage and what this player may
+    /// know of it. Null in every other mode.
+    AflamGame? aflam,
   }) = _LiveMatchState;
 
   const LiveMatchState._();
@@ -102,6 +107,14 @@ abstract class LiveMatchState with _$LiveMatchState {
   }
 
   bool get isParty => party != null;
+
+  bool get isAflam => aflam != null;
+
+  /// The side this player is on in a match played in two teams.
+  int? get myTeam => spectating ? null : standingOf(me ?? '')?.team;
+
+  /// This player's part in the Aflam turn on stage.
+  AflamPart get aflamPart => aflam?.partOf(me: me, myTeam: myTeam) ?? AflamPart.watcher;
 
   /// The flow where answers are shown to those who sent theirs and every step
   /// after the question waits for the host.
@@ -273,6 +286,7 @@ class MatchController extends _$MatchController {
       finale: snap.finale ?? state.finale,
       myVote: snap.myVote ?? state.myVote,
       difficulty: snap.difficulty ?? state.difficulty,
+      aflam: snap.aflam == null ? state.aflam : AflamGame.fromSnapshot(snap.aflam!),
       // A screen that opens after `match:started` went out learns the match
       // from a snapshot, which names the quiz by id only.
       started:
@@ -296,6 +310,11 @@ class MatchController extends _$MatchController {
           : state.copyWith(pick: wager);
     }
     if (state.isReferee && state.spectating) state = state.copyWith(spectating: false);
+    if (snap.aflam != null && snap.players.isNotEmpty) {
+      state = state.copyWith(
+        spectating: snap.players.every((p) => p.userId != _me || p.role == 'SPECTATOR'),
+      );
+    }
     _armDeadline();
   }
 
@@ -376,6 +395,7 @@ class MatchController extends _$MatchController {
           myVote: null,
           finaleBet: null,
           finaleBetAccepted: false,
+          aflam: _isAflam(started.rules) ? AflamGame.started(_block(d['aflam'])) : null,
         );
         state = state.copyWith(
           spectating: !state.isReferee && started.players.every((p) => p.userId != _me),
@@ -406,6 +426,7 @@ class MatchController extends _$MatchController {
           picksUsed: newItem && state.pick != null && !state.picksUsed.contains(state.pick)
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
+          aflam: _aflamPhase(phase, _block(d['aflam'])),
         );
         if (newItem) {
           _answerId = null;
@@ -478,6 +499,14 @@ class MatchController extends _$MatchController {
         }
       case 'match:role_changed':
         if (d['userId'] == _me) state = state.copyWith(spectating: d['role'] == 'SPECTATOR');
+        // A promoted spectator is seated on a side: the snapshot has it and the part.
+        if (state.isAflam) unawaited(resync());
+      case 'match:aflam_suggestions':
+        state = state.copyWith(aflam: state.aflam?.onSuggestions(d));
+      case 'match:aflam_secret':
+        state = state.copyWith(aflam: state.aflam?.onSecret(d));
+      case 'match:aflam_guessed':
+        state = state.copyWith(aflam: state.aflam?.onGuessed(d));
       case 'match:reveal':
         final reveal = MatchReveal.fromJson(d);
         final mine = reveal.forUser(_me);
@@ -594,6 +623,7 @@ class MatchController extends _$MatchController {
         state = state.copyWith(
           podium: podium,
           standings: podium.standings.isEmpty ? state.standings : podium.standings,
+          aflam: state.aflam?.onPodium(_block(d['aflam'])),
         );
       case 'match:recap':
         state = state.copyWith(recap: d);
@@ -604,6 +634,24 @@ class MatchController extends _$MatchController {
           hostLinePhaseSeq: state.phase.phaseSeq,
         );
     }
+  }
+
+  static bool _isAflam(Map<String, dynamic> rules) {
+    final rule = rules['aflam'];
+    return rule is Map && rule['enabled'] == true;
+  }
+
+  static Map<String, dynamic>? _block(Object? raw) => switch (raw) {
+    final Map<String, dynamic> m => m,
+    final Map<dynamic, dynamic> m => Map<String, dynamic>.from(m),
+    _ => null,
+  };
+
+  /// The game after [phase]. A controller built after `match:started` went
+  /// out learns it is an Aflam match from the first phase that carries a turn.
+  AflamGame? _aflamPhase(PhaseInfo phase, Map<String, dynamic>? block) {
+    final game = state.aflam ?? (block == null ? null : const AflamGame());
+    return game?.onPhase(phase.phase, block);
   }
 
   void _setAway(String userId, {required bool away}) {
@@ -868,6 +916,65 @@ class MatchController extends _$MatchController {
     final ack = await socket.emitAck('match:end', {'matchId': matchId});
     return ack.errorOrNull;
   }
+
+  /// One Aflam emit for the turn on stage; the ack's `status`, or the error
+  /// code. A `late` status means the phase moved on: the screen follows it.
+  Future<Map<String, dynamic>> _aflamEmit(String event, [Map<String, dynamic>? extra]) async {
+    final socket = ref.read(gameSocketProvider);
+    final turnIdx = state.aflam?.turnIdx ?? -1;
+    if (socket == null || turnIdx < 0) return const {'status': 'NOT_CONNECTED'};
+    final ack = await socket.emitAck(event, {'matchId': matchId, 'turnIdx': turnIdx, ...?extra});
+    return switch (ack) {
+      AckOk(:final data) => data,
+      AckErr(:final code, :final message) => {'status': code, 'message': message},
+    };
+  }
+
+  /// A player of the side that names the title asks for six others.
+  Future<String> aflamSuggest() async {
+    final turnIdx = state.aflam?.turnIdx;
+    final data = await _aflamEmit('match:aflam_suggest');
+    final status = data['status'] as String? ?? 'ok';
+    if (status == 'ok' && state.aflam?.turnIdx == turnIdx) {
+      state = state.copyWith(aflam: state.aflam?.onSuggestions(data));
+    }
+    return status;
+  }
+
+  /// Names the title: one of those on offer ([titleId]) or the side's own
+  /// ([title]). `refused` comes with why (`length`, `policy`, `unknown_title`).
+  Future<({String status, String? reason})> aflamPick({
+    String? titleId,
+    String? title,
+    String? kind,
+    String? origin,
+  }) async {
+    final data = await _aflamEmit('match:aflam_pick', {
+      'titleId': ?titleId,
+      'title': ?title,
+      if (title != null) 'kind': ?kind,
+      if (title != null) 'origin': ?origin,
+    });
+    return (status: data['status'] as String? ?? 'picked', reason: data['reason'] as String?);
+  }
+
+  /// A teammate of the actor types the title. `correct` ends the turn.
+  Future<({String status, String? reason})> aflamGuess(String text) async {
+    final data = await _aflamEmit('match:aflam_guess', {'text': text});
+    return (status: data['status'] as String? ?? 'wrong', reason: data['reason'] as String?);
+  }
+
+  /// The actor: my side said it aloud.
+  Future<String> aflamCorrect({String? userId}) async =>
+      (await _aflamEmit('match:aflam_correct', {'userId': ?userId}))['status'] as String? ?? 'ok';
+
+  /// The actor gives the turn up for no point.
+  Future<String> aflamPass() async =>
+      (await _aflamEmit('match:aflam_pass'))['status'] as String? ?? 'ok';
+
+  /// Host, while the result shows: the turn was counted wrong.
+  Future<String> aflamOverride({required bool guessed}) async =>
+      (await _aflamEmit('match:aflam_override', {'guessed': guessed}))['status'] as String? ?? 'ok';
 
   Future<void> mediaReady(int itemIdx) async {
     await ref.read(gameSocketProvider)?.emitAck('match:media_ready', {

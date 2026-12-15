@@ -1375,5 +1375,210 @@
   "endGame": "End game",
   "endGameConfirm": "End the game?",
   "endGameBody": "The game stops for everyone and you all go back to the room together.",
-  "gameEndedByHost": "The host ended the game"
+  "gameEndedByHost": "The host ended the game",
+  "aflamTitle": "Aflam",
+  "aflamTagline": "Act the film without a word and your team guesses",
+  "aflamRulesHint": "Two teams. The other team names a film, a play or a series in secret, one of you acts it on camera without a word, and your team has to say it before the time is up. A guessed title is a point, then the teams swap. The first team to the target wins.",
+  "aflamPlay": "Play Aflam",
+  "aflamPlayQuizInstead": "Play a quiz instead",
+  "aflamStart": "Start Aflam",
+  "aflamNeedPlayers": "You need 4 players here, two on each team",
+  "aflamNeedVideo": "Aflam is played on camera. Turn on video for this room.",
+  "aflamTurnOnVideo": "Turn on video",
+  "aflamVideoUnavailable": "A public room or one with no player limit has no video, so Aflam cannot be played here.",
+  "teamRed": "Red team",
+  "teamBlue": "Blue team",
+  "aflamTeamsTitle": "The two teams",
+  "aflamNoTeam": "No team yet",
+  "aflamNoTeamHint": "Whoever has no team joins the smaller one at the start",
+  "aflamJoinTeam": "Join",
+  "aflamLeaveTeam": "Leave the team",
+  "aflamShuffleTeams": "Shuffle",
+  "aflamMoveTo": "Move {name} to",
+  "@aflamMoveTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamTargetLabel": "Points to win",
+  "aflamActTimeLabel": "Time on stage",
+  "aflamTitlesLevel": "How well known the titles are",
+  "aflamSummary": "First to {target} · {seconds} s a turn",
+  "@aflamSummary": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamCameraJoin": "Join with camera",
+  "aflamCameraOn": "Turn on camera",
+  "aflamCameraReady": "Your camera is on",
+  "aflamCameraHint": "Everyone acts on camera, so turn yours on before the start",
+  "aflamSignals": "Hand signals",
+  "aflamSignalsTitle": "Signals people use",
+  "aflamSignalFilm": "Film: crank an old camera beside your eye",
+  "aflamSignalPlay": "Play: open a curtain with both hands",
+  "aflamSignalSeries": "Series: draw a TV screen in the air",
+  "aflamSignalOrigin": "Arab or foreign: agree on a signal for each before you start",
+  "aflamSignalWords": "How many words: hold up that many fingers",
+  "aflamSignalWhich": "Which word: hold up its number, then act it",
+  "aflamSignalSilence": "No words, no lip movement, no writing letters",
+  "aflamFirstUp": "{team} goes on stage first",
+  "@aflamFirstUp": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamYouAreOn": "You are on the {team}",
+  "@aflamYouAreOn": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamResumed": "We are back! The interrupted turn is played again.",
+  "aflamPickTitle": "Pick a title for {name}",
+  "@aflamPickTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickHint": "The first pick stands. Keep it from the other team.",
+  "aflamOtherTitles": "Other titles ({left})",
+  "@aflamOtherTitles": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamWriteOwn": "Write your own",
+  "aflamOwnTitleLabel": "The title",
+  "aflamOwnTitleSend": "Send it to the actor",
+  "aflamTitleRefusedLength": "A title is 2 to 60 characters",
+  "aflamTitleRefusedPolicy": "This title is not allowed here",
+  "aflamTitleTaken": "Your teammate picked first",
+  "aflamActorPickWait": "You act next. They are choosing your title…",
+  "aflamTeamPickWait": "{name} acts next. The other team is choosing the title…",
+  "@aflamTeamPickWait": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamWatcherPickWait": "{team} is choosing a title for {name}",
+  "@aflamWatcherPickWait": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamKindFilm": "Film",
+  "aflamKindPlay": "Play",
+  "aflamKindSeries": "Series",
+  "aflamOriginArab": "Arab",
+  "aflamOriginForeign": "Foreign",
+  "aflamWords": "{count, plural, =1{1 word} other{{count} words}}",
+  "@aflamWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamReadTitle": "Read your title",
+  "aflamYourTitle": "Your title",
+  "aflamTheirTitle": "The title on stage",
+  "aflamActorReading": "{name} is reading the title…",
+  "@aflamActorReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamActNow": "Act it. Not a word!",
+  "aflamGotIt": "They said it",
+  "aflamPass": "Pass",
+  "aflamPassConfirm": "Give this turn up?",
+  "aflamPassBody": "Your team gets no point for it.",
+  "aflamMicOff": "Your mic is off while you act",
+  "aflamGuessHint": "Type the title",
+  "aflamGuessOrSay": "Say it out loud, or type it",
+  "aflamGuessSend": "Send the guess",
+  "aflamGuessRefused": "That cannot be sent",
+  "aflamWrongGuesses": "Wrong guesses",
+  "aflamCameraOffActor": "Your camera is off: nobody can see you",
+  "aflamStageNoVideo": "{name} has no camera on yet",
+  "@aflamStageNoVideo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamStageJoinCall": "Join the call to see the stage",
+  "aflamOutcomeGuessed": "They got it!",
+  "aflamOutcomeTimeout": "Time is up",
+  "aflamOutcomePassed": "Passed",
+  "aflamOutcomeForfeit": "The turn was skipped",
+  "aflamGuessedBy": "{name} said it",
+  "@aflamGuessedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickedByLine": "Named by {name}",
+  "@aflamPickedByLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickedAuto": "Named by Lamma: nobody picked in time",
+  "aflamCountedWrong": "Counted wrong?",
+  "aflamOverrideGot": "They did get it",
+  "aflamOverrideMissed": "They did not get it",
+  "aflamCorrected": "The host put the result right",
+  "aflamWinner": "{team} wins!",
+  "@aflamWinner": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamTurnsTitle": "The titles",
+  "aflamAwardBestActor": "Best actor",
+  "aflamAwardQuickScene": "Fastest scene",
+  "aflamAwardSharpEye": "Sharpest eye",
+  "aflamBackToRoom": "Back to the room",
+  "aflamTargetOf": "First to {target}",
+  "@aflamTargetOf": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamPaused": "Everyone left. The game waits for the first player back."
 }

@@ -15,6 +15,8 @@ import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/features/social/domain/social_models.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
+// The sources of a publish permission are the wire enum, which the package keeps to itself.
+import 'package:livekit_client/src/proto/livekit_models.pbenum.dart' as pb;
 
 const _roomId = 'r1';
 
@@ -23,6 +25,13 @@ class _Local extends Fake implements lk.LocalParticipant {
   bool cam = false;
   Exception? micError;
   Exception? camError;
+  lk.CameraCaptureOptions? cameraOptions;
+
+  @override
+  lk.ParticipantPermissions permissions = const lk.ParticipantPermissions(
+    canSubscribe: true,
+    canPublish: true,
+  );
 
   @override
   String get identity => 'me';
@@ -54,6 +63,7 @@ class _Local extends Fake implements lk.LocalParticipant {
   }) async {
     if (camError != null) throw camError!;
     cam = enabled;
+    cameraOptions = cameraCaptureOptions;
     return null;
   }
 }
@@ -73,12 +83,29 @@ class _Camera extends Fake implements lk.RemoteTrackPublication<lk.RemoteVideoTr
   bool get subscribed => track != null;
 
   int unsubscribes = 0;
+  final qualities = <lk.VideoQuality>[];
 
   @override
   Future<void> unsubscribe() async {
     unsubscribes++;
     track = null;
   }
+
+  @override
+  Future<void> setVideoQuality(lk.VideoQuality newValue) async => qualities.add(newValue);
+}
+
+class _Mic extends Fake implements lk.RemoteTrackPublication<lk.RemoteAudioTrack> {
+  @override
+  bool subscribed = true;
+  @override
+  bool muted = false;
+
+  @override
+  Future<void> subscribe() async => subscribed = true;
+
+  @override
+  Future<void> unsubscribe() async => subscribed = false;
 }
 
 class _Remote extends Fake implements lk.RemoteParticipant {
@@ -89,11 +116,12 @@ class _Remote extends Fake implements lk.RemoteParticipant {
   @override
   final String name;
   final cameras = <_Camera>[];
+  final mics = <_Mic>[];
 
   @override
   bool get isSpeaking => false;
   @override
-  List<lk.RemoteTrackPublication<lk.RemoteAudioTrack>> get audioTrackPublications => const [];
+  List<lk.RemoteTrackPublication<lk.RemoteAudioTrack>> get audioTrackPublications => mics;
   @override
   List<lk.RemoteTrackPublication<lk.RemoteVideoTrack>> get videoTrackPublications => cameras;
 }
@@ -460,6 +488,136 @@ void main() {
     expect(call.state.canPublish, isTrue);
     expect(call.state.videoAllowed, isTrue);
     await call.leaveRoom();
+  });
+
+  group('an Aflam turn', () {
+    const cameraOnly = lk.ParticipantPermissions(
+      canSubscribe: true,
+      canPublish: true,
+      canPublishSources: [pb.TrackSource.CAMERA],
+    );
+    const everything = lk.ParticipantPermissions(canSubscribe: true, canPublish: true);
+
+    Future<void> permit(_Call call, lk.ParticipantPermissions now) => call.emit(
+      lk.ParticipantPermissionsUpdatedEvent(
+        participant: call.room.local,
+        permissions: now,
+        oldPermissions: now == cameraOnly ? everything : cameraOnly,
+      ),
+    );
+
+    test('the actor keeps the camera, loses the mic, and gets it back after', () async {
+      final call = _Call();
+      await call.controller.connect();
+      await call.controller.toggleCam();
+
+      // The server unpublishes the mic as it takes the permission, and the
+      // app can see that first.
+      call.room.local.mic = false;
+      await call.emit(const lk.ActiveSpeakersChangedEvent(speakers: []));
+      await permit(call, cameraOnly);
+      expect(call.state.micAllowed, isFalse);
+      expect(call.state.videoAllowed, isTrue);
+      expect((call.state.micOn, call.state.camOn), (false, true));
+
+      await call.controller.toggleMic();
+      expect(call.room.local.mic, isFalse, reason: 'the mic button does nothing on stage');
+
+      await permit(call, everything);
+      expect(call.state.micAllowed, isTrue);
+      expect(call.room.local.mic, isTrue);
+      expect(call.state.micOn, isTrue);
+      await call.leaveRoom();
+    });
+
+    test('a mic the player had turned off stays off after the turn', () async {
+      final call = _Call();
+      await call.controller.connect();
+      await call.controller.toggleMic();
+      expect(call.state.micOn, isFalse);
+
+      await permit(call, cameraOnly);
+      await permit(call, everything);
+
+      expect(call.state.micAllowed, isTrue);
+      expect(call.room.local.mic, isFalse);
+      await call.leaveRoom();
+    });
+
+    test('joining mid-turn as the actor opens no mic until it is given back', () async {
+      final call = _Call();
+      call.room.local.permissions = cameraOnly;
+      await call.controller.connect();
+
+      expect(call.state.status, CallStatus.connected);
+      expect(call.state.micAllowed, isFalse);
+      expect(call.room.local.mic, isFalse);
+      expect(call.state.notice, isNull, reason: 'not a refused microphone');
+
+      await permit(call, everything);
+      expect(call.room.local.mic, isTrue);
+      await call.leaveRoom();
+    });
+
+    test('the side on stage does not hear the side that names the title', () async {
+      final call = _Call();
+      await call.controller.connect();
+      final omar = _Remote('u2', 'Omar')..mics.add(_Mic());
+      final sara = _Remote('u3', 'Sara')..mics.add(_Mic());
+      call.room.remotes.addAll({'u2': omar, 'u3': sara});
+
+      call.controller.hush({'u2'});
+      expect(omar.mics.single.subscribed, isFalse);
+      expect(sara.mics.single.subscribed, isTrue);
+      expect(call.state.participants.map((p) => p.identity), contains('u2'));
+
+      // Someone who joins the call while hushed is not heard either.
+      omar.mics.single.subscribed = true;
+      await call.emit(const lk.ActiveSpeakersChangedEvent(speakers: []));
+      expect(omar.mics.single.subscribed, isFalse);
+
+      call.controller.hush(const {});
+      expect(omar.mics.single.subscribed, isTrue);
+      await call.leaveRoom();
+    });
+
+    test('the actor is asked for at the best layer and everyone else at the lowest', () async {
+      final call = _Call();
+      await call.controller.connect();
+      final omar = _Remote('u2', 'Omar')..cameras.add(_Camera('TR_omar')..track = _VideoTrack());
+      final sara = _Remote('u3', 'Sara')..cameras.add(_Camera('TR_sara')..track = _VideoTrack());
+      call.room.remotes.addAll({'u2': omar, 'u3': sara});
+
+      call.controller.spotlight('u2');
+      expect(omar.cameras.single.qualities, [lk.VideoQuality.HIGH]);
+      expect(sara.cameras.single.qualities, [lk.VideoQuality.LOW]);
+
+      call.controller.spotlight(null);
+      expect(sara.cameras.single.qualities.last, lk.VideoQuality.HIGH);
+      await call.leaveRoom();
+    });
+
+    test('a player is put on camera, and on stage the camera opens at the stage height', () async {
+      final call = _Call();
+      call.rooms.grant = const LiveKitGrant(
+        url: 'ws://livekit.test',
+        token: 't',
+        videoAllowed: true,
+        policy: {'maxVideoHeight': 360, 'stageVideoHeight': 720},
+      );
+
+      await call.controller.setOnStage(onStage: true);
+      await call.controller.ensureCamera();
+
+      expect(call.state.status, CallStatus.connected);
+      expect(call.state.camOn, isTrue);
+      expect(call.room.local.cameraOptions?.params, lk.VideoParametersPresets.h720_169);
+
+      // Already on: nothing is toggled off.
+      await call.controller.ensureCamera();
+      expect(call.state.camOn, isTrue);
+      await call.leaveRoom();
+    });
   });
 
   test('LiveKit off is a normal state; a failed token or connect can be retried', () async {

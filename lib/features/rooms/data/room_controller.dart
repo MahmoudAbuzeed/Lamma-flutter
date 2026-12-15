@@ -8,6 +8,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
 import '../../../shared/audio/sfx_service.dart';
+import '../../aflam/domain/aflam_models.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../domain/room_models.dart';
@@ -209,7 +210,31 @@ class RoomController extends _$RoomController {
         );
       case 'room:rematch_cancelled':
         state = state.copyWith(rematchAt: null);
+      case 'room:teams_changed':
+        _applyTeams(data);
     }
+  }
+
+  /// The whole roster of the two sides, as the event and the team acks carry it.
+  void _applyTeams(Map<String, dynamic> data) {
+    final s = state.state;
+    final teams = data['teams'];
+    if (s == null || teams is! Map) return;
+    final info = data['teamInfo'];
+    state = state.copyWith(
+      state: s.copyWith(
+        teams: {
+          for (final e in teams.entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+        },
+        teamInfo: info is List
+            ? [
+                for (final t in info)
+                  if (t is Map) TeamInfo.fromJson(Map<String, dynamic>.from(t)),
+              ]
+            : s.teamInfo,
+      ),
+    );
   }
 
   void _onMedia(MediaEvent e) {
@@ -316,6 +341,49 @@ class RoomController extends _$RoomController {
       'quizId': quizId,
       'modeId': modeRef,
       'kind': ?kind,
+      'difficulty': ?difficulty,
+    });
+    if (ack is AckOk<Map<String, dynamic>>) {
+      state = state.copyWith(matchId: ack.data['matchId'] as String?, rematchAt: null);
+      return null;
+    }
+    return ack.errorOrNull;
+  }
+
+  /// Takes a side for the next game played in two teams, or leaves it with a
+  /// null [team]. [userId] moves another player and is the host's only.
+  Future<AckErr<Map<String, dynamic>>?> setTeam(int? team, {String? userId}) =>
+      _teamEmit('room:team', {'team': team, 'userId': ?userId});
+
+  /// Host: deals every player a side at random.
+  Future<AckErr<Map<String, dynamic>>?> shuffleTeams() =>
+      _teamEmit('room:teams', {'action': 'shuffle'});
+
+  Future<AckErr<Map<String, dynamic>>?> _teamEmit(
+    String event,
+    Map<String, dynamic> payload,
+  ) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck(event, {'roomId': roomId, ...payload});
+    if (ack is AckOk<Map<String, dynamic>>) _applyTeams(ack.data);
+    return ack.errorOrNull;
+  }
+
+  /// Starts an Aflam game: no quiz, two sides, video. The server reads what
+  /// is not given here from the room's settings, then from the mode.
+  Future<AckErr<Map<String, dynamic>>?> startAflam({
+    int? targetScore,
+    int? actSeconds,
+    String? difficulty,
+  }) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('room:start', {
+      'roomId': roomId,
+      'modeId': aflamModeRef,
+      'targetScore': ?targetScore,
+      'actSeconds': ?actSeconds,
       'difficulty': ?difficulty,
     });
     if (ack is AckOk<Map<String, dynamic>>) {

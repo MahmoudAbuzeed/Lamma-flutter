@@ -272,6 +272,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           roomId: s.uri.queryParameters['room'],
           showdown: s.uri.queryParameters['showdown'] == '1',
           party: s.uri.queryParameters['party'] == '1',
+          aflam: s.uri.queryParameters['aflam'] == '1',
         ),
       ),
       GoRoute(

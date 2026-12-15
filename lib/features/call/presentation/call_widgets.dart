@@ -55,6 +55,7 @@ class CallBar extends ConsumerWidget {
     final call = ref.watch(
       provider.select((s) => (s.micOn, s.camOn, s.canPublish, s.videoAllowed, s.reconnecting)),
     );
+    final micAllowed = ref.watch(provider.select((s) => s.micAllowed));
     final ids = ref.watch(
       provider.select((s) => [for (final p in s.participants) '${p.identity}\u0000${p.name}']),
     );
@@ -93,7 +94,7 @@ class CallBar extends ConsumerWidget {
             onIcon: LammaIcons.mic,
             offIcon: LammaIcons.micOff,
             tooltip: l10n.mic,
-            onTap: call.$3 ? n.toggleMic : null,
+            onTap: call.$3 && micAllowed ? n.toggleMic : null,
           ),
           const SizedBox(width: LammaSpace.sm),
           if (call.$4)
@@ -199,10 +200,19 @@ class SpeakingRing extends ConsumerWidget {
 /// during a question, so the strip is also what tells the player about their
 /// call (a blocked mic, a dropped connection).
 class VideoStrip extends ConsumerWidget {
-  const VideoStrip({required this.roomId, super.key, this.compact = false, this.onParticipantTap});
+  const VideoStrip({
+    required this.roomId,
+    super.key,
+    this.compact = false,
+    this.onParticipantTap,
+    this.exceptUserId,
+  });
 
   final String roomId;
   final bool compact;
+
+  /// Someone whose camera is drawn elsewhere on the screen (the player on stage).
+  final String? exceptUserId;
 
   /// A tap on someone else's tile, with their user id: the room opens what it
   /// offers for that player (report, block, the host's actions).
@@ -233,13 +243,13 @@ class VideoStrip extends ConsumerWidget {
     // (name, track, user id of someone else, null for me)
     final tracks = <(String, lk.VideoTrack, String?)>[];
     final local = room.localParticipant;
-    if (local != null) {
+    if (local != null && local.identity != exceptUserId) {
       for (final pub in local.videoTrackPublications) {
         if (pub.track != null && !pub.muted) tracks.add((local.name, pub.track!, null));
       }
     }
     for (final p in room.remoteParticipants.values) {
-      if (blocked.contains(p.identity)) continue;
+      if (blocked.contains(p.identity) || p.identity == exceptUserId) continue;
       for (final pub in p.videoTrackPublications) {
         if (pub.track != null && !pub.muted && pub.subscribed) {
           tracks.add((p.name, pub.track!, p.identity));

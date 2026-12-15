@@ -1351,5 +1351,210 @@
   "endGame": "إنهاء اللعبة",
   "endGameConfirm": "هل تنهي اللعبة؟",
   "endGameBody": "ستتوقف اللعبة للجميع وتعودون كلكم إلى الغرفة معًا.",
-  "gameEndedByHost": "أنهى المضيف اللعبة"
+  "gameEndedByHost": "أنهى المضيف اللعبة",
+  "aflamTitle": "أفلام",
+  "aflamTagline": "مثّل الفيلم دون أي كلمة وفريقك يخمّن",
+  "aflamRulesHint": "فريقان. الفريق الآخر يختار فيلمًا أو مسرحية أو مسلسلًا سرًّا، وأحدكم يمثّله أمام الكاميرا دون أي كلمة، وعلى فريقه أن يقول الاسم قبل انتهاء الوقت. كل اسم صحيح بنقطة ثم ينتقل الدور إلى الفريق الآخر. أول فريق يصل إلى الهدف يفوز.",
+  "aflamPlay": "العب أفلام",
+  "aflamPlayQuizInstead": "العب اختبارًا بدلًا منها",
+  "aflamStart": "ابدأ أفلام",
+  "aflamNeedPlayers": "تحتاجون إلى 4 لاعبين حاضرين، اثنان في كل فريق",
+  "aflamNeedVideo": "تُلعب أفلام بالكاميرا. شغّل الفيديو في الغرفة.",
+  "aflamTurnOnVideo": "شغّل الفيديو",
+  "aflamVideoUnavailable": "الغرفة العامة أو التي بلا حد أقصى للاعبين ليس فيها فيديو، فلا يمكن لعب أفلام هنا.",
+  "teamRed": "الفريق الأحمر",
+  "teamBlue": "الفريق الأزرق",
+  "aflamTeamsTitle": "الفريقان",
+  "aflamNoTeam": "بلا فريق بعد",
+  "aflamNoTeamHint": "من لا فريق له ينضم إلى الفريق الأقل عددًا عند البداية",
+  "aflamJoinTeam": "انضم",
+  "aflamLeaveTeam": "اخرج من الفريق",
+  "aflamShuffleTeams": "وزّع عشوائيًّا",
+  "aflamMoveTo": "انقل {name} إلى",
+  "@aflamMoveTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamTargetLabel": "نقاط الفوز",
+  "aflamActTimeLabel": "وقت التمثيل",
+  "aflamTitlesLevel": "مدى شهرة الأعمال",
+  "aflamSummary": "أول فريق يصل إلى {target} · {seconds} ث للدور",
+  "@aflamSummary": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamCameraJoin": "ادخل بالكاميرا",
+  "aflamCameraOn": "افتح الكاميرا",
+  "aflamCameraReady": "الكاميرا تعمل",
+  "aflamCameraHint": "كل لاعب سيمثّل أمام الكاميرا، فافتح كاميرتك قبل البداية",
+  "aflamSignals": "الإشارات",
+  "aflamSignalsTitle": "إشارات متعارف عليها",
+  "aflamSignalFilm": "فيلم: أدِر يدك بجانب عينك ككاميرا قديمة",
+  "aflamSignalPlay": "مسرحية: افتح ستارة بيديك",
+  "aflamSignalSeries": "مسلسل: ارسم شاشة تلفاز في الهواء",
+  "aflamSignalOrigin": "عربي أم أجنبي: اتفقوا على إشارة لكلٍّ منهما قبل البدء",
+  "aflamSignalWords": "عدد الكلمات: ارفع أصابع بعددها",
+  "aflamSignalWhich": "أي كلمة: ارفع رقمها ثم مثّلها",
+  "aflamSignalSilence": "ممنوع الكلام وتحريك الشفاه وكتابة الحروف",
+  "aflamFirstUp": "{team} يبدأ أولًا",
+  "@aflamFirstUp": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamYouAreOn": "أنت في {team}",
+  "@aflamYouAreOn": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamResumed": "عدنا! يُعاد الدور الذي انقطع.",
+  "aflamPickTitle": "اختاروا عنوانًا لـ {name}",
+  "@aflamPickTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickHint": "أول اختيار هو المعتمد. أبقوه سرًّا عن الفريق الآخر.",
+  "aflamOtherTitles": "عناوين أخرى ({left})",
+  "@aflamOtherTitles": {
+    "placeholders": {
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamWriteOwn": "اكتب عنوانًا من عندك",
+  "aflamOwnTitleLabel": "العنوان",
+  "aflamOwnTitleSend": "أرسله إلى الممثل",
+  "aflamTitleRefusedLength": "العنوان من حرفين إلى 60 حرفًا",
+  "aflamTitleRefusedPolicy": "هذا العنوان غير مسموح هنا",
+  "aflamTitleTaken": "زميلك اختار قبلك",
+  "aflamActorPickWait": "دورك في التمثيل. يختارون لك العنوان…",
+  "aflamTeamPickWait": "{name} سيمثّل. الفريق الآخر يختار العنوان…",
+  "@aflamTeamPickWait": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamWatcherPickWait": "{team} يختار عنوانًا لـ {name}",
+  "@aflamWatcherPickWait": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamKindFilm": "فيلم",
+  "aflamKindPlay": "مسرحية",
+  "aflamKindSeries": "مسلسل",
+  "aflamOriginArab": "عربي",
+  "aflamOriginForeign": "أجنبي",
+  "aflamWords": "{count, plural, =1{كلمة واحدة} =2{كلمتان} few{{count} كلمات} other{{count} كلمة}}",
+  "@aflamWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamReadTitle": "اقرأ العنوان",
+  "aflamYourTitle": "عنوانك",
+  "aflamTheirTitle": "العنوان الذي يُمثَّل",
+  "aflamActorReading": "{name} يقرأ العنوان…",
+  "@aflamActorReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamActNow": "مثّل دون أي كلمة!",
+  "aflamGotIt": "صحيح",
+  "aflamPass": "تخطٍّ",
+  "aflamPassConfirm": "هل تترك هذا الدور؟",
+  "aflamPassBody": "لن يحصل فريقك على نقطة.",
+  "aflamMicOff": "الميكروفون مغلق وأنت تمثّل",
+  "aflamGuessHint": "اكتب اسم العمل",
+  "aflamGuessOrSay": "قلها بصوت عالٍ أو اكتبها",
+  "aflamGuessSend": "أرسل التخمين",
+  "aflamGuessRefused": "لا يمكن إرساله",
+  "aflamWrongGuesses": "تخمينات خاطئة",
+  "aflamCameraOffActor": "كاميرتك مغلقة: لا يراك أحد",
+  "aflamStageNoVideo": "كاميرا {name} ما زالت مغلقة",
+  "@aflamStageNoVideo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamStageJoinCall": "ادخل المكالمة لترى المسرح",
+  "aflamOutcomeGuessed": "عرفوها!",
+  "aflamOutcomeTimeout": "انتهى الوقت",
+  "aflamOutcomePassed": "تخطٍّ",
+  "aflamOutcomeForfeit": "أُلغي الدور",
+  "aflamGuessedBy": "{name} عرفها",
+  "@aflamGuessedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickedByLine": "اختيار {name}",
+  "@aflamPickedByLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamPickedAuto": "اختيار لمّة: لم يختر أحد في الوقت",
+  "aflamCountedWrong": "حُسبت خطأ؟",
+  "aflamOverrideGot": "لقد عرفوها",
+  "aflamOverrideMissed": "لم يعرفوها",
+  "aflamCorrected": "صحّح المضيف النتيجة",
+  "aflamWinner": "{team} فاز!",
+  "@aflamWinner": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "aflamTurnsTitle": "العناوين",
+  "aflamAwardBestActor": "أفضل ممثل",
+  "aflamAwardQuickScene": "أسرع مشهد",
+  "aflamAwardSharpEye": "أمهر مخمّن",
+  "aflamBackToRoom": "عُد إلى الغرفة",
+  "aflamTargetOf": "حتى {target}",
+  "@aflamTargetOf": {
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "aflamPaused": "خرج الجميع. تنتظر اللعبة أول لاعب يعود."
 }

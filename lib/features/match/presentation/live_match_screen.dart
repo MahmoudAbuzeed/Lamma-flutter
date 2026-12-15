@@ -13,6 +13,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../aflam/presentation/aflam_match_view.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
@@ -30,8 +31,8 @@ import 'party/party_match_view.dart';
 
 export 'match_widgets.dart' show HostBubble, showToastShort;
 
-/// The synchronized match. A party has its own screens ([PartyMatchView]);
-/// every other mode plays on the shared ones below.
+/// The synchronized match. A party has its own screens ([PartyMatchView]) and
+/// so has Aflam ([AflamMatchView]); every other mode plays on the shared ones below.
 class LiveMatchScreen extends ConsumerWidget {
   const LiveMatchScreen({
     required this.matchId,
@@ -39,6 +40,7 @@ class LiveMatchScreen extends ConsumerWidget {
     this.roomId,
     this.showdown = false,
     this.party = false,
+    this.aflam = false,
   });
 
   final String matchId;
@@ -49,9 +51,13 @@ class LiveMatchScreen extends ConsumerWidget {
   /// at once instead of after the match's rules arrive.
   final bool party;
 
+  /// The same for Aflam, which has no quiz to wait for.
+  final bool aflam;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
+    final isAflam = aflam || ref.watch(matchControllerProvider(matchId).select((s) => s.isAflam));
     // The host ended the game: back to the room's lobby, still in the room.
     ref.listen(matchControllerProvider(matchId).select((s) => s.endedByHost), (_, ended) {
       if (ended && roomId != null && context.mounted && context.canPop()) {
@@ -62,7 +68,9 @@ class LiveMatchScreen extends ConsumerWidget {
       matchId: matchId,
       child: MatchSoundtrack(
         matchId: matchId,
-        child: isParty
+        child: isAflam
+            ? AflamMatchView(matchId: matchId, roomId: roomId)
+            : isParty
             ? PartyMatchView(matchId: matchId, roomId: roomId)
             : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
       ),
@@ -609,6 +617,10 @@ class _PhaseBody extends ConsumerWidget {
         return Center(
           child: LammaButton(label: l10n.ok, expand: false, onPressed: onLeave),
         );
+      // Aflam plays on its own screens; these wait here only until its rules arrive.
+      case MatchPhase.aflamPick:
+      case MatchPhase.aflamAct:
+      case MatchPhase.aflamResult:
       case MatchPhase.unknown:
         return const Center(child: Mascot(size: 100, mood: MascotMood.thinking));
     }

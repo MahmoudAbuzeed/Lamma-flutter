@@ -132,6 +132,19 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   From contracts 0.21.0 a wrong answer on a main question scores 0 (its value is still spent) and
   only the final question loses its bet; a player can swap the value riding on a sent answer
   until the question closes (`changePick` → `match:wager`).
+- **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
+  name it; contracts 0.33.0). `GET /modes?format=` never lists it, so the lobby offers it itself
+  (`AflamModeChip`, `AflamEntryButton`) and picking it is the room setting `nextModeId: 'aflam'`:
+  the lobby then shows `AflamLobbyPanel` (sides from `room:team`, the target and the acting time
+  in room settings) and starts with `room:start` and no `quizId`, once `aflamBlocker` is null
+  (video on, four players). `MatchStarted.quiz` is empty for it; `LiveMatchState.aflam`
+  (`AflamGame`, reduced from the phase events) is the whole game and `aflamPart` says what this
+  player is. The title arrives only in `match:aflam_secret`, to the side that named it and the
+  actor: never draw it from anything else before `AFLAM_RESULT`. `AflamMatchView` directs the
+  call: the actor's camera is the stage (`StageVideo`, `spotlight`, `setOnStage`), and the acting
+  side does not hear the other side while it picks (`hush`). The server takes the actor's
+  microphone for the turn; `CallState.micAllowed` is false then and `CallController` opens it
+  again only if the player had it on (`_micWanted`).
 - **Content is the launch catalogue; packs are players' own.** Every database (local, CI,
   production) seeds the backend's `content/catalog`; the golden fixtures with placeholder pictures
   arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only

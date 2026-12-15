@@ -57,6 +57,10 @@ abstract class CallState with _$CallState {
     @Default(false) bool videoAllowed,
     @Default(false) bool canPublish,
 
+    /// False while the server holds my microphone (an Aflam actor on stage):
+    /// the camera stays mine, the mic button does nothing.
+    @Default(true) bool micAllowed,
+
     /// The connection dropped and LiveKit is restoring it.
     @Default(false) bool reconnecting,
     @Default(<CallParticipant>[]) List<CallParticipant> participants,
@@ -106,6 +110,22 @@ class CallController extends _$CallController {
   /// People I blocked: never heard or seen in my calls.
   Set<String> _blocked = const {};
 
+  /// People I must not hear for now (the side naming an Aflam title in secret).
+  Set<String> _hushed = const {};
+
+  /// Whether I want my microphone open: what I last chose, not what LiveKit
+  /// reports (a held microphone reads as off).
+  bool _micWanted = false;
+
+  /// The server holds my microphone and I wanted it open: it opens again
+  /// when the permission comes back.
+  bool _resumeMic = false;
+
+  /// The camera capture of the room's plan, and the one an actor on stage may use.
+  lk.VideoParameters _baseVideo = lk.VideoParametersPresets.h360_169;
+  lk.VideoParameters _stageVideo = lk.VideoParametersPresets.h360_169;
+  bool _onStage = false;
+
   @override
   CallState build(String roomId) {
     _sfx = ref.watch(sfxServiceProvider);
@@ -144,16 +164,14 @@ class CallController extends _$CallController {
       return;
     }
     if (!ref.mounted) return;
+    _baseVideo = _videoFor(grant.maxVideoHeight);
+    _stageVideo = _videoFor(grant.stageVideoHeight);
     final room = ref.read(callRoomFactoryProvider)(
       lk.RoomOptions(
         adaptiveStream: grant.adaptiveStream,
         dynacast: grant.dynacast,
         defaultVideoPublishOptions: lk.VideoPublishOptions(simulcast: grant.simulcast),
-        defaultCameraCaptureOptions: lk.CameraCaptureOptions(
-          params: grant.maxVideoHeight >= 720
-              ? lk.VideoParametersPresets.h720_169
-              : lk.VideoParametersPresets.h360_169,
-        ),
+        defaultCameraCaptureOptions: lk.CameraCaptureOptions(params: _baseVideo),
       ),
     );
     _room = room;
@@ -170,7 +188,13 @@ class CallController extends _$CallController {
       ..on<lk.TrackUnsubscribedEvent>((_) => _refresh())
       ..on<lk.LocalTrackPublishedEvent>((_) => _refresh())
       ..on<lk.LocalTrackUnpublishedEvent>((_) => _refresh())
-      ..on<lk.TrackMutedEvent>((_) => _refresh())
+      ..on<lk.TrackMutedEvent>((e) {
+        // Muted by the host or by me: either way the mic stays shut after an Aflam turn.
+        if (e.participant is lk.LocalParticipant && e.publication.kind == lk.TrackType.AUDIO) {
+          _micWanted = false;
+        }
+        _refresh();
+      })
       ..on<lk.TrackUnmutedEvent>((_) => _refresh())
       ..on<lk.ParticipantPermissionsUpdatedEvent>(_onPermissions)
       ..on<lk.RoomReconnectingEvent>((_) => _setReconnecting(true))
@@ -196,25 +220,39 @@ class CallController extends _$CallController {
       await _release(room);
       return;
     }
+    // Joining as the Aflam actor mid-turn: the token carries no microphone.
+    final local = room.localParticipant;
+    final micAllowed = local == null || _maySend(local.permissions, 'MICROPHONE');
     var micBlocked = false;
-    if (grant.canPublish) {
+    if (grant.canPublish && micAllowed) {
       try {
-        await room.localParticipant?.setMicrophoneEnabled(true);
+        await local?.setMicrophoneEnabled(true);
+        _micWanted = true;
       } catch (_) {
         // No mic permission: stay in the call as a listener.
         micBlocked = true;
       }
       if (!ref.mounted || _room != room) return;
     }
+    _resumeMic = grant.canPublish && !micAllowed;
     state = state.copyWith(
       status: CallStatus.connected,
       reconnecting: false,
       videoAllowed: grant.videoAllowed,
       canPublish: grant.canPublish,
+      micAllowed: micAllowed,
     );
     _refresh();
     if (micBlocked) _notify(CallNotice.micBlocked);
   }
+
+  /// Whether [permissions] let [source] be published; no list means every source.
+  static bool _maySend(lk.ParticipantPermissions permissions, String source) =>
+      permissions.canPublishSources.isEmpty ||
+      permissions.canPublishSources.any((s) => s.name.toUpperCase() == source);
+
+  static lk.VideoParameters _videoFor(int height) =>
+      height >= 720 ? lk.VideoParametersPresets.h720_169 : lk.VideoParametersPresets.h360_169;
 
   /// Reads who is in the call, what they publish, and my own mic and camera.
   void _refresh() {
@@ -247,6 +285,7 @@ class CallController extends _$CallController {
         _silence(p);
         continue;
       }
+      if (_hushed.contains(p.identity)) _mute(p);
       list.add(
         CallParticipant(
           identity: p.identity,
@@ -272,16 +311,103 @@ class CallController extends _$CallController {
     }
   }
 
-  /// A host changing my role changes what I may publish, mid-call.
+  /// Stops receiving [p]'s microphone; their camera stays.
+  void _mute(lk.RemoteParticipant p) {
+    for (final pub in p.audioTrackPublications) {
+      if (pub.subscribed) unawaited(pub.unsubscribe());
+    }
+  }
+
+  /// The people in [userIds] are not heard until a later call leaves them
+  /// out. The side on stage in Aflam uses it while the other side agrees on a
+  /// title aloud: the server does not separate the audio.
+  void hush(Set<String> userIds) {
+    if (!ref.mounted) return;
+    if (_hushed.length == userIds.length && _hushed.containsAll(userIds)) return;
+    final freed = _hushed.difference(userIds);
+    _hushed = Set.of(userIds);
+    final room = _room;
+    if (room == null) return;
+    for (final p in room.remoteParticipants.values) {
+      if (!freed.contains(p.identity) || _blocked.contains(p.identity)) continue;
+      for (final pub in p.audioTrackPublications) {
+        if (!pub.subscribed) unawaited(pub.subscribe());
+      }
+    }
+    _refresh();
+  }
+
+  /// Asks for [userId]'s camera at its best layer and everyone else's at
+  /// their lowest, or with null for everyone's best again (adaptive stream
+  /// still lowers what a small tile receives).
+  void spotlight(String? userId) {
+    final room = _room;
+    if (room == null || !ref.mounted) return;
+    for (final p in room.remoteParticipants.values) {
+      final quality = userId == null || p.identity == userId
+          ? lk.VideoQuality.HIGH
+          : lk.VideoQuality.LOW;
+      for (final pub in p.videoTrackPublications) {
+        if (pub.subscribed) unawaited(pub.setVideoQuality(quality));
+      }
+    }
+  }
+
+  /// On stage my camera is the screen for everyone, so it may capture at the
+  /// stage height whatever the plan; off stage it goes back to the plan's.
+  Future<void> setOnStage({required bool onStage}) async {
+    if (!ref.mounted || _onStage == onStage) return;
+    _onStage = onStage;
+    if (_stageVideo == _baseVideo) return;
+    final local = _room?.localParticipant;
+    if (local == null) return;
+    final options = lk.CameraCaptureOptions(params: onStage ? _stageVideo : _baseVideo);
+    for (final pub in local.videoTrackPublications) {
+      final track = pub.track;
+      if (track == null || pub.source != lk.TrackSource.camera) continue;
+      try {
+        await track.restartTrack(options);
+      } catch (_) {
+        // The camera keeps the capture it had.
+      }
+    }
+  }
+
+  /// Joins the call if needed and turns my camera on: an Aflam player is seen.
+  Future<void> ensureCamera() async {
+    if (state.status == CallStatus.off || state.status == CallStatus.failed) await connect();
+    if (!ref.mounted || state.status != CallStatus.connected) return;
+    if (!state.camOn && state.videoAllowed && state.canPublish) await toggleCam();
+  }
+
+  /// A host changing my role changes what I may publish, mid-call. So does an
+  /// Aflam turn: the actor's microphone is taken for it and given back after.
   void _onPermissions(lk.ParticipantPermissionsUpdatedEvent e) {
     if (e.participant is! lk.LocalParticipant || !ref.mounted) return;
-    final sources = e.permissions.canPublishSources;
+    final micAllowed = _maySend(e.permissions, 'MICROPHONE');
+    final wasAllowed = state.micAllowed;
+    // The server unpublishes the track as it takes the permission, and that
+    // can be seen first: what I wanted decides, not what is on right now.
+    if (wasAllowed && !micAllowed) _resumeMic = _micWanted;
     state = state.copyWith(
       canPublish: e.permissions.canPublish,
-      videoAllowed:
-          e.permissions.canPublish &&
-          (sources.isEmpty || sources.any((s) => s.name.toUpperCase() == 'CAMERA')),
+      videoAllowed: e.permissions.canPublish && _maySend(e.permissions, 'CAMERA'),
+      micAllowed: micAllowed,
     );
+    _refresh();
+    if (micAllowed && !wasAllowed && _resumeMic && e.permissions.canPublish) {
+      _resumeMic = false;
+      unawaited(_restoreMic());
+    }
+  }
+
+  Future<void> _restoreMic() async {
+    try {
+      await _room?.localParticipant?.setMicrophoneEnabled(true);
+      _micWanted = true;
+    } catch (_) {
+      // The mic button is there for the player to try again.
+    }
     _refresh();
   }
 
@@ -310,9 +436,11 @@ class CallController extends _$CallController {
 
   Future<void> toggleMic() async {
     final local = _room?.localParticipant;
-    if (local == null || !state.canPublish) return;
+    if (local == null || !state.canPublish || !state.micAllowed) return;
+    final on = !state.micOn;
     try {
-      await local.setMicrophoneEnabled(!state.micOn);
+      await local.setMicrophoneEnabled(on);
+      _micWanted = on;
     } catch (_) {
       _notify(CallNotice.micBlocked);
     }
@@ -324,7 +452,10 @@ class CallController extends _$CallController {
     if (local == null || !state.videoAllowed || !state.canPublish) return;
     final on = !state.camOn;
     try {
-      await local.setCameraEnabled(on);
+      await local.setCameraEnabled(
+        on,
+        cameraCaptureOptions: _onStage ? lk.CameraCaptureOptions(params: _stageVideo) : null,
+      );
       // The server sees who joins a call, not who shows their face in it.
       ref.read(analyticsProvider).track('call_camera', props: {'on': on});
     } catch (_) {
@@ -354,6 +485,10 @@ class CallController extends _$CallController {
 
   void _reset() {
     state = CallState(notice: state.notice, noticeSeq: state.noticeSeq);
+    _micWanted = false;
+    _resumeMic = false;
+    _onStage = false;
+    _hushed = const {};
     _mirror();
   }
 

@@ -133,10 +133,16 @@ abstract final class Routes {
       '/r/$code${invite == null ? '' : '?i=$invite'}';
   static String match(String id) => '/match/$id';
 
-  /// A room's match; [party] opens the party screens without waiting for the rules.
-  static String roomMatch(String id, {required String roomId, bool party = false}) => Uri(
+  /// A room's match; [party] and [aflam] open that game's screens without
+  /// waiting for the rules.
+  static String roomMatch(
+    String id, {
+    required String roomId,
+    bool party = false,
+    bool aflam = false,
+  }) => Uri(
     path: '/match/$id',
-    queryParameters: {'room': roomId, if (party) 'party': '1'},
+    queryParameters: {'room': roomId, if (party) 'party': '1', if (aflam) 'aflam': '1'},
   ).toString();
   static const showdown = '/showdown';
   static const friends = '/friends';

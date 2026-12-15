@@ -46,6 +46,7 @@ class FeatureFlags {
     FlagKeys.gifting,
     FlagKeys.aiPacks,
     FlagKeys.phoneAuth,
+    FlagKeys.aflam,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -100,6 +101,9 @@ abstract final class FlagKeys {
   /// Computed by the server: true only while an admin turned it on and a code can be sent.
   static const phoneAuth = 'phone_auth';
 
+  /// Computed by the server: true only while an admin turned it on and video calls work.
+  static const aflam = 'aflam';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -129,5 +133,6 @@ abstract final class FlagKeys {
     gifting,
     aiPacks,
     phoneAuth,
+    aflam,
   ];
 }

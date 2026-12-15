@@ -43,6 +43,10 @@ abstract class RoomSettings with _$RoomSettings {
     /// `referee | table`, and whether the host answers too (party modes).
     String? nextPartyFlow,
     bool? nextHostPlays,
+
+    /// Aflam: the points a team needs, and the seconds an actor has on stage.
+    int? nextTargetScore,
+    int? nextActSeconds,
   }) = _RoomSettings;
 
   const RoomSettings._();
@@ -113,6 +117,16 @@ abstract class RoomPlayer with _$RoomPlayer {
   bool get isSpectator => role == 'SPECTATOR';
 }
 
+/// One of the room's two sides (`RoomState.teamInfo`, `room:teams_changed`).
+/// Side 0 is red and side 1 is blue; a null [name] shows the app's own.
+@freezed
+abstract class TeamInfo with _$TeamInfo {
+  const factory TeamInfo({required int team, String? name, String? color, String? captainId}) =
+      _TeamInfo;
+
+  factory TeamInfo.fromJson(Map<String, dynamic> json) => _$TeamInfoFromJson(json);
+}
+
 /// `RoomState.scheduledRematch`: what `room:rematch_scheduled` announced.
 @freezed
 abstract class ScheduledRematch with _$ScheduledRematch {
@@ -138,6 +152,11 @@ abstract class RoomState with _$RoomState {
     /// The auto-rematch countdown in progress when the snapshot was taken.
     ScheduledRematch? scheduledRematch,
     Map<String, dynamic>? me,
+
+    /// The side each player took for a game played in two teams (0 or 1); a
+    /// player with none is not in it.
+    @Default(<String, int>{}) Map<String, int> teams,
+    @Default(<TeamInfo>[]) List<TeamInfo> teamInfo,
   }) = _RoomState;
 
   const RoomState._();
@@ -151,6 +170,20 @@ abstract class RoomState with _$RoomState {
   RoomPlayer? player(String userId) {
     for (final p in [...players, ...spectators]) {
       if (p.userId == userId) return p;
+    }
+    return null;
+  }
+
+  /// The players on [team], in the room's order; null is the players with no side.
+  List<RoomPlayer> side(int? team) => [
+    for (final p in players)
+      if (teams[p.userId] == team) p,
+  ];
+
+  /// The name its players gave [team], if any.
+  String? teamName(int team) {
+    for (final t in teamInfo) {
+      if (t.team == team && (t.name?.trim().isNotEmpty ?? false)) return t.name!.trim();
     }
     return null;
   }
@@ -226,6 +259,9 @@ abstract class LiveKitGrant with _$LiveKitGrant {
   factory LiveKitGrant.fromJson(Map<String, dynamic> json) => _$LiveKitGrantFromJson(json);
 
   int get maxVideoHeight => (policy?['maxVideoHeight'] as num?)?.toInt() ?? 360;
+
+  /// What an Aflam actor may capture at while on stage, whatever the plan.
+  int get stageVideoHeight => (policy?['stageVideoHeight'] as num?)?.toInt() ?? maxVideoHeight;
   bool get simulcast => policy?['simulcast'] != false;
   bool get adaptiveStream => policy?['adaptiveStream'] != false;
   bool get dynacast => policy?['dynacast'] != false;
