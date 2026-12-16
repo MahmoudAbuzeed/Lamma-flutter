@@ -111,9 +111,10 @@ class DiscoverRepository {
   );
 
   /// Quizzes carrying [tag] in [lang]; `party` is the starter packs for parties.
-  Future<List<QuizCard>> tagged(String tag, {String? lang, int limit = 20}) => _api.get(
+  /// [bank] `false` leaves the topics out, `true` keeps only them (contracts 0.37.0).
+  Future<List<QuizCard>> tagged(String tag, {String? lang, int limit = 20, bool? bank}) => _api.get(
     '/quizzes',
-    query: {'tag': tag, 'lang': lang, 'sort': 'popular', 'limit': limit},
+    query: {'tag': tag, 'lang': lang, 'sort': 'popular', 'limit': limit, 'bank': ?bank},
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
 
@@ -179,12 +180,19 @@ Future<Paged<QuizCard>> categoryQuizzes(
       .byCategory(categoryId: categoryId, subcategoryId: subcategoryId, formats: formats);
 }
 
-/// The starter packs for parties, in the app's language.
+/// Lamma's quizzes for parties, in the app's language: every starter pack first, however
+/// little played (a new pack would never reach the most played 20 beside the topics), then
+/// the most played topics.
 @riverpod
-Future<List<QuizCard>> partyPacks(Ref ref) {
+Future<List<QuizCard>> partyPacks(Ref ref) async {
   ref.cacheFor(const Duration(minutes: 5));
   final lang = ref.watch(localeControllerProvider).wire;
-  return ref.watch(discoverRepositoryProvider).tagged('party', lang: lang);
+  final repo = ref.watch(discoverRepositoryProvider);
+  final (packs, topics) = await (
+    repo.tagged('party', lang: lang, bank: false, limit: 50),
+    repo.tagged('party', lang: lang, bank: true),
+  ).wait;
+  return [...packs, ...topics];
 }
 
 /// The first topics in the app's language: Home shows its entry only when there are some.

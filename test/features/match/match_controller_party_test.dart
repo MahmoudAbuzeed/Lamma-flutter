@@ -256,14 +256,15 @@ void main() {
       });
     await flush();
     expect(read().finale!.difficulty, 'HARD');
-    expect(read().finaleMax, 3);
-    expect(await ctl().finaleWager(3), isTrue);
-    expect(read().finaleBet, 3);
+    expect(read().finaleStakes, [0, 10, 20]);
+    expect(read().finaleMax, 20);
+    expect(await ctl().finaleWager(10), isTrue);
+    expect(read().finaleBet, 10);
 
     socket.push('match:phase', _phase('QUESTION', 3, 14));
     await flush();
     expect(read().isFinaleItem, isTrue);
-    expect(read().finaleBet, 3);
+    expect(read().finaleBet, 10);
     expect(read().canAnswer, isTrue);
   });
 
@@ -340,7 +341,7 @@ void main() {
       expect(m.isHost, isTrue);
       expect(m.isReferee, isFalse);
       expect(m.canAnswer, isTrue);
-      expect(m.finaleStakes, [0, 2, 3]);
+      expect(m.finaleStakes, [0, 10, 20]);
     });
 
     test('the value goes out with the answer in one emit', () async {

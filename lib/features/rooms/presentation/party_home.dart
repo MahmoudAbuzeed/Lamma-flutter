@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
-import '../../../core/router/deep_links.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../aflam/domain/aflam_models.dart' show aflamModeRef;
 import '../../home/presentation/widgets/missions_card.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
@@ -21,6 +22,7 @@ import '../../social/presentation/friends_strip.dart';
 import '../data/pending_invites.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'room_code_input.dart';
 
 /// Home in party mode (لمّة): everything played with other people — hosting a party, joining
 /// by code, Showdown, friends and rooms. A sliver, so it sits under Home's header and switch.
@@ -67,17 +69,37 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     if (card != null && mounted) unawaited(context.push(Routes.hostParty(quizId: card.id)));
   }
 
+  bool _startingAflam = false;
+
+  /// Aflam is a pack of its own: a room made to play it, with no quiz to pick, opened
+  /// on its lobby (sides, target, camera check). Video is on, so it keeps the default
+  /// player cap.
+  Future<void> _hostAflam() async {
+    if (_startingAflam) return;
+    if (!await ensureGuestName(context, ref) || !mounted) return;
+    setState(() => _startingAflam = true);
+    try {
+      final state = await ref
+          .read(roomsRepositoryProvider)
+          .create(
+            lang: ref.read(localeControllerProvider).wire,
+            settings: {'nextModeId': aflamModeRef, 'videoEnabled': true},
+          );
+      ref
+        ..invalidate(myRoomsProvider)
+        ..read(analyticsProvider).track('aflam_create');
+      if (mounted) unawaited(context.push(Routes.room(state.room.id)));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _startingAflam = false);
+    }
+  }
+
   /// A room code, or a pasted invite link (which keeps its invite code).
   void _join(String input) {
-    final raw = input.trim();
-    if (raw.isEmpty) return;
-    final uri = raw.contains('/') ? Uri.tryParse(raw) : null;
-    final path = uri == null ? null : DeepLinks.pathFor(uri);
-    if (path != null && path.startsWith('/r/')) {
-      context.push(path);
-      return;
-    }
-    context.push(Routes.roomByCode(raw.toUpperCase()));
+    final path = roomJoinPath(input);
+    if (path != null) context.push(path);
   }
 
   @override
@@ -88,6 +110,12 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     final roomsOn = ref.watch(flagProvider(FlagKeys.rooms));
     final hostPartyOn = roomsOn && ref.watch(flagProvider(FlagKeys.party));
     final packsOn = hostPartyOn && ref.watch(flagProvider(FlagKeys.studio));
+    // Aflam is played on camera: no entry while the server has no calls or video rooms.
+    final aflamOn =
+        roomsOn &&
+        ref.watch(flagProvider(FlagKeys.aflam)) &&
+        ref.watch(flagProvider(FlagKeys.voiceCalls)) &&
+        ref.watch(flagProvider(FlagKeys.videoRooms));
     ref.watch(pendingInvitesProvider);
     final invites = roomsOn
         ? ref.read(pendingInvitesProvider.notifier).fresh
@@ -132,6 +160,22 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
               ),
             ),
           ),
+        if (aflamOn) ...[
+          const SizedBox(height: LammaSpace.md),
+          _Gutter(
+            child: StaggerIn(
+              index: 1,
+              child: FeatureCard(
+                key: const ValueKey('aflam-entry'),
+                emoji: '🎬',
+                hue: PaneHue.indigo,
+                title: l10n.aflamTitle,
+                subtitle: l10n.aflamTagline,
+                onTap: _startingAflam ? null : _hostAflam,
+              ),
+            ),
+          ),
+        ],
         if (roomsOn) ...[
           const SizedBox(height: LammaSpace.md),
           _Gutter(
@@ -147,7 +191,8 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                       child: TextField(
                         controller: _code,
                         focusNode: _codeFocus,
-                        textCapitalization: TextCapitalization.characters,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: const [AsciiDigitsFormatter(), RoomCodeFormatter()],
                         textDirection: TextDirection.ltr,
                         textInputAction: TextInputAction.go,
                         autocorrect: false,
@@ -171,12 +216,18 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                       ),
                     ),
                     const SizedBox(width: LammaSpace.sm),
-                    LammaButton(
-                      label: l10n.join,
-                      kind: LammaButtonKind.secondary,
-                      size: LammaButtonSize.md,
-                      expand: false,
-                      onPressed: () => _join(_code.text),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _code,
+                      builder: (context, value, _) => LammaButton(
+                        key: const ValueKey('join-room'),
+                        label: l10n.join,
+                        kind: LammaButtonKind.secondary,
+                        size: LammaButtonSize.md,
+                        expand: false,
+                        onPressed: roomJoinPath(value.text) == null
+                            ? null
+                            : () => _join(value.text),
+                      ),
                     ),
                   ],
                 ),

@@ -40,6 +40,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Host of APP_LINK_BASE (env/<flavor>.json), as ios/Flutter/AppLinks.xcconfig has it:
+        // its /r/ and /f/ links open the app (the backend serves assetlinks.json there).
+        manifestPlaceholders["appLinkHost"] = "lamma.archeticto.com"
     }
 
     signingConfigs {

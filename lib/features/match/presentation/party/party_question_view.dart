@@ -186,31 +186,32 @@ class _SendBar extends StatelessWidget {
         color: c.surface,
         border: Border(top: BorderSide(color: c.hairline)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            LammaSpace.gutter,
-            LammaSpace.sm,
-            LammaSpace.gutter,
-            LammaSpace.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (grid != null) ...[grid!, const SizedBox(height: LammaSpace.sm)],
-              ValueListenableBuilder<AnswerPayload?>(
-                valueListenable: draft,
-                builder: (context, value, _) => LammaButton(
-                  label: context.l10n.sendAnswer,
-                  icon: const Icon(LammaIcons.send),
-                  size: LammaButtonSize.md,
-                  loading: sending,
-                  onPressed: value != null && ready && !sending ? onSend : null,
-                ),
+      child: Padding(
+        // The match screen keeps its action bar in the scaffold's bottom slot, so the body
+        // (and a SafeArea in it) never hears of Android's navigation bar: read the window's
+        // own inset, which is 0 while the keyboard is up. A little more lifts the button
+        // clear of a gesture bar.
+        padding: EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.sm,
+          LammaSpace.gutter,
+          LammaSpace.sm + LammaSpace.xs + bottomSystemInset(context),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (grid != null) ...[grid!, const SizedBox(height: LammaSpace.sm)],
+            ValueListenableBuilder<AnswerPayload?>(
+              valueListenable: draft,
+              builder: (context, value, _) => LammaButton(
+                label: context.l10n.sendAnswer,
+                icon: const Icon(LammaIcons.send),
+                size: LammaButtonSize.md,
+                loading: sending,
+                onPressed: value != null && ready && !sending ? onSend : null,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

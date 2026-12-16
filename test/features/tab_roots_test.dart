@@ -193,10 +193,11 @@ void main() {
       await scrollTo(tester, find.text('Friday night'));
       expect(find.text('My rooms'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'abcd');
+      await tester.enterText(find.byType(TextField), '482913');
+      await tester.pump();
       await tester.tap(find.text('Join'));
       await settle(tester);
-      expect(nav, contains('/r/ABCD'));
+      expect(nav, contains('/r/482913'));
     });
 
     testWidgets('hosting a party starts with picking the quiz', (tester) async {
@@ -210,6 +211,7 @@ void main() {
     testWidgets('a pasted invite link keeps its invite code', (tester) async {
       final nav = await pumpScreen(tester, const HomeTab(), prefs: _party, overrides: _partyData);
       await tester.enterText(find.byType(TextField), 'https://app.example.com/r/ABCD?i=INV');
+      await tester.pump();
       await tester.tap(find.text('Join'));
       await settle(tester);
       expect(nav, contains('/r/ABCD?i=INV'));

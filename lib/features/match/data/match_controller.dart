@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:lamma_contracts/lamma_contracts.dart' show ModeRules, PartyRule;
+import 'package:lamma_contracts/lamma_contracts.dart' show ModeRules, PartyFinaleRule, PartyRule;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -129,10 +129,9 @@ abstract class LiveMatchState with _$LiveMatchState {
   bool get isReferee =>
       isParty && isHost && !(party?.hostPlays ?? false) && standingOf(me ?? '') == null;
 
-  /// The finale offers three stakes: nothing, half the most and the most. The most is the
-  /// player's score or the question count, whichever is higher (contracts: `0..max(score,
-  /// itemCount)`), so a leader can bet what they built up.
-  List<int> get finaleStakes => finaleStakesFor(score: myScore, itemCount: itemCount);
+  /// The finale's bets, the only ones the server takes (`rules.party.finale.bets`, 0, 10
+  /// and 20 by default; contracts 0.37.0). Silence on the final question loses the bet too.
+  List<int> get finaleStakes => party?.finale.bets ?? PartyFinaleRule.defaultBets;
 
   /// Answers are closed; in the table flow everyone then sees every answer.
   bool get answersClosed => phaseKind == MatchPhase.locked || phaseKind == MatchPhase.reveal;
@@ -146,7 +145,9 @@ abstract class LiveMatchState with _$LiveMatchState {
   ];
 
   int get myScore => standingOf(me ?? '')?.score ?? 0;
-  int get finaleMax => math.max(myScore, itemCount);
+
+  /// The most a player may bet on the final question.
+  int get finaleMax => finaleStakes.last;
 
   /// This player left the app during the open question, and it is lost to them.
   bool get lostToLeaving => !isParty && me != null && leftApp.contains(me);
@@ -999,10 +1000,4 @@ class MatchController extends _$MatchController {
       applySnapshot(MatchSnapshot.fromWire(ack.data['snapshot'] as Map<String, dynamic>));
     }
   }
-}
-
-/// Nothing, half the most and the most a player may bet on the final question.
-List<int> finaleStakesFor({required int score, required int itemCount}) {
-  final most = math.max(score, itemCount);
-  return {0, (most / 2).ceil(), most}.toList()..sort();
 }

@@ -33,6 +33,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Links reach the router only through app_links (core/router/deep_links.dart):
+                 Flutter's own deep linking would hand lamma://r/CODE to go_router as /CODE,
+                 which is no page. iOS turns it off in Info.plist too. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <!-- Invite links on APP_LINK_BASE's host open the app, verified by its assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="${appLinkHost}"/>
+                <data android:pathPrefix="/r/"/>
+                <data android:pathPrefix="/f/"/>
+            </intent-filter>
             <!-- lamma://… links mirror the app paths (see core/router/deep_links.dart). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

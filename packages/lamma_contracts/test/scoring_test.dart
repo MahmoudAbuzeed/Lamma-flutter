@@ -279,6 +279,26 @@ void main() {
       });
       expect(partial.party.finale.voteSeconds, 8);
       expect(partial.party.finale.wagerSeconds, 20);
+      expect(partial.party.finale.bets, [0, 10, 20]);
+      final custom = ModeRules.fromJson({
+        'party': {
+          'enabled': true,
+          'finale': {
+            'bets': [20, 0, 10, 10, -5],
+          },
+        },
+      });
+      expect(custom.party.finale.bets, [0, 10, 20]);
+      expect(
+        ModeRules.fromJson({
+          'party': {
+            'finale': {
+              'bets': [5, 50],
+            },
+          },
+        }).party.finale.bets,
+        [5, 50],
+      );
       final again = ModeRules.fromJson(party.toJson());
       expect(again.toJson(), party.toJson());
     });

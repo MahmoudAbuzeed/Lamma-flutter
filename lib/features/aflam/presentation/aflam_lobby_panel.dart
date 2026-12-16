@@ -33,12 +33,9 @@ AflamBlocker? aflamBlocker(RoomState state) {
 }
 
 /// The top of the lobby while the room's game is Aflam: what it is, in place
-/// of a quiz, and the host's way back to a quiz.
+/// of a quiz. Aflam is a pack of its own, so there is no quiz to switch to.
 class AflamLobbyHeader extends StatelessWidget {
-  const AflamLobbyHeader({required this.isHost, required this.onPickQuiz, super.key});
-
-  final bool isHost;
-  final VoidCallback onPickQuiz;
+  const AflamLobbyHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -70,86 +67,7 @@ class AflamLobbyHeader extends StatelessWidget {
               ),
             ],
           ),
-          if (isHost) ...[
-            const SizedBox(height: LammaSpace.md),
-            LammaButton(
-              label: l10n.aflamPlayQuizInstead,
-              icon: const Icon(LammaIcons.swap),
-              kind: LammaButtonKind.secondary,
-              size: LammaButtonSize.md,
-              onPressed: onPickQuiz,
-            ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-/// The host's way into Aflam from a lobby that plays quizzes.
-class AflamEntryButton extends StatelessWidget {
-  const AflamEntryButton({required this.onPressed, super.key});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => LammaButton(
-    label: context.l10n.aflamPlay,
-    icon: const LammaEmoji('🎬', size: LammaIconSize.lg),
-    kind: LammaButtonKind.secondary,
-    onPressed: onPressed,
-  );
-}
-
-/// Aflam in the lobby's rail of modes, drawn as the quiz modes beside it are.
-class AflamModeChip extends StatelessWidget {
-  const AflamModeChip({required this.onTap, super.key});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l10n = context.l10n;
-    return Squishy(
-      onTap: onTap,
-      semanticLabel: l10n.aflamPlay,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 128, maxWidth: 184),
-        padding: const EdgeInsets.all(10),
-        decoration: ShapeDecoration(
-          color: c.surface,
-          shape: LammaShape.squircle(LammaRadius.md, side: BorderSide(color: c.coral)),
-          shadows: LammaGlow.paper(context),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const LammaEmoji('🎬', size: LammaIconSize.md),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    l10n.aflamTitle,
-                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: LammaSpace.xs),
-            Text(
-              l10n.aflamTagline,
-              style: LammaType.labelSm.copyWith(color: c.textSecondary),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
       ),
     );
   }

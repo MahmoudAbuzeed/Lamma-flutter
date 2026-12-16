@@ -434,6 +434,15 @@ void main() {
       expect(find.widgetWithText(LammaButton, 'Send'), findsNothing);
     });
 
+    testWidgets("Send stays above Android's navigation bar", (tester) async {
+      // 48 logical pixels of system bar at the bottom, as on a phone with three buttons.
+      tester.view.padding = const FakeViewPadding(bottom: 48 * 3);
+      await _pump(tester, _state(_Seat.tablePlayer, 'QUESTION', kind: InputKind.mcq));
+      final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final send = tester.getRect(find.widgetWithText(LammaButton, 'Send'));
+      expect(send.bottom, lessThanOrEqualTo(screen - 48));
+    });
+
     testWidgets('an option is chosen, not sent, until Send', (tester) async {
       final match = await _pump(tester, _state(_Seat.tablePlayer, 'QUESTION', kind: InputKind.mcq));
       await tester.tap(find.text('Ahlam Omrena'));
@@ -741,23 +750,24 @@ void main() {
       expect(find.text('1'), findsOneWidget);
     });
 
-    testWidgets('three stakes: nothing, half and all; one is locked in', (tester) async {
+    testWidgets('three stakes: 0, 10 and 20; one is locked in', (tester) async {
       final match = await _pump(tester, screens['stake']!(_Seat.tablePlayer));
       expect(find.text('Hard question'), findsOneWidget);
       expect(find.text('Current score: 12'), findsOneWidget);
       expect(find.text('1 of 3 bet'), findsOneWidget);
-      // Twelve points beat five questions, so the most at stake is the score.
-      expect(find.text('Bet up to 12 points on the final question'), findsOneWidget);
-      for (final stake in ['0', '6', '12']) {
+      // The stakes are the rules' own, whatever the score (contracts 0.37.0).
+      expect(find.text('Bet up to 20 points on the final question'), findsOneWidget);
+      expect(find.text('No answer loses the bet too.'), findsOneWidget);
+      for (final stake in ['0', '10', '20']) {
         expect(find.byKey(ValueKey('stake-$stake')), findsOneWidget);
       }
       expect(_button(tester, 'Lock it in').onPressed, isNull);
-      await tester.tap(find.byKey(const ValueKey('stake-6')));
+      await tester.tap(find.byKey(const ValueKey('stake-10')));
       await tester.pump();
       await tester.tap(find.widgetWithText(LammaButton, 'Lock it in'));
       await settle(tester);
-      expect(match.bets, [6]);
-      expect(find.text('Bet locked: 6'), findsOneWidget);
+      expect(match.bets, [10]);
+      expect(find.text('Bet locked: 10'), findsOneWidget);
       expect(find.widgetWithText(LammaButton, 'Lock it in'), findsNothing);
     });
 

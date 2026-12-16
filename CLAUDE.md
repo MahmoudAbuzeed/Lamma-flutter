@@ -142,11 +142,16 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
   From contracts 0.21.0 a wrong answer on a main question scores 0 (its value is still spent) and
   only the final question loses its bet; a player can swap the value riding on a sent answer
-  until the question closes (`changePick` → `match:wager`).
+  until the question closes (`changePick` → `match:wager`). From 0.37.0 the final question's
+  stakes are the rules' `party.finale.bets` (0, 10, 20, `finaleStakes`), and a bet with no
+  answer is lost. Room codes are six digits; Party Home's field (`room_code_input.dart`) still
+  takes an older letter code or a pasted invite link, and «ادخل» waits for one.
 - **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
-  name it; contracts 0.33.0). `GET /modes?format=` never lists it, so the lobby offers it itself
-  (`AflamModeChip`, `AflamEntryButton`) and picking it is the room setting `nextModeId: 'aflam'`:
-  the lobby then shows `AflamLobbyPanel` (sides from `room:team`, the target and the acting time
+  name it; contracts 0.33.0). `GET /modes?format=` never lists it, and it is a pack of its own, not a mode of a
+  quiz: Party Home shows it as a card after hosting a party (`aflam-entry`, while `rooms`,
+  `aflam`, `voice_calls` and `video_rooms` are on), which makes a room with
+  `nextModeId: 'aflam'` and video on, with no quiz picker. A quiz room never offers it. The
+  lobby then shows `AflamLobbyPanel` (sides from `room:team`, the target and the acting time
   in room settings) and starts with `room:start` and no `quizId`, once `aflamBlocker` is null
   (video on, four players). `MatchStarted.quiz` is empty for it; `LiveMatchState.aflam`
   (`AflamGame`, reduced from the phase events) is the whole game and `aflamPart` says what this

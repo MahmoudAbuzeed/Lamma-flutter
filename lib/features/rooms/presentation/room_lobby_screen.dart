@@ -181,7 +181,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       ..listen(entitlementsProvider, (_, _) {});
     final state = session.state;
     final room = state?.room;
-    final aflamOn = ref.watch(flagProvider(FlagKeys.aflam));
     final aflam = room?.settings.nextModeId == aflamModeRef;
     return PopScope(
       canPop: false,
@@ -269,18 +268,13 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                 padding: const EdgeInsets.all(LammaSpace.gutter),
                 children: [
                   if (aflam)
-                    AflamLobbyHeader(isHost: session.iAmHost, onPickQuiz: _pickQuiz)
+                    const AflamLobbyHeader()
                   else
                     _PickedQuiz(
                       settings: room.settings,
                       isHost: session.iAmHost,
                       onPickQuiz: _pickQuiz,
                     ),
-                  // With a quiz picked, Aflam sits in the mode rail below instead.
-                  if (!aflam && aflamOn && session.iAmHost && room.settings.nextQuizId == null) ...[
-                    const SizedBox(height: LammaSpace.sm),
-                    AflamEntryButton(onPressed: _pickAflam),
-                  ],
                   const SizedBox(height: LammaSpace.lg),
                   StaggerIn(
                     index: 0,
@@ -404,7 +398,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                       settings: room.settings,
                       isHost: session.iAmHost,
                       onPickMode: _pickMode,
-                      onPickAflam: aflamOn ? _pickAflam : null,
                       onPatch: _patch,
                     ),
                 ],
@@ -522,10 +515,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   /// A party mode is always played around the table in this app.
   Future<void> _pickMode(Mode mode) =>
       _patch({'nextModeId': mode.ref, if (mode.isParty) ...tablePartySettings()});
-
-  /// The room plays Aflam next. The picked quiz stays in the settings; Aflam
-  /// starts without one.
-  Future<void> _pickAflam() => _patch({'nextModeId': aflamModeRef});
 
   void _rejoin() => _room.join(code: widget.code, inviteCode: widget.inviteCode);
 
@@ -1039,16 +1028,12 @@ class _GameOptions extends ConsumerWidget {
     required this.isHost,
     required this.onPickMode,
     required this.onPatch,
-    this.onPickAflam,
   });
 
   final RoomSettings settings;
   final bool isHost;
   final ValueChanged<Mode> onPickMode;
   final ValueChanged<Map<String, dynamic>> onPatch;
-
-  /// The host switches the room to Aflam; null where Aflam is off.
-  final VoidCallback? onPickAflam;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1064,12 +1049,7 @@ class _GameOptions extends ConsumerWidget {
       children: [
         const SizedBox(height: LammaSpace.lg),
         if (isHost)
-          _ModePicker(
-            format: card.format.wire,
-            selected: modeRef,
-            onSelect: onPickMode,
-            onPickAflam: onPickAflam,
-          )
+          _ModePicker(format: card.format.wire, selected: modeRef, onSelect: onPickMode)
         else if (mode != null && !party)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -1368,35 +1348,24 @@ class _PlayerAvatar extends ConsumerWidget {
 double _modeRailHeight(BuildContext context) => MediaQuery.textScalerOf(context).scale(72) + 20;
 
 class _ModePicker extends ConsumerWidget {
-  const _ModePicker({
-    required this.format,
-    required this.selected,
-    required this.onSelect,
-    this.onPickAflam,
-  });
+  const _ModePicker({required this.format, required this.selected, required this.onSelect});
 
   final String format;
   final String? selected;
   final ValueChanged<Mode> onSelect;
 
-  /// Aflam is no mode of a quiz, so `GET /modes?format=` never lists it: the
-  /// rail leads with it where the game is on.
-  final VoidCallback? onPickAflam;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final modes = [...?ref.watch(modesProvider(format: format)).value]
       ..sort((a, b) => (b.isParty ? 1 : 0) - (a.isParty ? 1 : 0));
-    final lead = onPickAflam == null ? 0 : 1;
     return SizedBox(
       height: _modeRailHeight(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: modes.length + lead,
+        itemCount: modes.length,
         separatorBuilder: (_, _) => const SizedBox(width: LammaSpace.sm),
         itemBuilder: (context, i) {
-          if (i < lead) return AflamModeChip(onTap: onPickAflam);
-          final mode = modes[i - lead];
+          final mode = modes[i];
           return ModeChip(
             mode: mode,
             selected: selected == mode.ref || selected == mode.id,

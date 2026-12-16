@@ -1294,6 +1294,7 @@
       }
     }
   },
+  "finaleSilenceLoses": "No answer loses the bet too.",
   "showAnswer": "Show the answer",
   "topics": "Topics",
   "topicsSubtitle": "Big topics, new questions every round",
@@ -1379,8 +1380,6 @@
   "aflamTitle": "Aflam",
   "aflamTagline": "Act the film without a word and your team guesses",
   "aflamRulesHint": "Two teams. The other team names a film, a play or a series in secret, one of you acts it on camera without a word, and your team has to say it before the time is up. A guessed title is a point, then the teams swap. The first team to the target wins.",
-  "aflamPlay": "Play Aflam",
-  "aflamPlayQuizInstead": "Play a quiz instead",
   "aflamStart": "Start Aflam",
   "aflamNeedPlayers": "You need 4 players here, two on each team",
   "aflamNeedVideo": "Aflam is played on camera. Turn on video for this room.",

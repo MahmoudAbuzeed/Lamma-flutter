@@ -185,44 +185,27 @@ void main() {
 
   Finder inPanel(Finder what) => find.descendant(of: find.byType(AflamLobbyPanel), matching: what);
 
-  testWidgets('the host finds Aflam beside the quiz modes and switches the room to it', (
-    tester,
-  ) async {
-    final (room, _, _) = await lobby(tester, _Room(settings: _quiz));
+  testWidgets('a quiz room never offers Aflam: it is a pack of its own on Home', (tester) async {
+    await lobby(tester, _Room(settings: _quiz));
+    await scrollTo(tester, find.text('Classic'));
+    expect(find.text('Aflam'), findsNothing);
+    expect(find.text('Play Aflam'), findsNothing);
     expect(find.byType(AflamLobbyPanel), findsNothing);
-    await scrollTo(tester, find.byType(AflamModeChip));
-    // First in the rail: `GET /modes?format=` never lists a mode with no quiz.
-    expect(
-      tester.getTopLeft(find.byType(AflamModeChip)).dx,
-      lessThan(tester.getTopLeft(find.text('Classic')).dx),
-    );
+  });
 
-    await tester.tap(find.byType(AflamModeChip));
-    await settle(tester);
+  testWidgets('a room with no quiz picked has no Aflam button either', (tester) async {
+    await lobby(tester, _Room(settings: const RoomSettings(maxPlayers: 8)));
+    expect(find.text('Play Aflam'), findsNothing);
+    expect(find.byType(AflamLobbyPanel), findsNothing);
+  });
 
-    expect(room.patches.single, {'nextModeId': 'aflam'});
+  testWidgets('an Aflam room shows the game and no way to a quiz', (tester) async {
+    final (room, _, _) = await lobby(tester, _Room(settings: _aflam));
     expect(find.byType(AflamLobbyHeader), findsOneWidget);
     expect(find.byType(AflamLobbyPanel), findsOneWidget);
-    expect(find.text('Capitals of the world'), findsNothing);
+    expect(find.text('Play a quiz instead'), findsNothing);
+    expect(room.patches, isEmpty);
     expectNoEmojiText(tester);
-  });
-
-  testWidgets('with no quiz picked the host has a button for it', (tester) async {
-    final (room, _, _) = await lobby(tester, _Room(settings: const RoomSettings(maxPlayers: 8)));
-    await tester.tap(find.text('Play Aflam'));
-    await settle(tester);
-    expect(room.patches.single, {'nextModeId': 'aflam'});
-  });
-
-  testWidgets('where Aflam is off nothing offers it', (tester) async {
-    await lobby(tester, _Room(settings: _quiz), aflamOn: false);
-    expect(find.byType(AflamModeChip), findsNothing);
-    expect(find.text('Play Aflam'), findsNothing);
-  });
-
-  testWidgets('a player who is not the host is offered nothing either', (tester) async {
-    await lobby(tester, _Room(settings: _quiz, host: false));
-    expect(find.byType(AflamModeChip), findsNothing);
   });
 
   testWidgets('the two sides, who has none, and the ways onto them', (tester) async {
@@ -357,13 +340,6 @@ void main() {
     room.matchStarts('m1');
     await settle(tester);
     expect(nav.single, '/match/m1?room=r1&aflam=1');
-  });
-
-  testWidgets('the host goes back to a quiz from the header', (tester) async {
-    final (_, _, nav) = await lobby(tester, _Room(settings: _aflam));
-    await tester.tap(find.text('Play a quiz instead'));
-    await settle(tester);
-    expect(nav.single, contains('pick'));
   });
 
   for (final locale in [arEG, en]) {

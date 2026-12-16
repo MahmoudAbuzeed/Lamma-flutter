@@ -220,11 +220,19 @@ class PartyFinaleRule {
     required this.enabled,
     required this.voteSeconds,
     required this.wagerSeconds,
+    this.bets = defaultBets,
   });
+
+  /// The finale bets a mode stored without `bets` offers (contracts 0.37.0).
+  static const defaultBets = [0, 10, 20];
 
   final bool enabled;
   final int voteSeconds;
   final int wagerSeconds;
+
+  /// The only bets the finale takes, lowest first: the answer wins or loses
+  /// the bet, and so does sending no answer.
+  final List<int> bets;
 
   PartyFinaleRule merge(Map<String, dynamic>? json) => json == null
       ? this
@@ -232,13 +240,24 @@ class PartyFinaleRule {
           enabled: _boolFrom(json['enabled'], enabled),
           voteSeconds: _intFrom(json['voteSeconds'], voteSeconds),
           wagerSeconds: _intFrom(json['wagerSeconds'], wagerSeconds),
+          bets: _betsFrom(json['bets'], bets),
         );
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
     'voteSeconds': voteSeconds,
     'wagerSeconds': wagerSeconds,
+    'bets': bets,
   };
+}
+
+List<int> _betsFrom(Object? raw, List<int> fallback) {
+  if (raw is! List) return fallback;
+  final bets = {
+    for (final b in raw)
+      if (b is num && b >= 0) b.toInt(),
+  }.toList()..sort();
+  return bets.isEmpty ? fallback : List.unmodifiable(bets);
 }
 
 /// How a party match is paced (`rules.party.flow`). A missing key is [referee].

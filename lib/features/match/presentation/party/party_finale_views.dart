@@ -257,6 +257,12 @@ class _PartyStakeViewState extends ConsumerState<PartyStakeView> {
                   style: LammaType.bodyMd.copyWith(color: pane.onMuted),
                   textAlign: TextAlign.center,
                 ),
+                if (v.plays)
+                  Text(
+                    l10n.finaleSilenceLoses,
+                    style: LammaType.bodySm.copyWith(color: pane.onMuted),
+                    textAlign: TextAlign.center,
+                  ),
                 if (v.plays) ...[
                   const SizedBox(height: LammaSpace.lg),
                   Directionality(
