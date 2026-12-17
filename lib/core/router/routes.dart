@@ -54,6 +54,9 @@ abstract final class Routes {
 
   /// Every topic (a quiz played a round at a time from a pool of questions).
   static const topics = '/topics';
+
+  /// Every premium pack, and what they are to this player.
+  static const premium = '/premium';
   static const plans = '/plans';
 
   /// Quiz detail; [context] and [packId] carry a Daily Dose or AI pack play through.

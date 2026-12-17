@@ -15,6 +15,7 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../monetization/presentation/premium_section.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../quiz/presentation/format_label.dart';
@@ -32,13 +33,15 @@ class DiscoverTab extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider);
     final feed = ref.watch(discoverFeedProvider).value;
     final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
+    final hasPremium = ref.watch(premiumPreviewProvider).value?.isNotEmpty ?? false;
     return RefreshIndicator(
       color: c.saffron,
       backgroundColor: c.surface,
       onRefresh: () async {
         ref
           ..invalidate(discoverFeedProvider)
-          ..invalidate(categoriesProvider);
+          ..invalidate(categoriesProvider)
+          ..invalidate(premiumPreviewProvider);
         await ref.read(categoriesProvider.future);
       },
       child: CustomScrollView(
@@ -77,6 +80,11 @@ class DiscoverTab extends ConsumerWidget {
             sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
           ),
           CategoryGrid(categories: categories.value),
+          if (hasPremium)
+            const SliverPadding(
+              padding: EdgeInsets.only(top: LammaSpace.xxl),
+              sliver: SliverToBoxAdapter(child: PremiumRail()),
+            ),
           for (final (title, slice, cards) in [
             (l10n.popular, 'popular', feed?.popular),
             (l10n.newest, 'newest', feed?.newest),

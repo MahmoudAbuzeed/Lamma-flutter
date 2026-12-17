@@ -11,6 +11,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
+import '../../monetization/presentation/premium_section.dart';
 import '../../play/domain/play_models.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
@@ -32,7 +33,8 @@ class SoloHome extends ConsumerWidget {
       ..invalidate(discoverFeedProvider)
       ..invalidate(dailyProvider)
       ..invalidate(playHistoryProvider)
-      ..invalidate(topicsPreviewProvider);
+      ..invalidate(topicsPreviewProvider)
+      ..invalidate(premiumPreviewProvider);
     await ref.read(discoverFeedProvider.future);
   }
 
@@ -49,6 +51,7 @@ class SoloHome extends ConsumerWidget {
     final packsOn = ref.watch(flagProvider(FlagKeys.aiPacks));
     // Hidden until the catalogue has topics in this language.
     final hasTopics = ref.watch(topicsPreviewProvider).value?.isNotEmpty ?? false;
+    final hasPremium = ref.watch(premiumPreviewProvider).value?.isNotEmpty ?? false;
     final isGuest = user?.isGuest ?? true;
     ref.listen(discoverFeedProvider, (_, next) {
       if (next.hasError && !next.isLoading) showError(context, next.error!);
@@ -135,6 +138,7 @@ class SoloHome extends ConsumerWidget {
           ),
         const _Section(child: ModeRail()),
         const _Padded(child: MysteryCard()),
+        if (hasPremium) const _Section(child: PremiumRail()),
         if (forYou.isNotEmpty)
           _Section(
             child: SectionRail(

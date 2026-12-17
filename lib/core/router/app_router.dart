@@ -20,6 +20,7 @@ import '../../features/match/presentation/live_match_screen.dart';
 import '../../features/modes/presentation/mode_builder_screen.dart';
 import '../../features/monetization/data/subscription_repository.dart';
 import '../../features/monetization/presentation/plans_screen.dart';
+import '../../features/monetization/presentation/premium_section.dart';
 import '../../features/onboarding/presentation/app_mode_chooser_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
@@ -336,6 +337,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         path: Routes.topics,
         builder: (_, _) => const TopicsScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.premium,
+        builder: (_, _) => const PremiumScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

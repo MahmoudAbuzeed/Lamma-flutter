@@ -1586,5 +1586,10 @@
   "premiumLockedBodyStore": "Subscribe to open it, with everything else that is premium.",
   "premiumLockedBodyClosed": "It is not open to your account yet.",
   "premiumUnlock": "Unlock premium",
-  "premiumLockedLine": "This one is premium, and not open to your account yet."
+  "premiumLockedLine": "This one is premium, and not open to your account yet.",
+  "premiumSection": "Premium",
+  "premiumSectionOpen": "All of it is open to you",
+  "premiumSectionStore": "Subscribe to open all of it",
+  "premiumSectionClosed": "Not open to your account yet",
+  "noPremium": "Nothing premium yet"
 }

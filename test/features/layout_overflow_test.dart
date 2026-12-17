@@ -23,13 +23,14 @@ import '../helpers/pump_screen.dart';
 import '../helpers/ui_fixtures.dart';
 
 // Long titles and a larger text size: what overflowed on device (category tiles, rail cards).
-QuizCard _long(String id, {String lang = 'ar-EG'}) => QuizCard(
+QuizCard _long(String id, {String lang = 'ar-EG', bool premium = false}) => QuizCard(
   id: id,
   title: 'مصري ولا سعودي؟ الأندية والمنتخبات والملاعب في كل العصور',
   format: QuizFormat.map,
   plays: 12345,
   estimatedSeconds: 600,
   lang: lang,
+  isPremium: premium,
 );
 
 final _feed = DiscoverFeed(
@@ -52,6 +53,9 @@ const _categories = [
 final _overrides = [
   discoverFeedProvider.overrideWith((ref) async => _feed),
   topicsPreviewProvider.overrideWith((ref) async => [_long('t1')]),
+  premiumPreviewProvider.overrideWith(
+    (ref) async => [_long('x1', premium: true), _long('x2', lang: 'en', premium: true)],
+  ),
   categoriesProvider.overrideWith((ref) async => _categories),
   dailyProvider.overrideWith((ref) async => dailyFixture),
   progressProvider.overrideWith((ref) async => progressFixture),

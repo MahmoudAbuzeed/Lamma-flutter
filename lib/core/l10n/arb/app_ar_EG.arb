@@ -1655,5 +1655,10 @@
   "premiumLockedBodyStore": "اشترك وافتحه مع كل المحتوى المميز.",
   "premiumLockedBodyClosed": "مش مفتوح لحسابك دلوقتي.",
   "premiumUnlock": "افتح المحتوى المميز",
-  "premiumLockedLine": "ده محتوى مميز، ومش مفتوح لحسابك دلوقتي."
+  "premiumLockedLine": "ده محتوى مميز، ومش مفتوح لحسابك دلوقتي.",
+  "premiumSection": "المحتوى المميز",
+  "premiumSectionOpen": "مفتوح ليك كله",
+  "premiumSectionStore": "اشترك وافتحه كله",
+  "premiumSectionClosed": "مش مفتوح لحسابك دلوقتي",
+  "noPremium": "لسه مفيش محتوى مميز"
 }

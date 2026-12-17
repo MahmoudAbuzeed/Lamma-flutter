@@ -118,6 +118,14 @@ class DiscoverRepository {
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
 
+  /// Premium packs, most played first, in every language: there are few, an admin picks
+  /// each one, and a card is drawn in its own language anyway.
+  Future<Paged<QuizCard>> premium({String? cursor, int limit = 20}) => _api.get(
+    '/quizzes',
+    query: {'premium': 'true', 'sort': 'popular', 'cursor': ?cursor, 'limit': limit},
+    parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
+  );
+
   /// The tag every topic carries (a quiz played a round at a time from a pool of questions).
   static const topicTag = 'topic';
 
@@ -201,6 +209,14 @@ Future<List<QuizCard>> topicsPreview(Ref ref) async {
   ref.cacheFor(const Duration(minutes: 5));
   final lang = ref.watch(localeControllerProvider).wire;
   final page = await ref.watch(discoverRepositoryProvider).topics(lang: lang, limit: 6);
+  return page.items;
+}
+
+/// The first premium packs: Home and Discover show their section only when there are some.
+@riverpod
+Future<List<QuizCard>> premiumPreview(Ref ref) async {
+  ref.cacheFor(const Duration(minutes: 5));
+  final page = await ref.watch(discoverRepositoryProvider).premium(limit: 10);
   return page.items;
 }
 

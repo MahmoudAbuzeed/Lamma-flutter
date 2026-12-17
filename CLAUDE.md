@@ -120,7 +120,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   are the app's own (`premiumLocked…`, "premium", «المحتوى المميز»), never the server's message,
   which names the plan; the button to the paywall shows only while `storeOpenProvider`. A plan
   that cannot be read locks nothing (the wait on it is bounded), and `premiumPacksRefreshProvider`
-  reads the cached packs again when the plan starts or stops opening them.
+  reads the cached packs again when the plan starts or stops opening them. Home and Discover
+  carry a Premium section (`PremiumRail`, built only while `premiumPreviewProvider` has some) and
+  `/premium` lists every one (`PremiumScreen`), in every language; the line under them is
+  `premiumStanding` (open, offered by the store, or closed).
 - **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
   choice at the entry: it decides which side of Home shows (`SoloHome` / `PartyHome`, flipped by
   `AppModeSwitch`) and which button a quiz page leads with. A `Mode` is a ruleset and `PlayContext`
