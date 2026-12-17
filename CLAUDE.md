@@ -286,10 +286,16 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   Progress is `LammaProgressBar`, not a raw `LinearProgressIndicator`.
 - Skills: `building-flutter-apps` and `flutter-ui` reference older Riverpod/go_router pins; this repo is on
   Riverpod 3 codegen (`@riverpod` only) and go_router 18 (plain `GoRoute`s over the `Routes` constants). Follow the repo, not the pin.
-- **TestFlight is built by CI** (the `testflight` jobs of `.github/workflows/ci.yml`; `docs/RELEASE.md`,
-  "TestFlight from CI"): a `v*` tag, or `gh workflow run ci --ref main -f testflight=true`. The build
-  number comes from App Store Connect (`tool/release/next_build_number.mjs`), not from `pubspec.yaml`.
-  Signing is automatic on a Mac and manual in CI, through `ios/Flutter/Signing.xcconfig`, which only
-  the job writes (gitignored); `aps-environment` in `Runner.entitlements` is the build setting
-  `APS_ENVIRONMENT`. The certificate, profile and API key live in the GitHub environment `testflight`.
+- **Branches: work goes to `testing`; `main` is store releases** (`.github/workflows/ci.yml`;
+  `docs/RELEASE.md`, "Store builds from CI"). A push to `testing` sends a test build to TestFlight
+  (`internal`) and Google Play internal testing; a push to `main` submits to App Store review
+  (released once approved) and Google Play production, while the repository variable
+  `RELEASE_FROM_MAIN` is `true`. So never push work straight to `main`: push it to `testing`, and
+  move `main` with a pull request from `testing` only when asked to release. The version and build
+  number come from the stores (`tool/release/release_plan.mjs`), not from `pubspec.yaml`, which is
+  raised only for a bigger step (1.1.0). A release's own What's New goes in
+  `release_notes/ar.txt` and `en.txt`. Signing is automatic on a Mac and manual in CI, through
+  `ios/Flutter/Signing.xcconfig`, which only the job writes (gitignored); `aps-environment` in
+  `Runner.entitlements` is the build setting `APS_ENVIRONMENT`. The Apple keys live in the GitHub
+  environment `testflight`, the Android ones in `google-play`.
 - Commit only when asked. No AI attribution anywhere.

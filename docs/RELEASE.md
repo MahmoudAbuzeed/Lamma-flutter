@@ -23,7 +23,7 @@ It exits 1 and lists every problem until:
 |---|---|
 | `env/prod.json` | `API_URL` (`https://api.<domain>/api`), `APP_LINK_BASE` (the same value the backend runs with), `PRIVACY_URL`, `TERMS_URL`, the Google client ids if Google sign-in ships, and `REVENUECAT_IOS_KEY` (RevenueCat's public App Store key, `appl_…`) once a pass or Pro is sold: without it the build sells nothing |
 | `ios/Flutter/AppLinks.xcconfig` | `APP_LINK_HOST`: the host of `APP_LINK_BASE` |
-| `pubspec.yaml` | `version:` (the store's version and build number) |
+| `pubspec.yaml` | `version:` only for a bigger step (1.1.0, 2.0.0): CI picks the next patch itself, and the build number |
 
 The privacy and terms pages must be live before review: Settings → About links to them, and App
 Store Connect asks for the same privacy URL.
@@ -52,30 +52,72 @@ flutter build ipa --release --dart-define-from-file=env/prod.json \
 
 Keep `build/symbols` for the build you ship: it turns an obfuscated stack back into names.
 
-## TestFlight from CI
+## Store builds from CI
 
-The `testflight` jobs of `.github/workflows/ci.yml` build the signed app on a macOS runner and
-send it to the TestFlight group `internal`. They run for a release tag, and from `main` when
-asked for:
+`.github/workflows/ci.yml` builds, signs and sends the app to both stores. Which branch was
+pushed decides how far it goes:
+
+| Push (or merged pull request) to | iOS | Android |
+|---|---|---|
+| `testing` | TestFlight, group `internal` | Google Play, internal testing |
+| `main` | TestFlight, then App Store review; Apple releases the version as soon as it approves it | Google Play, production, to every user |
+
+Day-to-day work goes to `testing`. `main` takes a pull request from `testing` when a release is
+wanted: every push to it is a store release. Pull requests and other branches get the checks
+only. A test build without a push:
 
 ```bash
-gh workflow run ci --ref main -f testflight=true     # or Actions → ci → Run workflow, "testflight" ticked
-git tag v1.0.0 && git push origin v1.0.0             # the tag must be v<version of pubspec.yaml>
+gh workflow run ci --ref testing -f test_build=true     # or Actions → ci → Run workflow, "test_build" ticked
 ```
+
+**The switch.** Pushes to `main` release only while the repository variable `RELEASE_FROM_MAIN`
+is `true` (Settings → Secrets and variables → Actions → Variables, or
+`gh variable set RELEASE_FROM_MAIN --body true`). Without it a push to `main` runs the checks.
+Turn it on once `main` takes changes only through pull requests (Settings → Branches), so that
+nothing reaches the stores by a stray push.
+
+**The version** is the patch after the newest version Apple approved: 1.0.0 is live, so builds
+are 1.0.1 until 1.0.1 is approved, then 1.0.2. Raise `version:` in `pubspec.yaml` only for a
+bigger step (1.1.0, 2.0.0): CI takes it when it is higher. The `+build` part is not read. The
+build number is above every build App Store Connect (or Google Play, for the version code)
+holds, uploads by hand included, and at least the run's number, so a run on `testing` and one
+on `main` at the same time never take the same one. Android gets the same version name.
+
+**What's New** is a standard line in Arabic and English (`DEFAULT_NOTES` in
+`tool/release/versions.mjs`). A release with its own text changes `release_notes/ar.txt` and
+`release_notes/en.txt` in its pull request: a file counts when it changed since the tag of the
+previous release, so old notes are never shown again. Google Play takes 500 characters a
+language; the run stops on a longer one. The App Store gets the Arabic text for its `ar-SA`
+page and the English one for any other; Google Play follows its store listing's languages the
+same way.
+
+**A second release before Apple answers.** Apple reviews one version at a time. A push to
+`main` while the version is still waiting for review (or in review) withdraws that review and
+sends the version again with the newer build. A version someone opened by hand in App Store
+Connect is renumbered when it is lower, and stops the run when it is higher (raise `pubspec.yaml`
+to it, or delete it there).
+
+**Tags.** A release tags its commit `v<version>` (moved if the version is sent again). A tag
+starts no run.
 
 What happens, in order:
 
-1. `check`, as for every push, and `testflight-config`, which fails in seconds and names
-   whatever the environment lacks.
-2. `testflight`, on macOS: the preflight above; the build number, one above the highest build
-   App Store Connect holds for the version, uploads made by hand included
-   (`tool/release/next_build_number.mjs`); the certificate into a keychain that lives for the
-   run and the profile into Xcode's folder; `flutter build ipa` with the obfuscation options
-   above. The version is the one in `pubspec.yaml`; its `+build` part is not read.
-3. `testflight-upload`, on Linux: sends the ipa, waits for Apple's processing and adds the
-   build to `internal`. The upload first checks that the app has its TestFlight test
-   information (description, feedback email). When only this job fails, run it again alone
-   (`gh run rerun <run id> --failed`): the ipa is the run's artifact for seven days.
+1. `check`, and `store-plan` on Linux: what the `testflight` environment lacks, in seconds; the
+   version, build number and What's New (`tool/release/release_plan.mjs`,
+   `tool/release/release_notes.mjs`).
+2. `ios-build`, on macOS: the preflight above; the certificate into a keychain that lives for
+   the run and the profile into Xcode's folder; `flutter build ipa` with the obfuscation options
+   above.
+3. `app-store`, on Linux: sends the ipa, waits for Apple's processing and adds the build to
+   `internal`; for a release, `tool/release/app_store_submit.mjs` makes or updates the App
+   Store version, attaches the build, writes What's New and submits it for review, released
+   after approval. When only this job fails, run it again alone (`gh run rerun <run id>
+   --failed`): the ipa is the run's artifact for seven days.
+4. `google-play-config` and `google-play`, on Linux, beside the iOS jobs: the version code
+   (`tool/release/google_play.mjs`), the bundle signed with the upload key, the upload, and the
+   release of the track with What's New. An empty `google-play` environment skips Android with a
+   warning; a partly filled one fails, naming what is missing.
+5. `release-tag`, for a release that went through on both.
 
 The archive is signed by hand: the job writes `ios/Flutter/Signing.xcconfig`, which
 `Release.xcconfig` includes when it exists. The file is gitignored and never exists on a
@@ -83,18 +125,21 @@ developer's Mac, where signing stays automatic. It also sets `APS_ENVIRONMENT`, 
 setting `Runner.entitlements` reads as `aps-environment`, to `production`, the value the
 distribution profile has; both xcconfigs default it to `development`.
 
-The symbols of each upload are the run's artifact `symbols-<version>-<build>`: `build/symbols`
+The symbols of each iOS build are the run's artifact `symbols-<version>-<build>`: `build/symbols`
 for an obfuscated Dart stack (`flutter symbolize`) and the dSYMs for a native crash. GitHub
 keeps an artifact 90 days; download the one of a build that goes to the App Store and keep it.
+The Android bundle is the artifact `aab-<version>-<code>` for seven days, for Huawei AppGallery,
+which is still uploaded by hand (see "Android release").
 
 ### The `testflight` environment
 
-Settings → Environments → `testflight`. Nothing in it is in the repository.
+Settings → Environments → `testflight`: everything Apple, for test builds and releases alike.
+Nothing in it is in the repository.
 
 | Kind | Name | Value |
 |---|---|---|
 | variable | `APPSTORE_ISSUER_ID` | The issuer of the App Store Connect API key (Users and Access → Integrations) |
-| variable | `APPSTORE_API_KEY_ID` | That key's id. It needs the App Manager role: it reads the builds, uploads one and adds it to the group |
+| variable | `APPSTORE_API_KEY_ID` | That key's id. It needs the App Manager role: it reads the builds, uploads one, adds it to the group and submits a version for review |
 | secret | `APPSTORE_API_PRIVATE_KEY` | The text of the key's `.p8`, BEGIN and END lines included. It is not the Sign in with Apple key the backend holds |
 | secret | `BUILD_CERTIFICATE_BASE64` | The Apple Distribution certificate with its private key, exported as a `.p12`, in base64 on one line |
 | secret | `P12_PASSWORD` | The password of that `.p12` |
@@ -111,28 +156,54 @@ base64 -i profile.mobileprovision | tr -d '\n' | gh secret set BUILD_PROVISION_P
 
 The certificate and the profile in use end on 2027-12-14: after that the job fails at signing
 until both secrets hold new ones. The profile names the certificate, so they are replaced
-together. Limit the environment to `main` and `v*` tags (its "Deployment branches and tags")
-so no other branch can read the secrets.
+together.
 
-Once a version is on sale its train is closed in App Store Connect: raise `version:` in
-`pubspec.yaml` before the next upload, or Apple refuses the build.
+### The `google-play` environment
+
+Settings → Environments → `google-play`. Until it holds anything, Android is skipped.
+
+| Kind | Name | Value |
+|---|---|---|
+| secret | `PLAY_SERVICE_ACCOUNT_JSON` | The JSON key of a Google Cloud service account, invited in Play Console (Users and permissions) with the right to release `app.lamma.lammah` to testing and production |
+| secret | `ANDROID_KEYSTORE_BASE64` | The upload keystore (`.jks`) Play Console knows for the app, in base64 on one line |
+| secret | `ANDROID_KEYSTORE_PASSWORD` | Its password |
+| secret | `ANDROID_KEY_ALIAS` | The alias of the upload key in it |
+| secret | `ANDROID_KEY_PASSWORD` | That key's password |
+
+```bash
+gh secret set PLAY_SERVICE_ACCOUNT_JSON --env google-play < service-account.json
+base64 -i upload.jks | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 --env google-play
+gh secret set ANDROID_KEYSTORE_PASSWORD --env google-play     # asks for the value
+gh secret set ANDROID_KEY_ALIAS --env google-play
+gh secret set ANDROID_KEY_PASSWORD --env google-play
+```
+
+Google Play takes uploads through its API only once the app has a first release made by hand
+in Play Console. When Play does not send a release for review by itself (after a rejected
+update, or with managed publishing on), the run saves it and warns: send it from the Publishing
+overview.
+
+### Rules for both environments
+
+Limit each environment to the `main` and `testing` branches (its "Deployment branches and
+tags"), so no other branch can read the keys.
 
 Apple takes builds made with the iOS 26 SDK until April 2027 (its warning 90725 on every
 upload says so): before then the Xcode pinned in `ci.yml` (`Xcode_26.5`) moves to 27.
 
-The repository is public, so its Actions minutes are free. Only the build runs on macOS
+The repository is public, so its Actions minutes are free. Only the iOS build runs on macOS
 (about half an hour) and the wait for Apple's processing is on Linux: were the repository
 private again, a macOS minute is billed as ten, and a job that "was not started" is then the
 account's Actions budget or payment, under the owner's Billing & plans.
 
-GitHub's macOS runners are sometimes short: a `testflight` job that ends as cancelled after a
+GitHub's macOS runners are sometimes short: an `ios-build` job that ends as cancelled after a
 quarter of an hour in the queue, with the annotation "The job was not acquired by Runner of
 type hosted", never ran. Run it again alone (`gh run rerun <run id> --failed`); the checks
 before it are kept.
 
 Anyone signed in to GitHub can download a public repository's artifacts and read its logs.
-The ipa artifact is the signed build itself, kept seven days; the symbols say nothing the
-source does not. No step prints or uploads a secret; keep it so when the job changes.
+The ipa and aab artifacts are the signed builds themselves, kept seven days; the symbols say
+nothing the source does not. No step prints or uploads a secret; keep it so when a job changes.
 
 ## What a shipped build reports
 

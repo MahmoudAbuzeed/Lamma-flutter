@@ -2,26 +2,26 @@ name: ci
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main, testing]
   pull_request:
-  # Actions → ci → Run workflow, or `gh workflow run ci --ref main`: every job, the iOS build included.
-  # With "testflight" ticked (`-f testflight=true`, from main only) the iOS job is the signed build
-  # that goes to TestFlight instead of the simulator one.
+  # Actions → ci → Run workflow, or `gh workflow run ci --ref <branch>`: every check, the iOS
+  # simulator build included. With "test_build" ticked (`-f test_build=true`, from testing or
+  # main) it sends a test build to TestFlight and Google Play internal testing instead.
   workflow_dispatch:
     inputs:
-      testflight:
-        description: Build a signed iOS release and send it to the TestFlight group "internal"
+      test_build:
+        description: Send a test build to TestFlight (group internal) and Google Play internal testing
         type: boolean
         default: false
 
-# Runs that upload to TestFlight share one group and are never cancelled: two at once would
-# take the same build number, and a build half sent leaves its number used and nothing to test.
+# A store run (a push to testing or main) is never cancelled once it started: a build half sent
+# leaves its number used and nothing to test. A newer push still replaces a run that is waiting
+# to start, as GitHub does within a group.
 concurrency:
-  group: >-
-    ${{ (inputs.testflight || startsWith(github.ref, 'refs/tags/v')) && 'testflight'
-    || format('{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: ${{ !(inputs.testflight || startsWith(github.ref, 'refs/tags/v')) }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request' ||
+    (github.event_name == 'workflow_dispatch' && !inputs.test_build) }}
 
 jobs:
   check:
@@ -56,12 +56,13 @@ jobs:
       - name: contracts version guard
         run: |
           test "$(cat packages/lamma_contracts/contracts/VERSION | tr -d '[:space:]')" = "$(sed -n "s/.*contractsVersion = '\(.*\)';/\1/p" packages/lamma_contracts/lib/src/version.dart)"
+      - name: release scripts
+        run: node --test tool/release/versions.test.mjs
 
-  # macOS minutes are the costliest of the account's Actions allowance, so the iOS build runs
-  # when asked for (Run workflow), not for every push to main. A release tag and a run with
-  # "testflight" ticked build the signed app in the testflight job below instead.
+  # The simulator build, when asked for (Run workflow without "test_build"): a store run builds
+  # the signed app in the ios-build job below instead.
   ios:
-    if: github.event_name == 'workflow_dispatch' && !inputs.testflight
+    if: github.event_name == 'workflow_dispatch' && !inputs.test_build
     needs: check
     runs-on: macos-26
     steps:
@@ -82,7 +83,7 @@ jobs:
       - run: flutter build ios --no-codesign --simulator --dart-define-from-file=env/ci.json
 
   android:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
     steps:
@@ -110,20 +111,34 @@ jobs:
       - run: flutter gen-l10n
       - run: flutter build apk --debug --dart-define-from-file=env/ci.json
 
-  # The signed build, sent to the TestFlight group "internal": for a release tag (`v*`), or from
-  # main with "testflight" ticked (`gh workflow run ci --ref main -f testflight=true`).
-  # docs/RELEASE.md, "TestFlight from CI", lists what the `testflight` environment holds.
-  # Three jobs: the environment is checked on Linux, the app is built and signed on macOS, and
-  # it is sent from Linux again, where the wait for Apple's processing costs a tenth of a macOS
-  # minute and a failed upload is run again without building.
-  testflight-config:
+  # Store builds (docs/RELEASE.md, "Store builds from CI"):
+  #   a push to testing, or Run workflow with "test_build" from testing or main
+  #     → test build: TestFlight group "internal" and Google Play internal testing
+  #   a push to main, while the repository variable RELEASE_FROM_MAIN is "true"
+  #     → release: App Store review, released by Apple once approved, Google Play production,
+  #       and the commit tagged v<version>
+  # The version is the patch after the newest one Apple approved (or pubspec.yaml's when higher),
+  # and the build number is above the store's and at least the run number, so a run on testing
+  # and one on main never take the same one. Each platform is planned on Linux in seconds, built
+  # on its own runner, and sent from Linux, where waiting on Apple costs nothing on macOS and a
+  # failed upload is run again alone (`gh run rerun <run id> --failed`).
+  store-plan:
     if: >-
-      startsWith(github.ref, 'refs/tags/v') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.testflight)
+      (github.event_name == 'push' && github.ref == 'refs/heads/testing') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RELEASE_FROM_MAIN == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.test_build &&
+        (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     environment: testflight
+    env:
+      BUNDLE_ID: app.lamma.lamma
+    outputs:
+      lane: ${{ steps.plan.outputs.lane }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      notes: ${{ steps.plan.outputs.notes }}
     steps:
-      # Says what is missing in seconds, before a macOS runner is paid for.
+      # Says what is missing in seconds, before a macOS runner is started.
       - name: the testflight environment is filled in
         env:
           APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
@@ -142,18 +157,45 @@ jobs:
             fi
           done
           exit "$missing"
+      - uses: actions/checkout@v4
+        with:
+          # release_notes.mjs compares release_notes/ with the previous release's tag.
+          fetch-depth: 0
+      - name: lane, version, build number and What's New
+        id: plan
+        env:
+          LANE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'release' || 'test' }}
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          pubspec="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)"
+          test -n "$pubspec" || { echo "::error::pubspec.yaml has no version"; exit 1; }
+          node tool/release/release_plan.mjs "$BUNDLE_ID" "$pubspec" "$GITHUB_RUN_NUMBER" > "$RUNNER_TEMP/plan"
+          version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/plan")"
+          build="$(sed -n 's/^build=//p' "$RUNNER_TEMP/plan")"
+          previous="$(sed -n 's/^previous=//p' "$RUNNER_TEMP/plan")"
+          notes="$(node tool/release/release_notes.mjs "$previous")"
+          {
+            echo "lane=$LANE"
+            echo "version=$version"
+            echo "build=$build"
+            echo "notes=$notes"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$LANE" = release ]; then what="Release"; else what="Test build"; fi
+          echo "### $what $version ($build)" >> "$GITHUB_STEP_SUMMARY"
+          echo "$what $version ($build), after $previous"
 
-  testflight:
-    needs: [check, testflight-config]
+  ios-build:
+    needs: [check, store-plan]
     runs-on: macos-26
     environment: testflight
     timeout-minutes: 60
     env:
       BUNDLE_ID: app.lamma.lamma
       TEAM_ID: QD4C9C7B75
-    outputs:
-      name: ${{ steps.version.outputs.name }}
-      number: ${{ steps.version.outputs.number }}
+      VERSION: ${{ needs.store-plan.outputs.version }}
+      BUILD: ${{ needs.store-plan.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       # device_info_plus 13 needs the iOS 26.1 SDK; pin the Xcode the app is built with locally.
@@ -170,25 +212,6 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
       - run: dart run tool/release/preflight.dart
-
-      - name: version, and the next build number in App Store Connect
-        id: version
-        env:
-          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
-          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
-          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
-        run: |
-          name="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)"
-          test -n "$name" || { echo "::error::pubspec.yaml has no version"; exit 1; }
-          # A tag names the version it releases: v1.2.0 builds 1.2.0 and nothing else.
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$name" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match version $name in pubspec.yaml"
-            exit 1
-          fi
-          number="$(node tool/release/next_build_number.mjs "$BUNDLE_ID" "$name")"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "Building $name ($number)"
 
       - name: signing identity and profile, in a keychain of this run
         env:
@@ -277,8 +300,7 @@ jobs:
         run: >
           flutter build ipa --release --dart-define-from-file=env/prod.json
           --obfuscate --split-debug-info=build/symbols
-          --build-name=${{ steps.version.outputs.name }}
-          --build-number=${{ steps.version.outputs.number }}
+          --build-name="$VERSION" --build-number="$BUILD"
           --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
 
       - name: the ipa that was built
@@ -294,7 +316,7 @@ jobs:
       # What turns an obfuscated Dart stack and a native crash of this exact build back into names.
       - uses: actions/upload-artifact@v4
         with:
-          name: symbols-${{ steps.version.outputs.name }}-${{ steps.version.outputs.number }}
+          name: symbols-${{ env.VERSION }}-${{ env.BUILD }}
           path: |
             build/symbols
             build/ios/archive/Runner.xcarchive/dSYMs
@@ -304,7 +326,7 @@ jobs:
       # Handed to the upload job. An ipa is a zip already.
       - uses: actions/upload-artifact@v4
         with:
-          name: ipa-${{ steps.version.outputs.name }}-${{ steps.version.outputs.number }}
+          name: ipa-${{ env.VERSION }}-${{ env.BUILD }}
           path: ${{ steps.ipa.outputs.path }}
           retention-days: 7
           compression-level: 0
@@ -318,27 +340,36 @@ jobs:
             "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision" \
             ios/Flutter/Signing.xcconfig "$RUNNER_TEMP/ExportOptions.plist"
 
-  testflight-upload:
-    needs: testflight
+  # TestFlight for every store build; for a release, App Store review too, with Apple releasing
+  # the version as soon as it approves it (tool/release/app_store_submit.mjs).
+  app-store:
+    needs: [store-plan, ios-build]
     runs-on: ubuntu-latest
     environment: testflight
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
+      BUNDLE_ID: app.lamma.lamma
       TESTFLIGHT_GROUP: internal
+      LANE: ${{ needs.store-plan.outputs.lane }}
+      VERSION: ${{ needs.store-plan.outputs.version }}
+      BUILD: ${{ needs.store-plan.outputs.build }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool/release
       - uses: actions/download-artifact@v4
         with:
-          name: ipa-${{ needs.testflight.outputs.name }}-${{ needs.testflight.outputs.number }}
-          path: ipa
+          name: ipa-${{ env.VERSION }}-${{ env.BUILD }}
+          path: ${{ runner.temp }}/ipa
       - name: the ipa that was built
         id: ipa
         run: |
-          count="$(find ipa -name '*.ipa' | wc -l | tr -d ' ')"
+          count="$(find "$RUNNER_TEMP/ipa" -name '*.ipa' | wc -l | tr -d ' ')"
           if [ "$count" != 1 ]; then
             echo "::error::expected one ipa in the artifact, found $count"
             exit 1
           fi
-          echo "path=$(find ipa -name '*.ipa')" >> "$GITHUB_OUTPUT"
+          echo "path=$(find "$RUNNER_TEMP/ipa" -name '*.ipa')" >> "$GITHUB_OUTPUT"
       # The default backend speaks to the App Store Connect API itself and needs no Xcode. It
       # checks the app's TestFlight test information before sending, waits for Apple to process
       # the build, then adds it to the group.
@@ -351,9 +382,169 @@ jobs:
           api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
           wait-for-processing: 'true'
           groups: ${{ env.TESTFLIGHT_GROUP }}
-      - name: summary
+      - name: submit for App Store review, released when approved
+        if: env.LANE == 'release'
         env:
-          VERSION: ${{ needs.testflight.outputs.name }}
-          BUILD: ${{ needs.testflight.outputs.number }}
-        run: echo "Sent $VERSION ($BUILD) to the TestFlight group \`$TESTFLIGHT_GROUP\`" >> "$GITHUB_STEP_SUMMARY"
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          RELEASE_NOTES: ${{ needs.store-plan.outputs.notes }}
+        run: node tool/release/app_store_submit.mjs "$BUNDLE_ID" "$VERSION" "$BUILD"
+      - name: summary
+        run: |
+          echo "- iOS: $VERSION ($BUILD) in the TestFlight group \`$TESTFLIGHT_GROUP\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$LANE" = release ]; then
+            echo "- iOS: submitted for App Store review, released by Apple once approved" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
+  # Android waits for its keys: an empty google-play environment skips it with a warning, a
+  # partly filled one fails, naming what is missing.
+  google-play-config:
+    needs: store-plan
+    runs-on: ubuntu-latest
+    environment: google-play
+    outputs:
+      ready: ${{ steps.config.outputs.ready }}
+    steps:
+      - name: the google-play environment is filled in
+        id: config
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set=0
+          missing=()
+          for name in PLAY_SERVICE_ACCOUNT_JSON ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -n "${!name}" ]; then set=$((set + 1)); else missing+=("$name"); fi
+          done
+          if [ "$set" = 0 ]; then
+            echo "::warning::Google Play is not set up: the google-play environment is empty, so no Android build was sent (docs/RELEASE.md, \"Store builds from CI\")"
+            echo "- Android: skipped, the \`google-play\` environment is empty" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#missing[@]}" -gt 0 ]; then
+            for name in "${missing[@]}"; do
+              echo "::error::$name is not set in the google-play environment"
+            done
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  google-play:
+    needs: [check, store-plan, google-play-config]
+    if: needs.google-play-config.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment: google-play
+    timeout-minutes: 60
+    env:
+      PACKAGE: app.lamma.lammah
+      VERSION: ${{ needs.store-plan.outputs.version }}
+      TRACK: ${{ needs.store-plan.outputs.lane == 'release' && 'production' || 'internal' }}
+    steps:
+      # The NDK, CMake and Gradle's downloads fill the runner's disk; drop toolchains this job never uses.
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /usr/local/lib/node_modules
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: fvm
+        uses: kuhnroyal/flutter-fvm-config-action@v3
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm.outputs.FLUTTER_CHANNEL }}
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter gen-l10n
+      - run: dart run tool/release/preflight.dart
+
+      - name: the next version code in Google Play
+        id: code
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          code="$(node tool/release/google_play.mjs next-code "$PACKAGE" "$GITHUB_RUN_NUMBER")"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Building $VERSION ($code) for the $TRACK track"
+
+      - name: the upload key, for this run
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/upload.jks"
+          echo -n "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          if ! keytool -list -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -alias "$ANDROID_KEY_ALIAS" > /dev/null; then
+            echo "::error::the keystore, its password and the alias do not go together"
+            exit 1
+          fi
+          # android/app/build.gradle.kts signs the release with this file when it exists. It is a
+          # Java properties file, where a backslash in a value is an escape.
+          esc() { printf '%s' "${1//\\/\\\\}"; }
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$(esc "$ANDROID_KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$ANDROID_KEY_ALIAS")"
+            echo "keyPassword=$(esc "$ANDROID_KEY_PASSWORD")"
+          } > android/key.properties
+
+      - name: build the signed app bundle
+        run: >
+          flutter build appbundle --release --dart-define-from-file=env/prod.json
+          --build-name="$VERSION" --build-number="${{ steps.code.outputs.code }}"
+
+      - name: send to Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          RELEASE_NOTES: ${{ needs.store-plan.outputs.notes }}
+          CODE: ${{ steps.code.outputs.code }}
+        run: |
+          node tool/release/google_play.mjs upload "$PACKAGE" \
+            build/app/outputs/bundle/release/app-release.aab "$TRACK" "$VERSION ($CODE)"
+          echo "- Android: $VERSION ($CODE) on the Google Play track \`$TRACK\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # The same bundle goes to Huawei AppGallery by hand (docs/RELEASE.md, "Android release").
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aab-${{ env.VERSION }}-${{ steps.code.outputs.code }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/key.properties
+
+  # The commit a release came from, as v<version>. A version sent again while it waited for review
+  # moves its tag to the newer commit. A tag starts no run.
+  release-tag:
+    needs: [store-plan, app-store, google-play-config, google-play]
+    if: >-
+      always() && needs.store-plan.outputs.lane == 'release' &&
+      needs.app-store.result == 'success' && needs.google-play-config.result == 'success' &&
+      (needs.google-play.result == 'success' || needs.google-play.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.store-plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git tag -f "v$VERSION" "$GITHUB_SHA"
+          git push -f origin "refs/tags/v$VERSION"
+          echo "- Tagged \`v$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
