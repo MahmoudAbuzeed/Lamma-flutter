@@ -179,8 +179,28 @@ class RoomController extends _$RoomController {
                 p.copyWith(role: p.userId == hostId ? 'HOST' : (p.isHost ? 'PLAYER' : p.role)),
             ],
             me: {'role': hostId == _myUserId ? 'HOST' : (s.myRole == 'HOST' ? 'PLAYER' : s.myRole)},
+            joinRequests: hostId == _myUserId ? s.joinRequests : const [],
           ),
         );
+        // A host who takes over reads the waiting list the last one had.
+        if (hostId == _myUserId) unawaited(refreshJoinRequests());
+      case 'room:join_request':
+        if (s == null) return;
+        final raw = data['request'];
+        if (raw is! Map<String, dynamic>) return;
+        final req = JoinRequest.fromJson(raw);
+        state = state.copyWith(
+          state: s.copyWith(
+            joinRequests: [
+              for (final r in s.joinRequests)
+                if (r.id != req.id) r,
+              req,
+            ],
+          ),
+        );
+      case 'room:join_request_cancelled':
+        if (s == null) return;
+        _dropRequest(data['requestId'] as String?);
       case 'room:settings_changed':
         _applySettings(data['settings']);
       case 'room:role_changed':
@@ -213,6 +233,44 @@ class RoomController extends _$RoomController {
       case 'room:teams_changed':
         _applyTeams(data);
     }
+  }
+
+  void _dropRequest(String? requestId) {
+    final s = state.state;
+    if (s == null || requestId == null) return;
+    state = state.copyWith(
+      state: s.copyWith(
+        joinRequests: [
+          for (final r in s.joinRequests)
+            if (r.id != requestId) r,
+        ],
+      ),
+    );
+  }
+
+  /// Reads the waiting list again (a host who just took over, a sheet opened).
+  Future<void> refreshJoinRequests() async {
+    if (!(state.state?.iAmHost ?? false)) return;
+    try {
+      final list = await ref.read(roomsRepositoryProvider).joinRequests(roomId);
+      final s = state.state;
+      if (s != null && ref.mounted) state = state.copyWith(state: s.copyWith(joinRequests: list));
+    } on ApiException {
+      // The list stays as the events left it.
+    }
+  }
+
+  /// The host lets a player in or turns them away. A request already answered or taken
+  /// back is simply gone; any other refusal is rethrown for the sheet to show.
+  Future<void> decideJoinRequest(String requestId, {required bool approve}) async {
+    try {
+      await ref
+          .read(roomsRepositoryProvider)
+          .decideJoinRequest(roomId, requestId, approve: approve);
+    } on ApiHttpError catch (e) {
+      if (e.code != 'JOIN_REQUEST_NOT_FOUND') rethrow;
+    }
+    if (ref.mounted) _dropRequest(requestId);
   }
 
   /// The whole roster of the two sides, as the event and the team acks carry it.

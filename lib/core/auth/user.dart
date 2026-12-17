@@ -19,6 +19,9 @@ abstract class User with _$User {
     String? country,
     String? timezone,
     @Default(false) bool isAdmin,
+
+    /// Has the moderator tools (handoff 12.1); only an Architecto admin sets it.
+    @Default(false) bool isSuperAdmin,
     @Default(false) bool isGuest,
     @Default(false) bool isEmailVerified,
     @Default(0) int trustLevel,

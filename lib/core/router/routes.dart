@@ -18,6 +18,9 @@ abstract final class Routes {
   /// The code a phone number got, `?phone=<E.164>&wait=<seconds>`.
   static const phoneCode = '/auth/phone';
   static const forgot = '/auth/forgot';
+
+  /// A banned account's screen; reached only by the redirect.
+  static const blocked = '/auth/blocked';
   static const reset = '/auth/reset';
 
   /// The two doors (solo, party), shown once before Home.
@@ -149,6 +152,10 @@ abstract final class Routes {
   ).toString();
   static const showdown = '/showdown';
   static const friends = '/friends';
+
+  /// A super admin's tools (handoff 12.1), and watching one room unseen.
+  static const moderation = '/moderation';
+  static String modWatch(String roomId) => '/moderation/watch/$roomId';
   static const modes = '/studio/modes';
   static const playlists = '/me/playlists';
   static String studioQuiz(String id) => '/studio/quiz/$id';

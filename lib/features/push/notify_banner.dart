@@ -13,6 +13,7 @@ import '../../shared/audio/haptics_service.dart';
 import '../../shared/audio/sfx_service.dart';
 import '../../shared/motion/motion.dart';
 import '../../shared/widgets/widgets.dart';
+import '../rooms/data/rooms_repository.dart';
 import '../studio/data/studio_repository.dart';
 
 /// Where a `notify` event (or a push with the same `data`) leads, or null
@@ -21,6 +22,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
   final roomCode = data['roomCode'] as String?;
   final inviteCode = data['inviteCode'] as String?;
   final packId = data['packId'] as String?;
+  final roomId = data['roomId'] as String?;
   return switch (kind) {
     'invite' ||
     'room_opened_by_friend' ||
@@ -28,6 +30,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
     'friend_request' || 'friend_accepted' || 'friend_joined_app' => Routes.friends,
     'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
     'quiz_approved' || 'quiz_declined' => Routes.myPacks,
+    'join_request' || 'join_request_approved' when roomId != null => Routes.room(roomId),
     _ => null,
   };
 }
@@ -40,6 +43,8 @@ String _emojiFor(String kind) => switch (kind) {
   'pack_failed' => '😕',
   'quiz_approved' => '🎉',
   'quiz_declined' => '📝',
+  'join_request' => '🔔',
+  'join_request_approved' => '🎉',
   _ => '🏮',
 };
 
@@ -76,6 +81,12 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
             _enqueue(e);
           case SocialInviteEvent():
             _enqueue(_fromInvite(e));
+          case RoomEvent(name: 'room:join_request_decided'):
+            ref.invalidate(lobbyRoomsProvider);
+            if (e.data['status'] == 'APPROVED') _enqueue(_approved(e));
+          case RoomEvent(name: 'room:join_request'):
+            final asking = _asking(e);
+            if (asking != null) _enqueue(asking);
           default:
         }
       });
@@ -105,6 +116,37 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
         'roomCode': invite['roomCode'],
         'inviteCode': invite['code'],
       },
+    });
+  }
+
+  /// The host let me in: the banner opens the room.
+  NotifyEvent _approved(RoomEvent e) {
+    final l10n = context.l10n;
+    return NotifyEvent('notify', {
+      'kind': 'join_request_approved',
+      'title': l10n.joinRequestApprovedTitle,
+      'body': l10n.joinRequestApprovedBody,
+      'data': {'roomId': e.roomId},
+    });
+  }
+
+  /// Someone asks to come into my room. In that room's lobby the requests button counts
+  /// them already, so only a host somewhere else hears it here.
+  NotifyEvent? _asking(RoomEvent e) {
+    final roomId = e.roomId;
+    if (roomId == null) return null;
+    final here = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+    if (here == Routes.room(roomId)) return null;
+    // A host in that room's game reaches the list from its lobby; a tap must not stack a second one.
+    final inRoom = ref.read(gameSocketProvider)?.currentRoomId == roomId;
+    final user = (e.data['request'] as Map<String, dynamic>?)?['user'] as Map<String, dynamic>?;
+    final name = (user?['name'] as String?)?.trim() ?? '';
+    final l10n = context.l10n;
+    return NotifyEvent('notify', {
+      'kind': 'join_request',
+      'title': l10n.joinRequestBannerTitle(name.isEmpty ? l10n.invitedSomeone : name),
+      'body': inRoom ? l10n.joinRequestBannerInRoom : l10n.joinRequestBannerBody,
+      'data': {if (!inRoom) 'roomId': roomId},
     });
   }
 

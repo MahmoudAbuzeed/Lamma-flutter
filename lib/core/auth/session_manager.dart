@@ -18,9 +18,14 @@ class SessionManager {
 
   Future<Session?>? _inFlight;
   final _expired = StreamController<void>.broadcast();
+  final _blocked = StreamController<String?>.broadcast();
 
   /// Fires when a refresh fails for good: the app must sign out.
   Stream<void> get expired => _expired.stream;
+
+  /// Fires when the server says the account is banned, with the moderator's reason when
+  /// there is one: the app signs out and shows the blocked screen.
+  Stream<String?> get blocked => _blocked.stream;
 
   String? get accessToken => tokens.accessToken;
 
@@ -62,6 +67,11 @@ class SessionManager {
       return session;
     } on DioException catch (e) {
       final mapped = ApiClient.mapDioError(e);
+      if (mapped is ApiHttpError && mapped.isSuspended) {
+        await clear();
+        _blocked.add(mapped.banReason);
+        return null;
+      }
       // Only a definitive rejection kills the session; a network blip does not.
       if (mapped is! ApiNetworkError && mapped is! ApiTimeout) await _expire();
       return null;
@@ -77,6 +87,9 @@ class SessionManager {
     await clear();
     _expired.add(null);
   }
+
+  /// The server refused a call because the account is banned (any route, the socket included).
+  void notifyBlocked(String? banReason) => _blocked.add(banReason);
 
   /// A request could not be re-authorised. That ends the session only when no
   /// refresh token is left: a refresh that failed for lack of network kept its

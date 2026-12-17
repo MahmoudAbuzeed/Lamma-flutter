@@ -7,6 +7,7 @@ import '../core/l10n/l10n.dart';
 import '../core/providers/core_providers.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/theme.dart';
+import '../features/moderation/presentation/warning_gate.dart';
 import '../features/push/notify_banner.dart';
 import '../shared/motion/motion.dart';
 import 'app_lifecycle.dart';
@@ -55,6 +56,7 @@ class LammaApp extends ConsumerWidget {
                   children: [
                     Positioned.fill(child: child ?? const SizedBox.shrink()),
                     const NotifyBannerHost(),
+                    const WarningGate(),
                   ],
                 ),
               ),

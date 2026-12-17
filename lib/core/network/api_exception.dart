@@ -24,6 +24,12 @@ class ApiHttpError extends ApiException {
   bool get isProviderOff => ErrorCodes.providerOff.contains(code);
   bool get isUpgrade => ErrorCodes.upgrade.contains(code);
   bool get isUnauthorized => statusCode == 401;
+
+  /// The account is banned: sign out on the device and show the blocked screen.
+  bool get isSuspended => ErrorCodes.suspended.contains(code);
+
+  /// The moderator's reason for a ban, when the server gave one.
+  String? get banReason => params?['reason'] as String?;
   bool get isRateLimited => code == ErrorCodes.rateLimited || statusCode == 429;
 
   @override

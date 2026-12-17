@@ -56,6 +56,9 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   int? _maxPlayers = 8;
   bool _lateJoin = true;
   bool _video = false;
+
+  /// A private room on the players' home list ("Show on home").
+  bool _listed = true;
   bool _more = false;
   bool _creating = false;
 
@@ -91,6 +94,7 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
               'maxPlayers': size,
               'allowLateJoin': _lateJoin,
               'videoEnabled': _video && !_public && size != null,
+              if (!_public && ref.read(flagProvider(FlagKeys.roomLobby))) 'listed': _listed,
               'nextQuizId': quizId,
               'nextModeId': widget.modeRef ?? 'party',
               ...tablePartySettings(),
@@ -246,6 +250,14 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
                           value: _video,
                           onChanged: (v) => setState(() => _video = v),
                         ),
+                if (!_public && ref.watch(flagProvider(FlagKeys.roomLobby)))
+                  LammaSwitchRow(
+                    icon: LammaIcons.home,
+                    title: l10n.showOnHome,
+                    subtitle: l10n.showOnHomeHint,
+                    value: _listed,
+                    onChanged: (v) => setState(() => _listed = v),
+                  ),
               ],
             ],
           ),

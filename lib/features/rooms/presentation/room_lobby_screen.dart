@@ -37,6 +37,7 @@ import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 import 'host_party_screen.dart';
 import 'invite_friends_sheet.dart';
+import 'join_requests_sheet.dart';
 import 'party_options.dart';
 import 'room_player_sheet.dart';
 import 'room_size_picker.dart';
@@ -182,6 +183,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final state = session.state;
     final room = state?.room;
     final aflam = room?.settings.nextModeId == aflamModeRef;
+    final lobbyOn = ref.watch(flagProvider(FlagKeys.roomLobby));
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -193,6 +195,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         appBar: LammaAppBar(
           title: (room?.title?.isNotEmpty ?? false) ? room!.title : l10n.tabLive,
           actions: [
+            if (session.iAmHost && room != null && !room.isPublic && lobbyOn)
+              JoinRequestsButton(roomId: widget.roomId),
             if (session.iAmHost && room != null) ...[
               IconButton(
                 tooltip: l10n.roomSettings,
@@ -669,6 +673,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final planMax = plan != null ? plan.maxPlayers : (s.maxPlayers == null ? null : maxRoomSeats);
     s = s.copyWith(maxPlayers: roomSizeWithin(s.maxPlayers, planMax));
     final videoFlag = ref.read(flagProvider(FlagKeys.videoRooms));
+    // A public room is always on the home list; only a private one has the choice.
+    final listable = !room.isPublic && ref.read(flagProvider(FlagKeys.roomLobby));
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -743,6 +749,14 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         value: s.autoRematch,
                         onChanged: (v) => setSheet(() => s = s.copyWith(autoRematch: v)),
                       ),
+                      if (listable)
+                        LammaSwitchRow(
+                          icon: LammaIcons.home,
+                          title: l10n.showOnHome,
+                          subtitle: l10n.showOnHomeHint,
+                          value: s.listed,
+                          onChanged: (v) => setSheet(() => s = s.copyWith(listed: v)),
+                        ),
                     ],
                   ),
                   const SizedBox(height: LammaSpace.md),
@@ -755,6 +769,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         if (!room.isPublic && s.maxPlayers != null) 'videoEnabled': s.videoEnabled,
                         'allowLateJoin': s.allowLateJoin,
                         'autoRematch': s.autoRematch,
+                        if (listable) 'listed': s.listed,
                         if (party && quizItems != null) ...{
                           'nextItemCount': ItemCountOption.within(s.nextItemCount, quizItems),
                           'nextItemSeconds': s.nextItemSeconds ?? ItemSecondsOption.initial,

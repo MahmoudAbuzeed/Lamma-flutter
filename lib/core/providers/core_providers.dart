@@ -21,6 +21,7 @@ import '../l10n/app_locale.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../push/push_notification_service.dart';
+import '../socket/game_event.dart';
 import '../socket/game_socket.dart';
 import '../socket/socket_state.dart';
 import '../storage/prefs.dart';
@@ -53,6 +54,7 @@ ApiClient apiClient(Ref ref) {
     accessToken: () => session.accessToken,
     refresh: session.refreshAccessToken,
     onSessionExpired: session.notifyExpired,
+    onAccountBlocked: session.notifyBlocked,
   );
 }
 
@@ -254,7 +256,11 @@ class AuthController extends _$AuthController {
   AuthState build() {
     final session = ref.watch(sessionManagerProvider);
     final sub = session.expired.listen((_) => _expire(SignOutReason.sessionExpired));
-    ref.onDispose(sub.cancel);
+    final blocked = session.blocked.listen(accountBlocked);
+    ref.onDispose(() {
+      sub.cancel();
+      blocked.cancel();
+    });
     return const AuthUnknown();
   }
 
@@ -276,7 +282,9 @@ class AuthController extends _$AuthController {
         Session(user: user, accessToken: tokens.accessToken!, refreshToken: tokens.refreshToken!),
       );
     } on ApiHttpError catch (e) {
-      if (e.isUnauthorized) {
+      if (e.isSuspended) {
+        await accountBlocked(e.banReason);
+      } else if (e.isUnauthorized) {
         await _session.clear();
         state = const SignedOut(reason: SignOutReason.sessionExpired);
       } else {
@@ -524,6 +532,26 @@ class AuthController extends _$AuthController {
     state = const SignedOut(reason: SignOutReason.accountDeleted);
   }
 
+  /// The server says the account is banned (a REST call, a refresh, a sign-in or the
+  /// socket). Its tokens are already dead: drop them, with the socket and any call that
+  /// hang off being signed in, and show the blocked screen. Nothing is sent to the server.
+  Future<void> accountBlocked(String? banReason) async {
+    final current = state;
+    if (current is SignedOut &&
+        current.reason == SignOutReason.blocked &&
+        current.banReason == banReason) {
+      return;
+    }
+    await _session.clear();
+    await _prefs.setUserCache(null);
+    state = SignedOut(reason: SignOutReason.blocked, banReason: banReason);
+  }
+
+  /// The player read the blocked screen and goes back to the way in.
+  void leaveBlocked() {
+    if (state case SignedOut(reason: SignOutReason.blocked)) state = const SignedOut();
+  }
+
   Future<void> _expire(SignOutReason reason) async {
     if (state is! SignedIn) return;
     await _session.clear();
@@ -556,6 +584,10 @@ GameSocket? gameSocket(Ref ref) {
       ref.read(authControllerProvider.notifier)._expire(SignOutReason.signedOutEverywhere);
       return;
     }
+    if (s.reason == 'banned') {
+      unawaited(ref.read(authControllerProvider.notifier).accountBlocked(s.banReason));
+      return;
+    }
     // The server drops a socket whose access token expired or was rotated
     // and socket.io never reconnects after a server-side disconnect: rotate
     // the pair and connect again, at most once a minute. A failed refresh
@@ -575,9 +607,13 @@ GameSocket? gameSocket(Ref ref) {
   }
 
   socket.state.addListener(onState);
+  final suspended = socket.on<AccountSuspendedEvent>().listen(
+    (e) => unawaited(ref.read(authControllerProvider.notifier).accountBlocked(e.reason)),
+  );
   socket.connect();
   ref.onDispose(() {
     socket.state.removeListener(onState);
+    unawaited(suspended.cancel());
     socket.dispose();
   });
   return socket;

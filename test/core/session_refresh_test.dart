@@ -103,6 +103,27 @@ void main() {
     expect(tokens.refreshToken, isNull);
   });
 
+  test('a refresh refused for a ban clears the tokens and reports the block, not expiry', () async {
+    final tokens = _Tokens(access: 'old', refresh: 'r1');
+    final m = _manager(
+      tokens,
+      _Adapter(403, {
+        'statusCode': 403,
+        'code': 'ACCOUNT_SUSPENDED_REASON',
+        'message': 'suspended',
+        'params': {'reason': 'spam'},
+      }),
+    );
+    var expired = 0;
+    final sub = m.expired.listen((_) => expired++);
+    addTearDown(sub.cancel);
+    final blocked = expectLater(m.blocked, emits('spam'));
+    expect(await m.refresh(), isNull);
+    await blocked;
+    expect(expired, 0);
+    expect((tokens.accessToken, tokens.refreshToken), (null, null));
+  });
+
   test('a refresh that cannot reach the server keeps the session', () async {
     final tokens = _Tokens(access: 'old', refresh: 'r1');
     final m = SessionManager(

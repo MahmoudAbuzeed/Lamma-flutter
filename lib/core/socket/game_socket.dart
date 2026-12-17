@@ -39,9 +39,15 @@ class GameSocket {
   /// screen can apply the snapshot.
   void Function(Map<String, dynamic> ack)? onRejoined;
 
+  /// The room a moderator watches unseen (`mod:watch`); watched again on reconnect.
+  String? watchingRoomId;
+
+  /// Called after a reconnect with the fresh `mod:watch` ack.
+  void Function(Map<String, dynamic> ack)? onRewatched;
+
   ValueListenable<SocketState> get state => _state;
   Stream<GameEvent> get events => _events.stream;
-  Stream<T> on<T extends GameEvent>() => _events.stream.where((e) => e is T).cast<T>();
+  Stream<T> on<T extends GameEvent>() => events.where((e) => e is T).cast<T>();
 
   /// `serverNow - localNow` measured at hello; add it to local time to compare
   /// with `endsAt` from the server.
@@ -106,7 +112,11 @@ class GameSocket {
         unawaited(_rejoin());
       case SocketErrorEvent():
         _log('error ${event.code}: ${event.message} (${event.reason})');
-        _state.value = SocketFailed(code: event.code, reason: event.reason);
+        _state.value = SocketFailed(
+          code: event.code,
+          reason: event.reason,
+          banReason: event.banReason,
+        );
       case ServerRestartEvent():
         _scheduleRestart(event.inSeconds);
       case MatchEvent():
@@ -119,6 +129,11 @@ class GameSocket {
   }
 
   Future<void> _rejoin() async {
+    final watching = watchingRoomId;
+    if (watching != null) {
+      final ack = await emitAck('mod:watch', {'roomId': watching});
+      if (ack is AckOk<Map<String, dynamic>>) onRewatched?.call(ack.data);
+    }
     final roomId = currentRoomId;
     if (roomId == null) return;
     final ack = await emitAck('room:join', {'roomId': roomId});

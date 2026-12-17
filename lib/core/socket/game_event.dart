@@ -130,6 +130,25 @@ class SocketErrorEvent extends GameEvent {
   String get code => data['code'] as String? ?? 'UNKNOWN';
   String get message => data['message'] as String? ?? '';
   String? get reason => data['reason'] as String?;
+
+  /// With `reason: 'banned'`: the moderator's reason, when they gave one.
+  String? get banReason => data['banReason'] as String?;
+}
+
+/// `account:suspended { reason }`: the account was banned while connected; the server
+/// closes the socket next.
+class AccountSuspendedEvent extends GameEvent {
+  const AccountSuspendedEvent(super.name, super.data);
+
+  String? get reason => data['reason'] as String?;
+}
+
+/// `moderation:warning { warning: { id, reason, createdAt }, warningCount }`.
+class ModerationWarningEvent extends GameEvent {
+  const ModerationWarningEvent(super.name, super.data);
+
+  Map<String, dynamic> get warning => (data['warning'] as Map<String, dynamic>?) ?? const {};
+  int get warningCount => (data['warningCount'] as num?)?.toInt() ?? 0;
 }
 
 class UnknownEvent extends GameEvent {
@@ -163,6 +182,8 @@ GameEvent parseGameEvent(String name, dynamic raw) {
     'subscription:changed' => SubscriptionChangedEvent(name, data),
     'server:restart' => ServerRestartEvent(name, data),
     'error' => SocketErrorEvent(name, data),
+    'account:suspended' => AccountSuspendedEvent(name, data),
+    'moderation:warning' => ModerationWarningEvent(name, data),
     _ => UnknownEvent(name, data),
   };
 }

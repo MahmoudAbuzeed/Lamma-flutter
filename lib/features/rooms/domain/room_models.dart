@@ -47,6 +47,9 @@ abstract class RoomSettings with _$RoomSettings {
     /// Aflam: the points a team needs, and the seconds an actor has on stage.
     int? nextTargetScore,
     int? nextActSeconds,
+
+    /// A private room on the players' home list ("Show on home"); a public room always is.
+    @Default(true) bool listed,
   }) = _RoomSettings;
 
   const RoomSettings._();
@@ -76,7 +79,9 @@ abstract class MemberMedia with _$MemberMedia {
 abstract class Room with _$Room {
   const factory Room({
     required String id,
-    required String code,
+
+    /// Empty for someone outside a private room: the code opens it.
+    @Default('') String code,
     String? title,
     @Default('ar-EG') String lang,
     @Default('PRIVATE') String visibility,
@@ -157,6 +162,9 @@ abstract class RoomState with _$RoomState {
     /// player with none is not in it.
     @Default(<String, int>{}) Map<String, int> teams,
     @Default(<TeamInfo>[]) List<TeamInfo> teamInfo,
+
+    /// Players waiting for the host's answer, oldest first; the host's only.
+    @Default(<JoinRequest>[]) List<JoinRequest> joinRequests,
   }) = _RoomState;
 
   const RoomState._();
@@ -188,6 +196,88 @@ abstract class RoomState with _$RoomState {
     return null;
   }
 }
+
+/// A player asking to come into a private room (`RoomState.joinRequests`,
+/// `room:join_request`).
+@freezed
+abstract class JoinRequest with _$JoinRequest {
+  const factory JoinRequest({required String id, required RequestUser user, DateTime? createdAt}) =
+      _JoinRequest;
+
+  factory JoinRequest.fromJson(Map<String, dynamic> json) => _$JoinRequestFromJson(json);
+}
+
+@freezed
+abstract class RequestUser with _$RequestUser {
+  const factory RequestUser({
+    required String id,
+    @Default('') String name,
+    String? username,
+    String? avatarUrl,
+  }) = _RequestUser;
+
+  factory RequestUser.fromJson(Map<String, dynamic> json) => _$RequestUserFromJson(json);
+}
+
+/// What the viewer can do about a room on the home list (`GET /rooms/lobby`).
+enum LobbyAccess {
+  /// A public room: join it.
+  open,
+
+  /// Already in it.
+  member,
+
+  /// A private room: ask its host.
+  request,
+  pending,
+  approved,
+
+  /// The host said no a short while ago.
+  rejected;
+
+  static LobbyAccess fromWire(String? wire) => switch (wire) {
+    'OPEN' => open,
+    'MEMBER' => member,
+    'PENDING' => pending,
+    'APPROVED' => approved,
+    'REJECTED' => rejected,
+    _ => request,
+  };
+
+  /// Opens the room now rather than asking.
+  bool get canEnter => this == open || this == member || this == approved;
+}
+
+/// A row of `GET /rooms/lobby`.
+@freezed
+abstract class LobbyRoom with _$LobbyRoom {
+  const factory LobbyRoom({
+    required String id,
+
+    /// Null for a private room.
+    String? code,
+    String? title,
+    @Default('ar-EG') String lang,
+    @Default('PUBLIC') String visibility,
+    @Default('OPEN') String status,
+    @Default(RoomSettings()) RoomSettings settings,
+    DateTime? lastActivityAt,
+    RequestUser? host,
+    @Default(0) int members,
+    @JsonKey(fromJson: LobbyAccess.fromWire, toJson: _accessToWire)
+    @Default(LobbyAccess.request)
+    LobbyAccess access,
+  }) = _LobbyRoom;
+
+  const LobbyRoom._();
+
+  factory LobbyRoom.fromJson(Map<String, dynamic> json) => _$LobbyRoomFromJson(json);
+
+  bool get isPublic => visibility == 'PUBLIC';
+  bool get inMatch => status == 'IN_MATCH';
+}
+
+String _accessToWire(LobbyAccess a) => a.name.toUpperCase();
 
 /// Rows of `GET /rooms/mine` and `GET /rooms/public`.
 @freezed

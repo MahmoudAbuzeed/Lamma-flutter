@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -6,6 +8,7 @@ import '../core/router/app_router.dart';
 import '../features/auth/presentation/auth_upgrade.dart';
 import '../features/community/data/community_repository.dart';
 import '../features/discover/data/discover_repository.dart';
+import '../features/moderation/data/pending_warnings.dart';
 import '../features/monetization/data/subscription_repository.dart';
 import '../features/play/data/play_outbox.dart';
 import '../features/progress/data/progress_repository.dart';
@@ -43,9 +46,12 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
         ref.read(featureFlagsControllerProvider.notifier).refresh();
         ref.invalidate(entitlementsProvider);
         ref.read(playOutboxProvider.notifier).flush();
+        unawaited(ref.read(pendingWarningsProvider.notifier).refresh());
       },
     );
     ref.listenManual(playOutboxProvider, (_, _) {});
+    // Keeps the warnings read and listened for from sign-in on.
+    ref.listenManual(pendingWarningsProvider, (_, _) {});
     // The store follows the person signed in, and the plan follows the server.
     ref.listenManual(storeIdentityProvider, (_, _) {});
     ref.listenManual(planRefreshProvider, (_, _) {});

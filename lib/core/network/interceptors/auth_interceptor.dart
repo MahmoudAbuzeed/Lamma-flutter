@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../error_codes.dart';
+
 /// Bearer injection plus a single, serialized refresh on 401.
 ///
 /// A [QueuedInterceptor] runs its callbacks one at a time, so concurrent 401s
@@ -12,6 +14,7 @@ class AuthInterceptor extends QueuedInterceptor {
     required this.refresh,
     required this.onSessionExpired,
     required this.retryClient,
+    this.onAccountBlocked,
   });
 
   /// Current access token (null when signed out).
@@ -21,6 +24,10 @@ class AuthInterceptor extends QueuedInterceptor {
   final Future<String?> Function() refresh;
   final void Function() onSessionExpired;
   final Dio retryClient;
+
+  /// A 403 `ACCOUNT_SUSPENDED(_REASON)` from any route, sign-in included: the account is
+  /// banned, with the moderator's reason when there is one.
+  final void Function(String? banReason)? onAccountBlocked;
 
   static const extraNoAuth = 'lamma.noAuth';
   static const _extraUsedToken = 'lamma.usedToken';
@@ -57,6 +64,15 @@ class AuthInterceptor extends QueuedInterceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final options = err.requestOptions;
+    final body = err.response?.data;
+    if (err.response?.statusCode == 403 &&
+        body is Map &&
+        ErrorCodes.suspended.contains(body['code'])) {
+      final params = body['params'];
+      onAccountBlocked?.call(params is Map ? params['reason'] as String? : null);
+      handler.next(err);
+      return;
+    }
     final is401 = err.response?.statusCode == 401;
     final isAuthRoute = _authRoutes.any(options.uri.path.endsWith);
     if (!is401 ||

@@ -43,6 +43,31 @@ class RoomsRepository {
     parse: (j) => Paged.fromJson(asJson(j), RoomSummary.fromJson),
   );
 
+  /// Public rooms and listed private ones, with what this player can do about each
+  /// (flag `room_lobby`).
+  Future<Paged<LobbyRoom>> lobby({String? lang, String? cursor}) => _api.get(
+    '/rooms/lobby',
+    query: {'lang': lang, 'cursor': cursor},
+    parse: (j) => Paged.fromJson(asJson(j), LobbyRoom.fromJson),
+  );
+
+  /// Asks a private room's host to let this player in; asking again returns the same request.
+  Future<void> requestJoin(String roomId) => _api.post('/rooms/$roomId/requests', parse: (_) {});
+
+  Future<void> cancelJoinRequest(String roomId) =>
+      _api.delete('/rooms/$roomId/requests/mine', parse: (_) {});
+
+  /// The host's waiting list, oldest first.
+  Future<List<JoinRequest>> joinRequests(String roomId) => _api.get(
+    '/rooms/$roomId/requests',
+    parse: (j) => (asJson(j)['items'] as List<dynamic>? ?? const [])
+        .map((e) => JoinRequest.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
+  Future<void> decideJoinRequest(String roomId, String requestId, {required bool approve}) => _api
+      .post('/rooms/$roomId/requests/$requestId/${approve ? 'approve' : 'reject'}', parse: (_) {});
+
   Future<RoomState> byCode(String code) =>
       _api.get('/rooms/code/$code', parse: (j) => RoomState.fromJson(asJson(j)));
 
@@ -80,6 +105,13 @@ RoomsRepository roomsRepository(Ref ref) => RoomsRepository(ref.watch(apiClientP
 Future<List<RoomSummary>> myRooms(Ref ref) {
   ref.cacheFor(const Duration(seconds: 20));
   return ref.watch(roomsRepositoryProvider).mine();
+}
+
+/// The home list's first page; a join decision or a request read it again.
+@riverpod
+Future<Paged<LobbyRoom>> lobbyRooms(Ref ref) {
+  ref.cacheFor(const Duration(seconds: 20));
+  return ref.watch(roomsRepositoryProvider).lobby(lang: ref.watch(localeControllerProvider).wire);
 }
 
 @riverpod

@@ -10,6 +10,8 @@ import '../../../shared/widgets/widgets.dart';
 import '../../call/data/call_controller.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../moderation/data/moderation_repository.dart';
+import '../../moderation/presentation/moderate_sheet.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/domain/social_models.dart';
 import '../data/room_controller.dart';
@@ -35,6 +37,7 @@ Future<void> showRoomPlayerSheet(
   final inCall = session.media[userId]?.inCall ?? false;
   final host = session.iAmHost && p != null;
   final room = ref.read(roomControllerProvider(roomId).notifier);
+  final moderator = ref.read(isModeratorProvider);
   RoomsRepository repo() => ref.read(roomsRepositoryProvider);
 
   final action = await showModalBottomSheet<Future<void> Function()>(
@@ -105,6 +108,22 @@ Future<void> showRoomPlayerSheet(
                   ],
                   RowGroup(
                     children: [
+                      if (moderator)
+                        LammaListRow(
+                          icon: LammaIcons.gavel,
+                          title: l10n.modModerate,
+                          onTap: () => Navigator.pop(ctx, () async {
+                            if (context.mounted) {
+                              await showModerateSheet(
+                                context,
+                                userId: userId,
+                                name: name,
+                                avatarUrl: p?.avatarUrl,
+                                roomId: roomId,
+                              );
+                            }
+                          }),
+                        ),
                       LammaListRow(
                         icon: LammaIcons.flag,
                         title: l10n.report,

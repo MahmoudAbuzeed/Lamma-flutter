@@ -54,6 +54,19 @@ void main() {
       expect(_decide(_signedIn(), Routes.splash, splashOpen: false).location, isNull);
     });
 
+    test('a blocked account goes to the blocked screen from anywhere, keeping no link', () {
+      const blocked = SignedOut(reason: SignOutReason.blocked, banReason: 'spam');
+      for (final loc in [Routes.home, Routes.auth, Routes.login, '/r/123456?i=x']) {
+        final d = _decide(blocked, loc);
+        expect(d.location, Routes.blocked, reason: loc);
+        expect(d.rememberPending, isNull);
+      }
+      expect(_decide(blocked, Routes.blocked).location, isNull);
+      // Once read, the way in is the ordinary one again.
+      expect(_decide(const SignedOut(), Routes.blocked).location, isNull);
+      expect(_decide(const SignedOut(), Routes.home).location, Routes.auth);
+    });
+
     test('signed out: onboarding first, then auth', () {
       expect(_decide(const SignedOut(), Routes.home, onboarded: false).location, Routes.onboarding);
       expect(_decide(const SignedOut(), Routes.home).location, Routes.auth);

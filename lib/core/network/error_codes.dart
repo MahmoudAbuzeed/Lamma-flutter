@@ -12,6 +12,15 @@ abstract final class ErrorCodes {
   static const guestRestricted = 'GUEST_RESTRICTED';
   static const emailAlreadyRegistered = 'EMAIL_ALREADY_REGISTERED';
 
+  /// The account is banned; `…_REASON` carries `params.reason`.
+  static const accountSuspended = 'ACCOUNT_SUSPENDED';
+  static const accountSuspendedReason = 'ACCOUNT_SUSPENDED_REASON';
+  static const Set<String> suspended = {accountSuspended, accountSuspendedReason};
+
+  static const warningNotFound = 'WARNING_NOT_FOUND';
+  static const superAdminRequired = 'SUPER_ADMIN_REQUIRED';
+  static const moderationProtected = 'MODERATION_PROTECTED';
+
   static const phoneAuthOff = 'PHONE_AUTH_OFF';
   static const phoneAuthUnavailable = 'PHONE_AUTH_UNAVAILABLE';
   static const phoneInvalid = 'PHONE_INVALID';
@@ -21,6 +30,13 @@ abstract final class ErrorCodes {
   static const phoneCodeLimit = 'PHONE_CODE_LIMIT';
 
   static const roomsOff = 'ROOMS_OFF';
+  static const roomLobbyOff = 'ROOM_LOBBY_OFF';
+  static const roomNotListed = 'ROOM_NOT_LISTED';
+  static const roomUnavailable = 'ROOM_UNAVAILABLE';
+  static const alreadyInRoom = 'ALREADY_IN_ROOM';
+  static const joinRequestNotNeeded = 'JOIN_REQUEST_NOT_NEEDED';
+  static const joinRequestCooldown = 'JOIN_REQUEST_COOLDOWN';
+  static const joinRequestNotFound = 'JOIN_REQUEST_NOT_FOUND';
   static const showdownOff = 'SHOWDOWN_OFF';
   static const livekitOff = 'LIVEKIT_OFF';
   static const modeBuilderOff = 'MODE_BUILDER_OFF';
@@ -42,6 +58,7 @@ abstract final class ErrorCodes {
   /// Codes that mean "this entry point should be hidden", never shown as errors.
   static const Set<String> flagOff = {
     roomsOff,
+    roomLobbyOff,
     showdownOff,
     livekitOff,
     modeBuilderOff,

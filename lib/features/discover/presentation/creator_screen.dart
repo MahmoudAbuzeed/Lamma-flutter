@@ -3,12 +3,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../moderation/data/moderation_repository.dart';
+import '../../moderation/presentation/moderate_sheet.dart';
 import '../data/discover_repository.dart';
 import '../domain/discover.dart';
 
@@ -21,10 +24,24 @@ class CreatorScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(creatorPageProvider(username));
+    final moderator = ref.watch(isModeratorProvider);
+    final me = ref.watch(authControllerProvider.select((s) => s.user?.id));
     return LammaScaffold(
       accent: context.colors.lilac,
       appBar: LammaAppBar(
         actions: [
+          if (moderator && page.value != null && page.value!.id != me)
+            IconButton(
+              key: const ValueKey('creator-moderate'),
+              tooltip: context.l10n.modModerate,
+              icon: const Icon(LammaIcons.gavel),
+              onPressed: () => showModerateSheet(
+                context,
+                userId: page.value!.id,
+                name: page.value!.name,
+                avatarUrl: page.value!.avatarUrl,
+              ),
+            ),
           if (page.value != null)
             IconButton(
               tooltip: context.l10n.report,

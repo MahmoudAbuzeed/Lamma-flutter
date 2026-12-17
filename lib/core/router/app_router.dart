@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/blocked_screen.dart';
 import '../../features/auth/presentation/email_auth_screens.dart';
 import '../../features/auth/presentation/otp_screen.dart';
 import '../../features/auth/presentation/phone_code_screen.dart';
@@ -17,6 +18,8 @@ import '../../features/discover/presentation/feed_list_screen.dart';
 import '../../features/home/presentation/home_tab.dart';
 import '../../features/home/presentation/main_shell.dart';
 import '../../features/match/presentation/live_match_screen.dart';
+import '../../features/moderation/presentation/moderation_screen.dart';
+import '../../features/moderation/presentation/watch_room_screen.dart';
 import '../../features/modes/presentation/mode_builder_screen.dart';
 import '../../features/monetization/data/subscription_repository.dart';
 import '../../features/monetization/presentation/plans_screen.dart';
@@ -128,6 +131,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               channel: s.uri.queryParameters['channel'],
             ),
           ),
+          GoRoute(path: 'blocked', builder: (_, _) => const BlockedScreen()),
           GoRoute(
             path: 'forgot',
             builder: (_, s) => ForgotPasswordScreen(initialEmail: s.uri.queryParameters['email']),
@@ -320,6 +324,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         path: '/admin/review/:id',
         builder: (_, s) => ReviewPackScreen(quizId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.moderation,
+        builder: (_, _) => const ModerationScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/moderation/watch/:id',
+        builder: (_, s) => WatchRoomScreen(roomId: s.pathParameters['id']!),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

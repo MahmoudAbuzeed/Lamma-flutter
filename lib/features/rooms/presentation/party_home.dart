@@ -22,6 +22,7 @@ import '../../social/presentation/friends_strip.dart';
 import '../data/pending_invites.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'lobby_rooms_section.dart';
 import 'room_code_input.dart';
 
 /// Home in party mode (لمّة): everything played with other people — hosting a party, joining
@@ -34,6 +35,7 @@ class PartyHome extends ConsumerStatefulWidget {
     ref
       ..invalidate(myRoomsProvider)
       ..invalidate(publicRoomsProvider)
+      ..invalidate(lobbyRoomsProvider)
       ..read(socialVersionProvider.notifier).bump();
     if (ref.read(flagProvider(FlagKeys.rooms))) await ref.read(myRoomsProvider.future);
   }
@@ -121,8 +123,17 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
         ? ref.read(pendingInvitesProvider.notifier).fresh
         : const <PendingInvite>[];
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
+    // With the home list on, it takes the public rooms' place and adds listed private ones;
+    // rooms the player is in already show under their own rooms.
+    final lobbyOn = roomsOn && ref.watch(flagProvider(FlagKeys.roomLobby));
     final mine = roomsOn ? (ref.watch(myRoomsProvider).value ?? const []) : const <RoomSummary>[];
-    final public = roomsOn && publicOn
+    final lobby = lobbyOn
+        ? [
+            for (final r in ref.watch(lobbyRoomsProvider).value?.items ?? const <LobbyRoom>[])
+              if (r.access != LobbyAccess.member) r,
+          ]
+        : const <LobbyRoom>[];
+    final public = roomsOn && publicOn && !lobbyOn
         ? (ref.watch(publicRoomsProvider).value?.items ?? const [])
         : const <RoomSummary>[];
     // Missions counted in rooms live here; the Solo side shows the rest.
@@ -303,6 +314,18 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
               ),
             ),
         ],
+        if (lobby.isNotEmpty) ...[
+          const SizedBox(height: LammaSpace.lg),
+          SectionHeader(title: l10n.lobbyRooms, subtitle: l10n.lobbyRoomsHint),
+          const SizedBox(height: LammaSpace.sm),
+          for (final (i, r) in lobby.indexed)
+            _Gutter(
+              child: StaggerIn(
+                index: i,
+                child: LobbyRoomTile(room: r),
+              ),
+            ),
+        ],
         if (public.isNotEmpty) ...[
           const SizedBox(height: LammaSpace.lg),
           SectionHeader(title: l10n.publicRooms),
@@ -315,7 +338,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
               ),
             ),
         ],
-        if (roomsOn && mine.isEmpty && public.isEmpty && invites.isEmpty)
+        if (roomsOn && mine.isEmpty && public.isEmpty && lobby.isEmpty && invites.isEmpty)
           EmptyState(mascotSize: 80, title: l10n.emptyRooms),
       ],
     );

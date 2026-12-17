@@ -33,6 +33,7 @@ class MeTab extends ConsumerWidget {
     final badgesOn = ref.watch(flagProvider(FlagKeys.badges));
     final leaguesOn = ref.watch(flagProvider(FlagKeys.leagues));
     final playlistsOn = ref.watch(flagProvider(FlagKeys.playlists));
+    final moderator = user?.isSuperAdmin ?? false;
     final incoming = isGuest ? 0 : (ref.watch(friendRequestsProvider).value?.incoming.length ?? 0);
     final p = progress.value;
     final streak = p?.streak?.currentStreak ?? 0;
@@ -231,6 +232,15 @@ class MeTab extends ConsumerWidget {
                     title: l10n.curation,
                     onTap: () => context.push(Routes.curation),
                   ),
+                  if (moderator)
+                    LammaListRow(
+                      key: const ValueKey('moderation-entry'),
+                      icon: LammaIcons.gavel,
+                      accent: c.wrong,
+                      title: l10n.moderation,
+                      subtitle: l10n.moderationHint,
+                      onTap: () => context.push(Routes.moderation),
+                    ),
                 ],
               ),
             ),

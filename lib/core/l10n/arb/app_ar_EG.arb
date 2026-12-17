@@ -1660,5 +1660,200 @@
   "premiumSectionOpen": "مفتوح ليك كله",
   "premiumSectionStore": "اشترك وافتحه كله",
   "premiumSectionClosed": "مش مفتوح لحسابك دلوقتي",
-  "noPremium": "لسه مفيش محتوى مميز"
+  "noPremium": "لسه مفيش محتوى مميز",
+  "blockedTitle": "حسابك اتحظر",
+  "blockedBody": "فريق لمّة حظر الحساب ده لأنه خالف قواعد اللعب، ومش هتقدر تدخل بيه لحد ما الحظر يتشال. لو شايف إن ده غلط، كلّمنا.",
+  "blockedReasonLabel": "السبب",
+  "blockedBack": "رجوع لتسجيل الدخول",
+  "warningTitle": "تحذير من فريق لمّة",
+  "warningBody": "شفنا حاجة في حسابك مخالفة لقواعد اللعب.",
+  "warningReasonLabel": "السبب",
+  "warningNext": "لو اتكررت، ممكن الحساب يتحظر.",
+  "warningAck": "فهمت",
+  "joinRequests": "طلبات الدخول",
+  "joinRequestsHint": "ناس عايزة تدخل أوضتك. اللي توافق عليه يدخل من غير كود.",
+  "joinRequestsNone": "مفيش طلبات دلوقتي",
+  "joinRequestApprove": "دخّله",
+  "joinRequestReject": "ارفض",
+  "joinRequestSent": "بعتنا طلبك لصاحب الأوضة",
+  "joinRequestApprovedTitle": "صاحب الأوضة وافق!",
+  "joinRequestApprovedBody": "دوس عشان تدخل الأوضة",
+  "joinRequestBannerTitle": "{name} عايز يدخل أوضتك",
+  "@joinRequestBannerTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "joinRequestBannerBody": "دوس عشان توافق أو ترفض",
+  "joinRequestBannerInRoom": "هتلاقي الطلب في لوبي الأوضة بعد اللعبة",
+  "showOnHome": "تظهر في الرئيسية",
+  "showOnHomeHint": "الناس تشوف الأوضة وتطلب تدخل، وإنت اللي توافق",
+  "lobbyRooms": "أوض شغالة",
+  "lobbyRoomsHint": "ادخل العامة على طول، واطلب تدخل الخاصة",
+  "lobbyJoin": "ادخل",
+  "lobbyOpen": "افتح",
+  "lobbyAsk": "اطلب",
+  "lobbyCancel": "الغي الطلب",
+  "lobbyDeclined": "اترفض",
+  "lobbyRoomOf": "أوضة {name}",
+  "@lobbyRoomOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loadMore": "حمّل أكتر",
+  "moderation": "الإشراف",
+  "moderationHint": "الأوض والتحذيرات والحظر",
+  "modTabRooms": "الأوض",
+  "modTabBlocked": "المحظورين",
+  "modTabWarned": "اللي اتحذروا",
+  "modNoRooms": "مفيش أوض مفتوحة",
+  "modNoBlocked": "مفيش حد محظور",
+  "modNoWarned": "مفيش حد اتحذر",
+  "modWarningCount": "{n, plural, =0{مفيش تحذيرات} =1{تحذير واحد} =2{تحذيرين} few{{n} تحذيرات} other{{n} تحذير}}",
+  "@modWarningCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modPublic": "عامة",
+  "modPrivate": "خاصة",
+  "modUnlisted": "مش في الرئيسية",
+  "modInCall": "في مكالمة",
+  "modMembers": "{n, plural, =0{مفيش حد} =1{واحد} =2{اتنين} few{{n} أشخاص} other{{n} شخص}}",
+  "@modMembers": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modWatch": "اتفرج",
+  "modWarnTitle": "تحذير {name}",
+  "@modWarnTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modWarnFirst": "أول تحذير. هيظهرله السبب ولازم يدوس «فهمت».",
+  "modWarnedBefore": "{n, plural, =1{اتحذر مرة قبل كده. تحذره تاني ولا تحظره؟} =2{اتحذر مرتين قبل كده. تحذره تاني ولا تحظره؟} few{اتحذر {n} مرات قبل كده. تحذره تاني ولا تحظره؟} other{اتحذر {n} مرة قبل كده. تحذره تاني ولا تحظره؟}}",
+  "@modWarnedBefore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modSendWarning": "ابعت التحذير",
+  "modWarningSent": "اتبعت التحذير ({n} في المجموع)",
+  "@modWarningSent": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modBlockTitle": "حظر {name}",
+  "@modBlockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modBlockEffects": "هيخرج من حسابه ومن الأوض فورًا، ومش هيقدر يدخل أو يعمل حساب جديد بنفس الإيميل أو الرقم أو حساب Google أو Apple لحد ما الحظر يتشال.",
+  "modBlock": "حظر",
+  "modBlocked": "اتحظر {name}",
+  "@modBlocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modUnblockTitle": "تشيل الحظر عن {name}؟",
+  "@modUnblockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modUnblockBody": "هيقدر يدخل تاني، والتحذيرات القديمة هتفضل في سجله.",
+  "modUnblock": "شيل الحظر",
+  "modUnblocked": "اتشال الحظر عن {name}",
+  "@modUnblocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modProtected": "مينفعش تحذر أو تحظر مشرف من التطبيق.",
+  "modWarn": "تحذير",
+  "modBlockedSince": "محظور من {date}",
+  "@modBlockedSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "modPhraseAbuse": "شتيمة وألفاظ خارجة",
+  "modPhraseHarass": "مضايقة اللاعبين",
+  "modPhraseCamera": "حاجة مش لائقة على الكاميرا",
+  "modPhraseSpam": "سبام أو إعلانات",
+  "modPhraseCheat": "غش في اللعب",
+  "modBlockInstead": "احظره بدل كده",
+  "modReasonHint": "اكتب السبب، اللاعب هيشوفه",
+  "modWatchTitle": "مشاهدة الأوضة",
+  "modWatchFailed": "معرفناش نفتح الأوضة",
+  "modRoomClosed": "الأوضة اتقفلت",
+  "modRoomCode": "الكود {code}",
+  "@modRoomCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "modHiddenBanner": "إنت مخفي: محدش في الأوضة شايفك ولا سامعك.",
+  "modCall": "المكالمة",
+  "modSoundOff": "اكتم الصوت",
+  "modSoundOn": "شغّل الصوت",
+  "modStopListening": "وقّف السماع",
+  "modListen": "اسمع واتفرج من غير ما حد يشوفك",
+  "modCallEmpty": "محدش في المكالمة دلوقتي",
+  "modPeople": "{n, plural, =0{مفيش حد في الأوضة} =1{واحد في الأوضة} =2{اتنين في الأوضة} few{{n} في الأوضة} other{{n} في الأوضة}}",
+  "@modPeople": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modHost": "صاحب الأوضة",
+  "modSpectator": "بيتفرج",
+  "modAway": "مش متصل",
+  "modModerate": "إشراف",
+  "modMatch": "لعبة",
+  "modQuestionOf": "سؤال {n} من {total}",
+  "@modQuestionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

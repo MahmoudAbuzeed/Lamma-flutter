@@ -40,6 +40,10 @@ RedirectDecision authRedirect({
   }
   if (loc == Routes.splash && !splashOpen) return const RedirectDecision(null);
   if (auth is SignedOut) {
+    // A banned account sees why before anything else, and no link it held is kept.
+    if (auth.reason == SignOutReason.blocked) {
+      return RedirectDecision(loc == Routes.blocked ? null : Routes.blocked);
+    }
     if (isAuthArea) return const RedirectDecision(null);
     // Where a lapsed session was is worth going back to; where someone chose to sign out
     // from is not, since the next person to sign in may not be them.

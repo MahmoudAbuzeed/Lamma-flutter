@@ -92,6 +92,64 @@ void main() {
     expect(h.expired, 1);
   });
 
+  for (final (path, body, reason) in [
+    (
+      '/auth/me',
+      {
+        'code': 'ACCOUNT_SUSPENDED_REASON',
+        'params': {'reason': 'spam'},
+      },
+      'spam',
+    ),
+    ('/auth/login', {'code': 'ACCOUNT_SUSPENDED'}, null),
+  ]) {
+    test('a ban on $path is reported once, with its reason, and never refreshed', () async {
+      final blocked = <String?>[];
+      var refreshes = 0;
+      final options = BaseOptions(baseUrl: 'http://api.test/api');
+      final server = _Answer(403, body);
+      final dio = Dio(options)
+        ..httpClientAdapter = server
+        ..interceptors.add(
+          AuthInterceptor(
+            accessToken: () => 'live',
+            refresh: () async {
+              refreshes++;
+              return 'fresh';
+            },
+            onSessionExpired: () {},
+            onAccountBlocked: blocked.add,
+            retryClient: Dio(options)..httpClientAdapter = server,
+          ),
+        );
+      await expectLater(
+        dio.post<dynamic>(path),
+        throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 403)),
+      );
+      expect(blocked, [reason]);
+      expect(refreshes, 0);
+    });
+  }
+
+  test('a 403 for anything else is not a ban', () async {
+    final blocked = <String?>[];
+    final options = BaseOptions(baseUrl: 'http://api.test/api');
+    final server = _Answer(403, {'code': 'NOT_HOST'});
+    final dio = Dio(options)
+      ..httpClientAdapter = server
+      ..interceptors.add(
+        AuthInterceptor(
+          accessToken: () => 'live',
+          refresh: () async => 'fresh',
+          onSessionExpired: () {},
+          onAccountBlocked: blocked.add,
+          retryClient: Dio(options)..httpClientAdapter = server,
+        ),
+      );
+    await expectLater(dio.post<dynamic>('/rooms/r1/close'), throwsA(isA<DioException>()));
+    expect(blocked, isEmpty);
+  });
+
   test('a call marked as needing no token is left alone', () async {
     final h = _Harness()..token = null;
     final res = await h.dio.get<dynamic>(
@@ -101,4 +159,25 @@ void main() {
     expect(res.statusCode, 200);
     expect(h.server.seen, ['/api/feature-flags null']);
   });
+}
+
+/// Answers every request with [status] and [body].
+class _Answer implements HttpClientAdapter {
+  _Answer(this.status, this.body);
+
+  final int status;
+  final Object body;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? s, Future<void>? c) async =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+
+  @override
+  void close({bool force = false}) {}
 }

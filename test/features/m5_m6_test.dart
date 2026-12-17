@@ -101,6 +101,13 @@ void main() {
       expect(notifyPath('invite', const {}), isNull);
       expect(notifyPath('generic', {'roomCode': 'ABCD'}), isNull);
     });
+
+    test('a request to join and its approval open the room; a warning only informs', () {
+      expect(notifyPath('join_request', {'roomId': 'r1', 'requestId': 'q1'}), Routes.room('r1'));
+      expect(notifyPath('join_request_approved', {'roomId': 'r1'}), Routes.room('r1'));
+      expect(notifyPath('join_request', const {}), isNull);
+      expect(notifyPath('moderation_warning', {'warningId': 'w1'}), isNull);
+    });
   });
 
   group('packs', () {

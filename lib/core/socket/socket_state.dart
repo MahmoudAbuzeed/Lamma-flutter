@@ -36,11 +36,14 @@ class SocketConnected extends SocketState {
 }
 
 class SocketFailed extends SocketState {
-  const SocketFailed({required this.code, this.reason});
+  const SocketFailed({required this.code, this.reason, this.banReason});
 
   final String code;
 
   /// English cause from the server's `error` event (`refresh token`,
-  /// `session signed out`, …).
+  /// `session signed out`, `banned`, …).
   final String? reason;
+
+  /// The moderator's reason, when [reason] is `banned` and they gave one.
+  final String? banReason;
 }

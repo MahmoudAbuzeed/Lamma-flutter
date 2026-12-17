@@ -1,6 +1,6 @@
 import 'user.dart';
 
-enum SignOutReason { userAction, sessionExpired, signedOutEverywhere, accountDeleted }
+enum SignOutReason { userAction, sessionExpired, signedOutEverywhere, accountDeleted, blocked }
 
 /// Who is using the app right now.
 sealed class AuthState {
@@ -20,9 +20,12 @@ class AuthUnknown extends AuthState {
 }
 
 class SignedOut extends AuthState {
-  const SignedOut({this.reason});
+  const SignedOut({this.reason, this.banReason});
 
   final SignOutReason? reason;
+
+  /// Why a moderator blocked the account, when [reason] is [SignOutReason.blocked] and they said.
+  final String? banReason;
 }
 
 class SignedIn extends AuthState {

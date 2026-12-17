@@ -35,6 +35,7 @@ class ApiClient {
     required String? Function() accessToken,
     required Future<String?> Function() refresh,
     required void Function() onSessionExpired,
+    void Function(String? banReason)? onAccountBlocked,
     String? baseUrl,
   }) {
     final base = _baseOptions(baseUrl);
@@ -52,6 +53,7 @@ class ApiClient {
           accessToken: accessToken,
           refresh: refresh,
           onSessionExpired: onSessionExpired,
+          onAccountBlocked: onAccountBlocked,
           retryClient: _bare,
         ),
         RetryAfterInterceptor(retryClient: _bare),

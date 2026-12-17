@@ -42,6 +42,9 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
   int? _maxPlayers = 8;
   bool _lateJoin = true;
   bool _video = false;
+
+  /// A private room on the players' home list ("Show on home").
+  bool _listed = true;
   bool _creating = false;
   PlayDifficulty _difficulty = PlayDifficulty.medium;
 
@@ -72,6 +75,7 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
               'maxPlayers': size,
               'allowLateJoin': _lateJoin,
               'videoEnabled': _video && !_public && size != null,
+              if (!_public && ref.read(flagProvider(FlagKeys.roomLobby))) 'listed': _listed,
               'nextQuizId': ?widget.quizId,
               'nextModeId': ?(widget.quizId == null ? null : widget.modeRef),
               'nextDifficulty': _difficulty.wire,
@@ -195,6 +199,14 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
                         value: _video,
                         onChanged: (v) => setState(() => _video = v),
                       ),
+              if (!_public && ref.watch(flagProvider(FlagKeys.roomLobby)))
+                LammaSwitchRow(
+                  icon: LammaIcons.home,
+                  title: l10n.showOnHome,
+                  subtitle: l10n.showOnHomeHint,
+                  value: _listed,
+                  onChanged: (v) => setState(() => _listed = v),
+                ),
             ],
           ),
         ],

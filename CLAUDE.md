@@ -64,6 +64,14 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Socket**: namespace `/game`, websocket transport only, `auth.token` = access JWT, wait for `hello`
   before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
   after reconnect `room:join` again and apply the snapshot.
+- **Moderation** (contracts 0.38, handoff 3.3 and 12.1). A ban reaches the app four ways: a 403
+  `ACCOUNT_SUSPENDED(_REASON)` from any call (login included), the same from a refresh, a socket
+  refused with `reason: 'banned'`, and `account:suspended`. All four end in
+  `AuthController.accountBlocked` → `SignedOut(reason: blocked)` → `/auth/blocked`; add none of
+  your own. A warning (`moderation:warning`, `GET /me/warnings` at sign-in and resume) shows in
+  `WarningGate` over the navigator until «I understand». `User.isSuperAdmin` opens the moderator
+  tools; the watch screen (`mod:watch`, `GameSocket.watchingRoomId` re-watches on reconnect) only
+  listens and must never emit a room or match event.
 - **Auth**: refresh tokens are single-use; only the queued auth interceptor refreshes, once, and persists
   the new pair before retrying. A refresh failure signs the user out. `register` first asks
   `pow/challenge` and sends the solved `powSolution` (`lib/core/auth/signup_pow.dart`): the server
@@ -93,7 +101,7 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `params.phone`. Flags are `CountryFlag` (regional-indicator text): Fluent 3D has no
   flags, the one exception to the emoji rule below.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
-  `coins_store`, `gifting`, `ai_packs` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+  `coins_store`, `gifting`, `ai_packs`, `room_lobby` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
   `voice_calls` is computed by the server (false while it has no LiveKit): no call UI then.
 - **The plan is the server's, and the store only takes the payment.** What a player may do comes
   from `entitlementsProvider` (`GET /subscription/me`), read again when the app returns to the front
