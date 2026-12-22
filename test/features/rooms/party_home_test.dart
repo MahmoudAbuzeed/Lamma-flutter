@@ -3,7 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/router/routes.dart';
+import 'package:lamma/features/discover/data/discover_repository.dart';
+import 'package:lamma/features/monetization/data/subscription_repository.dart';
+import 'package:lamma/features/party_packs/data/party_packs.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
+import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/rooms/presentation/party_home.dart';
@@ -37,25 +42,58 @@ void main() {
     when(() => rooms.mine()).thenAnswer((_) async => const []);
   });
 
-  Future<NavLog> pumpHome(WidgetTester tester, {bool aflam = true, bool calls = true}) =>
-      pumpScreen(
-        tester,
-        const CustomScrollView(slivers: [PartyHome()]),
-        overrides: [
-          roomsRepositoryProvider.overrideWithValue(rooms),
-          myRoomsProvider.overrideWith((ref) async => const []),
-          publicRoomsProvider.overrideWith((ref) async => const Paged(items: [])),
-          dailyProvider.overrideWith((ref) async => dailyFixture),
-          friendsProvider.overrideWith((ref) async => friendsFixture),
-          friendRequestsProvider.overrideWith((ref) async => requestsFixture),
-          flagProvider(FlagKeys.aflam).overrideWithValue(aflam),
-          flagProvider(FlagKeys.voiceCalls).overrideWithValue(calls),
-          flagProvider(FlagKeys.videoRooms).overrideWithValue(true),
-        ],
-      );
+  Future<NavLog> pumpHome(
+    WidgetTester tester, {
+    bool aflam = true,
+    bool calls = true,
+    List<QuizCard> premium = const [],
+    bool open = true,
+  }) => pumpScreen(
+    tester,
+    const CustomScrollView(slivers: [PartyHome()]),
+    overrides: [
+      roomsRepositoryProvider.overrideWithValue(rooms),
+      premiumPicksProvider(formats: partyFormatsQuery).overrideWith((ref) async => premium),
+      entitlementsProvider.overrideWith(
+        (ref) async => Entitlements(capabilities: {Capability.premiumPacks: open}),
+      ),
+      myRoomsProvider.overrideWith((ref) async => const []),
+      publicRoomsProvider.overrideWith((ref) async => const Paged(items: [])),
+      dailyProvider.overrideWith((ref) async => dailyFixture),
+      friendsProvider.overrideWith((ref) async => friendsFixture),
+      friendRequestsProvider.overrideWith((ref) async => requestsFixture),
+      flagProvider(FlagKeys.aflam).overrideWithValue(aflam),
+      flagProvider(FlagKeys.voiceCalls).overrideWithValue(calls),
+      flagProvider(FlagKeys.videoRooms).overrideWithValue(true),
+    ],
+  );
 
   LammaButton joinButton(WidgetTester tester) =>
       tester.widget<LammaButton>(find.byKey(const ValueKey('join-room')));
+
+  group('premium packs', () {
+    const pack = QuizCard(id: 'gold-1', title: 'Film quotes', isPremium: true, plays: 3);
+
+    testWidgets('are on the party side, and a tap sets a party up with the pack', (tester) async {
+      final nav = await pumpHome(tester, premium: const [pack]);
+      expect(find.text('3 plays'), findsOneWidget);
+      await tester.tap(find.text('Film quotes'));
+      await settle(tester);
+      expect(nav, [Routes.hostParty(quizId: 'gold-1')]);
+    });
+
+    testWidgets('stay closed to a plan that does not open them', (tester) async {
+      final nav = await pumpHome(tester, premium: const [pack], open: false);
+      await tester.tap(find.text('Film quotes'));
+      await settle(tester);
+      expect(nav, isEmpty);
+    });
+
+    testWidgets('no section while there are none', (tester) async {
+      await pumpHome(tester);
+      expect(find.text('Premium'), findsNothing);
+    });
+  });
 
   group('the code field', () {
     testWidgets('«Join» waits for six digits or an invite link', (tester) async {

@@ -230,7 +230,7 @@ class _Body extends ConsumerWidget {
                               icon: LammaIcons.listChecks,
                             ),
                           _Pill(l10n.minutesLong(card.minutes), icon: LammaIcons.timer),
-                          _Pill(l10n.plays(card.plays), icon: LammaIcons.playCircle),
+                          _Pill(card.playedLabel(l10n), icon: LammaIcons.playCircle),
                           if (card.ratingCount > 0)
                             _Pill(card.rating.toStringAsFixed(1), emoji: '⭐', numeric: true),
                         ],

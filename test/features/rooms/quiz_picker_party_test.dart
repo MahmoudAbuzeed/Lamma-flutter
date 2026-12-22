@@ -126,8 +126,9 @@ void main() {
     expect(find.text("Players' packs"), findsOneWidget);
     expect(find.text('See all'), findsOneWidget);
     expect(find.text('by Nor94'), findsOneWidget);
-    // The play icon names the count; "6249 plays" is what VoiceOver reads.
-    expect(find.text('6.25K'), findsOneWidget);
+    expect(find.text('6.25K plays'), findsOneWidget);
+    // Lamma's pack in the same list was never played.
+    expect(find.text('New'), findsWidgets);
     expect(find.text('28 questions'), findsOneWidget);
     await tester.tap(find.text('New films'));
     expect(picked?.id, 'nour-1');

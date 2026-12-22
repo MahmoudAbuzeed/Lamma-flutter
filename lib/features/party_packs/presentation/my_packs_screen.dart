@@ -10,6 +10,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../quiz/presentation/format_label.dart';
 import '../../studio/data/studio_repository.dart';
 import '../../studio/presentation/studio_tab.dart' show quizStatusStyle;
 import '../data/party_packs.dart';
@@ -198,7 +199,13 @@ class PackRow extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${l10n.items(card.itemCount)} · $statusLabel',
+                    [
+                      l10n.items(card.itemCount),
+                      statusLabel,
+                      if (card.published) card.playedLabel(l10n),
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: LammaType.labelMd.copyWith(color: tone),
                   ),
                 ],

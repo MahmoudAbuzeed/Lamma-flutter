@@ -18,6 +18,7 @@ class SectionRail extends StatelessWidget {
     this.leading,
     this.onSeeAll,
     this.onPick,
+    this.cardWidth = QuizCardTile.railWidth,
   });
 
   final String title;
@@ -28,6 +29,7 @@ class SectionRail extends StatelessWidget {
 
   /// What a tap on a card does; it opens the quiz's page when null.
   final ValueChanged<QuizCard>? onPick;
+  final double cardWidth;
 
   static final _placeholder = List.generate(
     3,
@@ -59,7 +61,7 @@ class SectionRail extends StatelessWidget {
           ),
           const SizedBox(height: LammaSpace.md),
           SizedBox(
-            height: QuizCardTile.railHeight(context),
+            height: QuizCardTile.railHeight(context, width: cardWidth),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
@@ -71,6 +73,7 @@ class SectionRail extends StatelessWidget {
                 horizontal: true,
                 child: QuizCardTile(
                   card: list[i],
+                  width: cardWidth,
                   onTap: onPick == null ? null : () => onPick!(list[i]),
                 ),
               ),

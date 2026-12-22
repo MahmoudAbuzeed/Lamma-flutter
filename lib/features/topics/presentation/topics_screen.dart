@@ -14,6 +14,7 @@ import '../../discover/data/discover_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/bank.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../quiz/presentation/format_label.dart';
 import 'topic_progress.dart';
 
 /// «المواضيع»: every topic in the app's language with how far the player is through each.
@@ -197,6 +198,12 @@ class TopicRow extends StatelessWidget {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final bank = this.bank;
     final category = card.category?.localized(arabic);
+    Widget line(String text) => Text(
+      text,
+      style: LammaType.labelSm.copyWith(color: c.textMuted),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return GlowCard(
       onTap: onTap,
       padding: const EdgeInsets.all(_pad),
@@ -238,15 +245,12 @@ class TopicRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                if (bank != null && (bank.started || bank.finished))
-                  TopicProgressLine(bank: bank)
-                else
-                  Text(
-                    l10n.items(card.itemCount),
-                    style: LammaType.labelSm.copyWith(color: c.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                if (bank != null && (bank.started || bank.finished)) ...[
+                  TopicProgressLine(bank: bank),
+                  const SizedBox(height: 4),
+                  line(card.playedLabel(l10n)),
+                ] else
+                  line('${l10n.items(card.itemCount)} · ${card.playedLabel(l10n)}'),
               ],
             ),
           ),

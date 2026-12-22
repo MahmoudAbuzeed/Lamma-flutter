@@ -13,7 +13,11 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../aflam/domain/aflam_models.dart' show aflamModeRef;
+import '../../discover/data/discover_repository.dart';
 import '../../home/presentation/widgets/missions_card.dart';
+import '../../monetization/presentation/premium_gate.dart';
+import '../../monetization/presentation/premium_section.dart';
+import '../../party_packs/data/party_packs.dart' show partyFormatsQuery;
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
 import '../../quiz/domain/quiz_card.dart';
@@ -36,6 +40,7 @@ class PartyHome extends ConsumerStatefulWidget {
       ..invalidate(myRoomsProvider)
       ..invalidate(publicRoomsProvider)
       ..invalidate(lobbyRoomsProvider)
+      ..invalidate(premiumPicksProvider)
       ..read(socialVersionProvider.notifier).bump();
     if (ref.read(flagProvider(FlagKeys.rooms))) await ref.read(myRoomsProvider.future);
   }
@@ -69,6 +74,12 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
   Future<void> _hostParty() async {
     final card = await context.push<QuizCard>(Routes.partyQuizPicker);
     if (card != null && mounted) unawaited(context.push(Routes.hostParty(quizId: card.id)));
+  }
+
+  /// A premium pack picked from Home goes straight to setting its party up.
+  Future<void> _hostPack(QuizCard card) async {
+    if (!await ensurePremiumPack(context, ref, card) || !mounted) return;
+    unawaited(context.push(Routes.hostParty(quizId: card.id)));
   }
 
   bool _startingAflam = false;
@@ -170,6 +181,13 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
                 onPressed: () => context.push(Routes.createRoom()),
               ),
             ),
+          ),
+        if (hostPartyOn)
+          PremiumPicks(
+            formats: partyFormatsQuery,
+            padding: const EdgeInsets.only(top: LammaSpace.lg, bottom: LammaSpace.xs),
+            onPick: _hostPack,
+            onSeeAll: () => context.push(Routes.premium),
           ),
         if (aflamOn) ...[
           const SizedBox(height: LammaSpace.md),

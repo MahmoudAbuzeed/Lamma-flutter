@@ -82,7 +82,7 @@ void main() {
       expectNoEmojiText(tester);
       if (locale != en) return;
       expect(find.text('40 of 320 seen'), findsOneWidget);
-      expect(find.text('410 questions'), findsOneWidget);
+      expect(find.textContaining('410 questions'), findsOneWidget);
       expect(find.text('Finished'), findsOneWidget);
       // On a chip and on the row.
       expect(find.text('Sports'), findsNWidgets(2));
@@ -153,7 +153,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(TopicRow), findsNWidgets(2));
     expect(find.byType(LammaProgressBar), findsNothing);
-    expect(find.text('320 questions'), findsOneWidget);
+    expect(find.textContaining('320 questions'), findsOneWidget);
   });
 
   testWidgets('no topics yet says so', (tester) async {

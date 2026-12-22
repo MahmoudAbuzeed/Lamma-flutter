@@ -1568,6 +1568,19 @@
   "premiumSectionStore": "اشترك لتفتحه كله",
   "premiumSectionClosed": "غير متاح لحسابك حاليًا",
   "noPremium": "لا يوجد محتوى مميّز بعد",
+  "premiumSectionLaunch": "هدية الانطلاق: كله مجاني لك الآن",
+  "playedTimes": "{n, plural, =1{لُعب مرة} =2{لُعب مرتين} few{لُعب {count} مرات} other{لُعب {count} مرة}}",
+  "@playedTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "neverPlayed": "جديد",
   "blockedTitle": "تم حظر حسابك",
   "blockedBody": "حظر فريق لمّة هذا الحساب لمخالفته قواعد اللعب، ولن تتمكن من الدخول به حتى يُرفع الحظر. إن كنت ترى أن هذا خطأ فتواصل معنا.",
   "blockedReasonLabel": "السبب",

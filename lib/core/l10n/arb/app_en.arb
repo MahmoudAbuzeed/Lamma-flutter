@@ -1592,6 +1592,19 @@
   "premiumSectionStore": "Subscribe to open all of it",
   "premiumSectionClosed": "Not open to your account yet",
   "noPremium": "Nothing premium yet",
+  "premiumSectionLaunch": "Launch gift: all of it is free for now",
+  "playedTimes": "{n, plural, =1{1 play} other{{count} plays}}",
+  "@playedTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "neverPlayed": "New",
   "blockedTitle": "Your account is blocked",
   "blockedBody": "The Lamma team blocked this account for breaking the rules of play. You can't sign in with it until the block is lifted. If you think this is a mistake, get in touch with us.",
   "blockedReasonLabel": "Reason",
