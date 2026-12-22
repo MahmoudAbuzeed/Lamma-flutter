@@ -80,6 +80,27 @@ final _home = [
 ];
 
 void main() {
+  test('the topics list leaves premium packs to their own section', () async {
+    final api = _Api();
+    when(
+      () => api.get<Paged<QuizCard>>(
+        any(),
+        parse: any(named: 'parse'),
+        query: any(named: 'query'),
+      ),
+    ).thenAnswer((_) async => const Paged<QuizCard>(items: []));
+    await DiscoverRepository(api).topics(lang: 'ar-EG');
+    final query = verify(
+      () => api.get<Paged<QuizCard>>(
+        '/quizzes',
+        parse: any(named: 'parse'),
+        query: captureAny(named: 'query'),
+      ),
+    ).captured.single;
+    expect(query, containsPair('tag', 'topic'));
+    expect(query, containsPair('premium', 'false'));
+  });
+
   test(
     'the premium list asks for premium packs only, most played first, in every language',
     () async {

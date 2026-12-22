@@ -149,10 +149,18 @@ class DiscoverRepository {
   /// The tag every topic carries (a quiz played a round at a time from a pool of questions).
   static const topicTag = 'topic';
 
-  /// Topics in [lang], most played first.
+  /// Topics in [lang], most played first. A premium pack is played in rounds too; it stays
+  /// in its own section.
   Future<Paged<QuizCard>> topics({String? lang, String? cursor, int limit = 30}) => _api.get(
     '/quizzes',
-    query: {'tag': topicTag, 'lang': lang, 'sort': 'popular', 'cursor': ?cursor, 'limit': limit},
+    query: {
+      'tag': topicTag,
+      'lang': lang,
+      'premium': 'false',
+      'sort': 'popular',
+      'cursor': ?cursor,
+      'limit': limit,
+    },
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
   );
 }
