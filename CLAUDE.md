@@ -37,12 +37,12 @@ The backend must run locally for anything past the design-system screens: in `..
 lib/app/                 bootstrap, LammaApp (MaterialApp.router), lifecycle
 lib/core/                config, network (dio + interceptors), auth, flags, socket, storage, l10n, theme, router, analytics, errors
 lib/shared/motion/       motion tokens, MotionScale, Squishy, stagger, confetti, shake, sweep, count-up, fly-to
-lib/shared/widgets/      LammaButton, GlowCard (paper), GlassPane, LammaEmoji / EmojiText, StatChip, LammaProgressBar, LevelRing, QuizCover, Mascot (Nour, the orange cat), …
+lib/shared/widgets/      LammaButton, GlowCard (paper), GlassPane, LammaEmoji / EmojiText, StatChip, LammaProgressBar, LevelRing, QuizCover, PackIconView, Mascot (Nour, the orange cat), …
 lib/shared/audio/        SfxService (audioplayers pool), HapticsService
 lib/features/<feature>/  data (repositories) → domain (freezed models) → presentation (screens, widgets); play/engine is the solo play engine
 packages/lamma_contracts pure Dart: normalizer, matcher, salted keys, mode rules, scoring; tests run contracts/vectors.json and the 50 fixtures
 assets/                  bundled fonts (Baloo Bhaijaan 2, Readex Pro, Cairo), synthesized sfx, maps, images, emoji art (Fluent 3D, MIT)
-tool/                    emoji/ (builds assets/emoji), icons/ (builds LammaIcons), mascot/ (fetches assets/lottie/cat), maps/, sfx/, drive/
+tool/                    emoji/ (builds assets/emoji), icons/ (builds LammaIcons), mascot/ (fetches assets/lottie/cat), pack_icons/ (fetches assets/lottie/packs), maps/, sfx/, drive/
 .claude/skills/          Flutter skills (official flutter/agent-plugins subset, building-flutter-apps, flutter-ui) + project skills
 ```
 
@@ -283,6 +283,12 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   each a choice between equals. The primary
   action on a pane is `LammaButtonKind.accent` (amber). Radius follows nesting: 28 hero, 20 card,
   `LammaRadius.inner(outer, padding)` inside a card, pill for chips.
+- **A pack's art is a line icon, not an emoji.** A pack without a cover, and a category, shows
+  `PackIconView(card.icon, color: pane.on)` (`lib/shared/widgets/pack_icon.dart`): Lottie line
+  drawings in `assets/lottie/packs/`, all in the pane's one colour. They play once in lists, again
+  every few seconds on a large cover, and stay whole and still on the play screen or with reduced
+  motion. A new one is a row in `tool/pack_icons/fetch_pack_icons.py` and a `PackIcon` value whose
+  `rest` is the point where the drawing is complete.
 - **Art is an image, chrome is an icon, emoji text is neither.** A standalone emoji is
   `LammaEmoji('🔥', size: …)`; a count beside its picture is `StatChip(StatKind.xp, '+30')`; a string
   that mixes emoji and words is `EmojiText(…)`; never `Text('🔥 …')`. Icons come only from `LammaIcons`

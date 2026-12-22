@@ -434,7 +434,7 @@ class _Card extends ConsumerWidget {
       number: index + 1,
       total: total,
       state: state,
-      art: card?.art,
+      icon: card?.icon,
       hue: card?.hue,
       difficulty: item.difficulty,
       prompt: promptMedia != null && item.prompt.kind == PromptKind.text

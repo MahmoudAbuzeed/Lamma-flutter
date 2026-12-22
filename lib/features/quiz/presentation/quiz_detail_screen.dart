@@ -180,7 +180,7 @@ class _Body extends ConsumerWidget {
                   ),
                   child: Hero(
                     tag: 'cover-${card.id}',
-                    child: QuizCover(card: card, radius: LammaRadius.xl, emojiSize: 64),
+                    child: QuizCover(card: card, radius: LammaRadius.xl, iconSize: 88),
                   ),
                 ),
               ),

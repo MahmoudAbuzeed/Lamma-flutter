@@ -25,6 +25,7 @@ export 'mascot_reaction.dart';
 export 'media_credit.dart';
 export 'nour_buddy.dart';
 export 'otp_field.dart';
+export 'pack_icon.dart';
 export 'page_header.dart';
 export 'push_ask_sheet.dart';
 export 'row_group.dart';

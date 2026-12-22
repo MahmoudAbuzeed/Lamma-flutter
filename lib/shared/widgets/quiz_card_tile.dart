@@ -18,6 +18,7 @@ import 'glass_pane.dart';
 import 'glow_card.dart';
 import 'lamma_button.dart';
 import 'lamma_emoji.dart';
+import 'pack_icon.dart';
 import 'quiz_style.dart';
 
 /// The two stops of a format's pane, for surfaces that tint themselves by format.
@@ -27,22 +28,26 @@ List<Color> formatGradient(BuildContext context, QuizFormat f) {
 }
 
 /// Cover art: the quiz's own cover image when it has one, otherwise a glass pane in its
-/// category's colour holding the category's picture. A premium pack carries its mark in
+/// category's colour holding its animated icon. A premium pack carries its mark in
 /// a corner.
 class QuizCover extends StatelessWidget {
   const QuizCover({
     required this.card,
     super.key,
     this.radius = LammaRadius.md,
-    this.emojiSize,
+    this.iconSize,
+    this.iconAt = Alignment.center,
     this.lattice = true,
   });
 
   final QuizCard card;
   final double radius;
 
-  /// Size of the picture; by default it scales with the cover.
-  final double? emojiSize;
+  /// Size of the icon; by default it scales with the cover.
+  final double? iconSize;
+
+  /// Where the icon sits: a cover with a label along its foot lifts it clear.
+  final Alignment iconAt;
   final bool lattice;
 
   @override
@@ -101,23 +106,11 @@ class QuizCover extends StatelessWidget {
     return _pane();
   }
 
-  /// Covers of one category share its picture, so each quiz gets one of three compositions
-  /// (and the format in a corner) to keep a rail from looking stamped. Thumbnails are too
-  /// small for either and stay centred.
+  /// The pack's icon drawn on its glass: a cover to look at plays it again now and then, a
+  /// thumbnail in a list only once.
   Widget _pane() => LayoutBuilder(
     builder: (context, box) {
       final side = box.biggest.shortestSide;
-      final roomy = side >= _roomyFrom;
-      // Where the picture's centre sits (as an alignment), its size against the cover's
-      // short side, and its tilt.
-      final (at, scale, tilt) = switch (roomy ? card.coverVariant : 0) {
-        1 => (const AlignmentDirectional(0.52, 0.42), 0.95, -0.14),
-        2 => (const AlignmentDirectional(-0.42, 0.38), 0.78, 0.12),
-        _ => (AlignmentDirectional.center, 0.62, 0.0),
-      };
-      final size = emojiSize ?? (side * scale).clamp(24.0, 128.0);
-      final badge = (side * 0.26).clamp(20.0, 30.0);
-      final shift = at.resolve(Directionality.of(context));
       return Skeleton.leaf(
         child: GlassPane(
           hue: card.hue,
@@ -125,35 +118,15 @@ class QuizCover extends StatelessWidget {
           padding: EdgeInsets.zero,
           lattice: lattice,
           shadow: false,
-          glowAt: at,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: Transform.translate(
-                  offset: Offset(shift.x * box.biggest.width / 2, shift.y * box.biggest.height / 2),
-                  child: Transform.rotate(
-                    angle: tilt,
-                    child: LammaEmoji(card.art, size: size),
-                  ),
-                ),
-              ),
-              if (roomy && card.showsFormatBadge)
-                PositionedDirectional(
-                  start: LammaSpace.sm - 2,
-                  top: LammaSpace.sm - 2,
-                  child: Container(
-                    width: badge,
-                    height: badge,
-                    alignment: Alignment.center,
-                    decoration: ShapeDecoration(
-                      color: context.pane(card.hue).onFaint,
-                      shape: const CircleBorder(),
-                    ),
-                    child: LammaEmoji(card.format.emoji, size: badge * 0.62),
-                  ),
-                ),
-            ],
+          glowAt: iconAt,
+          child: Align(
+            alignment: iconAt,
+            child: PackIconView(
+              card.icon,
+              color: context.pane(card.hue).on,
+              size: iconSize ?? (side * 0.58).clamp(24.0, 112.0),
+              play: side >= _roomyFrom ? PackIconPlay.replay : PackIconPlay.once,
+            ),
           ),
         ),
       );
@@ -374,6 +347,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
                 child: QuizCover(
                   card: card,
                   radius: LammaRadius.inner(LammaRadius.lg, QuizCardTile._pad),
+                  iconAt: const Alignment(0, -0.4),
                 ),
               ),
               // Clear of the premium mark in the opposite corner.
