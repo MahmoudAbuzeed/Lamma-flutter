@@ -50,7 +50,8 @@ class PlaySession extends _$PlaySession {
 
   Future<void> _load() async {
     try {
-      final detail = await _detailToPlay();
+      final level = args.difficulty.resolve(math.Random());
+      final detail = await _detailToPlay(level);
       if (detail.locked) throw const PremiumLocked();
       var mode = detail.modeByRef(args.modeRef);
       mode ??= await ref.read(modesRepositoryProvider).get(args.modeRef);
@@ -60,7 +61,6 @@ class PlaySession extends _$PlaySession {
         throw StateError('quiz has no published document');
       }
       _checker = AnswerChecker(detail);
-      final level = args.difficulty.resolve(math.Random());
       final rules = applyDifficulty(mode.parsed, level);
       final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
       var items = List<QuizItem>.of(doc.items);
@@ -87,33 +87,35 @@ class PlaySession extends _$PlaySession {
     }
   }
 
-  /// The quiz as the play gets it. A topic's round stays the same on every fetch until a
-  /// play is submitted for it, so the copy the quiz page cached can be a round this app
-  /// already played (its play is still on its way, or waits in the outbox): ask again, and
-  /// once more after sending what waits. Without a connection the same round is played
-  /// again, which the server scores without counting its questions twice.
-  Future<QuizDetail> _detailToPlay() async {
+  /// The quiz as the play gets it. A topic is asked for again, for a round of [level]: the
+  /// copy the quiz page cached is of any level, and can be a round this app already played.
+  /// A play of this topic that waits in the outbox goes first, since the server deals the
+  /// next round only once it lands. Without a connection the cached round is played, which
+  /// the server scores without counting its questions twice.
+  Future<QuizDetail> _detailToPlay(DifficultyLevel level) async {
     final provider = quizDetailProvider(args.quizId);
     final cached = await ref.read(provider.future);
+    if (!cached.card.isBank || cached.locked || cached.topicFinished) return cached;
     bool played(QuizDetail d) {
       final drawId = d.bank?.drawId;
       return drawId != null && ref.read(playedDrawsProvider).contains(drawId);
     }
 
-    if (!played(cached)) return cached;
-    for (final sendFirst in const [false, true]) {
-      try {
-        if (sendFirst) await ref.read(playOutboxProvider.notifier).flush();
-        final fresh = await _repo.detail(args.quizId);
-        if (played(fresh)) continue;
-        ref.invalidate(provider);
-        return fresh;
-      } on Object {
-        // Asking again is a courtesy; whatever stops it, the cached round still plays.
-        break;
+    try {
+      final outbox = ref.read(playOutboxProvider.notifier);
+      if (ref.read(playOutboxProvider).any((p) => p.quizId == args.quizId)) await outbox.flush();
+      var fresh = await _repo.detail(args.quizId, difficulty: level.wire);
+      if (played(fresh)) {
+        await outbox.flush();
+        fresh = await _repo.detail(args.quizId, difficulty: level.wire);
       }
+      if (played(fresh)) return cached;
+      if (played(cached)) ref.invalidate(provider);
+      return fresh;
+    } on Object {
+      // Whatever stops it, the cached round still plays.
+      return cached;
     }
-    return cached;
   }
 
   /// Starts the clock. Call once the preload is done.
