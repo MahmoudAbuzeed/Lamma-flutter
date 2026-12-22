@@ -7,6 +7,8 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../community/data/community_repository.dart';
+import '../../community/presentation/community_widgets.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 
@@ -129,7 +131,14 @@ class _LobbyRoomTileState extends ConsumerState<LobbyRoomTile> {
                 ],
               ),
             ),
-            const SizedBox(width: LammaSpace.sm),
+            if (room.access != LobbyAccess.member)
+              IconButton(
+                key: ValueKey('lobby-report-${room.id}'),
+                tooltip: l10n.reportRoom,
+                icon: Icon(LammaIcons.flag, size: LammaIconSize.sm, color: c.textMuted),
+                onPressed: () =>
+                    showReportSheet(context, target: ReportTarget.room, targetId: room.id),
+              ),
             // A long label (Arabic, large text) shortens rather than crowding out the name.
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 136),

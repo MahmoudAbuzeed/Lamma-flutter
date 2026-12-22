@@ -109,6 +109,35 @@ void main() {
     expect(socket.watchingRoomId, isNull);
   });
 
+  test('the watch ends with its report: no seat, and none taken again on reconnect', () async {
+    await start(
+      (_) => AckOk({
+        'ok': true,
+        'snapshot': _snapshot(),
+        'match': null,
+        'livekit': {'url': 'wss://lk', 'token': 't', 'identity': 'watch-u1-ab12'},
+      }),
+    );
+    socket.push('mod:watch_ended', {'roomId': 'other'});
+    await flush();
+    expect(read().status, WatchStatus.watching);
+
+    socket.push('mod:watch_ended', {'roomId': 'r1'});
+    await flush();
+    expect(read().status, WatchStatus.ended);
+    expect(read().seat, isNull);
+    expect(socket.watchingRoomId, isNull);
+    expect(socket.onRewatched, isNull);
+  });
+
+  test('a room nobody reported is refused, and no seat is held', () async {
+    await start((_) => const AckErr(code: 'ROOM_NOT_REPORTED', message: ''));
+    expect(read().status, WatchStatus.failed);
+    expect(read().errorCode, 'ROOM_NOT_REPORTED');
+    expect(read().seat, isNull);
+    expect(socket.watchingRoomId, isNull);
+  });
+
   test('leaving the screen stops watching', () async {
     await start((_) => AckOk({'ok': true, 'snapshot': _snapshot(), 'match': null}));
     container.dispose();

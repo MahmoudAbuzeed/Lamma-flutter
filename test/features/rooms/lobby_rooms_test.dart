@@ -64,6 +64,22 @@ void main() {
   LammaButton button(WidgetTester tester, String id) =>
       tester.widget<LammaButton>(find.byKey(ValueKey('lobby-$id')));
 
+  testWidgets('a room can be reported from outside, not one I am in', (tester) async {
+    await pumpHome(
+      tester,
+      lobby: [
+        _room('p1', 'Open table', LobbyAccess.open, public: true),
+        _room('r2', 'Family night', LobbyAccess.request),
+      ],
+    );
+    final report = find.byKey(const ValueKey('lobby-report-r2'));
+    await scrollTo(tester, report);
+    expect(find.byKey(const ValueKey('lobby-report-p1')), findsOneWidget);
+    await tester.tap(report);
+    await tester.pumpAndSettle();
+    expect(find.text('Harassment'), findsOneWidget);
+  });
+
   testWidgets('lists public and private rooms with what each lets me do', (tester) async {
     await pumpHome(
       tester,

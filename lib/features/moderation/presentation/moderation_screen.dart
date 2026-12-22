@@ -207,13 +207,14 @@ class _RoomRow extends StatelessWidget {
       room.isPublic ? l10n.modPublic : l10n.modPrivate,
       if (!room.isPublic && !room.listed) l10n.modUnlisted,
       if (room.callActive) l10n.modInCall,
+      if (room.watch != null) l10n.modReported,
       ?room.match?.label,
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
         padding: const EdgeInsets.all(LammaSpace.md),
-        onTap: () => context.push(Routes.modWatch(room.id)),
+        onTap: room.watch == null ? null : () => context.push(Routes.modWatch(room.id)),
         child: Row(
           children: [
             Icon(
@@ -246,16 +247,18 @@ class _RoomRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: LammaSpace.sm),
-            LammaButton(
-              key: ValueKey('mod-watch-${room.id}'),
-              label: l10n.modWatch,
-              icon: const Icon(LammaIcons.eye),
-              size: LammaButtonSize.md,
-              expand: false,
-              kind: LammaButtonKind.secondary,
-              onPressed: () => context.push(Routes.modWatch(room.id)),
-            ),
+            if (room.watch != null) ...[
+              const SizedBox(width: LammaSpace.sm),
+              LammaButton(
+                key: ValueKey('mod-watch-${room.id}'),
+                label: l10n.modWatch,
+                icon: const Icon(LammaIcons.eye),
+                size: LammaButtonSize.md,
+                expand: false,
+                kind: LammaButtonKind.secondary,
+                onPressed: () => context.push(Routes.modWatch(room.id)),
+              ),
+            ],
           ],
         ),
       ),

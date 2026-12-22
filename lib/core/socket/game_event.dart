@@ -151,6 +151,13 @@ class ModerationWarningEvent extends GameEvent {
   int get warningCount => (data['warningCount'] as num?)?.toInt() ?? 0;
 }
 
+/// `mod:watch_ended { roomId }`: a room watched unseen is closed to moderators again.
+class WatchEndedEvent extends GameEvent {
+  const WatchEndedEvent(super.name, super.data);
+
+  String? get roomId => data['roomId'] as String?;
+}
+
 class UnknownEvent extends GameEvent {
   const UnknownEvent(super.name, super.data);
 }
@@ -184,6 +191,7 @@ GameEvent parseGameEvent(String name, dynamic raw) {
     'error' => SocketErrorEvent(name, data),
     'account:suspended' => AccountSuspendedEvent(name, data),
     'moderation:warning' => ModerationWarningEvent(name, data),
+    'mod:watch_ended' => WatchEndedEvent(name, data),
     _ => UnknownEvent(name, data),
   };
 }

@@ -1749,6 +1749,9 @@
       }
     }
   },
+  "modReported": "متبلّغ عنها",
+  "modNotReported": "محدش يقدر يتفرج على أوضة غير لو لاعب بلّغ عنها.",
+  "modWatchEnded": "المشاهدة خلصت: الـ30 دقيقة عدّوا أو البلاغ اتقفل.",
   "modWatch": "اتفرج",
   "modWarnTitle": "تحذير {name}",
   "@modWarnTitle": {

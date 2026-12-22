@@ -15,7 +15,8 @@ import 'moderation_repository.dart';
 part 'watch_room_controller.freezed.dart';
 part 'watch_room_controller.g.dart';
 
-enum WatchStatus { connecting, watching, closed, failed }
+/// [WatchStatus.ended]: the window a report gives ran out, or the report was closed.
+enum WatchStatus { connecting, watching, closed, ended, failed }
 
 @freezed
 abstract class WatchView with _$WatchView {
@@ -30,7 +31,7 @@ abstract class WatchView with _$WatchView {
   }) = _WatchView;
 }
 
-/// Watches one room unseen (`mod:watch`): nobody in it is told, the socket only listens, and
+/// Watches one reported room unseen (`mod:watch`): nobody in it is told, the socket only listens, and
 /// nothing is ever sent to the room. The view is read again on the room's events and every
 /// few seconds, from the moderators' room route.
 @riverpod
@@ -100,8 +101,23 @@ class WatchRoomController extends _$WatchRoomController {
     );
   }
 
+  /// The call seat is gone on the server too: nothing is watched again on reconnect.
+  void _end() {
+    final socket = ref.read(gameSocketProvider);
+    if (socket != null && socket.watchingRoomId == roomId) {
+      socket
+        ..watchingRoomId = null
+        ..onRewatched = null;
+    }
+    state = state.copyWith(status: WatchStatus.ended, seat: null);
+  }
+
   void _onEvent(GameEvent e) {
     if (state.status != WatchStatus.watching) return;
+    if (e is WatchEndedEvent) {
+      if (e.roomId == roomId) _end();
+      return;
+    }
     final String? eventRoom = switch (e) {
       RoomEvent(:final roomId) => roomId,
       MatchEvent(:final roomId) => roomId,
@@ -133,6 +149,7 @@ class WatchRoomController extends _$WatchRoomController {
     } on ApiHttpError catch (e) {
       if (!ref.mounted) return;
       if (e.code == 'ROOM_NOT_FOUND') state = state.copyWith(status: WatchStatus.closed);
+      if (e.code == 'ROOM_NOT_REPORTED') _end();
     } on ApiException {
       // A missed read: the next event or poll tries again.
     }
