@@ -23,14 +23,11 @@ class LammaNavItem {
   final int badge;
 }
 
-/// Start and width of a tab slot as fractions of the row.
-typedef _Span = ({double start, double width});
-
 /// The floating dock under the tabs: a glass pill above the home indicator.
-/// The selected tab opens into a brand chip carrying its label; a tap glides
-/// the chip to the new tab, stretching a touch on the way, and the icon lands
-/// with a wiggle. Other tabs keep only their icon, which is how five Arabic
-/// labels fit a phone. Slot order and the glide follow the text direction.
+/// Every tab is its icon over its name, in equal slots; a brand chip sits under
+/// the selected one. A tap glides the chip to the new tab, stretching a touch
+/// on the way, and the icon lands with a wiggle. Slot order and the glide
+/// follow the text direction.
 ///
 /// Goes in `Scaffold.bottomNavigationBar` with `extendBody: true`, so content
 /// scrolls under the glass; a tab's scroll view then reads the bar's height
@@ -49,7 +46,7 @@ class LammaNavBar extends StatefulWidget {
   /// Also fires for the selected tab, which bounces to acknowledge the tap.
   final ValueChanged<int> onSelect;
 
-  static const double pillHeight = 60;
+  static const double pillHeight = 64;
 
   /// The sliding chip, for tests.
   static const Key chipKey = Key('lamma-nav-chip');
@@ -59,8 +56,6 @@ class LammaNavBar extends StatefulWidget {
 }
 
 class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin {
-  /// The open slot is this many icon-only slots wide.
-  static const double _chipWeight = 2.6;
   static const double _inset = 6;
   static const double _chipRadius = 18;
   static const double _blur = 18;
@@ -78,10 +73,9 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
     end: Offset.zero,
   ).animate(_entered);
 
-  late List<double> _fromWeights;
-  late List<double> _toWeights;
-  late _Span _chipFrom;
-  late _Span _chipTo;
+  /// Where the chip glides from and to, in slots (1.5 is halfway between tabs 1 and 2).
+  late double _from;
+  late double _to;
 
   /// The tab the chip is heading to; its icon does the landing bounce.
   int _landing = 0;
@@ -125,51 +119,18 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
     super.dispose();
   }
 
-  List<double> _weightsFor(int selected) => [
-    for (var i = 0; i < widget.items.length; i++) i == selected ? _chipWeight : 1.0,
-  ];
-
-  static List<_Span> _spansOf(List<double> weights) {
-    final total = weights.fold<double>(0, (sum, w) => sum + w);
-    final spans = <_Span>[];
-    var start = 0.0;
-    for (final w in weights) {
-      spans.add((start: start, width: w / total));
-      start += w / total;
-    }
-    return spans;
-  }
-
-  double get _eased => Motion.emphasized.transform(_glide.value);
-
-  List<double> _weightsNow() {
-    final t = _eased;
-    return [
-      for (var i = 0; i < _toWeights.length; i++) lerpDouble(_fromWeights[i], _toWeights[i], t)!,
-    ];
-  }
-
-  _Span _chipNow() {
-    final t = _eased;
-    return (
-      start: lerpDouble(_chipFrom.start, _chipTo.start, t)!,
-      width: lerpDouble(_chipFrom.width, _chipTo.width, t)!,
-    );
-  }
+  double _chipNow() => lerpDouble(_from, _to, Motion.emphasized.transform(_glide.value))!;
 
   void _snap(int index) {
     _landing = index;
-    _fromWeights = _toWeights = _weightsFor(index);
-    _chipFrom = _chipTo = _spansOf(_toWeights)[index];
+    _from = _to = index.toDouble();
     _glide.value = 1;
   }
 
   /// Starts from wherever the chip is now, so a tap mid-glide never jumps.
   void _glideTo(int index) {
-    _fromWeights = _weightsNow();
-    _chipFrom = _chipNow();
-    _toWeights = _weightsFor(index);
-    _chipTo = _spansOf(_toWeights)[index];
+    _from = _chipNow();
+    _to = index.toDouble();
     _landing = index;
     if (_scale.structure) {
       _glide.forward(from: 0);
@@ -239,6 +200,7 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
   Widget _row(BuildContext context, double width) {
     final c = context.colors;
     final decor = _scale.decor;
+    final slot = width / widget.items.length;
     final chipShape = LammaShape.squircle(_chipRadius);
     final chipShadows = decor
         ? [
@@ -253,8 +215,6 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
       animation: _glide,
       builder: (context, _) {
         final t = _glide.value;
-        final weights = _weightsNow();
-        final spans = _spansOf(weights);
         final chip = _chipNow();
         // Mid-glide the chip widens a touch, like a drop sliding on glass.
         final stretch = decor ? _stretch * math.sin(math.pi * t) : 0.0;
@@ -262,8 +222,8 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
         return Stack(
           children: [
             PositionedDirectional(
-              start: chip.start * width - stretch / 2,
-              width: chip.width * width + stretch,
+              start: chip * slot - stretch / 2,
+              width: slot + stretch,
               top: 0,
               bottom: 0,
               child: DecoratedBox(
@@ -277,14 +237,15 @@ class _LammaNavBarState extends State<LammaNavBar> with TickerProviderStateMixin
             ),
             for (var i = 0; i < widget.items.length; i++)
               PositionedDirectional(
-                start: spans[i].start * width,
-                width: spans[i].width * width,
+                start: i * slot,
+                width: slot,
                 top: 0,
                 bottom: 0,
                 child: _Slot(
                   item: widget.items[i],
                   selected: i == widget.selectedIndex,
-                  open: ((weights[i] - 1) / (_chipWeight - 1)).clamp(0.0, 1.0),
+                  // A tab the chip passes over lights up as it goes by.
+                  lit: (1 - (chip - i).abs()).clamp(0.0, 1.0),
                   pop: i == _landing ? pop : 1,
                   onTap: () => _tap(i),
                 ),
@@ -300,7 +261,7 @@ class _Slot extends StatelessWidget {
   const _Slot({
     required this.item,
     required this.selected,
-    required this.open,
+    required this.lit,
     required this.pop,
     required this.onTap,
   });
@@ -308,29 +269,32 @@ class _Slot extends StatelessWidget {
   final LammaNavItem item;
   final bool selected;
 
-  /// 0 is icon only, 1 the full chip with its label.
-  final double open;
+  /// How much of the chip is under this tab: 0 on the bar's glass, 1 on the chip.
+  final double lit;
 
   /// Progress of the landing bounce; 1 at rest.
   final double pop;
   final VoidCallback onTap;
 
+  /// A name grows with the system text size only this far: the pill does not.
+  static const double _maxTextScale = 1.2;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final tint = Color.lerp(c.textMuted, c.onSaffron, open)!;
+    final tint = Color.lerp(c.textMuted, c.onSaffron, lit)!;
     Widget icon = SizedBox(
-      width: 28,
-      height: 28,
+      width: 26,
+      height: 26,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          Icon(item.icon, size: 24, color: tint.withValues(alpha: 1 - open)),
-          Icon(item.activeIcon, size: 24, color: tint.withValues(alpha: open)),
+          Icon(item.icon, size: 24, color: tint.withValues(alpha: 1 - lit)),
+          Icon(item.activeIcon, size: 24, color: tint.withValues(alpha: lit)),
           if (item.badge > 0)
-            PositionedDirectional(top: -5, end: -7, child: _Badge(count: item.badge)),
+            PositionedDirectional(top: -5, end: -10, child: _Badge(count: item.badge)),
         ],
       ),
     );
@@ -339,8 +303,7 @@ class _Slot extends StatelessWidget {
       angle: (1 - pop) * 0.35 * (rtl ? 1 : -1),
       child: Transform.scale(scale: 0.7 + 0.3 * pop, child: icon),
     );
-    // The label only reads once the chip is nearly under it.
-    final labelAlpha = open * open * open;
+    final bold = lit > 0.5;
     return Semantics(
       button: true,
       selected: selected,
@@ -351,29 +314,25 @@ class _Slot extends StatelessWidget {
         pressedScale: 0.9,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xs),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 icon,
-                Flexible(
-                  child: ClipRect(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: open,
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(start: LammaSpace.sm),
-                        child: Text(
-                          item.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.clip,
-                          style: LammaType.labelLg.copyWith(
-                            color: c.onSaffron.withValues(alpha: labelAlpha),
-                            fontWeight: FontWeight.w600,
-                            fontVariations: const [FontVariation('wght', 600)],
-                          ),
-                        ),
+                const SizedBox(height: 1),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: _maxTextScale,
+                  // A long name shrinks to its slot rather than lose its end.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: LammaType.labelSm.copyWith(
+                        color: Color.lerp(c.textSecondary, c.onSaffron, lit),
+                        fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+                        fontVariations: [FontVariation('wght', bold ? 600 : 500)],
                       ),
                     ),
                   ),

@@ -1667,5 +1667,25 @@
   "modAway": "غير متصل",
   "modModerate": "إشراف",
   "modMatch": "مباراة",
-  "modQuestionOf": "السؤال {n} من {total}"
+  "modQuestionOf": "السؤال {n} من {total}",
+  "hostPartyCta": "اختر الاختبار",
+  "waitingForYou": "بانتظارك",
+  "moreGames": "ألعاب أخرى",
+  "dailyEndsIn": "المتبقي",
+  "xpToGo": "باقي {n} خبرة",
+  "@xpToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsOnline": "{n, plural, =1{صديق واحد متصل الآن} =2{صديقان متصلان الآن} few{{n} أصدقاء متصلون الآن} other{{n} صديقًا متصلًا الآن}}",
+  "@friendsOnline": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

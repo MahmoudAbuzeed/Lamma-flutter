@@ -5,6 +5,7 @@
 // · swipe <WidgetType> <dy> (first scrollable of that type) · field <label> (focus the LammaTextField with that label)
 // · tapin <WidgetType> <text|label:semantics> (inside the first widget of that type)
 // · longpress <text|key:k|tooltip:t|label:semantics>
+// · data <message> (to the app's driver handler; the offline previews in tool/preview take switches this way)
 // Several commands can be chained with `--`.
 import 'dart:io';
 
@@ -119,6 +120,8 @@ Future<void> main(List<String> argv) async {
             stdout.writeln('scrolled into view $arg');
           case 'sleep':
             await Future<void>.delayed(Duration(milliseconds: int.parse(arg)));
+          case 'data':
+            stdout.writeln('$arg: ${await driver.requestData(arg)}');
           case 'tree':
             stdout.writeln(await driver.getRenderTree());
           default:

@@ -1868,5 +1868,25 @@
         "type": "int"
       }
     }
+  },
+  "hostPartyCta": "اختار الكويز",
+  "waitingForYou": "مستنيينك",
+  "moreGames": "ألعاب تانية",
+  "dailyEndsIn": "فاضل",
+  "xpToGo": "فاضل {n} خبرة",
+  "@xpToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsOnline": "{n, plural, =1{واحد من صحابك أونلاين} =2{اتنين من صحابك أونلاين} few{{n} من صحابك أونلاين} other{{n} من صحابك أونلاين}}",
+  "@friendsOnline": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }

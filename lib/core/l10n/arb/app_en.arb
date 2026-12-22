@@ -1691,5 +1691,25 @@
   "modAway": "Away",
   "modModerate": "Moderate",
   "modMatch": "Game",
-  "modQuestionOf": "Question {n} of {total}"
+  "modQuestionOf": "Question {n} of {total}",
+  "hostPartyCta": "Pick a quiz",
+  "waitingForYou": "Waiting for you",
+  "moreGames": "More games",
+  "dailyEndsIn": "Time left",
+  "xpToGo": "{n} XP to go",
+  "@xpToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsOnline": "{n, plural, =1{1 friend online} other{{n} friends online}}",
+  "@friendsOnline": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

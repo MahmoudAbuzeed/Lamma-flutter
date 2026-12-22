@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/theme.dart';
+import '../motion/motion.dart';
 
 /// Wraps an avatar in the player's level: a ring filled by progress to the next level and
 /// the level number on a badge at the bottom corner.
@@ -46,13 +47,20 @@ class LevelRing extends StatelessWidget {
       clipBehavior: Clip.none,
       alignment: Alignment.center,
       children: [
-        CustomPaint(
-          painter: _RingPainter(
-            progress: progress.clamp(0.0, 1.0),
-            stroke: stroke,
-            track: trackColor ?? c.outline,
-            fill: c.coin,
-            clockwise: !rtl,
+        // Sweeps to a new fraction (XP earned in a play); the first build starts filled.
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: progress.clamp(0.0, 1.0)),
+          duration: context.motion.structure ? Motion.celebrate : Duration.zero,
+          curve: Motion.standard,
+          builder: (context, value, ringed) => CustomPaint(
+            painter: _RingPainter(
+              progress: value,
+              stroke: stroke,
+              track: trackColor ?? c.outline,
+              fill: c.coin,
+              clockwise: !rtl,
+            ),
+            child: ringed,
           ),
           child: Padding(padding: EdgeInsets.all(stroke + gap), child: child),
         ),

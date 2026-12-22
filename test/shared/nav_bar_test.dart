@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lamma/core/theme/lamma_icons.dart';
+import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
@@ -58,22 +58,32 @@ Finder get _chip => find.byKey(LammaNavBar.chipKey);
 Finder _slotOf(IconData icon) =>
     find.ancestor(of: find.byIcon(icon), matching: find.byType(Squishy));
 
-double _labelWidthFactor(WidgetTester tester, String label) => tester
-    .widget<Align>(find.ancestor(of: find.text(label), matching: find.byType(Align)).first)
-    .widthFactor!;
+Color _labelColor(WidgetTester tester, String label) =>
+    tester.widget<Text>(find.text(label)).style!.color!;
 
 void main() {
   group('LammaNavBar', () {
-    testWidgets('the chip sits on the selected tab and only that tab shows its label', (
+    testWidgets('every tab shows its name, and the chip sits under the selected one', (
       tester,
     ) async {
       await _pumpBar(tester);
+      final bar = tester.getRect(find.byType(LammaNavBar));
+      final chip = tester.getRect(_chip);
+      expect(chip.contains(tester.getCenter(find.byIcon(LammaIcons.homeActive))), isTrue);
+      for (final name in ['Home', 'Discover', 'Me']) {
+        expect(find.text(name), findsOneWidget);
+        expect(bar.contains(tester.getCenter(find.text(name))), isTrue, reason: name);
+      }
+      expect(chip.contains(tester.getCenter(find.text('Home'))), isTrue);
+      expect(chip.contains(tester.getCenter(find.text('Me'))), isFalse);
+      // Equal slots: no tab is wider for being selected.
       expect(
-        tester.getRect(_chip).contains(tester.getCenter(find.byIcon(LammaIcons.homeActive))),
-        isTrue,
+        tester.getSize(_slotOf(LammaIcons.homeActive)).width,
+        moreOrLessEquals(tester.getSize(_slotOf(LammaIcons.me)).width),
       );
-      expect(_labelWidthFactor(tester, 'Home'), 1);
-      expect(_labelWidthFactor(tester, 'Me'), 0);
+      final colors = tester.element(find.byType(LammaNavBar)).colors;
+      expect(_labelColor(tester, 'Home'), colors.onSaffron);
+      expect(_labelColor(tester, 'Me'), colors.textSecondary);
       final handle = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.bySemanticsLabel('Home')),
@@ -104,8 +114,9 @@ void main() {
         tester.getRect(_chip).contains(tester.getCenter(find.byIcon(LammaIcons.meActive))),
         isTrue,
       );
-      expect(_labelWidthFactor(tester, 'Me'), 1);
-      expect(_labelWidthFactor(tester, 'Home'), 0);
+      final colors = tester.element(find.byType(LammaNavBar)).colors;
+      expect(_labelColor(tester, 'Me'), colors.onSaffron);
+      expect(_labelColor(tester, 'Home'), colors.textSecondary);
 
       // Re-tapping the selected tab still reports, so the shell can pop to the root.
       await tester.tap(_slotOf(LammaIcons.meActive));
@@ -129,6 +140,49 @@ void main() {
       final meX = tester.getCenter(find.byIcon(LammaIcons.me)).dx;
       expect(homeX, greaterThan(meX));
       expect(tester.getRect(_chip).contains(Offset(homeX, tester.getCenter(_chip).dy)), isTrue);
+    });
+
+    testWidgets('four Arabic names fit a narrow phone at the largest text size', (tester) async {
+      const items = [
+        LammaNavItem(label: 'الرئيسية', icon: LammaIcons.home, activeIcon: LammaIcons.homeActive),
+        LammaNavItem(
+          label: 'اكتشف',
+          icon: LammaIcons.discover,
+          activeIcon: LammaIcons.discoverActive,
+        ),
+        LammaNavItem(
+          label: 'الاستوديو',
+          icon: LammaIcons.studio,
+          activeIcon: LammaIcons.studioActive,
+        ),
+        LammaNavItem(
+          label: 'حسابي',
+          icon: LammaIcons.me,
+          activeIcon: LammaIcons.meActive,
+          badge: 3,
+        ),
+      ];
+      await pumpScreen(
+        tester,
+        MediaQuery.withClampedTextScaling(
+          minScaleFactor: 3,
+          maxScaleFactor: 3,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              width: 320,
+              child: LammaNavBar(items: items, selectedIndex: 0, onSelect: (_) {}),
+            ),
+          ),
+        ),
+        locale: arEG,
+      );
+      expect(tester.takeException(), isNull);
+      final bar = tester.getRect(find.byType(LammaNavBar));
+      for (final item in items) {
+        final name = tester.getRect(find.text(item.label));
+        expect(bar.contains(name.topLeft) && bar.contains(name.bottomRight), isTrue);
+      }
     });
 
     testWidgets('a badge shows the count and caps at 9+', (tester) async {

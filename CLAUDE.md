@@ -141,6 +141,24 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   hosting a party needs `rooms` and `party`. The two doors (`/start`) show once, before the first
   visit to Home; an invite link opens its room first. There is no Together tab: `/live` redirects
   to Home on the party side.
+- **Home's two sides open alike.** Each leads with one `HeroPane` (the frame shared by the dose
+  and `PartyHero`: jewel pane, title, an amber button, Nour at the end edge) and the rest is
+  paper. Solo: the dose, then `PremiumRail`, missions, Continue, Topics, modes; a played dose is
+  a slim paper row (`_DoseDone`), and its capsule reads «time left» until then. Party: what is
+  waiting first (`WaitingStrip`: fresh invitations and the player's rooms that are `IN_MATCH`),
+  then the hero, `JoinCodeCard` directly under it («Join» is a ghost until `roomJoinPath` takes
+  the text), the other games as two `FeatureCard(tile: true)` side by side (stacked rows at
+  large text), then premium picks, friends, missions, packs and rooms. Every section is a
+  `HomeEntry` (`home_entrance.dart`): dealt in once when Home opens or the switch flips, from
+  the side the switch moved to, never again for a section that arrives late; a band with its
+  own background passes `edgeToEdge`. The party list keys its sections, so a typed code
+  survives an invitation arriving above it. Nothing else on Home moves unasked but Nour and
+  the live dot: the header's chips and ring roll only when a value rises (`RollingStatChip`),
+  a dose played while Home is open folds down to its row (the hero is keyed so it leaves the
+  flip card intact), and a mission marks its completion once, when Home is seen again
+  (`TickerMode`) and its row is on screen with the page at rest.
+  `tool/preview/home_preview.dart` runs both sides offline, switched through
+  `tool/drive/drive.dart <url> data …`.
 - **A party is played around a table.** A party the app hosts is the `table` flow
   (`rules.party.flow`, contracts 0.15.0): the host plays and judges, an answer goes out with its
   value in one `match:answer` (`wager`), and every step waits for the host's `match:next` (see the
@@ -160,8 +178,8 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   takes an older letter code or a pasted invite link, and «ادخل» waits for one.
 - **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
   name it; contracts 0.33.0). `GET /modes?format=` never lists it, and it is a pack of its own, not a mode of a
-  quiz: Party Home shows it as a card after hosting a party (`aflam-entry`, while `rooms`,
-  `aflam`, `voice_calls` and `video_rooms` are on), which makes a room with
+  quiz: Party Home shows it as a tile under «ألعاب تانية», beside Showdown (`aflam-entry`,
+  while `rooms`, `aflam`, `voice_calls` and `video_rooms` are on), which makes a room with
   `nextModeId: 'aflam'` and video on, with no quiz picker. A quiz room never offers it. The
   lobby then shows `AflamLobbyPanel` (sides from `room:team`, the target and the acting time
   in room settings) and starts with `room:start` and no `quizId`, once `aflamBlocker` is null
