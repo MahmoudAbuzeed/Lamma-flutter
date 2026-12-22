@@ -15,13 +15,19 @@ class SectionRail extends StatelessWidget {
     required this.cards,
     super.key,
     this.subtitle,
+    this.leading,
     this.onSeeAll,
+    this.onPick,
   });
 
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final List<QuizCard>? cards;
   final VoidCallback? onSeeAll;
+
+  /// What a tap on a card does; it opens the quiz's page when null.
+  final ValueChanged<QuizCard>? onPick;
 
   static final _placeholder = List.generate(
     3,
@@ -45,7 +51,12 @@ class SectionRail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(title: title, subtitle: subtitle, onSeeAll: loading ? null : onSeeAll),
+          SectionHeader(
+            title: title,
+            subtitle: subtitle,
+            leading: leading,
+            onSeeAll: loading ? null : onSeeAll,
+          ),
           const SizedBox(height: LammaSpace.md),
           SizedBox(
             height: QuizCardTile.railHeight(context),
@@ -58,7 +69,10 @@ class SectionRail extends StatelessWidget {
               itemBuilder: (context, i) => StaggerIn(
                 index: i,
                 horizontal: true,
-                child: QuizCardTile(card: list[i]),
+                child: QuizCardTile(
+                  card: list[i],
+                  onTap: onPick == null ? null : () => onPick!(list[i]),
+                ),
               ),
             ),
           ),

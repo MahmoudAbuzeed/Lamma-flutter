@@ -44,14 +44,21 @@ const _players = [
   ),
 ];
 
+const _premium = [
+  QuizCard(id: 'gold-1', title: 'Film quotes', format: QuizFormat.multipleChoice, isPremium: true),
+];
+
 void main() {
-  List<Object> overrides({List<QuizCard> players = _players}) => [
-    myDraftsProvider.overrideWith((ref) async => _mine),
-    partyPacksProvider.overrideWith((ref) async => _lamma),
-    categoriesProvider.overrideWith((ref) async => const <Category>[]),
-    topPlayersPacksProvider(formats: partyFormatsQuery).overrideWith((ref) async => players),
-    topPlayersPacksProvider().overrideWith((ref) async => players),
-  ];
+  List<Object> overrides({List<QuizCard> players = _players, List<QuizCard> premium = const []}) =>
+      [
+        premiumPicksProvider(formats: partyFormatsQuery).overrideWith((ref) async => premium),
+        premiumPicksProvider().overrideWith((ref) async => premium),
+        myDraftsProvider.overrideWith((ref) async => _mine),
+        partyPacksProvider.overrideWith((ref) async => _lamma),
+        categoriesProvider.overrideWith((ref) async => const <Category>[]),
+        topPlayersPacksProvider(formats: partyFormatsQuery).overrideWith((ref) async => players),
+        topPlayersPacksProvider().overrideWith((ref) async => players),
+      ];
 
   testWidgets('for a party: my published packs, then Lamma’s, then the categories', (tester) async {
     QuizCard? picked;
@@ -73,6 +80,33 @@ void main() {
     expect(picked?.id, 'mine-1');
     await tester.tap(find.text('General knowledge 1'));
     expect(picked?.id, 'gk-1');
+  });
+
+  for (final forParty in [true, false]) {
+    testWidgets('premium packs come first in a section of their own (party: $forParty)', (
+      tester,
+    ) async {
+      QuizCard? picked;
+      await pumpScreen(
+        tester,
+        QuizPickerBody(forParty: forParty, onPick: (c) => picked = c),
+        overrides: overrides(premium: _premium),
+      );
+      final section = tester.getTopLeft(find.text('Premium')).dy;
+      final next = find.text(forParty ? 'My packs' : "Players' packs", skipOffstage: false);
+      expect(section, lessThan(tester.getTopLeft(next).dy));
+      await tester.tap(find.text('Film quotes'));
+      expect(picked?.id, 'gold-1');
+    });
+  }
+
+  testWidgets('no premium packs: no premium section', (tester) async {
+    await pumpScreen(
+      tester,
+      QuizPickerBody(forParty: true, onPick: (_) {}),
+      overrides: overrides(),
+    );
+    expect(find.text('Premium'), findsNothing);
   });
 
   testWidgets('players’ packs show who made them, how often they were played and their size', (

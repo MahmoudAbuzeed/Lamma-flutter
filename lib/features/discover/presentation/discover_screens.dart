@@ -47,6 +47,11 @@ class DiscoverTab extends ConsumerWidget {
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: PageHeader(title: l10n.tabDiscover)),
+          if (hasPremium)
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: LammaSpace.lg),
+              sliver: SliverToBoxAdapter(child: PremiumRail()),
+            ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
             sliver: SliverToBoxAdapter(
@@ -80,11 +85,6 @@ class DiscoverTab extends ConsumerWidget {
             sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
           ),
           CategoryGrid(categories: categories.value),
-          if (hasPremium)
-            const SliverPadding(
-              padding: EdgeInsets.only(top: LammaSpace.xxl),
-              sliver: SliverToBoxAdapter(child: PremiumRail()),
-            ),
           for (final (title, slice, cards) in [
             (l10n.popular, 'popular', feed?.popular),
             (l10n.newest, 'newest', feed?.newest),

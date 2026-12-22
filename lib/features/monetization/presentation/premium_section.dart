@@ -41,12 +41,65 @@ class PremiumRail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    return SectionRail(
-      title: l10n.premiumSection,
-      subtitle: _standingLine(l10n, premiumStanding(ref)),
+    return _PremiumBand(
       cards: ref.watch(premiumPreviewProvider).value ?? const [],
       onSeeAll: () => context.push(Routes.premium),
+    );
+  }
+}
+
+/// The premium packs a quiz picker opens with, above everything else; nothing while there
+/// are none.
+class PremiumPicks extends ConsumerWidget {
+  const PremiumPicks({required this.onPick, super.key, this.formats});
+
+  final ValueChanged<QuizCard> onPick;
+
+  /// The formats the picker takes, as the server reads them; null for any.
+  final String? formats;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cards = ref.watch(premiumPicksProvider(formats: formats)).value ?? const <QuizCard>[];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LammaSpace.lg),
+      child: _PremiumBand(cards: cards, onPick: onPick),
+    );
+  }
+}
+
+/// A rail of premium packs on a band of gold, set apart from the other sections.
+class _PremiumBand extends ConsumerWidget {
+  const _PremiumBand({required this.cards, this.onSeeAll, this.onPick});
+
+  final List<QuizCard> cards;
+  final VoidCallback? onSeeAll;
+  final ValueChanged<QuizCard>? onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final gold = context.colors.coin;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [gold.withValues(alpha: 0.22), gold.withValues(alpha: 0.06)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LammaSpace.lg),
+        child: SectionRail(
+          title: l10n.premiumSection,
+          subtitle: _standingLine(l10n, premiumStanding(ref)),
+          leading: const ExcludeSemantics(child: PremiumMark(size: 28)),
+          cards: cards,
+          onSeeAll: onSeeAll,
+          onPick: onPick,
+        ),
+      ),
     );
   }
 }

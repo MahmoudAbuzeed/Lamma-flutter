@@ -76,9 +76,10 @@ class SoloHome extends ConsumerWidget {
     final recent = _recentPlays(history.value?.page.items);
     return SliverMainAxisGroup(
       slivers: [
+        if (hasPremium) const SliverToBoxAdapter(child: PremiumRail()),
         if (dailyOn)
           _Padded(
-            top: 0,
+            top: hasPremium ? LammaSpace.xl : 0,
             child: DailyDoseReveal(daily: daily.value, loading: daily.isLoading),
           ),
         if (progress.value?.streak?.atRisk ?? false)
@@ -138,7 +139,6 @@ class SoloHome extends ConsumerWidget {
           ),
         const _Section(child: ModeRail()),
         const _Padded(child: MysteryCard()),
-        if (hasPremium) const _Section(child: PremiumRail()),
         if (forYou.isNotEmpty)
           _Section(
             child: SectionRail(
