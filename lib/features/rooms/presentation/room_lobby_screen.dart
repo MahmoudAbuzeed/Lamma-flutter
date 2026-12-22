@@ -1078,7 +1078,7 @@ class _GameOptions extends ConsumerWidget {
           DifficultyPicker(
             value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
             onChanged: (d) => onPatch({'nextDifficulty': d.wire}),
-            compact: true,
+
             showHeader: false,
           ),
         ],

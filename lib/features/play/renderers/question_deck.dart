@@ -217,7 +217,7 @@ class LevelChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LammaEmoji(level.emoji, size: LammaIconSize.xs),
+          LevelMark(level.mark, color: color, size: LammaIconSize.xs),
           const SizedBox(width: LammaSpace.xs),
           Text(label, style: LammaType.labelMd.copyWith(color: c.textPrimary)),
         ],

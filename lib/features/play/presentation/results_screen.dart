@@ -460,11 +460,19 @@ class _ScorePane extends StatelessWidget {
               runSpacing: LammaSpace.sm,
               children: [
                 if (level != null)
-                  _PaneChip(pane: pane, emoji: level.emoji, label: level.label(l10n)),
+                  _PaneChip(
+                    pane: pane,
+                    picture: LevelMark(level.choice, color: pane.on, size: LammaIconSize.xs),
+                    label: level.label(l10n),
+                  ),
                 if (newBest)
                   PopIn(
                     delay: Motion.celebrate,
-                    child: _PaneChip(pane: pane, emoji: '🏆', label: l10n.newBest),
+                    child: _PaneChip(
+                      pane: pane,
+                      picture: const LammaEmoji('🏆', size: LammaIconSize.sm),
+                      label: l10n.newBest,
+                    ),
                   ),
               ],
             ),
@@ -603,10 +611,10 @@ class _LevelUp extends StatelessWidget {
 
 /// A frosted capsule on the pane: a picture and a few words.
 class _PaneChip extends StatelessWidget {
-  const _PaneChip({required this.pane, required this.emoji, required this.label});
+  const _PaneChip({required this.pane, required this.picture, required this.label});
 
   final PanePalette pane;
-  final String emoji;
+  final Widget picture;
   final String label;
 
   @override
@@ -623,7 +631,7 @@ class _PaneChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LammaEmoji(emoji, size: LammaIconSize.sm),
+            picture,
             const SizedBox(width: LammaSpace.xs),
             Flexible(
               child: Text(

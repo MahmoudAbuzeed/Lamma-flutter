@@ -96,11 +96,11 @@ class DifficultyConverter implements JsonConverter<Difficulty?, String?> {
   String? toJson(Difficulty? object) => object?.wire;
 }
 
-extension DifficultyLabel on Difficulty {
-  String get emoji => switch (this) {
-    Difficulty.easy => '🙂',
-    Difficulty.medium => '😎',
-    Difficulty.hard => '🐈',
-    Difficulty.expert => '🧠',
+extension DifficultyMark on Difficulty {
+  /// The level it is drawn as; an expert question counts as a hard one.
+  PlayDifficulty get mark => switch (this) {
+    Difficulty.easy => PlayDifficulty.easy,
+    Difficulty.medium => PlayDifficulty.medium,
+    Difficulty.hard || Difficulty.expert => PlayDifficulty.hard,
   };
 }

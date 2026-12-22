@@ -142,7 +142,11 @@ class ModeIntroCard extends StatelessWidget {
                                 if (level != null)
                                   _PaneChip(
                                     pane: pane,
-                                    emoji: level.emoji,
+                                    picture: LevelMark(
+                                      level.choice,
+                                      color: pane.on,
+                                      size: LammaIconSize.xs,
+                                    ),
                                     label: level.label(l10n),
                                   ),
                                 for (final t in tags) RuleChip(t, pane: pane),
@@ -194,10 +198,10 @@ String _timerTag(L10n l10n, TimerKind kind, int seconds) {
 
 /// The level as a frosted capsule, sized to sit in a row of [RuleChip]s.
 class _PaneChip extends StatelessWidget {
-  const _PaneChip({required this.pane, required this.emoji, required this.label});
+  const _PaneChip({required this.pane, required this.picture, required this.label});
 
   final PanePalette pane;
-  final String emoji;
+  final Widget picture;
   final String label;
 
   @override
@@ -209,7 +213,7 @@ class _PaneChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LammaEmoji(emoji, size: LammaIconSize.xs),
+            picture,
             const SizedBox(width: LammaSpace.xs),
             Text(label, style: LammaType.labelSm.copyWith(color: pane.on), maxLines: 1),
           ],
