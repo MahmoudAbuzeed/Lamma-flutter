@@ -18,6 +18,7 @@ import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_socket.dart';
 import '../../helpers/fixtures.dart';
 import '../../helpers/pump_screen.dart';
 
@@ -41,6 +42,38 @@ void main() {
   setUpAll(() {
     registerFallbackValue(_Request());
     registerFallbackValue(const RegionAnswer('fallback'));
+  });
+
+  testWidgets('a badge told while the play is on is kept for the result page', (tester) async {
+    final detail = fixtureDetail('mcq-1');
+    final socket = FakeGameSocket();
+    addTearDown(socket.closeEvents);
+    await pumpScreen(
+      tester,
+      PlayScreen(quizId: detail.id, modeRef: 'classic'),
+      overrides: [
+        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+        quizRepositoryProvider.overrideWithValue(_Repo()),
+        progressVersionProvider.overrideWith(_Version.new),
+        soundEnabledProvider.overrideWith(_SoundOff.new),
+        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+      ],
+      socket: socket,
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // The first play of a session: nothing has asked for the queue yet.
+    socket.push('badge:unlocked', {
+      'badges': [
+        {'slug': 'first-play', 'level': 1},
+      ],
+      'xpGain': 50,
+    });
+    await tester.pump();
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+    final kept = container.read(badgeUnlockQueueProvider.notifier).drain();
+    expect(kept.single['slug'], 'first-play');
   });
 
   for (final motion in MotionScale.values) {

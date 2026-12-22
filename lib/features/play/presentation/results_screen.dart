@@ -114,6 +114,17 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         !unranked && result != null && result.score > 0 && result.score > (prevBest ?? 0);
     final mood = result == null ? MascotMood.thinking : _mood;
     final missions = result?.progress?.completedMissions ?? const <Map<String, dynamic>>[];
+    // The play names a mission by its slug only; its title is with the day's missions.
+    final missionTitles = missions.isEmpty
+        ? const <String, String>{}
+        : {
+            for (final m in ref.watch(dailyProvider).value?.missions ?? const <Mission>[])
+              if (m.title.isNotEmpty) m.slug: m.title,
+          };
+    final delta = result?.progress;
+    final levelGained = delta?.level == null
+        ? null
+        : delta!.levelReached(latest: ref.watch(progressProvider).value?.level);
     final isTopic = s.detail?.card.isBank ?? false;
     // Where the topic stands once this round is counted; absent until the play has landed.
     final bank = result?.bank;
@@ -134,6 +145,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     submitting: s.status == PlayStatus.submitting,
                     difficulty: s.difficulty,
                     newBest: newBest,
+                    levelGained: levelGained,
                     onStar: (_) => ref.read(sfxServiceProvider).play(Sfx.correctShort, volume: 0.7),
                   ),
                   if (bank != null) ...[
@@ -153,7 +165,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                         index: 2,
                         child: Padding(
                           padding: EdgeInsets.only(top: i == 0 ? 0 : LammaSpace.sm),
-                          child: _MissionDone(mission: m),
+                          child: _MissionDone(mission: m, title: missionTitles[m['slug']]),
                         ),
                       ),
                   ],
@@ -388,10 +400,14 @@ class _ScorePane extends StatelessWidget {
     required this.difficulty,
     required this.newBest,
     required this.onStar,
+    this.levelGained,
   });
 
   final MascotMood mood;
   final int score;
+
+  /// The level this play took the player to, when it crossed into a new one.
+  final int? levelGained;
 
   /// Null until the server has scored the play.
   final PlayResult? result;
@@ -408,7 +424,7 @@ class _ScorePane extends StatelessWidget {
     final pane = context.pane(_hue);
     final r = result;
     final level = difficulty;
-    final levelGained = r?.progress?.levelGained;
+    final levelGained = this.levelGained;
     final perfect = r?.isPerfect ?? false;
     return GlassPane(
       hue: _hue,
@@ -601,7 +617,15 @@ class _LevelUp extends StatelessWidget {
               ),
             ),
             const SizedBox(width: LammaSpace.sm),
-            Text(l10n.levelN(level), style: LammaType.statMd.copyWith(color: pane.on)),
+            // It can rise once more while the page is up, when a badge's reward lands.
+            AnimatedSwitcher(
+              duration: context.motion.structure ? Motion.base : Duration.zero,
+              child: Text(
+                l10n.levelN(level),
+                key: ValueKey(level),
+                style: LammaType.statMd.copyWith(color: pane.on),
+              ),
+            ),
           ],
         ),
       ),
@@ -672,10 +696,13 @@ class _ArtTile extends StatelessWidget {
 
 /// A mission this play completed, with what it paid.
 class _MissionDone extends StatelessWidget {
-  const _MissionDone({required this.mission});
+  const _MissionDone({required this.mission, this.title});
 
   /// `{ slug, rewardXp, rewardCoins }`.
   final Map<String, dynamic> mission;
+
+  /// The mission's title; without it the row says only that a mission is done.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -692,7 +719,7 @@ class _MissionDone extends StatelessWidget {
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Text(
-              slug,
+              title ?? context.l10n.missionCompleted,
               style: LammaType.titleMd.copyWith(color: c.textPrimary),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

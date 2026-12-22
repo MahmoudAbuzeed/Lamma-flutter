@@ -138,11 +138,15 @@ abstract class ProgressDelta with _$ProgressDelta {
 
   int get currentStreak => (streak?['currentStreak'] as num?)?.toInt() ?? 0;
 
-  /// The level reached by this play, when it crossed into a new one.
-  int? get levelGained {
-    final now = (level?['level'] as num?)?.toInt();
+  /// The level this play took the player to, when it crossed into a new one. Badge rewards
+  /// are paid after the play is answered, so the level read since ([latest]) counts when it
+  /// is the higher one: it is the level the rest of the app shows.
+  int? levelReached({int? latest}) {
+    final after = (level?['level'] as num?)?.toInt();
     final before = (level?['previousLevel'] as num?)?.toInt();
-    return now != null && before != null && now > before ? now : null;
+    if (after == null || before == null) return null;
+    final now = latest != null && latest > after ? latest : after;
+    return now > before ? now : null;
   }
 
   bool get isNewDay => streak?['isNewDay'] == true;

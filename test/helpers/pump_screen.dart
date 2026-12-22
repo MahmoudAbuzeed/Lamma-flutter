@@ -7,6 +7,7 @@ import 'package:lamma/core/auth/auth_state.dart';
 import 'package:lamma/core/auth/user.dart';
 import 'package:lamma/core/l10n/l10n.dart';
 import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/socket/game_socket.dart';
 import 'package:lamma/core/storage/prefs.dart';
 import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/shared/motion/motion.dart';
@@ -52,7 +53,7 @@ typedef NavLog = List<String>;
 /// Pumps [screen] as the only route of a real router, inside the app's theme,
 /// localizations and motion scope. Taps that navigate land on a stub page and
 /// are recorded in the returned log. Network-backed providers must be
-/// overridden by the caller; the socket is always off. [location] is where
+/// overridden by the caller; the socket is off unless a [socket] is given. [location] is where
 /// the screen believes it is: `/?upgrade=1` for a guest's sign-in screens.
 /// [authController] replaces the pinned [auth] with a controller the test
 /// keeps hold of (a `RecordingAuth`). With [followLocale] the app speaks the
@@ -70,6 +71,7 @@ Future<NavLog> pumpScreen(
   String location = '/',
   LammaLook look = LammaLook.classic,
   bool followLocale = false,
+  GameSocket? socket,
 }) async {
   // Phone width, and tall enough that every section of a tab is built, so
   // "not on this screen" assertions mean what they say.
@@ -103,7 +105,7 @@ Future<NavLog> pumpScreen(
         authControllerProvider.overrideWith(
           authController ?? () => FixedAuth(auth ?? memberAuth()),
         ),
-        gameSocketProvider.overrideWithValue(null),
+        gameSocketProvider.overrideWithValue(socket),
         analyticsProvider.overrideWithValue(SilentAnalytics()),
         ...overrides.cast(),
       ],

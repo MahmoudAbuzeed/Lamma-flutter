@@ -113,6 +113,8 @@ class PushDevices extends _$PushDevices {
   Future<void> _sync() async {
     final token = ref.read(pushNotificationServiceProvider).fcmToken;
     final userId = ref.read(authControllerProvider).user?.id;
+    // Nobody is signed in: whoever signs in next is registered, the same account included.
+    if (userId == null) _sent = null;
     if (token == null || userId == null || !ref.read(flagProvider(FlagKeys.push))) return;
     final key = '$userId|$token';
     if (_sent == key) return;
@@ -134,10 +136,11 @@ class PushDevices extends _$PushDevices {
     }
   }
 
-  /// Called before the session goes, while the request can still be signed.
-  Future<void> unregister() async {
+  /// Takes this phone off the account's list. Called before the session goes, while the
+  /// request can still be signed, and with the caller's own [ref]: the caller is the auth
+  /// controller, which this provider follows, so it cannot read this provider.
+  static Future<void> unregister(Ref ref) async {
     final token = ref.read(pushNotificationServiceProvider).fcmToken;
-    _sent = null;
     if (token == null) return;
     try {
       await ref
@@ -515,7 +518,7 @@ class AuthController extends _$AuthController {
     final tokens = ref.read(tokenStoreProvider);
     try {
       await ref.read(analyticsProvider).flush();
-      await ref.read(pushDevicesProvider.notifier).unregister();
+      await PushDevices.unregister(ref);
       await _repo.logout(refreshToken: tokens.refreshToken, everywhere: everywhere);
     } on ApiException {
       // Local sign-out proceeds regardless.

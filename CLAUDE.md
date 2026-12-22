@@ -66,6 +66,14 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   after reconnect `room:join` again and apply the snapshot. The server reads the token once, when
   the connection opens, so `gameSocketProvider` is one connection per account (keyed on the user's
   id, not on being signed in): a guest who signs in gets a new one.
+- **After a solo play.** The play's answer names a completed mission by its slug only, and its
+  level is read before badge rewards are paid (`badge:unlocked` comes over the socket, often
+  before the answer). So the result page takes mission titles from `dailyProvider`, shows the
+  higher of the play's level and `progressProvider`'s (`ProgressDelta.levelReached`), and the
+  play screen keeps `badgeUnlockQueueProvider` listening from the start of the play.
+- **`AuthController` never reads a provider that follows it**: Riverpod throws
+  `CircularDependencyError` for that in debug builds only. `PushDevices.unregister(ref)` is static
+  and takes the caller's ref for this reason.
 - **Moderation** (contracts 0.38, handoff 3.3 and 12.1). A ban reaches the app four ways: a 403
   `ACCOUNT_SUSPENDED(_REASON)` from any call (login included), the same from a refresh, a socket
   refused with `reason: 'banned'`, and `account:suspended`. All four end in
