@@ -63,7 +63,9 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Server is authoritative** for scores; the local scorer only drives the HUD.
 - **Socket**: namespace `/game`, websocket transport only, `auth.token` = access JWT, wait for `hello`
   before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
-  after reconnect `room:join` again and apply the snapshot.
+  after reconnect `room:join` again and apply the snapshot. The server reads the token once, when
+  the connection opens, so `gameSocketProvider` is one connection per account (keyed on the user's
+  id, not on being signed in): a guest who signs in gets a new one.
 - **Moderation** (contracts 0.38, handoff 3.3 and 12.1). A ban reaches the app four ways: a 403
   `ACCOUNT_SUSPENDED(_REASON)` from any call (login included), the same from a refresh, a socket
   refused with `reason: 'banned'`, and `account:suspended`. All four end in

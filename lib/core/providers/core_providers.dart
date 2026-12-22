@@ -571,10 +571,14 @@ class AuthController extends _$AuthController {
 
 /// The socket lives while someone is signed in. Token rotation is picked up
 /// on reconnect attempts; a signed-out-everywhere error signs the user out.
+///
+/// One connection per account: the server reads the token once, when the
+/// connection opens, so a guest who signs in to an account of their own would
+/// otherwise go on joining rooms and receiving invitations as the guest.
 @Riverpod(keepAlive: true)
 GameSocket? gameSocket(Ref ref) {
-  final signedIn = ref.watch(authControllerProvider.select((s) => s.isSignedIn));
-  if (!signedIn) return null;
+  final account = ref.watch(authControllerProvider.select((s) => s.user?.id));
+  if (account == null) return null;
   final socket = GameSocket(tokenProvider: () => ref.read(sessionManagerProvider).accessToken);
   DateTime? lastRetry;
   void onState() {
