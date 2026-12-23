@@ -17,7 +17,7 @@ class QuestionCard extends StatelessWidget {
     required this.prompt,
     required this.state,
     super.key,
-    this.art,
+    this.icon,
     this.hue,
     this.difficulty,
     this.footer,
@@ -28,8 +28,8 @@ class QuestionCard extends StatelessWidget {
   final Widget prompt;
   final PickState state;
 
-  /// The quiz's category picture and colour (`QuizCard.art`, `QuizCard.hue`).
-  final String? art;
+  /// The quiz's icon and colour (`QuizCard.icon`, `QuizCard.hue`).
+  final PackIcon? icon;
   final PaneHue? hue;
   final Difficulty? difficulty;
   final Widget? footer;
@@ -57,7 +57,7 @@ class QuestionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              QuestionEmblem(art: art, hue: hue, state: state),
+              QuestionEmblem(icon: icon, hue: hue, state: state),
               const SizedBox(width: LammaSpace.md),
               Expanded(
                 child: Text(
@@ -128,10 +128,10 @@ class _PopState extends State<_Pop> with SingleTickerProviderStateMixin {
 /// The card's badge: the quiz's picture on its category colour, turning into a ✓ or ✗ once
 /// the question is answered.
 class QuestionEmblem extends StatelessWidget {
-  const QuestionEmblem({required this.state, super.key, this.art, this.hue});
+  const QuestionEmblem({required this.state, super.key, this.icon, this.hue});
 
   final PickState state;
-  final String? art;
+  final PackIcon? icon;
   final PaneHue? hue;
 
   static const double size = 44;
@@ -166,7 +166,12 @@ class QuestionEmblem extends StatelessWidget {
           ),
           borderRadius: radius,
         ),
-        child: Center(child: LammaEmoji(art ?? '❓', size: 26)),
+        // Still: nothing decorative moves on the play screen.
+        child: Center(
+          child: icon == null
+              ? const LammaEmoji('❓', size: 26)
+              : PackIconView(icon!, color: pane.on, size: 30, play: PackIconPlay.never),
+        ),
       ),
     };
     return SizedBox.square(
@@ -212,7 +217,7 @@ class LevelChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LammaEmoji(level.emoji, size: LammaIconSize.xs),
+          LevelMark(level.mark, color: color, size: LammaIconSize.xs),
           const SizedBox(width: LammaSpace.xs),
           Text(label, style: LammaType.labelMd.copyWith(color: c.textPrimary)),
         ],

@@ -343,14 +343,17 @@ void main() {
         const QuizPickerScreen(forParty: true),
         overrides: [
           myDraftsProvider.overrideWith((ref) async => const <QuizCard>[]),
-          partyPacksProvider.overrideWith((ref) async => const [_card]),
+          partyPacksProvider.overrideWith((ref) async => const <QuizCard>[]),
+          premiumPicksProvider(formats: partyFormatsQuery)
+              .overrideWith((ref) async => const [_card]),
           categoriesProvider.overrideWith((ref) async => const <Category>[]),
           topPlayersPacksProvider(formats: partyFormatsQuery)
               .overrideWith((ref) async => const <QuizCard>[]),
           subscriptionRepositoryProvider.overrideWithValue(_Server(_free)),
         ],
       );
-      expect(find.byIcon(LammaIcons.lock), findsOneWidget);
+      // On the section's title and on the pack's cover.
+      expect(find.byIcon(LammaIcons.lock), findsNWidgets(2));
       await tester.tap(find.text('Capitals of Africa'));
       await settle(tester);
       expect(tester.takeException(), isNull);

@@ -5,8 +5,9 @@ import 'glass_pane.dart';
 import 'glow_card.dart';
 import 'lamma_emoji.dart';
 
-/// Entry card for a feature (Showdown, play together, packs): artwork, title, one line of
-/// explanation and a chevron. On paper by default; [hero] makes it the screen's lit pane.
+/// Entry card for a feature (Showdown, Aflam, packs): artwork, title, one line of
+/// explanation and a chevron. On paper by default; [hero] makes it the screen's lit pane,
+/// and [tile] stands it up for two entries side by side.
 class FeatureCard extends StatelessWidget {
   const FeatureCard({
     required this.title,
@@ -17,7 +18,9 @@ class FeatureCard extends StatelessWidget {
     this.hue = PaneHue.teal,
     this.onTap,
     this.hero = false,
-  }) : assert(emoji != null || icon != null, 'Give the card an emoji or an icon');
+    this.tile = false,
+  }) : assert(emoji != null || icon != null, 'Give the card an emoji or an icon'),
+       assert(!(hero && tile), 'A tile is paper');
 
   final String title;
   final String? subtitle;
@@ -31,28 +34,39 @@ class FeatureCard extends StatelessWidget {
   /// The one card per screen drawn as glass.
   final bool hero;
 
+  /// Half a row wide: the artwork over the words.
+  final bool tile;
+
+  /// Side of the square the artwork sits in on paper.
+  static const double _art = 52;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final pane = context.pane(hue);
-    final texts = Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: LammaType.displaySm.copyWith(color: hero ? pane.on : c.textPrimary),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              style: LammaType.labelLg.copyWith(color: hero ? pane.onMuted : c.textSecondary),
-            ),
-        ],
-      ),
+    final heading = Text(
+      title,
+      style: LammaType.displaySm.copyWith(color: hero ? pane.on : c.textPrimary),
+      maxLines: tile ? 1 : 2,
+      overflow: TextOverflow.ellipsis,
     );
+    final line = subtitle == null
+        ? null
+        : Text(
+            subtitle!,
+            style: (tile ? LammaType.labelMd : LammaType.labelLg).copyWith(
+              color: hero ? pane.onMuted : c.textSecondary,
+            ),
+            maxLines: tile ? 3 : null,
+            overflow: tile ? TextOverflow.ellipsis : null,
+          );
+    final chevron = onTap == null
+        ? null
+        : Icon(
+            LammaIcons.chevronEnd,
+            size: LammaIconSize.sm,
+            color: hero ? pane.onMuted : c.textMuted,
+          );
     if (hero) {
       return GlassPane(
         hue: hue,
@@ -62,43 +76,66 @@ class FeatureCard extends StatelessWidget {
         child: Row(
           children: [
             if (emoji != null)
-              LammaEmoji(emoji!, size: 52)
+              LammaEmoji(emoji!, size: _art)
             else
               Icon(icon, size: 36, color: pane.on),
             const SizedBox(width: LammaSpace.md),
-            texts,
-            if (onTap != null)
-              Icon(LammaIcons.chevronEnd, size: LammaIconSize.md, color: pane.onMuted),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [heading, ?line],
+              ),
+            ),
+            ?chevron,
           ],
         ),
       );
     }
-    final tile = Color.alphaBlend(pane.top.withValues(alpha: 0.12), c.surface);
+    final art = Container(
+      width: _art,
+      height: _art,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: Color.alphaBlend(pane.top.withValues(alpha: 0.12), c.surface),
+        shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
+      ),
+      child: emoji != null
+          ? LammaEmoji(emoji!, size: 34)
+          : Icon(
+              icon,
+              size: LammaIconSize.xl,
+              color: Theme.of(context).brightness == Brightness.dark ? pane.glow : pane.top,
+            ),
+    );
+    if (tile) {
+      return GlowCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(LammaSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [art, const Spacer(), ?chevron],
+            ),
+            const SizedBox(height: LammaSpace.md),
+            heading,
+            ?line,
+          ],
+        ),
+      );
+    }
     return GlowCard(
       onTap: onTap,
       padding: const EdgeInsets.all(LammaSpace.md),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: ShapeDecoration(
-              color: tile,
-              shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
-            ),
-            child: emoji != null
-                ? LammaEmoji(emoji!, size: 34)
-                : Icon(
-                    icon,
-                    size: LammaIconSize.xl,
-                    color: Theme.of(context).brightness == Brightness.dark ? pane.glow : pane.top,
-                  ),
-          ),
+          art,
           const SizedBox(width: LammaSpace.md),
-          texts,
-          if (onTap != null)
-            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading, ?line]),
+          ),
+          ?chevron,
         ],
       ),
     );

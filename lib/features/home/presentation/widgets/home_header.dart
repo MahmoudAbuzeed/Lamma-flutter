@@ -13,8 +13,8 @@ String compactCount(int n) {
   return '${(n / 1000000).toStringAsFixed(1)}M';
 }
 
-/// Top of Home: who is playing (avatar in its level ring, greeting) and what they hold
-/// (streak, coins).
+/// Top of Home: who is playing (avatar in its level ring, greeting, how far the next level
+/// is) and what they hold (streak, coins). The counts roll when a play changed them.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     required this.name,
@@ -37,6 +37,7 @@ class HomeHeader extends StatelessWidget {
     final c = context.colors;
     final l10n = context.l10n;
     final p = progress;
+    final toNext = p == null ? 0 : (p.xpForNextLevel - p.xpIntoLevel).clamp(0, p.xpForNextLevel);
     final streak = p?.streak;
     final count = streak?.currentStreak ?? 0;
     final lit = (streak?.playedToday ?? false) || count > 0;
@@ -76,19 +77,23 @@ class HomeHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  // The ring carries the level's number; this is the way left to the next one,
+                  // short enough to stay whole beside two chips on a narrow phone.
                   if (p != null && p.hasLevel)
                     Text(
-                      l10n.levelN(p.level),
+                      l10n.xpToGo(toNext),
+                      semanticsLabel: l10n.xpToNext(toNext),
                       style: LammaType.labelMd.copyWith(color: c.textSecondary),
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                 ],
               ),
             ),
             const SizedBox(width: LammaSpace.sm),
-            StatChip(
+            RollingStatChip(
               lit ? StatKind.streak : StatKind.streakOut,
-              '$count',
+              count,
               pill: true,
               color: atRisk ? c.timerWarn : (lit ? null : c.textSecondary),
               semanticLabel: '${l10n.streak} $count',
@@ -105,9 +110,10 @@ class HomeHeader extends StatelessWidget {
             ),
             if (p != null) ...[
               const SizedBox(width: LammaSpace.sm),
-              StatChip(
+              RollingStatChip(
                 StatKind.coins,
-                compactCount(p.coins),
+                p.coins,
+                format: compactCount,
                 pill: true,
                 semanticLabel: '${l10n.coins} ${p.coins}',
                 onTap: onProfile,

@@ -61,13 +61,11 @@ class _CountdownState extends State<Countdown> {
   }
 }
 
-/// Room kept clear at the pane's end edge for Nour.
-const double _mascotLane = 104;
-const double _paneMinHeight = 188;
 const PaneHue _hue = PaneHue.night;
 
 /// The hero of Home, and its one lit pane: today's quiz, how long it lasts, and the way in.
-/// Once played it shows the result and counts down to the next dose.
+/// Once played there is nothing left to do in it, so it gives the room back: a slim row with
+/// the result and the time to the next dose.
 class DailyDoseHero extends ConsumerWidget {
   const DailyDoseHero({required this.daily, super.key, this.loading = false});
 
@@ -77,7 +75,6 @@ class DailyDoseHero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final pane = context.pane(_hue);
     final quiz = daily?.quiz;
     final played = daily?.isPlayed ?? false;
     final correct = (daily?.played?['correct'] as num?)?.toInt();
@@ -96,15 +93,67 @@ class DailyDoseHero extends ConsumerWidget {
             ),
           );
     final share = correct != null && total != null && total > 0 ? correct / total : null;
-    final mood = switch (share) {
-      _ when !played => MascotMood.happy,
-      null => MascotMood.celebrate,
-      0.0 => MascotMood.oops,
-      < 0.5 => MascotMood.happy,
-      _ => MascotMood.celebrate,
-    };
-    return _DosePane(
-      mood: mood,
+    final Widget face = played
+        ? _DoseDone(
+            key: const ValueKey('dose-done'),
+            mood: switch (share) {
+              null => MascotMood.celebrate,
+              0.0 => MascotMood.oops,
+              < 0.5 => MascotMood.happy,
+              _ => MascotMood.celebrate,
+            },
+            result: share == null ? null : l10n.scoreOf(correct!, total!),
+            until: daily!.resetsAt,
+            onTap: quiz == null ? null : open,
+          )
+        : _pane(context, open: open, play: play);
+    if (!context.motion.structure) return face;
+    // Home is under the play screen while the dose is played, and hears of it as the player
+    // comes back: the pane folds down to its row and the page rises, where a swap would
+    // make everything under it jump.
+    return AnimatedSwitcher(
+      duration: Motion.base,
+      layoutBuilder: (current, leaving) => Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          // The face on its way out takes no room, or it would hold the height: it lies
+          // over the top at its own size and the fold cuts it off as it fades.
+          for (final old in leaving)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ClipRect(
+                  clipper: const _AboveFold(),
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: old,
+                  ),
+                ),
+              ),
+            ),
+          AnimatedSize(
+            key: const ValueKey('dose-fold'),
+            duration: Motion.enter,
+            curve: Motion.standard,
+            alignment: Alignment.topCenter,
+            child: current,
+          ),
+        ],
+      ),
+      child: face,
+    );
+  }
+
+  Widget _pane(BuildContext context, {required VoidCallback open, required VoidCallback play}) {
+    final l10n = context.l10n;
+    final pane = context.pane(_hue);
+    final quiz = daily?.quiz;
+    return HeroPane(
+      key: const ValueKey('dose-pane'),
+      hue: _hue,
+      mood: MascotMood.happy,
       onTap: quiz == null ? null : open,
       header: Row(
         children: [
@@ -120,14 +169,19 @@ class DailyDoseHero extends ConsumerWidget {
           if (daily != null)
             Flexible(
               flex: 2,
-              child: _Capsule(icon: LammaIcons.hourglass, until: daily!.resetsAt),
+              child: _Capsule(
+                icon: LammaIcons.hourglass,
+                // Until it is played the clock is the time left for today's dose.
+                label: l10n.dailyEndsIn,
+                until: daily!.resetsAt,
+              ),
             ),
         ],
       ),
       title: quiz?.title ?? (loading ? '…' : l10n.comingSoon),
       titleDirection: quiz == null ? null : AppLocale.directionFor(quiz.lang),
       children: [
-        if (quiz != null && !played)
+        if (quiz != null) ...[
           Wrap(
             spacing: LammaSpace.md,
             runSpacing: LammaSpace.xs,
@@ -136,15 +190,6 @@ class DailyDoseHero extends ConsumerWidget {
               _Fact(icon: LammaIcons.timer, text: l10n.minutesLong(quiz.minutes)),
             ],
           ),
-        if (played)
-          _Fact(
-            icon: LammaIcons.checkCircle,
-            iconColor: pane.glow,
-            text: correct != null && total != null && total > 0
-                ? l10n.scoreOf(correct, total)
-                : l10n.dailyDone,
-          ),
-        if (quiz != null && !played) ...[
           const SizedBox(height: LammaSpace.lg),
           LammaButton(
             label: l10n.playCta,
@@ -156,6 +201,95 @@ class DailyDoseHero extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Cuts off what is below the bottom edge and nothing else, so a glow to the sides stays whole.
+class _AboveFold extends CustomClipper<Rect> {
+  const _AboveFold();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-size.width, -size.height, size.width * 2, size.height);
+
+  @override
+  bool shouldReclip(_AboveFold oldClipper) => false;
+}
+
+/// Today's dose once it is played, on paper: how it went and when the next one comes.
+class _DoseDone extends StatelessWidget {
+  const _DoseDone({required this.mood, required this.until, super.key, this.result, this.onTap});
+
+  final MascotMood mood;
+
+  /// «4 of 6 correct»; null when the server kept no count.
+  final String? result;
+  final DateTime until;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    return GlowCard(
+      onTap: onTap,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        LammaSpace.sm,
+        LammaSpace.sm,
+        LammaSpace.lg,
+        LammaSpace.sm,
+      ),
+      child: Row(
+        children: [
+          Mascot(size: 44, mood: mood, animate: false),
+          const SizedBox(width: LammaSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Icon(LammaIcons.checkCircle, size: LammaIconSize.sm, color: c.correct),
+                    const SizedBox(width: LammaSpace.xs),
+                    Flexible(
+                      child: Text(
+                        l10n.dailyDone,
+                        style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (result != null)
+                  Text(
+                    result!,
+                    style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: LammaSpace.md),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.dailyNextIn,
+                style: LammaType.labelSm.copyWith(color: c.textMuted),
+                maxLines: 1,
+              ),
+              Countdown(
+                until: until,
+                style: LammaType.statMd.copyWith(color: c.textPrimary),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -186,6 +320,10 @@ class _DailyDoseRevealState extends ConsumerState<DailyDoseReveal> {
   bool _sealed = false;
   bool _everSealed = false;
   Timer? _timer;
+
+  /// The hero leaves the flip card once the dose is played. Keyed, it is moved rather than
+  /// built anew, so it can fold down to its played row from the size it had.
+  final _hero = GlobalKey();
 
   static String _today() {
     final n = DateTime.now().toUtc();
@@ -247,8 +385,9 @@ class _DailyDoseRevealState extends ConsumerState<DailyDoseReveal> {
 
   @override
   Widget build(BuildContext context) {
-    final hero = DailyDoseHero(daily: widget.daily, loading: widget.loading);
-    if (!_everSealed) return hero;
+    final hero = DailyDoseHero(key: _hero, daily: widget.daily, loading: widget.loading);
+    // The played row is a different size from the sealed face: it is not turned to.
+    if (!_everSealed || (widget.daily?.isPlayed ?? false)) return hero;
     return FlipCard(
       flipped: !_sealed,
       duration: Motion.slow,
@@ -269,7 +408,8 @@ class _SealedDose extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final pane = context.pane(_hue);
-    return _DosePane(
+    return HeroPane(
+      hue: _hue,
       mood: MascotMood.wow,
       onTap: onTap,
       header: Text(
@@ -284,89 +424,12 @@ class _SealedDose extends StatelessWidget {
   }
 }
 
-/// Shared frame of both faces, so the card keeps its size while it turns.
-class _DosePane extends StatelessWidget {
-  const _DosePane({
-    required this.mood,
-    required this.header,
-    required this.title,
-    required this.children,
-    this.titleDirection,
-    this.onTap,
-  });
-
-  final MascotMood mood;
-  final Widget header;
-  final String title;
-  final TextDirection? titleDirection;
-  final List<Widget> children;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final pane = context.pane(_hue);
-    return GlassPane(
-      hue: _hue,
-      hero: true,
-      radius: LammaRadius.xl,
-      padding: EdgeInsets.zero,
-      glowAt: const AlignmentDirectional(0.74, 0.2),
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: _paneMinHeight),
-        child: Stack(
-          children: [
-            PositionedDirectional(
-              end: LammaSpace.sm,
-              bottom: LammaSpace.xs,
-              child: Mascot(size: 92, mood: mood),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(LammaSpace.lg + LammaSpace.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  header,
-                  const SizedBox(height: LammaSpace.sm),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: _mascotLane),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: Text(
-                            title,
-                            textDirection: titleDirection,
-                            style: LammaType.displayMd.copyWith(color: pane.on),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(height: LammaSpace.sm),
-                        ...children,
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// One fact about the dose: an icon and a few words.
 class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.text, this.iconColor});
+  const _Fact({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +437,7 @@ class _Fact extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: LammaIconSize.sm, color: iconColor ?? pane.onMuted),
+        Icon(icon, size: LammaIconSize.sm, color: pane.onMuted),
         const SizedBox(width: LammaSpace.xs),
         Flexible(
           child: Text(
@@ -391,9 +454,10 @@ class _Fact extends StatelessWidget {
 
 /// The reset countdown in a frosted capsule.
 class _Capsule extends StatelessWidget {
-  const _Capsule({required this.icon, required this.until});
+  const _Capsule({required this.icon, required this.label, required this.until});
 
   final IconData icon;
+  final String label;
   final DateTime until;
 
   @override
@@ -411,7 +475,7 @@ class _Capsule extends StatelessWidget {
             // The label gives way first: the time is what matters.
             Flexible(
               child: Text(
-                context.l10n.dailyNextIn,
+                label,
                 style: LammaType.labelSm.copyWith(color: pane.onMuted),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

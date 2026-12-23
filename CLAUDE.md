@@ -37,12 +37,12 @@ The backend must run locally for anything past the design-system screens: in `..
 lib/app/                 bootstrap, LammaApp (MaterialApp.router), lifecycle
 lib/core/                config, network (dio + interceptors), auth, flags, socket, storage, l10n, theme, router, analytics, errors
 lib/shared/motion/       motion tokens, MotionScale, Squishy, stagger, confetti, shake, sweep, count-up, fly-to
-lib/shared/widgets/      LammaButton, GlowCard (paper), GlassPane, LammaEmoji / EmojiText, StatChip, LammaProgressBar, LevelRing, QuizCover, Mascot (Nour, the orange cat), …
+lib/shared/widgets/      LammaButton, GlowCard (paper), GlassPane, LammaEmoji / EmojiText, StatChip, LammaProgressBar, LevelRing, QuizCover, PackIconView, Mascot (Nour, the orange cat), …
 lib/shared/audio/        SfxService (audioplayers pool), HapticsService
 lib/features/<feature>/  data (repositories) → domain (freezed models) → presentation (screens, widgets); play/engine is the solo play engine
 packages/lamma_contracts pure Dart: normalizer, matcher, salted keys, mode rules, scoring; tests run contracts/vectors.json and the 50 fixtures
 assets/                  bundled fonts (Baloo Bhaijaan 2, Readex Pro, Cairo), synthesized sfx, maps, images, emoji art (Fluent 3D, MIT)
-tool/                    emoji/ (builds assets/emoji), icons/ (builds LammaIcons), mascot/ (fetches assets/lottie/cat), maps/, sfx/, drive/
+tool/                    emoji/ (builds assets/emoji), icons/ (builds LammaIcons), mascot/ (fetches assets/lottie/cat), pack_icons/ (fetches assets/lottie/packs), maps/, sfx/, drive/
 .claude/skills/          Flutter skills (official flutter/agent-plugins subset, building-flutter-apps, flutter-ui) + project skills
 ```
 
@@ -63,7 +63,22 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
 - **Server is authoritative** for scores; the local scorer only drives the HUD.
 - **Socket**: namespace `/game`, websocket transport only, `auth.token` = access JWT, wait for `hello`
   before any emit, every emit has an ack, drop events whose `seq` is not greater than the last applied,
-  after reconnect `room:join` again and apply the snapshot.
+  after reconnect `room:join` again and apply the snapshot. The server reads the token once, when
+  the connection opens, so `gameSocketProvider` is one connection per account (keyed on the user's
+  id, not on being signed in): a guest who signs in gets a new one.
+- **A room can close while the app is away**: the server closes a room nobody has been connected
+  to for 30 minutes, and nobody is connected to hear `room:closed` then. The rejoin after a
+  reconnect is where the app learns it: `GameSocket.onRejoinRefused` gets the server's code, and
+  `ROOM_NOT_FOUND` is the room having closed (`RoomController` ends the lobby as for
+  `room:closed`). A join the server never answered is not a refusal.
+- **After a solo play.** The play's answer names a completed mission by its slug only, and its
+  level is read before badge rewards are paid (`badge:unlocked` comes over the socket, often
+  before the answer). So the result page takes mission titles from `dailyProvider`, shows the
+  higher of the play's level and `progressProvider`'s (`ProgressDelta.levelReached`), and the
+  play screen keeps `badgeUnlockQueueProvider` listening from the start of the play.
+- **`AuthController` never reads a provider that follows it**: Riverpod throws
+  `CircularDependencyError` for that in debug builds only. `PushDevices.unregister(ref)` is static
+  and takes the caller's ref for this reason.
 - **Moderation** (contracts 0.38, handoff 3.3 and 12.1). A ban reaches the app four ways: a 403
   `ACCOUNT_SUSPENDED(_REASON)` from any call (login included), the same from a refresh, a socket
   refused with `reason: 'banned'`, and `account:suspended`. All four end in
@@ -129,9 +144,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   which names the plan; the button to the paywall shows only while `storeOpenProvider`. A plan
   that cannot be read locks nothing (the wait on it is bounded), and `premiumPacksRefreshProvider`
   reads the cached packs again when the plan starts or stops opening them. Home and Discover
-  carry a Premium section (`PremiumRail`, built only while `premiumPreviewProvider` has some) and
+  open with a Premium section (`PremiumRail`, built only while `premiumPreviewProvider` has some),
+  the quiz pickers and Home's party side with `PremiumPicks`, so «من لمّة» (`partyPacks`) leaves premium packs out; and
   `/premium` lists every one (`PremiumScreen`), in every language; the line under them is
-  `premiumStanding` (open, offered by the store, or closed).
+  `premiumStanding` (open, open to all for now, offered by the store, or closed).
 - **App mode is not a game mode.** `AppMode { solo, party }` (`lib/core/app_mode/`) is the player's
   choice at the entry: it decides which side of Home shows (`SoloHome` / `PartyHome`, flipped by
   `AppModeSwitch`) and which button a quiz page leads with. A `Mode` is a ruleset and `PlayContext`
@@ -140,6 +156,24 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   hosting a party needs `rooms` and `party`. The two doors (`/start`) show once, before the first
   visit to Home; an invite link opens its room first. There is no Together tab: `/live` redirects
   to Home on the party side.
+- **Home's two sides open alike.** Each leads with one `HeroPane` (the frame shared by the dose
+  and `PartyHero`: jewel pane, title, an amber button, Nour at the end edge) and the rest is
+  paper. Solo: the dose, then `PremiumRail`, missions, Continue, Topics, modes; a played dose is
+  a slim paper row (`_DoseDone`), and its capsule reads «time left» until then. Party: what is
+  waiting first (`WaitingStrip`: fresh invitations and the player's rooms that are `IN_MATCH`),
+  then the hero, `JoinCodeCard` directly under it («Join» is a ghost until `roomJoinPath` takes
+  the text), the other games as two `FeatureCard(tile: true)` side by side (stacked rows at
+  large text), then premium picks, friends, missions, packs and rooms. Every section is a
+  `HomeEntry` (`home_entrance.dart`): dealt in once when Home opens or the switch flips, from
+  the side the switch moved to, never again for a section that arrives late; a band with its
+  own background passes `edgeToEdge`. The party list keys its sections, so a typed code
+  survives an invitation arriving above it. Nothing else on Home moves unasked but Nour and
+  the live dot: the header's chips and ring roll only when a value rises (`RollingStatChip`),
+  a dose played while Home is open folds down to its row (the hero is keyed so it leaves the
+  flip card intact), and a mission marks its completion once, when Home is seen again
+  (`TickerMode`) and its row is on screen with the page at rest.
+  `tool/preview/home_preview.dart` runs both sides offline, switched through
+  `tool/drive/drive.dart <url> data …`.
 - **A party is played around a table.** A party the app hosts is the `table` flow
   (`rules.party.flow`, contracts 0.15.0): the host plays and judges, an answer goes out with its
   value in one `match:answer` (`wager`), and every step waits for the host's `match:next` (see the
@@ -148,7 +182,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   decides the screen and `PartyMatchView` draws it; `LiveMatchScreen` keeps every other mode. The
   setup is `HostPartyScreen` (`/room/host`): the question count and the seconds live in room
   settings (`nextItemCount`, `nextItemSeconds`, `nextPartyFlow`, `nextHostPlays`), so Play again
-  repeats the game. A party with no `flow` is the older referee game: it renders in the same view
+  repeats the game. «Another pack» (`MatchExit.change`) only picks the pack and never starts it:
+  the host is back in the lobby, where the count and the seconds open under the quiz
+  (`_lengthOpen`; in a new lobby they are folded into the game line, and a tap opens them) and
+  each choice is saved as it is made. A party with no `flow` is the older referee game: it renders in the same view
   with less data, so never assume the answer feed (`peerAnswers`) or the stakes table is there.
   Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
   From contracts 0.21.0 a wrong answer on a main question scores 0 (its value is still spent) and
@@ -157,10 +194,19 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   stakes are the rules' `party.finale.bets` (0, 10, 20, `finaleStakes`), and a bet with no
   answer is lost. Room codes are six digits; Party Home's field (`room_code_input.dart`) still
   takes an older letter code or a pasted invite link, and «ادخل» waits for one.
+- **The score between two players** (contracts 0.40.0, handoff 12.2; `features/social`). The
+  server counts it from the matches both finished, so the app records nothing: it reads
+  `headToHeadWithProvider(userId)` again whenever a screen opens it (a match that ends sends no
+  event). `HeadToHeadScreen` (`/head-to-head/:userId`; from a friend's row, the room player
+  sheet and the reset notifications) and the list (`/head-to-head`) put my number first, on my
+  side. A reset takes both players and each sends the same call (`agree()`); `drop()` takes
+  mine back or declines theirs; `social:head_to_head_reset` carries the pair as I now see it.
+  In a game with teams `score` is not a player's own points, so a game row shows them only
+  when neither side has a team.
 - **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
   name it; contracts 0.33.0). `GET /modes?format=` never lists it, and it is a pack of its own, not a mode of a
-  quiz: Party Home shows it as a card after hosting a party (`aflam-entry`, while `rooms`,
-  `aflam`, `voice_calls` and `video_rooms` are on), which makes a room with
+  quiz: Party Home shows it as a tile under «ألعاب تانية», beside Showdown (`aflam-entry`,
+  while `rooms`, `aflam`, `voice_calls` and `video_rooms` are on), which makes a room with
   `nextModeId: 'aflam'` and video on, with no quiz picker. A quiz room never offers it. The
   lobby then shows `AflamLobbyPanel` (sides from `room:team`, the target and the acting time
   in room settings) and starts with `room:start` and no `quizId`, once `aflamBlocker` is null
@@ -282,14 +328,21 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   each a choice between equals. The primary
   action on a pane is `LammaButtonKind.accent` (amber). Radius follows nesting: 28 hero, 20 card,
   `LammaRadius.inner(outer, padding)` inside a card, pill for chips.
+- **A pack's art is a line icon, not an emoji.** A pack without a cover, and a category, shows
+  `PackIconView(card.icon, color: pane.on)` (`lib/shared/widgets/pack_icon.dart`): Lottie line
+  drawings in `assets/lottie/packs/`, all in the pane's one colour. They play once in lists, again
+  every few seconds on a large cover, and stay whole and still on the play screen or with reduced
+  motion. A new one is a row in `tool/pack_icons/fetch_pack_icons.py` and a `PackIcon` value whose
+  `rest` is the point where the drawing is complete.
 - **Art is an image, chrome is an icon, emoji text is neither.** A standalone emoji is
   `LammaEmoji('🔥', size: …)`; a count beside its picture is `StatChip(StatKind.xp, '+30')`; a string
   that mixes emoji and words is `EmojiText(…)`; never `Text('🔥 …')`. Icons come only from `LammaIcons`
   (`lib/core/theme/lamma_icons.dart`, generated by `tool/icons/build_icons.py`; add a row there and
   rerun), never Material `Icons.*`. Only arrows and carets mirror in RTL. New emoji need
   `python3 tool/emoji/build_emoji_art.py --scan`; a looping one goes in the manifest's `animated`
-  list (Fluent animated set, played only when `MotionScale.decor`). The streak, the combo and HARD
-  are the animated cat 🐈, not 🔥; a server badge `icon` goes through `badgeArt`, since the shared
+  list (Fluent animated set, played only when `MotionScale.decor`). The streak and the combo
+  are the animated cat 🐈, not 🔥; a difficulty level is a `LevelMark` (steps, or a die for random),
+  never a face; a server badge `icon` goes through `badgeArt`, since the shared
   catalogue keeps 🔥 and quiz content keeps its own 🔥. Numbers beside art use `LammaType.stat*` (tabular).
   Progress is `LammaProgressBar`, not a raw `LinearProgressIndicator`.
 - Skills: `building-flutter-apps` and `flutter-ui` reference older Riverpod/go_router pins; this repo is on

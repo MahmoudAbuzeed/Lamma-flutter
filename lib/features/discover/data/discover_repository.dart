@@ -111,28 +111,56 @@ class DiscoverRepository {
   );
 
   /// Quizzes carrying [tag] in [lang]; `party` is the starter packs for parties.
-  /// [bank] `false` leaves the topics out, `true` keeps only them (contracts 0.37.0).
-  Future<List<QuizCard>> tagged(String tag, {String? lang, int limit = 20, bool? bank}) => _api.get(
+  /// [bank] `false` leaves the topics out, `true` keeps only them (contracts 0.37.0);
+  /// [premium] does the same with premium packs.
+  Future<List<QuizCard>> tagged(
+    String tag, {
+    String? lang,
+    int limit = 20,
+    bool? bank,
+    bool? premium,
+  }) => _api.get(
     '/quizzes',
-    query: {'tag': tag, 'lang': lang, 'sort': 'popular', 'limit': limit, 'bank': ?bank},
+    query: {
+      'tag': tag,
+      'lang': lang,
+      'sort': 'popular',
+      'limit': limit,
+      'bank': ?bank,
+      'premium': ?premium,
+    },
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
 
   /// Premium packs, most played first, in every language: there are few, an admin picks
   /// each one, and a card is drawn in its own language anyway.
-  Future<Paged<QuizCard>> premium({String? cursor, int limit = 20}) => _api.get(
+  Future<Paged<QuizCard>> premium({String? formats, String? cursor, int limit = 20}) => _api.get(
     '/quizzes',
-    query: {'premium': 'true', 'sort': 'popular', 'cursor': ?cursor, 'limit': limit},
+    query: {
+      'premium': 'true',
+      'sort': 'popular',
+      'formats': ?formats,
+      'cursor': ?cursor,
+      'limit': limit,
+    },
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
   );
 
   /// The tag every topic carries (a quiz played a round at a time from a pool of questions).
   static const topicTag = 'topic';
 
-  /// Topics in [lang], most played first.
+  /// Topics in [lang], most played first. A premium pack is played in rounds too; it stays
+  /// in its own section.
   Future<Paged<QuizCard>> topics({String? lang, String? cursor, int limit = 30}) => _api.get(
     '/quizzes',
-    query: {'tag': topicTag, 'lang': lang, 'sort': 'popular', 'cursor': ?cursor, 'limit': limit},
+    query: {
+      'tag': topicTag,
+      'lang': lang,
+      'premium': 'false',
+      'sort': 'popular',
+      'cursor': ?cursor,
+      'limit': limit,
+    },
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
   );
 }
@@ -190,15 +218,15 @@ Future<Paged<QuizCard>> categoryQuizzes(
 
 /// Lamma's quizzes for parties, in the app's language: every starter pack first, however
 /// little played (a new pack would never reach the most played 20 beside the topics), then
-/// the most played topics.
+/// the most played topics. Premium packs have a section of their own ([premiumPicksProvider]).
 @riverpod
 Future<List<QuizCard>> partyPacks(Ref ref) async {
   ref.cacheFor(const Duration(minutes: 5));
   final lang = ref.watch(localeControllerProvider).wire;
   final repo = ref.watch(discoverRepositoryProvider);
   final (packs, topics) = await (
-    repo.tagged('party', lang: lang, bank: false, limit: 50),
-    repo.tagged('party', lang: lang, bank: true),
+    repo.tagged('party', lang: lang, bank: false, premium: false, limit: 50),
+    repo.tagged('party', lang: lang, bank: true, premium: false),
   ).wait;
   return [...packs, ...topics];
 }
@@ -217,6 +245,14 @@ Future<List<QuizCard>> topicsPreview(Ref ref) async {
 Future<List<QuizCard>> premiumPreview(Ref ref) async {
   ref.cacheFor(const Duration(minutes: 5));
   final page = await ref.watch(discoverRepositoryProvider).premium(limit: 10);
+  return page.items;
+}
+
+/// The premium packs a quiz picker opens with, only those in [formats] when it is given.
+@riverpod
+Future<List<QuizCard>> premiumPicks(Ref ref, {String? formats}) async {
+  ref.cacheFor(const Duration(minutes: 5));
+  final page = await ref.watch(discoverRepositoryProvider).premium(formats: formats, limit: 50);
   return page.items;
 }
 

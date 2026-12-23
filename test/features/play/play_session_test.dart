@@ -62,7 +62,7 @@ ProviderContainer containerFor(
       progressVersionProvider.overrideWith(_FakeProgressVersion.new),
       // No hold unless asked: the engine takes today's synchronous path.
       revealHoldPolicyProvider.overrideWithValue(hold),
-      if (outbox != null) playOutboxProvider.overrideWith(() => outbox),
+      playOutboxProvider.overrideWith(() => outbox ?? _CountingOutbox(() {})),
     ],
   );
   addTearDown(c.dispose);
@@ -474,21 +474,55 @@ void main() {
       expect(s.error, isA<TopicFinished>());
     });
 
+    /// Answers a topic read with [answer], given the level it names.
+    void whenAsked(
+      _FakeQuizRepository repo,
+      String id,
+      QuizDetail Function(String? level) answer,
+    ) =>
+        when(() => repo.detail(id, difficulty: any(named: 'difficulty')))
+            .thenAnswer((i) async => answer(i.namedArguments[#difficulty] as String?));
+
+    test('asks for a round of the level picked, and plays it at that level', () async {
+      final repo = _FakeQuizRepository();
+      final cached = round('mixed');
+      whenAsked(repo, cached.id, (level) => round('dealt-$level'));
+      final c = containerFor(cached, fakeRepo: repo);
+      final args = PlayArgs(quizId: cached.id, modeRef: 'classic', difficulty: PlayDifficulty.hard);
+      final s = await ready(c, args);
+      expect(s.detail!.bank!.drawId, 'dealt-HARD');
+      expect(s.difficulty, DifficultyLevel.hard);
+    });
+
+    test('a random level is drawn once: the round and the play share it', () async {
+      final repo = _FakeQuizRepository();
+      final cached = round('mixed');
+      whenAsked(repo, cached.id, (level) => round('dealt-$level'));
+      final c = containerFor(cached, fakeRepo: repo);
+      final args = PlayArgs(
+        quizId: cached.id,
+        modeRef: 'classic',
+        difficulty: PlayDifficulty.random,
+      );
+      final s = await ready(c, args);
+      expect(s.detail!.bank!.drawId, 'dealt-${s.difficulty!.wire}');
+    });
+
     test('a round already played is not played again: the next one is fetched', () async {
       final repo = _FakeQuizRepository();
       final cached = round('d1');
-      when(() => repo.detail(cached.id)).thenAnswer((_) async => round('d2'));
+      var next = 'd1';
+      whenAsked(repo, cached.id, (_) => round(next));
       final c = containerFor(cached, fakeRepo: repo);
       final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
       final first = await playOnce(c, args);
       expect(first.detail!.bank!.drawId, 'd1');
       expect(c.read(playedDrawsProvider), {'d1'});
-      verifyNever(() => repo.detail(any()));
 
+      next = 'd2';
       c.invalidate(playSessionProvider(args));
       final second = await ready(c, args);
       expect(second.detail!.bank!.drawId, 'd2');
-      verify(() => repo.detail(cached.id)).called(1);
     });
 
     test('while its play waits to be sent, the outbox goes first', () async {
@@ -496,9 +530,8 @@ void main() {
       var flushes = 0;
       final outbox = _CountingOutbox(() => flushes++);
       final cached = round('d1');
-      var asked = 0;
       // The server keeps `d1` open until the queued play lands.
-      when(() => repo.detail(cached.id)).thenAnswer((_) async => round(++asked == 1 ? 'd1' : 'd2'));
+      whenAsked(repo, cached.id, (_) => round(flushes == 0 ? 'd1' : 'd2'));
       final c = containerFor(cached, fakeRepo: repo, outbox: outbox);
       final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
       await playOnce(c, args);
@@ -511,7 +544,8 @@ void main() {
     test('offline, the same round plays again', () async {
       final repo = _FakeQuizRepository();
       final cached = round('d1');
-      when(() => repo.detail(cached.id)).thenThrow(const ApiNetworkError());
+      when(() => repo.detail(cached.id, difficulty: any(named: 'difficulty')))
+          .thenThrow(const ApiNetworkError());
       final c = containerFor(cached, fakeRepo: repo);
       final args = PlayArgs(quizId: cached.id, modeRef: 'classic');
       await playOnce(c, args);
@@ -529,7 +563,7 @@ void main() {
       c.invalidate(playSessionProvider(args));
       await ready(c, args);
       expect(c.read(playedDrawsProvider), isEmpty);
-      verifyNever(() => repo.detail(any()));
+      verifyNever(() => repo.detail(any(), difficulty: any(named: 'difficulty')));
     });
   });
 }

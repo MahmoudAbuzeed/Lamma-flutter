@@ -47,6 +47,8 @@ import '../../features/rooms/presentation/room_lobby_screen.dart';
 import '../../features/showdown/presentation/showdown_screen.dart';
 import '../../features/social/presentation/blocked_users_screen.dart';
 import '../../features/social/presentation/friends_screen.dart';
+import '../../features/social/presentation/head_to_head_list_screen.dart';
+import '../../features/social/presentation/head_to_head_screen.dart';
 import '../../features/studio/presentation/quiz_analytics_screen.dart';
 import '../../features/studio/presentation/quiz_editor_screen.dart';
 import '../../features/studio/presentation/studio_tab.dart';
@@ -309,6 +311,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         path: Routes.friends,
         builder: (_, s) => FriendsScreen(inviteCode: s.uri.queryParameters['invite']),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.headToHead,
+        builder: (_, _) => const HeadToHeadListScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '${Routes.headToHead}/:userId',
+        builder: (_, s) => HeadToHeadScreen(userId: s.pathParameters['userId']!),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

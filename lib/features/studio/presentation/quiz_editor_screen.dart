@@ -1283,7 +1283,11 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             children: [
               for (final d in Difficulty.values)
                 ChoiceChip(
-                  avatar: LammaEmoji(d.emoji, size: LammaIconSize.md),
+                  avatar: LevelMark(
+                    d.mark,
+                    color: context.colors.difficulty(d.wire),
+                    size: LammaIconSize.sm,
+                  ),
                   label: Text(d.label(l10n)),
                   showCheckmark: false,
                   selected: _item['difficulty'] == d.wire,

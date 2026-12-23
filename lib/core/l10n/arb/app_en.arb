@@ -483,6 +483,7 @@
   "continuePlaying": "Continue",
   "playTogetherBody": "Rooms, voice and 1v1 showdowns",
   "missionsHint": "Finish missions to earn XP and coins",
+  "missionCompleted": "Mission complete",
   "streakAtRiskCta": "Play now",
   "noResults": "Nothing found",
   "searchEmptyHint": "Type at least two letters",
@@ -842,6 +843,7 @@
   "roomCodeOrLink": "Room code or link",
   "luckyCard": "Lucky card",
   "luckyCardHint": "Tap to reveal a random quiz",
+  "luckyCardDraw": "Draw a card",
   "luckyCardEmpty": "No quiz right now, try again",
   "luckyPick": "Lucky pick",
   "shuffle": "Shuffle",
@@ -1592,6 +1594,19 @@
   "premiumSectionStore": "Subscribe to open all of it",
   "premiumSectionClosed": "Not open to your account yet",
   "noPremium": "Nothing premium yet",
+  "premiumSectionLaunch": "Launch gift: all of it is free for now",
+  "playedTimes": "{n, plural, =1{1 play} other{{count} plays}}",
+  "@playedTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "neverPlayed": "New",
   "blockedTitle": "Your account is blocked",
   "blockedBody": "The Lamma team blocked this account for breaking the rules of play. You can't sign in with it until the block is lifted. If you think this is a mistake, get in touch with us.",
   "blockedReasonLabel": "Reason",
@@ -1637,6 +1652,9 @@
   "modUnlisted": "Not on Home",
   "modInCall": "In a call",
   "modMembers": "{n, plural, =0{Nobody} =1{1 person} other{{n} people}}",
+  "modReported": "Reported",
+  "modNotReported": "A room can be watched only after a player reports it.",
+  "modWatchEnded": "The watch is over: its 30 minutes ran out or the report was closed.",
   "modWatch": "Watch",
   "modWarnTitle": "Warn {name}",
   "modWarnFirst": "First warning. They see the reason and must tap \"I understand\".",
@@ -1678,5 +1696,126 @@
   "modAway": "Away",
   "modModerate": "Moderate",
   "modMatch": "Game",
-  "modQuestionOf": "Question {n} of {total}"
+  "modQuestionOf": "Question {n} of {total}",
+  "hostPartyCta": "Pick a quiz",
+  "waitingForYou": "Waiting for you",
+  "moreGames": "More games",
+  "dailyEndsIn": "Time left",
+  "xpToGo": "{n} XP to go",
+  "@xpToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsOnline": "{n, plural, =1{1 friend online} other{{n} friends online}}",
+  "@friendsOnline": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTitle": "Head to head",
+  "h2hYou": "You",
+  "h2hScoreWith": "Score between you",
+  "h2hPlayed": "{n, plural, =0{No games yet} =1{1 game} other{{n} games}}",
+  "@h2hPlayed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hDraws": "{n, plural, =1{1 draw} other{{n} draws}}",
+  "@h2hDraws": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTogether": "{n} on the same team",
+  "@h2hTogether": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hSince": "Counting since {date}",
+  "@h2hSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hNoGames": "No games between you yet. The score starts with the first game you finish together.",
+  "h2hEmptyTitle": "No scores yet",
+  "h2hEmptyBody": "Finish a game with someone and your score with them shows here.",
+  "h2hGamesTitle": "Games",
+  "h2hWon": "Won",
+  "h2hLost": "Lost",
+  "h2hDrawn": "Draw",
+  "h2hSameTeam": "Same team",
+  "h2hReset": "Reset the score",
+  "h2hResetConfirmTitle": "Reset the score with {name}?",
+  "@h2hResetConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetConfirmBody": "It goes back to zero only when {name} agrees too, and it cannot be undone.",
+  "@h2hResetConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAsk": "Ask to reset",
+  "h2hResetSent": "Sent. Waiting for {name}.",
+  "@h2hResetSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetWaiting": "Waiting for {name} to agree to the reset",
+  "@h2hResetWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetTakeBack": "Take it back",
+  "h2hResetAsked": "{name} wants to reset the score",
+  "@h2hResetAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAskedBody": "Agree and it goes back to zero for both of you. It cannot be undone.",
+  "h2hResetAgree": "Agree",
+  "h2hResetDone": "The score is reset",
+  "h2hResetDropped": "The request is cancelled",
+  "h2hResetDeclined": "{name} said no to the reset",
+  "@h2hResetDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hAsksReset": "Wants to reset the score",
+  "h2hWaitingShort": "Waiting for their answer",
+  "gameLengthEdit": "Change the questions and the timer"
 }

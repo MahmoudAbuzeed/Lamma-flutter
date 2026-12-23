@@ -24,6 +24,7 @@ void main() {
         lang: any(named: 'lang'),
         limit: any(named: 'limit'),
         bank: false,
+        premium: false,
       ),
     ).thenAnswer((_) async => [_card('films-from-emoji'), _card('films-from-photos')]);
     when(
@@ -32,6 +33,7 @@ void main() {
         lang: any(named: 'lang'),
         limit: any(named: 'limit'),
         bank: true,
+        premium: false,
       ),
     ).thenAnswer((_) async => [_card('topic-1')]);
     final c = ProviderContainer(
@@ -45,8 +47,16 @@ void main() {
     final packs = await c.read(partyPacksProvider.future);
 
     expect(packs.map((p) => p.id), ['films-from-emoji', 'films-from-photos', 'topic-1']);
-    // The packs are asked for apart, so a new one is never crowded out by the topics.
-    verify(() => discover.tagged('party', lang: any(named: 'lang'), limit: 50, bank: false))
-        .called(1);
+    // The packs are asked for apart, so a new one is never crowded out by the topics, and
+    // without the premium ones, which have a section of their own.
+    verify(
+      () => discover.tagged(
+        'party',
+        lang: any(named: 'lang'),
+        limit: 50,
+        bank: false,
+        premium: false,
+      ),
+    ).called(1);
   });
 }

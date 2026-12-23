@@ -111,26 +111,32 @@ class _FaceDown extends StatelessWidget {
         padding: const EdgeInsets.all(MysteryCard._pad),
         glowAt: AlignmentDirectional.centerStart,
         onTap: loading ? null : onTap,
+        // Laid out as the revealed face is: the mark where the cover will be, the name where
+        // the quiz's will be and the way in where Play will be, so the card that turns over
+        // is the one that was lying there, and the slot (sized for that face) is used.
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: ShapeDecoration(
-                color: pane.onFaint,
-                shape: LammaShape.squircle(LammaRadius.md),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '?',
-                style: LammaType.displayLg.copyWith(color: pane.on),
-                textDirection: TextDirection.ltr,
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                width: MysteryCard._art,
+                height: MysteryCard._art,
+                decoration: ShapeDecoration(
+                  color: pane.onFaint,
+                  shape: LammaShape.squircle(LammaRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '?',
+                  style: LammaType.displayLg.copyWith(color: pane.on),
+                  textDirection: TextDirection.ltr,
+                ),
               ),
             ),
             const SizedBox(width: MysteryCard._pad),
             Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -139,24 +145,28 @@ class _FaceDown extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    l10n.luckyCardHint,
-                    style: LammaType.labelMd.copyWith(color: pane.onMuted),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: Text(
+                        l10n.luckyCardHint,
+                        style: LammaType.labelMd.copyWith(color: pane.onMuted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  LammaButton(
+                    label: l10n.luckyCardDraw,
+                    kind: LammaButtonKind.secondary,
+                    size: LammaButtonSize.md,
+                    icon: const Icon(LammaIcons.dice),
+                    loading: loading,
+                    onPressed: onTap,
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: LammaSpace.sm),
-            if (loading)
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: pane.on),
-              )
-            else
-              Icon(LammaIcons.dice, color: pane.onMuted),
           ],
         ),
       ),

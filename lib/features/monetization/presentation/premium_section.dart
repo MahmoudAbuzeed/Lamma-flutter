@@ -16,19 +16,32 @@ import '../data/subscription_repository.dart';
 import 'premium_gate.dart';
 import 'premium_mark.dart';
 
-/// What premium packs are to this player: open, offered by the store, or closed to an
-/// account the store is closed to. Null until the plan is read.
-enum PremiumStanding { open, offered, closed }
+/// What premium packs are to this player: open with their plan, open to everyone for now,
+/// offered by the store, or closed to an account the store is closed to. Null until the
+/// plan is read.
+enum PremiumStanding {
+  open,
+  launch,
+  offered,
+  closed;
+
+  bool get locked => this == offered || this == closed;
+}
 
 PremiumStanding? premiumStanding(WidgetRef ref) {
   final plan = ref.watch(entitlementsProvider).value;
   if (plan == null) return null;
-  if (plan.has(Capability.premiumPacks)) return PremiumStanding.open;
+  if (plan.has(Capability.premiumPacks)) {
+    return plan.isLaunchPerk(Capability.premiumPacks)
+        ? PremiumStanding.launch
+        : PremiumStanding.open;
+  }
   return ref.watch(storeOpenProvider) ? PremiumStanding.offered : PremiumStanding.closed;
 }
 
 String? _standingLine(L10n l10n, PremiumStanding? standing) => switch (standing) {
   PremiumStanding.open => l10n.premiumSectionOpen,
+  PremiumStanding.launch => l10n.premiumSectionLaunch,
   PremiumStanding.offered => l10n.premiumSectionStore,
   PremiumStanding.closed => l10n.premiumSectionClosed,
   null => null,
@@ -41,12 +54,79 @@ class PremiumRail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    return SectionRail(
-      title: l10n.premiumSection,
-      subtitle: _standingLine(l10n, premiumStanding(ref)),
+    return _PremiumBand(
       cards: ref.watch(premiumPreviewProvider).value ?? const [],
       onSeeAll: () => context.push(Routes.premium),
+    );
+  }
+}
+
+/// Premium packs to pick one from: at the top of a quiz picker and on Home's party side.
+/// Nothing while there are none.
+class PremiumPicks extends ConsumerWidget {
+  const PremiumPicks({
+    required this.onPick,
+    super.key,
+    this.formats,
+    this.onSeeAll,
+    this.padding = const EdgeInsets.only(bottom: LammaSpace.lg),
+  });
+
+  final ValueChanged<QuizCard> onPick;
+
+  /// The formats the picker takes, as the server reads them; null for any.
+  final String? formats;
+  final VoidCallback? onSeeAll;
+
+  /// Around the section, only while there is one.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cards = ref.watch(premiumPicksProvider(formats: formats)).value ?? const <QuizCard>[];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: padding,
+      child: _PremiumBand(cards: cards, onPick: onPick, onSeeAll: onSeeAll),
+    );
+  }
+}
+
+/// A rail of premium packs on a band of gold, set apart from the other sections.
+class _PremiumBand extends ConsumerWidget {
+  const _PremiumBand({required this.cards, this.onSeeAll, this.onPick});
+
+  final List<QuizCard> cards;
+  final VoidCallback? onSeeAll;
+  final ValueChanged<QuizCard>? onPick;
+
+  /// Wider than the other rails' cards.
+  static const double _cardWidth = 232;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final gold = context.colors.coin;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [gold.withValues(alpha: 0.22), gold.withValues(alpha: 0.06)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: LammaSpace.lg),
+        child: SectionRail(
+          title: l10n.premiumSection,
+          subtitle: _standingLine(l10n, premiumStanding(ref)),
+          leading: const ExcludeSemantics(child: PremiumMark(size: 28)),
+          cards: cards,
+          onSeeAll: onSeeAll,
+          onPick: onPick,
+          cardWidth: _cardWidth,
+        ),
+      ),
     );
   }
 }
@@ -200,7 +280,7 @@ class _StandingCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              PremiumMark(size: 40, locked: standing != PremiumStanding.open),
+              PremiumMark(size: 40, locked: standing.locked),
               const SizedBox(width: LammaSpace.md),
               Expanded(
                 child: Text(

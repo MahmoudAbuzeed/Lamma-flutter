@@ -20,6 +20,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../monetization/presentation/premium_gate.dart';
+import '../../progress/data/progress_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/bank.dart';
 import '../../quiz/domain/quiz_detail.dart';
@@ -293,6 +294,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Badges are told over the socket as soon as the play is counted, often before its
+    // answer is back: the queue the result page drains has to be listening by then.
+    ref.listen(badgeUnlockQueueProvider, (_, _) {});
     final status = ref.watch(playSessionProvider(args).select((s) => s.status));
     final c = context.colors;
     if (status == PlayStatus.error) {

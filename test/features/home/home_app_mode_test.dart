@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
@@ -8,12 +9,14 @@ import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/home/presentation/home_tab.dart';
 import 'package:lamma/features/home/presentation/solo_home.dart';
 import 'package:lamma/features/home/presentation/widgets/app_mode_switch.dart';
+import 'package:lamma/features/home/presentation/widgets/home_entrance.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/rooms/data/pending_invites.dart';
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
+import 'package:lamma/features/rooms/presentation/party_hero.dart';
 import 'package:lamma/features/rooms/presentation/party_home.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/shared/motion/motion.dart';
@@ -70,6 +73,43 @@ const _pull = Offset(0, 1000);
 Future<String?> _stored() async => (await SharedPreferences.getInstance()).getString('app_mode');
 
 void main() {
+  testWidgets('a flip deals the new side in, and its first section is on its way at once', (
+    tester,
+  ) async {
+    await pumpScreen(tester, const HomeTab(), overrides: _data(), motion: MotionScale.full);
+    await tester.tap(_party);
+    final hero = find.byType(PartyHero);
+    // The side is built a frame after the tap; the entrance is timed from there.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(hero, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      find.descendant(of: find.byType(PartyHome), matching: find.byType(HomeEntry)),
+      findsWidgets,
+    );
+    // No fade over the whole side on top of the sections' own: the page never blinks to empty.
+    final fades = tester.widgetList<FadeTransition>(
+      find.descendant(
+        of: find.byType(PartyHome),
+        matching: find.ancestor(of: hero, matching: find.byType(FadeTransition)),
+      ),
+    );
+    expect(fades.map((f) => f.opacity.value).reduce((a, b) => a * b), greaterThan(0.2));
+    await settle(tester);
+    expect(tester.getSize(hero).height, greaterThan(150));
+  });
+
+  testWidgets('with motion off a flip puts the new side there, nothing animated', (tester) async {
+    await pumpScreen(tester, const HomeTab(), overrides: _data());
+    await tester.tap(_party);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(PartyHero), findsOneWidget);
+    expect(find.byType(Animate), findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('the switch swaps the side under one header and remembers it', (tester) async {
     await pumpScreen(tester, const HomeTab(), overrides: _data());
     final container = ProviderScope.containerOf(tester.element(find.byType(HomeTab)));

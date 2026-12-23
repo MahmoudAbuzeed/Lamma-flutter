@@ -7,7 +7,7 @@ import '../../core/theme/theme.dart';
 import '../../features/discover/domain/discover.dart';
 import '../motion/motion.dart';
 import 'glass_pane.dart';
-import 'lamma_emoji.dart';
+import 'pack_icon.dart';
 import 'quiz_style.dart';
 
 /// The category grid, as a sliver. Shows a skeleton while [categories] is null.
@@ -55,17 +55,17 @@ class CategoryGrid extends StatelessWidget {
 class CategoryTile extends StatelessWidget {
   const CategoryTile({required this.category, super.key, this.index = 0, this.onPick});
 
-  static const double emojiSize = 36;
+  static const double iconSize = 36;
 
   // Fixed row heights: the emoji font's line box is taller than its size and Arabic labels
   // carry tall marks, so the tile's height is set from these rows rather than an aspect
   // ratio, which overflowed by a few pixels.
-  static double _emojiRow(TextScaler s) => emojiSize + 4;
+  static double _iconRow(TextScaler s) => iconSize + 4;
   static double _labelRow(TextScaler s) => s.scale(LammaType.labelMd.fontSize!) * 1.7;
 
   /// Tile height at the given text scale (padding, border, emoji row, gap, label row).
   static double extent(TextScaler s) =>
-      2 * LammaSpace.md + 2 + _emojiRow(s) + LammaSpace.sm + _labelRow(s);
+      2 * LammaSpace.md + 2 + _iconRow(s) + LammaSpace.sm + _labelRow(s);
 
   final Category category;
   final int index;
@@ -91,8 +91,14 @@ class CategoryTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
-                height: _emojiRow(scaler),
-                child: Center(child: LammaEmoji(category.icon ?? '🎲', size: emojiSize)),
+                height: _iconRow(scaler),
+                child: Center(
+                  child: PackIconView(
+                    PackIcon.ofCategory(category.slug),
+                    color: pane.on,
+                    size: iconSize,
+                  ),
+                ),
               ),
               const SizedBox(height: LammaSpace.sm),
               SizedBox(

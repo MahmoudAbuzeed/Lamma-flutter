@@ -15,7 +15,7 @@ import '../data/watch_room_controller.dart';
 import '../domain/moderation_models.dart';
 import 'moderate_sheet.dart';
 
-/// A super admin in a room unseen: what the room shows, its call to listen to, and Moderate
+/// A super admin in a reported room unseen: what the room shows, its call to listen to, and Moderate
 /// on each person. Nothing here sends anything to the room.
 class WatchRoomScreen extends ConsumerWidget {
   const WatchRoomScreen({required this.roomId, super.key});
@@ -37,7 +37,7 @@ class WatchRoomScreen extends ConsumerWidget {
         WatchStatus.connecting => const Center(child: CircularProgressIndicator()),
         WatchStatus.failed => EmptyState(
           title: l10n.modWatchFailed,
-          body: view.errorCode,
+          body: view.errorCode == 'ROOM_NOT_REPORTED' ? l10n.modNotReported : view.errorCode,
           mood: MascotMood.oops,
         ),
         WatchStatus.closed when room == null => EmptyState(
@@ -49,7 +49,13 @@ class WatchRoomScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(LammaSpace.gutter),
             children: [
-              _HiddenBanner(closed: view.status == WatchStatus.closed),
+              _HiddenBanner(
+                over: switch (view.status) {
+                  WatchStatus.closed => l10n.modRoomClosed,
+                  WatchStatus.ended => l10n.modWatchEnded,
+                  _ => null,
+                },
+              ),
               const SizedBox(height: LammaSpace.md),
               if (view.seat != null && view.status == WatchStatus.watching) ...[
                 _WatchCall(seat: view.seat!),
@@ -80,14 +86,16 @@ class WatchRoomScreen extends ConsumerWidget {
 }
 
 class _HiddenBanner extends StatelessWidget {
-  const _HiddenBanner({required this.closed});
+  const _HiddenBanner({required this.over});
 
-  final bool closed;
+  /// Why the watch is over; null while it goes on.
+  final String? over;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.colors;
+    final closed = over != null;
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -102,7 +110,7 @@ class _HiddenBanner extends StatelessWidget {
             const SizedBox(width: LammaSpace.sm),
             Expanded(
               child: Text(
-                closed ? l10n.modRoomClosed : l10n.modHiddenBanner,
+                over ?? l10n.modHiddenBanner,
                 style: LammaType.bodyMd.copyWith(color: c.textPrimary),
               ),
             ),

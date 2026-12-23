@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/network/api_client.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/router/routes.dart';
+import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/discover/presentation/discover_screens.dart';
 import 'package:lamma/features/home/presentation/solo_home.dart';
@@ -34,6 +35,10 @@ final _packs = [_premium('x1', 'Golden age films'), _premium('x2', 'World cup fi
 
 const _free = Entitlements();
 const _freeOffered = Entitlements(providers: ['REVENUECAT']);
+const _launch = Entitlements(
+  capabilities: {Capability.premiumPacks: true},
+  launchPerks: [Capability.premiumPacks],
+);
 const _pro = Entitlements(planSlug: 'pro', capabilities: {Capability.premiumPacks: true});
 
 const _catalogue = Catalogue(
@@ -75,6 +80,27 @@ final _home = [
 ];
 
 void main() {
+  test('the topics list leaves premium packs to their own section', () async {
+    final api = _Api();
+    when(
+      () => api.get<Paged<QuizCard>>(
+        any(),
+        parse: any(named: 'parse'),
+        query: any(named: 'query'),
+      ),
+    ).thenAnswer((_) async => const Paged<QuizCard>(items: []));
+    await DiscoverRepository(api).topics(lang: 'ar-EG');
+    final query = verify(
+      () => api.get<Paged<QuizCard>>(
+        '/quizzes',
+        parse: any(named: 'parse'),
+        query: captureAny(named: 'query'),
+      ),
+    ).captured.single;
+    expect(query, containsPair('tag', 'topic'));
+    expect(query, containsPair('premium', 'false'));
+  });
+
   test(
     'the premium list asks for premium packs only, most played first, in every language',
     () async {
@@ -133,6 +159,19 @@ void main() {
     testWidgets('says under the section what premium packs are to this player', (tester) async {
       await pumpHome(tester, _packs, _plan(_pro));
       expect(find.text('All of it is open to you'), findsOneWidget);
+    });
+
+    testWidgets('says they are free for now while they are open to everyone', (tester) async {
+      await pumpHome(tester, _packs, _plan(_launch));
+      expect(find.text('Launch gift: all of it is free for now'), findsOneWidget);
+      expect(find.byIcon(LammaIcons.lock), findsNothing);
+    });
+
+    testWidgets('a pack says how often it was played, or that it is new', (tester) async {
+      await pumpHome(tester, [_packs.first, _packs.last.copyWith(plays: 0)], _plan(_launch));
+      final rail = find.byType(PremiumRail);
+      expect(find.descendant(of: rail, matching: find.text('12 plays')), findsOneWidget);
+      expect(find.descendant(of: rail, matching: find.text('New')), findsOneWidget);
     });
 
     testWidgets('offers no subscription to an account the store is closed to', (tester) async {

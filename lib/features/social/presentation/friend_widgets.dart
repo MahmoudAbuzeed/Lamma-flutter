@@ -71,11 +71,18 @@ class FriendAvatar extends StatelessWidget {
 
 /// A friend (or search result) as a row: avatar, name, presence, action.
 class FriendRow extends StatelessWidget {
-  const FriendRow({required this.friend, super.key, this.trailing, this.showPresence = true});
+  const FriendRow({
+    required this.friend,
+    super.key,
+    this.trailing,
+    this.showPresence = true,
+    this.onTap,
+  });
 
   final Friend friend;
   final Widget? trailing;
   final bool showPresence;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +93,7 @@ class FriendRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
       child: GlowCard(
+        onTap: onTap,
         padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.sm),
         child: Row(
           children: [

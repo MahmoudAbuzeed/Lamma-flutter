@@ -3,6 +3,95 @@
 Every change to `openapi.json`, `schemas/*.json`, `events.md`, `answer-match.md`
 or `fixtures/` must bump `VERSION` (semver) and add an entry here. CI fails otherwise.
 
+## 0.40.0 (2026-12-23)
+The record between two players, and its reset when both agree. Everything here is new: an app
+on 0.39 is not affected. Section 12.2 of the handoff has the types.
+
+- Two players have a record over every live match both finished as ranked players (a room
+  match of any size and mode, Showdown). It is read from the matches already stored, so it
+  starts with every match played before this version; nothing is recorded by the app.
+- `GET /social/head-to-head/{userId}` → `HeadToHead`: `{ user, record: { played, wins, losses,
+  draws, together, lastPlayedAt }, since, resets, reset }`, mine against that player. Zeros for
+  two players with no match. 400 `BAD_REQUEST` for my own id, 404 `USER_NOT_FOUND`.
+- `GET /social/head-to-head?ids=&limit=` → `{ items: HeadToHead[] }`: everyone I have a record
+  with, the latest opponent first (`limit` 1 to 100, 50 when absent; `ids` narrows it to those
+  players, at most 100, separated by commas).
+- `GET /social/head-to-head/{userId}/games?cursor=` → `{ items: HeadToHeadGame[], nextCursor }`,
+  the matches behind the record, newest first, 20 a page. A game carries `outcome`: `WIN`,
+  `LOSS`, `DRAW` or `TOGETHER` (same team).
+- `POST /social/head-to-head/{userId}/reset` → `{ status, headToHead }`. It is one player's
+  yes: `PENDING` after the first (the other player is told and has 7 days), `RESET` once the
+  other player sends the same call, and the record counts from that moment. Sent again by the
+  one who asked it stays `PENDING` and tells nobody. 409 `HEAD_TO_HEAD_EMPTY` with nothing to
+  reset, 403 `USER_BLOCKED` when either blocked the other, 30 an hour.
+- `DELETE /social/head-to-head/{userId}/reset` → `{ status: "NONE", headToHead }`: takes back
+  my request, or declines the other player's. Nothing waiting is not an error.
+- New socket event `social:head_to_head_reset { status, headToHead, serverNow }` to the other
+  player: `REQUESTED`, `RESET`, `DECLINED` or `WITHDRAWN`, with `headToHead` as the receiver
+  sees the pair.
+- New `notify` / push kinds `head_to_head_reset_request` and `head_to_head_reset_done`, both
+  with `data: { userId }` (the other player).
+
+## 0.39.2 (2026-12-22)
+A room everyone went away from is closed by the server. Until now a room closed only when its
+last member sent `room:leave`, so a room whose members all closed the app stayed open, in
+`GET /rooms/mine` and on the home list, for good. Nothing changes on the wire.
+
+- A dropped socket still keeps its seat (`room:presence`), and the member comes back with
+  `room:join { roomId }` as before. A room nobody has been connected to for 30 minutes is
+  closed (looked at every five minutes, so 30 to 35 minutes after the last member went; a
+  match still running is ended first by its own pause timer). No member is connected to hear
+  `room:closed` then: the room is no longer in `rooms/mine`, `rooms/lobby` or `rooms/public`,
+  and `room:join` and `GET /rooms/{id}` answer `ROOM_NOT_FOUND`. A lobby screen that comes
+  back from the background must read a refused rejoin with that code as the room having
+  closed. Keep sending `room:leave` when a player leaves on purpose: it frees the seat at
+  once, and the last one closes the room at once.
+- `GET /admin/moderation/rooms` and `GET /admin/rooms` items carry `connected`, how many
+  members are connected now, beside `members`, the seats held.
+
+## 0.39.1 (2026-12-22)
+A room can be watched only after a player has reported it. An app on 0.39.0 keeps working: its
+Watch button answers `ROOM_NOT_REPORTED` for every other room.
+
+- `mod:watch`, `POST /admin/moderation/rooms/{id}/watch` and `GET /admin/moderation/rooms/{id}`
+  answer 403 `ROOM_NOT_REPORTED` unless the room has an open report by a player (one by an admin
+  or a super admin does not count). A report opens its room if it is watched within 2 hours, for
+  30 minutes from the first watch. The panel's watch also needs a super admin
+  (`SUPER_ADMIN_REQUIRED`). Both watches answer `until`, and the call seat's token ends then.
+- New socket event `mod:watch_ended { roomId, serverNow }` to a watcher when the window or the
+  last report closes: the socket has left the room and the call seat is taken back.
+- `GET /admin/moderation/rooms` items gain `watch: { reports, until } | null` (null: closed to
+  moderators). A private room's `code` is null in every moderator and admin answer.
+- `POST /reports` for a `ROOM` answers 404 `ROOM_NOT_FOUND` for an unknown one. Any signed-in
+  player may report a room, in it or not. The same player may report it again once their last
+  report no longer opens it (it was `duplicate: true` while that one stayed open).
+
+## 0.39.0 (2026-12-22)
+The admin lists are paged by number, so the admin pages show page numbers in place of "Load
+more". Nothing changes for the app: the four admin routes it calls keep their cursor.
+
+- `GET /admin/moderation/rooms`, `/admin/moderation/banned`, `/admin/moderation/warned` and
+  `/admin/review-queue` (the routes the app calls) take `?page=` (from 0) and `?pageSize=`
+  (1–200) beside `?cursor=`, which still wins when given, and answer `{ items, total, page,
+  pageSize, nextCursor }`: `nextCursor` as before, plus how many rows match.
+- The admin pages' other lists are paged by number only: `?page=` and `?pageSize=` in place of
+  `?cursor=`, answering `{ items, total, page, pageSize }` (`?cursor=` is now refused with 400
+  `VALIDATION`): `GET /admin/users`, `/admin/audit`, `/admin/quizzes` (`?pageSize=` in place of
+  `?limit=`), `/admin/comments`, `/admin/rooms`, `/admin/billing/subscriptions`,
+  `/admin/curation/applications`, `/admin/curation/reports` and `/admin/ai-packs`.
+  `/admin/billing/events` (was a bare array, `?limit=`) and `/admin/push/broadcasts` (was the
+  latest 50 as a bare array) answer the same page. Default page sizes: 50 for the audit log,
+  curation applications, reports and store events; 30 for the rest.
+
+## 0.38.1 (2026-12-22)
+A solo round of a question bank follows the level the player picked. An addition: an app that
+does not send the parameter is dealt mixed rounds as before.
+
+- `GET /quizzes/{id}` takes `difficulty` (`EASY | MEDIUM | HARD`; anything else is 400). On a
+  question bank the round is dealt for that level, filled from the nearest one when the player
+  has no unseen question of it left. An unplayed round of another level is swapped. See
+  `difficulty.md`, "Topic rounds alone".
+
 ## 0.38.0 (2026-12-17)
 Moderation (warnings, bans that end every session, a super admin's unseen room watch) and a
 "Rooms" list on home where a private room takes join requests. Additions, except that a ban

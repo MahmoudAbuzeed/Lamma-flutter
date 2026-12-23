@@ -39,6 +39,11 @@ class GameSocket {
   /// screen can apply the snapshot.
   void Function(Map<String, dynamic> ack)? onRejoined;
 
+  /// Called with the server's code when it refuses that rejoin: the room is
+  /// gone, or the user is no longer in it. A join that never reached the
+  /// server is not one, and is tried again at the next reconnect.
+  void Function(String code)? onRejoinRefused;
+
   /// The room a moderator watches unseen (`mod:watch`); watched again on reconnect.
   String? watchingRoomId;
 
@@ -109,7 +114,7 @@ class GameSocket {
         _log(
           'hello userId=${hello.userId} recovered=${hello.recovered} offset=${_clockOffsetMs}ms',
         );
-        unawaited(_rejoin());
+        unawaited(rejoin());
       case SocketErrorEvent():
         _log('error ${event.code}: ${event.message} (${event.reason})');
         _state.value = SocketFailed(
@@ -128,7 +133,9 @@ class GameSocket {
     _events.add(event);
   }
 
-  Future<void> _rejoin() async {
+  /// Joins again what the user was in before the connection dropped.
+  @visibleForTesting
+  Future<void> rejoin() async {
     final watching = watchingRoomId;
     if (watching != null) {
       final ack = await emitAck('mod:watch', {'roomId': watching});
@@ -137,17 +144,23 @@ class GameSocket {
     final roomId = currentRoomId;
     if (roomId == null) return;
     final ack = await emitAck('room:join', {'roomId': roomId});
-    if (ack is AckOk<Map<String, dynamic>>) {
-      final match = ack.data['match'];
-      if (match is Map<String, dynamic>) {
-        final matchId = match['matchId'] as String? ?? match['id'] as String?;
-        // Events are numbered by `seq`; `phaseSeq` only counts phases.
-        final last = ((match['seq'] ?? match['phaseSeq']) as num?)?.toInt();
-        if (matchId != null && last != null) seq.reset(matchId, last);
-      }
-      onRejoined?.call(ack.data);
+    switch (ack) {
+      case AckOk(:final data):
+        final match = data['match'];
+        if (match is Map<String, dynamic>) {
+          final matchId = match['matchId'] as String? ?? match['id'] as String?;
+          // Events are numbered by `seq`; `phaseSeq` only counts phases.
+          final last = ((match['seq'] ?? match['phaseSeq']) as num?)?.toInt();
+          if (matchId != null && last != null) seq.reset(matchId, last);
+        }
+        onRejoined?.call(data);
+      case AckErr(:final code):
+        if (!_unsent.contains(code) && currentRoomId == roomId) onRejoinRefused?.call(code);
     }
   }
+
+  /// What [emitAck] answers itself when the server never did.
+  static const _unsent = {'NOT_CONNECTED', 'NOT_READY', 'TIMEOUT'};
 
   void _scheduleRestart(int inSeconds) {
     _restartTimer?.cancel();

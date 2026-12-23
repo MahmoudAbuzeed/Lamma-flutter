@@ -238,7 +238,7 @@ void main() {
         overrides: [..._partyData, seeded],
       );
       await scrollTo(tester, find.text('Omar invited you to play'));
-      expect(find.text('Invitations'), findsOneWidget);
+      expect(find.text('Waiting for you'), findsOneWidget);
       final tile = find.ancestor(
         of: find.text('Omar invited you to play'),
         matching: find.byType(GlowCard),
@@ -253,7 +253,7 @@ void main() {
       await scrollTo(tester, find.byTooltip('Dismiss'));
       await tester.tap(find.byTooltip('Dismiss'));
       await settle(tester);
-      expect(find.text('Invitations'), findsNothing);
+      expect(find.text('Waiting for you'), findsNothing);
       expect(find.text('Omar invited you to play'), findsNothing);
     });
 

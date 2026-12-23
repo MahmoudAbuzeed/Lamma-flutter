@@ -9,6 +9,7 @@ class SectionHeader extends StatelessWidget {
     required this.title,
     super.key,
     this.subtitle,
+    this.leading,
     this.onSeeAll,
     this.badge,
     this.trailing,
@@ -17,6 +18,9 @@ class SectionHeader extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// A mark before the title.
+  final Widget? leading;
   final VoidCallback? onSeeAll;
   final int? badge;
   final Widget? trailing;
@@ -35,6 +39,7 @@ class SectionHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    if (leading != null) ...[leading!, const SizedBox(width: LammaSpace.sm)],
                     Flexible(
                       child: Text(
                         title,

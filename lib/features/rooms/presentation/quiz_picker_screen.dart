@@ -12,17 +12,18 @@ import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../discover/domain/discover.dart';
 import '../../monetization/presentation/premium_gate.dart';
+import '../../monetization/presentation/premium_section.dart';
 import '../../party_packs/data/party_packs.dart';
 import '../../party_packs/presentation/my_packs_screen.dart';
 import '../../quiz/domain/quiz_card.dart';
 
-/// The host's quiz picker: a category, then one of its quizzes. Pops with the
-/// chosen [QuizCard].
+/// The host's quiz picker: premium packs, then a category and one of its quizzes. Pops
+/// with the chosen [QuizCard].
 class QuizPickerScreen extends ConsumerStatefulWidget {
   const QuizPickerScreen({super.key, this.forParty = false});
 
-  /// Picking for a party: my packs and Lamma's party packs first, and only the
-  /// formats a party plays in full.
+  /// Picking for a party: my packs and Lamma's party packs come before the categories,
+  /// and only the formats a party plays in full.
   final bool forParty;
 
   @override
@@ -124,6 +125,9 @@ class QuizPickerBodyState extends ConsumerState<QuizPickerBody> {
         if (results != null)
           _QuizList(cards: results.value, loading: results.isLoading, onPick: widget.onPick)
         else if (category == null) ...[
+          SliverToBoxAdapter(
+            child: PremiumPicks(formats: formats, onPick: widget.onPick),
+          ),
           if (widget.forParty) ...[
             _MyPacksSection(onPick: widget.onPick),
             _LammaPacksSection(onPick: widget.onPick),
@@ -291,7 +295,7 @@ class _PlayersPacksSection extends ConsumerWidget {
   }
 }
 
-/// «من لمّة»: the starter packs made for parties.
+/// «من لمّة»: the starter packs made for parties, without the premium ones.
 class _LammaPacksSection extends ConsumerWidget {
   const _LammaPacksSection({required this.onPick});
 

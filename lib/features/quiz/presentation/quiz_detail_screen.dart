@@ -180,7 +180,7 @@ class _Body extends ConsumerWidget {
                   ),
                   child: Hero(
                     tag: 'cover-${card.id}',
-                    child: QuizCover(card: card, radius: LammaRadius.xl, emojiSize: 64),
+                    child: QuizCover(card: card, radius: LammaRadius.xl, iconSize: 88),
                   ),
                 ),
               ),
@@ -220,7 +220,7 @@ class _Body extends ConsumerWidget {
                             _Pill(
                               // Named as the quiz's, apart from the level the player picks below.
                               l10n.quizDifficultyPill(card.difficulty!.label(l10n)),
-                              emoji: card.difficulty!.emoji,
+                              level: card.difficulty!.mark,
                               tint: c.difficulty(card.difficulty!.wire),
                             ),
                           _Pill(card.questionsLabel(l10n), icon: LammaIcons.question),
@@ -230,7 +230,7 @@ class _Body extends ConsumerWidget {
                               icon: LammaIcons.listChecks,
                             ),
                           _Pill(l10n.minutesLong(card.minutes), icon: LammaIcons.timer),
-                          _Pill(l10n.plays(card.plays), icon: LammaIcons.playCircle),
+                          _Pill(card.playedLabel(l10n), icon: LammaIcons.playCircle),
                           if (card.ratingCount > 0)
                             _Pill(card.rating.toStringAsFixed(1), emoji: '⭐', numeric: true),
                         ],
@@ -640,11 +640,14 @@ class ModeChip extends StatelessWidget {
 
 /// One fact about the quiz as a quiet paper chip: its picture or icon, then the words.
 class _Pill extends StatelessWidget {
-  const _Pill(this.label, {this.emoji, this.icon, this.tint, this.numeric = false});
+  const _Pill(this.label, {this.emoji, this.icon, this.level, this.tint, this.numeric = false});
 
   final String label;
   final String? emoji;
   final IconData? icon;
+
+  /// Leads with this level's mark, in [tint].
+  final PlayDifficulty? level;
 
   /// Colours the edge (the quiz's own difficulty).
   final Color? tint;
@@ -655,7 +658,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final leading = emoji != null || icon != null;
+    final leading = emoji != null || icon != null || level != null;
     return Container(
       padding: EdgeInsetsDirectional.fromSTEB(leading ? LammaSpace.sm : 10, 5, 10, 5),
       decoration: ShapeDecoration(
@@ -667,6 +670,7 @@ class _Pill extends StatelessWidget {
         children: [
           if (emoji != null) LammaEmoji(emoji!, size: LammaIconSize.sm),
           if (icon != null) Icon(icon, size: LammaIconSize.xs, color: c.textMuted),
+          if (level != null) LevelMark(level!, color: tint ?? c.textMuted, size: LammaIconSize.xs),
           if (leading) const SizedBox(width: LammaSpace.xs),
           Flexible(
             child: Text(

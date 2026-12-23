@@ -21,9 +21,9 @@ import 'widgets/home_widgets.dart';
 import 'widgets/mode_rail.dart';
 import 'widgets/mystery_card.dart';
 
-/// Home in solo mode answers "what do I play now": today's dose, missions, what you were
-/// playing, and a short pick of quizzes. Browsing lives in Discover. A sliver, so it sits
-/// under Home's header and switch.
+/// Home in solo mode answers "what do I play now": today's dose first, then the premium
+/// packs, missions, what you were playing, and a short pick of quizzes. Browsing lives in
+/// Discover. A sliver, so it sits under Home's header and switch.
 class SoloHome extends ConsumerWidget {
   const SoloHome({super.key});
 
@@ -74,94 +74,115 @@ class SoloHome extends ConsumerWidget {
     ];
     final forYou = feed.value?.forYou ?? const <QuizCard>[];
     final recent = _recentPlays(history.value?.page.items);
+    // Sections are dealt in the order they are listed.
+    var order = 0;
+    Widget entry(Widget child, {bool edgeToEdge = false}) =>
+        HomeEntry(index: order++, edgeToEdge: edgeToEdge, child: child);
     return SliverMainAxisGroup(
       slivers: [
         if (dailyOn)
           _Padded(
             top: 0,
-            child: DailyDoseReveal(daily: daily.value, loading: daily.isLoading),
+            child: entry(DailyDoseReveal(daily: daily.value, loading: daily.isLoading)),
           ),
         if (progress.value?.streak?.atRisk ?? false)
           _Padded(
             top: LammaSpace.md,
-            child: GlowCard(
-              glow: GlowLevel.soft,
-              accent: c.timerWarn,
-              onTap: playToday,
-              padding: const EdgeInsets.symmetric(
-                horizontal: LammaSpace.md,
-                vertical: LammaSpace.sm,
-              ),
-              child: Row(
-                children: [
-                  const Mascot(size: 40, mood: MascotMood.sleepy, animate: false),
-                  const SizedBox(width: LammaSpace.md),
-                  Expanded(
-                    child: Text(
-                      l10n.streakAtRisk,
-                      style: LammaType.labelLg.copyWith(color: c.textPrimary),
+            child: entry(
+              GlowCard(
+                glow: GlowLevel.soft,
+                accent: c.timerWarn,
+                onTap: playToday,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LammaSpace.md,
+                  vertical: LammaSpace.sm,
+                ),
+                child: Row(
+                  children: [
+                    const Mascot(size: 40, mood: MascotMood.sleepy, animate: false),
+                    const SizedBox(width: LammaSpace.md),
+                    Expanded(
+                      child: Text(
+                        l10n.streakAtRisk,
+                        style: LammaType.labelLg.copyWith(color: c.textPrimary),
+                      ),
                     ),
-                  ),
-                  Text(
-                    l10n.streakAtRiskCta,
-                    style: LammaType.labelLg.copyWith(color: c.saffronText),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(LammaIcons.chevronEnd, size: LammaIconSize.xs, color: c.saffronText),
-                ],
+                    Text(
+                      l10n.streakAtRiskCta,
+                      style: LammaType.labelLg.copyWith(color: c.saffronText),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(LammaIcons.chevronEnd, size: LammaIconSize.xs, color: c.saffronText),
+                  ],
+                ),
               ),
             ),
           ),
         if (isGuest && user != null)
-          const _Padded(top: LammaSpace.md, child: SignInBanner(compact: true)),
+          _Padded(top: LammaSpace.md, child: entry(const SignInBanner(compact: true))),
+        // Second, so it leads the page once today's dose is played and has shrunk to a row.
+        if (hasPremium)
+          SliverPadding(
+            padding: EdgeInsets.only(top: dailyOn ? LammaSpace.xl : 0),
+            sliver: SliverToBoxAdapter(child: entry(const PremiumRail(), edgeToEdge: true)),
+          ),
         if (dailyOn && missions.isNotEmpty)
           _Section(
-            child: MissionsCard(missions: missions, onPlay: playToday),
-          ),
-        if (hasTopics)
-          _Padded(
-            child: FeatureCard(
-              emoji: '🧠',
-              hue: PaneHue.sapphire,
-              title: l10n.topics,
-              subtitle: l10n.topicsSubtitle,
-              onTap: () => context.push(Routes.topics),
-            ),
+            child: entry(MissionsCard(missions: missions, onPlay: playToday)),
           ),
         if (recent.isNotEmpty)
           _Section(
-            child: ResumeRail(
-              title: l10n.continuePlaying,
-              plays: recent,
-              onSeeAll: () => context.push(Routes.history),
+            child: entry(
+              ResumeRail(
+                title: l10n.continuePlaying,
+                plays: recent,
+                onSeeAll: () => context.push(Routes.history),
+              ),
             ),
           ),
-        const _Section(child: ModeRail()),
-        const _Padded(child: MysteryCard()),
-        if (hasPremium) const _Section(child: PremiumRail()),
+        if (hasTopics)
+          _Padded(
+            child: entry(
+              FeatureCard(
+                emoji: '🧠',
+                hue: PaneHue.sapphire,
+                title: l10n.topics,
+                subtitle: l10n.topicsSubtitle,
+                onTap: () => context.push(Routes.topics),
+              ),
+            ),
+          ),
+        _Section(child: entry(const ModeRail())),
+        _Padded(child: entry(const MysteryCard())),
         if (forYou.isNotEmpty)
           _Section(
-            child: SectionRail(
-              title: l10n.forYou,
-              cards: forYou,
-              onSeeAll: () => context.push(Routes.discoverList('forYou')),
+            child: entry(
+              SectionRail(
+                title: l10n.forYou,
+                cards: forYou,
+                onSeeAll: () => context.push(Routes.discoverList('forYou')),
+              ),
             ),
           ),
         _Section(
-          child: SectionRail(
-            title: l10n.featured,
-            cards: feed.value?.featured,
-            onSeeAll: () => context.push(Routes.discoverList('featured')),
+          child: entry(
+            SectionRail(
+              title: l10n.featured,
+              cards: feed.value?.featured,
+              onSeeAll: () => context.push(Routes.discoverList('featured')),
+            ),
           ),
         ),
         if (packsOn)
           _Padded(
-            child: FeatureCard(
-              emoji: '🎁',
-              hue: PaneHue.amethyst,
-              title: l10n.packs,
-              subtitle: l10n.packsSubtitle,
-              onTap: () => context.push(Routes.packs),
+            child: entry(
+              FeatureCard(
+                emoji: '🎁',
+                hue: PaneHue.amethyst,
+                title: l10n.packs,
+                subtitle: l10n.packsSubtitle,
+                onTap: () => context.push(Routes.packs),
+              ),
             ),
           ),
       ],

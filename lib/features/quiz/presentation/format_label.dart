@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
@@ -8,6 +9,11 @@ import '../domain/quiz_enums.dart';
 extension QuizCardQuestions on QuizCard {
   /// How many questions one play asks: a topic's round, any other quiz's whole list.
   String questionsLabel(L10n l10n) => isBank ? l10n.bankRound(drawCount!) : l10n.items(itemCount);
+
+  /// How many times it was played, solo or by a player in a room; "New" before the first.
+  String playedLabel(L10n l10n) => plays == 0
+      ? l10n.neverPlayed
+      : l10n.playedTimes(plays, NumberFormat.compact(locale: 'en').format(plays));
 }
 
 extension QuizFormatLabel on QuizFormat {

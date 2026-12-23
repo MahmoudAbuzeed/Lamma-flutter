@@ -64,6 +64,7 @@ class RoomController extends _$RoomController {
       if (socket?.currentRoomId == roomId) {
         socket?.currentRoomId = null;
         socket?.onRejoined = null;
+        socket?.onRejoinRefused = null;
       }
     });
     return const RoomSession();
@@ -87,7 +88,8 @@ class RoomController extends _$RoomController {
         _applyJoin(data);
         socket
           ..currentRoomId = roomId
-          ..onRejoined = _applyJoin;
+          ..onRejoined = _applyJoin
+          ..onRejoinRefused = _rejoinRefused;
         ref
             .read(pendingInvitesProvider.notifier)
             .joined(roomId: roomId, roomCode: state.state?.room.code ?? code);
@@ -462,6 +464,21 @@ class RoomController extends _$RoomController {
     }
   }
 
+  /// The server closes a room nobody has been connected to for half an hour,
+  /// and nobody is connected to hear `room:closed` then: the rejoin after the
+  /// app comes back is where it learns the room is gone.
+  void _rejoinRefused(String code) {
+    if (code != 'ROOM_NOT_FOUND') return;
+    final socket = ref.read(gameSocketProvider);
+    if (socket?.currentRoomId == roomId) {
+      socket
+        ?..currentRoomId = null
+        ..onRejoined = null
+        ..onRejoinRefused = null;
+    }
+    state = state.copyWith(status: RoomStatus.closed);
+  }
+
   /// The lobby closes without waiting for this, so it may finish after the
   /// controller is gone.
   Future<void> leave() async {
@@ -471,7 +488,8 @@ class RoomController extends _$RoomController {
       if (socket.currentRoomId == roomId) {
         socket
           ..currentRoomId = null
-          ..onRejoined = null;
+          ..onRejoined = null
+          ..onRejoinRefused = null;
       }
       await socket.emitAck('room:leave', {'roomId': roomId});
     }

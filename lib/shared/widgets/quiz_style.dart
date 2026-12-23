@@ -1,6 +1,7 @@
 import '../../core/theme/theme.dart';
 import '../../features/quiz/domain/quiz_card.dart';
 import '../../features/quiz/domain/quiz_enums.dart';
+import 'pack_icon.dart';
 
 /// The pane colour of a category, by its slug. Categories added on the server later get a
 /// stable colour from their slug.
@@ -39,28 +40,22 @@ PaneHue formatHue(QuizFormat format) => switch (format) {
   QuizFormat.unknown => PaneHue.slate,
 };
 
-/// How a quiz looks before it has a cover of its own: its category's colour and picture,
-/// or its format's when it has no category.
+/// How a quiz looks before it has a cover of its own: its category's colour and icon,
+/// or its format's colour when it has no category.
 extension QuizCardStyle on QuizCard {
   PaneHue get hue {
     final slug = category?.slug;
     return slug == null ? formatHue(format) : categoryHue(slug);
   }
 
-  String get art {
-    final icon = category?.icon;
-    return icon == null || icon.isEmpty ? format.emoji : icon;
-  }
-
-  /// The cover shows the category's picture, so the format needs its own mark.
-  bool get showsFormatBadge => art != format.emoji && format != QuizFormat.unknown;
-
-  /// Which of the three cover compositions this quiz uses; fixed per quiz.
-  int get coverVariant {
-    var hash = 0;
-    for (final unit in id.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
+  /// Lamma's own packs may have an icon of their own; any other pack takes its category's.
+  PackIcon get icon {
+    const catalogue = 'catalog:';
+    for (final tag in tags) {
+      if (!tag.startsWith(catalogue)) continue;
+      final own = PackIcon.ofCatalogue(tag.substring(catalogue.length));
+      if (own != null) return own;
     }
-    return hash % 3;
+    return PackIcon.ofCategory(category?.slug);
   }
 }

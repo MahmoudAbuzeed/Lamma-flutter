@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
@@ -7,6 +8,7 @@ import 'package:lamma/features/play/engine/play_session.dart';
 import 'package:lamma/features/play/engine/play_session_state.dart';
 import 'package:lamma/features/play/presentation/results_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
+import 'package:lamma/features/progress/domain/progress.dart';
 import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
@@ -15,6 +17,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../helpers/fixtures.dart';
 import '../../helpers/pump_screen.dart';
+import '../../helpers/ui_fixtures.dart';
 
 class _Session extends PlaySession {
   _Session(this.preset);
@@ -100,6 +103,8 @@ Future<NavLog> _pump(
   MotionScale motion = MotionScale.off,
   List<Map<String, dynamic>> badges = const [],
   bool revealing = false,
+  Daily? daily,
+  ValueListenable<Progress>? progress,
 }) async {
   final nav = await pumpScreen(
     tester,
@@ -111,6 +116,14 @@ Future<NavLog> _pump(
           .overrideWith(() => revealing ? _RevealingSession(state) : _Session(state)),
       soundEnabledProvider.overrideWith(_SoundOff.new),
       badgeUnlockQueueProvider.overrideWith(() => _Queue(badges)),
+      dailyProvider.overrideWith((ref) async => daily ?? dailyFixture),
+      progressProvider.overrideWith((ref) async {
+        if (progress == null) return progressFixture;
+        void again() => ref.invalidateSelf();
+        progress.addListener(again);
+        ref.onDispose(() => progress.removeListener(again));
+        return progress.value;
+      }),
     ],
   );
   // Past the beat the screen waits before it shows unlocked badges.
@@ -177,10 +190,68 @@ void main() {
     final pane = find.byType(GlassPane);
     expect(find.descendant(of: pane, matching: find.text('Level up!')), findsOneWidget);
     expect(find.descendant(of: pane, matching: find.text('Level 4')), findsOneWidget);
-    expect(find.text('play-3'), findsOneWidget);
+    // By its title, as on Home, never by the slug the play names it with.
+    expect(find.text('Play 3 quizzes'), findsOneWidget);
+    expect(find.text('play-3'), findsNothing);
     expect(find.text('+20'), findsOneWidget);
     expect(find.text('+10'), findsOneWidget);
     expectNoEmojiText(tester);
+  });
+
+  testWidgets('a mission the day does not list is still not shown by its slug', (tester) async {
+    await _pump(
+      tester,
+      _played(
+        progress: const ProgressDelta(
+          missions: [
+            {'slug': 'perfect-1', 'rewardXp': 80, 'rewardCoins': 15},
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Mission complete'), findsOneWidget);
+    expect(find.text('perfect-1'), findsNothing);
+    expect(find.text('+80'), findsOneWidget);
+  });
+
+  testWidgets('badge rewards that land after the play carry the level further', (tester) async {
+    // 280 XP from the play and its mission is level 3; the badges it unlocked make it 5.
+    final progress = ValueNotifier(progressFixture.copyWith(level: 3));
+    addTearDown(progress.dispose);
+    await _pump(
+      tester,
+      _played(progress: const ProgressDelta(level: {'level': 3, 'previousLevel': 1})),
+      progress: progress,
+    );
+    expect(find.text('Level 3'), findsOneWidget);
+
+    progress.value = progressFixture.copyWith(level: 5);
+    await settle(tester);
+    expect(find.text('Level 5'), findsOneWidget);
+    expect(find.text('Level 3'), findsNothing);
+  });
+
+  testWidgets('a level reached by the badges alone is a level-up too', (tester) async {
+    final progress = ValueNotifier(progressFixture.copyWith(level: 4));
+    addTearDown(progress.dispose);
+    await _pump(
+      tester,
+      _played(progress: const ProgressDelta(level: {'level': 3, 'previousLevel': 3})),
+      progress: progress,
+    );
+    expect(find.text('Level up!'), findsOneWidget);
+    expect(find.text('Level 4'), findsOneWidget);
+  });
+
+  testWidgets('a level read before the play was counted does not take one away', (tester) async {
+    final progress = ValueNotifier(progressFixture.copyWith(level: 3));
+    addTearDown(progress.dispose);
+    await _pump(
+      tester,
+      _played(progress: const ProgressDelta(level: {'level': 4, 'previousLevel': 3})),
+      progress: progress,
+    );
+    expect(find.text('Level 4'), findsOneWidget);
   });
 
   testWidgets('a play that does not rank shows a dash; Arabic at full motion lays out', (

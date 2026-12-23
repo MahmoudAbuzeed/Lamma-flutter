@@ -94,7 +94,7 @@ class HomeTab extends ConsumerWidget {
                 ),
               ),
             ),
-          _SideFade(
+          _SideEntrance(
             appMode: appMode,
             sliver: appMode == AppMode.party ? const PartyHome() : const SoloHome(),
           ),
@@ -107,39 +107,48 @@ class HomeTab extends ConsumerWidget {
   }
 }
 
-/// Fades the incoming side in when the mode flips. Nothing plays on the first build.
-class _SideFade extends StatefulWidget {
-  const _SideFade({required this.appMode, required this.sliver});
+/// Brings a side of Home in: its sections are dealt in order ([HomeEntry]), up from below
+/// when Home opens and from the side the switch moved to after a flip. Each section fades
+/// itself in, so the side as a whole never blinks to empty. With motion off nothing plays.
+class _SideEntrance extends StatefulWidget {
+  const _SideEntrance({required this.appMode, required this.sliver});
 
   final AppMode appMode;
   final Widget sliver;
 
   @override
-  State<_SideFade> createState() => _SideFadeState();
+  State<_SideEntrance> createState() => _SideEntranceState();
 }
 
-class _SideFadeState extends State<_SideFade> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: Motion.base,
-    value: 1,
-  );
-  late final CurvedAnimation _eased = CurvedAnimation(parent: _fade, curve: Motion.standard);
+class _SideEntranceState extends State<_SideEntrance> with SingleTickerProviderStateMixin {
+  /// How long a section built now still joins the entrance.
+  late final AnimationController _window = AnimationController(vsync: this, duration: Motion.slow);
+  HomeEntranceFrom _from = HomeEntranceFrom.below;
+  bool _opened = false;
 
   @override
-  void didUpdateWidget(_SideFade oldWidget) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) return;
+    _opened = true;
+    if (context.motion.structure) _window.forward();
+  }
+
+  @override
+  void didUpdateWidget(_SideEntrance oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.appMode != widget.appMode && context.motion.structure) _fade.forward(from: 0);
+    if (oldWidget.appMode == widget.appMode || !context.motion.structure) return;
+    _from = widget.appMode == AppMode.party ? HomeEntranceFrom.end : HomeEntranceFrom.start;
+    _window.forward(from: 0);
   }
 
   @override
   void dispose() {
-    _eased.dispose();
-    _fade.dispose();
+    _window.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) =>
-      SliverFadeTransition(opacity: _eased, sliver: widget.sliver);
+      HomeEntrance(from: _from, window: _window, child: widget.sliver);
 }

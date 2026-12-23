@@ -80,6 +80,19 @@ class SocialFriendAcceptedEvent extends GameEvent {
   const SocialFriendAcceptedEvent(super.name, super.data);
 }
 
+/// `social:head_to_head_reset`: the other player asked for, agreed to,
+/// declined or took back a reset of our record (handoff 12.2).
+class HeadToHeadResetEvent extends GameEvent {
+  const HeadToHeadResetEvent(super.name, super.data);
+
+  /// `REQUESTED`, `RESET`, `DECLINED` or `WITHDRAWN`.
+  String get status => data['status'] as String? ?? '';
+
+  /// The pair as I see it now; its `user` is the player who acted.
+  Map<String, dynamic>? get headToHead => data['headToHead'] as Map<String, dynamic>?;
+  String? get userId => (headToHead?['user'] as Map<String, dynamic>?)?['id'] as String?;
+}
+
 class ShowdownMatchedEvent extends GameEvent {
   const ShowdownMatchedEvent(super.name, super.data);
 
@@ -151,6 +164,13 @@ class ModerationWarningEvent extends GameEvent {
   int get warningCount => (data['warningCount'] as num?)?.toInt() ?? 0;
 }
 
+/// `mod:watch_ended { roomId }`: a room watched unseen is closed to moderators again.
+class WatchEndedEvent extends GameEvent {
+  const WatchEndedEvent(super.name, super.data);
+
+  String? get roomId => data['roomId'] as String?;
+}
+
 class UnknownEvent extends GameEvent {
   const UnknownEvent(super.name, super.data);
 }
@@ -175,6 +195,7 @@ GameEvent parseGameEvent(String name, dynamic raw) {
     'social:invite' => SocialInviteEvent(name, data),
     'social:friend_request' => SocialFriendRequestEvent(name, data),
     'social:friend_accepted' => SocialFriendAcceptedEvent(name, data),
+    'social:head_to_head_reset' => HeadToHeadResetEvent(name, data),
     'showdown:matched' => ShowdownMatchedEvent(name, data),
     'notify' => NotifyEvent(name, data),
     'badge:unlocked' => BadgeUnlockedEvent(name, data),
@@ -184,6 +205,7 @@ GameEvent parseGameEvent(String name, dynamic raw) {
     'error' => SocketErrorEvent(name, data),
     'account:suspended' => AccountSuspendedEvent(name, data),
     'moderation:warning' => ModerationWarningEvent(name, data),
+    'mod:watch_ended' => WatchEndedEvent(name, data),
     _ => UnknownEvent(name, data),
   };
 }

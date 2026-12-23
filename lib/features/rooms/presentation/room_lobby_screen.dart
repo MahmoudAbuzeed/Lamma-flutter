@@ -117,6 +117,11 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   static const int _rows = 12;
 
   bool _starting = false;
+
+  /// A party host's question count and timer, open under the quiz. They fold
+  /// away in a new lobby, where the code is what the host is after, and open
+  /// once the quiz is changed here, since both were chosen for the last one.
+  bool _lengthOpen = false;
   bool _left = false;
 
   /// The match whose screen sits on top of the lobby, if any.
@@ -278,6 +283,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                       settings: room.settings,
                       isHost: session.iAmHost,
                       onPickQuiz: _pickQuiz,
+                      onPatch: _patch,
+                      lengthOpen: _lengthOpen,
+                      onOpenLength: () => setState(() => _lengthOpen = true),
                     ),
                   const SizedBox(height: LammaSpace.lg),
                   StaggerIn(
@@ -471,8 +479,11 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   }
 
   /// Opens the match over the lobby and, when a party ends, does what the
-  /// player chose there: another game, another game on a new pack, or out of
-  /// the room.
+  /// player chose there: another game, a new pack, or out of the room.
+  ///
+  /// A new pack is only picked here. The host starts it from the lobby, where
+  /// the game's length and timer are set, since they were chosen for the last
+  /// pack.
   Future<void> _openMatch(String matchId) async {
     final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     final modeRef = settings?.nextModeId;
@@ -496,9 +507,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       case MatchExit.again:
         if (ref.read(roomControllerProvider(widget.roomId)).iAmHost) await _start();
       case MatchExit.change:
-        if (ref.read(roomControllerProvider(widget.roomId)).iAmHost && await _pickQuiz()) {
-          await _start();
-        }
+        if (ref.read(roomControllerProvider(widget.roomId)).iAmHost) await _pickQuiz();
       case MatchExit.endedByHost:
         if (!ref.read(roomControllerProvider(widget.roomId)).iAmHost) {
           showToast(context, context.l10n.gameEndedByHost);
@@ -534,28 +543,28 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     };
   }
 
-  /// The host picks the next game's quiz; true once the room has it.
+  /// The host picks the next game's quiz.
   ///
   /// An auto-rematch counting down replays the last quiz, and would start it
   /// under the picker: it is turned off while the host picks, and back on
   /// after, so the games after this one rematch again.
-  Future<bool> _pickQuiz() async {
+  Future<void> _pickQuiz() async {
     final session = ref.read(roomControllerProvider(widget.roomId));
     final current = session.state?.room.settings;
     final party = current?.tableParty ?? false;
     final paused = session.rematchAt != null && (current?.autoRematch ?? false);
     if (paused) await _room.updateSettings({'autoRematch': false});
-    if (!mounted) return false;
+    if (!mounted) return;
     final card = await context.push<QuizCard>(party ? Routes.partyQuizPicker : Routes.quizPicker);
-    if (!mounted) return false;
+    if (!mounted) return;
     if (card == null) {
       if (paused) await _patch({'autoRematch': true});
-      return false;
+      return;
     }
     final modes = await ref.read(modesProvider(format: card.format.wire).future);
     final mode = modes.where((m) => m.isParty).firstOrNull ?? modes.firstOrNull;
     final settings = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
-    return await _patch({
+    final saved = await _patch({
       'nextQuizId': card.id,
       'nextModeId': ?mode?.ref,
       if (paused) 'autoRematch': true,
@@ -569,6 +578,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         'nextItemSeconds': settings?.nextItemSeconds ?? ItemSecondsOption.initial,
       },
     });
+    if (saved && mounted) setState(() => _lengthOpen = true);
   }
 
   Future<void> _startAflam(RoomSettings s) async {
@@ -658,15 +668,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
 
   void _settingsSheet(BuildContext context, Room room) {
     var s = room.settings;
-    // A party's host also sets how long the next game is.
-    final modeRef = s.nextModeId;
-    final quizId = s.nextQuizId;
-    final party =
-        modeRef != null &&
-        (modeRef == 'party' || (ref.read(modeByRefProvider(modeRef)).value?.isParty ?? false));
-    final quizItems = quizId == null
-        ? null
-        : ref.read(quizDetailProvider(quizId)).value?.card.itemCount;
     // The plan caps the room size; a bigger value answers ROOM_SIZE_PLAN. While
     // the plan is unknown, a room that already has no limit keeps offering it.
     final plan = ref.read(entitlementsProvider).value;
@@ -693,19 +694,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     style: LammaType.displaySm.copyWith(color: ctx.colors.textPrimary),
                   ),
                   const SizedBox(height: LammaSpace.md),
-                  if (party && quizItems != null) ...[
-                    ItemCountOption(
-                      quizItems: quizItems,
-                      selected: s.nextItemCount,
-                      onChanged: (n) => setSheet(() => s = s.copyWith(nextItemCount: n)),
-                    ),
-                    const SizedBox(height: LammaSpace.md),
-                    ItemSecondsOption(
-                      selected: s.nextItemSeconds ?? ItemSecondsOption.initial,
-                      onChanged: (v) => setSheet(() => s = s.copyWith(nextItemSeconds: v)),
-                    ),
-                    const SizedBox(height: LammaSpace.lg),
-                  ],
                   RowGroup(
                     children: [
                       RoomSizeRow(
@@ -770,10 +758,6 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         'allowLateJoin': s.allowLateJoin,
                         'autoRematch': s.autoRematch,
                         if (listable) 'listed': s.listed,
-                        if (party && quizItems != null) ...{
-                          'nextItemCount': ItemCountOption.within(s.nextItemCount, quizItems),
-                          'nextItemSeconds': s.nextItemSeconds ?? ItemSecondsOption.initial,
-                        },
                       });
                       if (ctx.mounted) {
                         if (err != null) showToast(ctx, err.message);
@@ -962,13 +946,24 @@ class _PaneAction extends StatelessWidget {
 
 /// The room's quiz, the first thing in the lobby, with how the next game is
 /// set up in a line under it. The host changes the quiz from the tile or the
-/// Change button beside that line.
+/// Change button. A party's host taps that line to set the game's length and
+/// timer right there ([lengthOpen]); everyone else only reads it.
 class _PickedQuiz extends ConsumerWidget {
-  const _PickedQuiz({required this.settings, required this.isHost, required this.onPickQuiz});
+  const _PickedQuiz({
+    required this.settings,
+    required this.isHost,
+    required this.onPickQuiz,
+    required this.onPatch,
+    required this.lengthOpen,
+    required this.onOpenLength,
+  });
 
   final RoomSettings settings;
   final bool isHost;
   final VoidCallback onPickQuiz;
+  final ValueChanged<Map<String, dynamic>> onPatch;
+  final bool lengthOpen;
+  final VoidCallback onOpenLength;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1000,6 +995,7 @@ class _PickedQuiz extends ConsumerWidget {
     final modeRef = settings.nextModeId;
     final mode = modeRef == null ? null : ref.watch(modeByRefProvider(modeRef)).value;
     final party = mode?.isParty ?? modeRef == 'party';
+    final setsLength = party && isHost && lengthOpen;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1007,14 +1003,29 @@ class _PickedQuiz extends ConsumerWidget {
         const SizedBox(height: LammaSpace.sm),
         // On a narrow phone the button goes under the line instead of squeezing it.
         Wrap(
-          alignment: WrapAlignment.spaceBetween,
+          alignment: setsLength ? WrapAlignment.end : WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: LammaSpace.sm,
           runSpacing: LammaSpace.sm,
           children: [
-            if (party)
+            if (party && !isHost)
               GameSummary(settings: settings, quizItems: card.itemCount)
-            else
+            else if (party && !lengthOpen)
+              Squishy(
+                onTap: onOpenLength,
+                semanticLabel: l10n.gameLengthEdit,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: GameSummary(settings: settings, quizItems: card.itemCount),
+                    ),
+                    const SizedBox(width: LammaSpace.xs),
+                    Icon(LammaIcons.chevronDown, size: LammaIconSize.md, color: c.textSecondary),
+                  ],
+                ),
+              )
+            else if (!party)
               // A party's timer is the host's own number; other modes play at a level.
               DifficultyBadge(
                 choice: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
@@ -1030,6 +1041,19 @@ class _PickedQuiz extends ConsumerWidget {
               ),
           ],
         ),
+        if (setsLength) ...[
+          const SizedBox(height: LammaSpace.md),
+          ItemCountOption(
+            quizItems: card.itemCount,
+            selected: settings.nextItemCount,
+            onChanged: (n) => onPatch({'nextItemCount': ItemCountOption.within(n, card.itemCount)}),
+          ),
+          const SizedBox(height: LammaSpace.md),
+          ItemSecondsOption(
+            selected: settings.nextItemSeconds ?? ItemSecondsOption.initial,
+            onChanged: (v) => onPatch({'nextItemSeconds': v}),
+          ),
+        ],
       ],
     );
   }
@@ -1078,7 +1102,7 @@ class _GameOptions extends ConsumerWidget {
           DifficultyPicker(
             value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
             onChanged: (d) => onPatch({'nextDifficulty': d.wire}),
-            compact: true,
+
             showHeader: false,
           ),
         ],

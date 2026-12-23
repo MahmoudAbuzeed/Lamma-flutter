@@ -119,6 +119,10 @@ abstract class ModRoom with _$ModRoom {
     @Default(0) int members,
     @Default(false) bool callActive,
     ModRoomMatch? match,
+
+    /// Set while a player's report opens the room to a super admin; no room is watched
+    /// without one (`ROOM_NOT_REPORTED`).
+    ModRoomWatch? watch,
   }) = _ModRoom;
 
   const ModRoom._();
@@ -126,6 +130,13 @@ abstract class ModRoom with _$ModRoom {
   factory ModRoom.fromJson(Map<String, dynamic> json) => _$ModRoomFromJson(json);
 
   bool get isPublic => visibility == 'PUBLIC';
+}
+
+@freezed
+abstract class ModRoomWatch with _$ModRoomWatch {
+  const factory ModRoomWatch({@Default(1) int reports, DateTime? until}) = _ModRoomWatch;
+
+  factory ModRoomWatch.fromJson(Map<String, dynamic> json) => _$ModRoomWatchFromJson(json);
 }
 
 @freezed

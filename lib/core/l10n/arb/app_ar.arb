@@ -483,6 +483,7 @@
   "continuePlaying": "تابع",
   "playTogetherBody": "غرف وصوت وتحدٍّ واحد ضد واحد",
   "missionsHint": "أكمل المهام لتكسب خبرة وعملات",
+  "missionCompleted": "اكتملت المهمة",
   "streakAtRiskCta": "العب الآن",
   "noResults": "لم نجد شيئًا",
   "searchEmptyHint": "اكتب حرفين على الأقل",
@@ -832,6 +833,7 @@
   "roomCodeOrLink": "رمز الغرفة أو الرابط",
   "luckyCard": "بطاقة الحظ",
   "luckyCardHint": "اضغط لتكشف اختبارًا عشوائيًا",
+  "luckyCardDraw": "اسحب بطاقة",
   "luckyCardEmpty": "لا يوجد اختبار الآن، حاول مجددًا",
   "luckyPick": "اختيار الحظ",
   "shuffle": "بدّل",
@@ -1568,6 +1570,19 @@
   "premiumSectionStore": "اشترك لتفتحه كله",
   "premiumSectionClosed": "غير متاح لحسابك حاليًا",
   "noPremium": "لا يوجد محتوى مميّز بعد",
+  "premiumSectionLaunch": "هدية الانطلاق: كله مجاني لك الآن",
+  "playedTimes": "{n, plural, =1{لُعب مرة} =2{لُعب مرتين} few{لُعب {count} مرات} other{لُعب {count} مرة}}",
+  "@playedTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "neverPlayed": "جديد",
   "blockedTitle": "تم حظر حسابك",
   "blockedBody": "حظر فريق لمّة هذا الحساب لمخالفته قواعد اللعب، ولن تتمكن من الدخول به حتى يُرفع الحظر. إن كنت ترى أن هذا خطأ فتواصل معنا.",
   "blockedReasonLabel": "السبب",
@@ -1613,6 +1628,9 @@
   "modUnlisted": "مخفية من الرئيسية",
   "modInCall": "في مكالمة",
   "modMembers": "{n, plural, =0{لا أحد} =1{شخص واحد} =2{شخصان} few{{n} أشخاص} other{{n} شخصًا}}",
+  "modReported": "مُبلَّغ عنها",
+  "modNotReported": "لا يمكن مشاهدة غرفة إلا إذا أبلغ عنها لاعب.",
+  "modWatchEnded": "انتهت المشاهدة: مضت الدقائق الثلاثون أو أُغلق البلاغ.",
   "modWatch": "مشاهدة",
   "modWarnTitle": "تحذير {name}",
   "modWarnFirst": "هذا أول تحذير. سيظهر له السبب وعليه أن يضغط «فهمت».",
@@ -1654,5 +1672,126 @@
   "modAway": "غير متصل",
   "modModerate": "إشراف",
   "modMatch": "مباراة",
-  "modQuestionOf": "السؤال {n} من {total}"
+  "modQuestionOf": "السؤال {n} من {total}",
+  "hostPartyCta": "اختر الاختبار",
+  "waitingForYou": "بانتظارك",
+  "moreGames": "ألعاب أخرى",
+  "dailyEndsIn": "المتبقي",
+  "xpToGo": "باقي {n} خبرة",
+  "@xpToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsOnline": "{n, plural, =1{صديق واحد متصل الآن} =2{صديقان متصلان الآن} few{{n} أصدقاء متصلون الآن} other{{n} صديقًا متصلًا الآن}}",
+  "@friendsOnline": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTitle": "وجهًا لوجه",
+  "h2hYou": "أنت",
+  "h2hScoreWith": "النتيجة بينكما",
+  "h2hPlayed": "{n, plural, =0{لا ألعاب بعد} =1{لعبة واحدة} =2{لعبتان} few{{n} ألعاب} other{{n} لعبة}}",
+  "@h2hPlayed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hDraws": "{n, plural, =1{تعادل واحد} =2{تعادلان} few{{n} تعادلات} other{{n} تعادل}}",
+  "@h2hDraws": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTogether": "{n} في الفريق نفسه",
+  "@h2hTogether": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hSince": "العدّ منذ {date}",
+  "@h2hSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hNoGames": "لا ألعاب بينكما بعد. تبدأ النتيجة من أول لعبة تكملانها معًا.",
+  "h2hEmptyTitle": "لا نتائج بعد",
+  "h2hEmptyBody": "أكمل لعبة مع أحدهم وستظهر النتيجة بينكما هنا.",
+  "h2hGamesTitle": "الألعاب",
+  "h2hWon": "فوز",
+  "h2hLost": "خسارة",
+  "h2hDrawn": "تعادل",
+  "h2hSameTeam": "الفريق نفسه",
+  "h2hReset": "صفّر النتيجة",
+  "h2hResetConfirmTitle": "تصفير النتيجة مع {name}؟",
+  "@h2hResetConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetConfirmBody": "تعود إلى الصفر فقط عندما يوافق {name} أيضًا، ولا يمكن التراجع بعدها.",
+  "@h2hResetConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAsk": "اطلب التصفير",
+  "h2hResetSent": "أُرسل الطلب. بانتظار {name}.",
+  "@h2hResetSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetWaiting": "بانتظار موافقة {name} على التصفير",
+  "@h2hResetWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetTakeBack": "اسحب الطلب",
+  "h2hResetAsked": "{name} يريد تصفير النتيجة",
+  "@h2hResetAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAskedBody": "إن وافقت عادت إلى الصفر لكما، ولا يمكن التراجع بعدها.",
+  "h2hResetAgree": "موافق",
+  "h2hResetDone": "صُفّرت النتيجة",
+  "h2hResetDropped": "أُلغي الطلب",
+  "h2hResetDeclined": "{name} رفض التصفير",
+  "@h2hResetDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hAsksReset": "يطلب تصفير النتيجة",
+  "h2hWaitingShort": "بانتظار الرد",
+  "gameLengthEdit": "غيّر عدد الأسئلة والوقت"
 }

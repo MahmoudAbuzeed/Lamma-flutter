@@ -92,6 +92,7 @@ flutter:
     - assets/rive/
     - assets/lottie/
     - assets/lottie/cat/
+    - assets/lottie/packs/
     - assets/emoji/
     - assets/emoji/animated/
 

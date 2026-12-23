@@ -47,6 +47,11 @@ class DiscoverTab extends ConsumerWidget {
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: PageHeader(title: l10n.tabDiscover)),
+          if (hasPremium)
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: LammaSpace.lg),
+              sliver: SliverToBoxAdapter(child: PremiumRail()),
+            ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
             sliver: SliverToBoxAdapter(
@@ -80,11 +85,6 @@ class DiscoverTab extends ConsumerWidget {
             sliver: SliverToBoxAdapter(child: SectionHeader(title: l10n.categories)),
           ),
           CategoryGrid(categories: categories.value),
-          if (hasPremium)
-            const SliverPadding(
-              padding: EdgeInsets.only(top: LammaSpace.xxl),
-              sliver: SliverToBoxAdapter(child: PremiumRail()),
-            ),
           for (final (title, slice, cards) in [
             (l10n.popular, 'popular', feed?.popular),
             (l10n.newest, 'newest', feed?.newest),
@@ -312,7 +312,6 @@ class _CategoryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hue = categoryHue(category.slug);
-    final icon = category.icon;
     return Padding(
       padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 0, LammaSpace.gutter, LammaSpace.xs),
       child: GlassPane(
@@ -332,7 +331,7 @@ class _CategoryStrip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: LammaSpace.md),
-            LammaEmoji(icon == null || icon.isEmpty ? '🎲' : icon, size: 40),
+            PackIconView(PackIcon.ofCategory(category.slug), color: context.pane(hue).on, size: 44),
           ],
         ),
       ),

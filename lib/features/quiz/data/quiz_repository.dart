@@ -48,8 +48,13 @@ class QuizRepository {
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson),
   );
 
-  Future<QuizDetail> detail(String id) =>
-      _api.get('/quizzes/$id', parse: (j) => QuizDetail.fromJson(asJson(j)));
+  /// With [difficulty], a topic's round is dealt for that level, and an unplayed round of
+  /// another level is swapped for it: only a play about to start names one.
+  Future<QuizDetail> detail(String id, {String? difficulty}) => _api.get(
+    '/quizzes/$id',
+    query: {'difficulty': ?difficulty},
+    parse: (j) => QuizDetail.fromJson(asJson(j)),
+  );
 
   Future<BingoCard> bingoCard(String id, String modeId, {String? difficulty}) => _api.get(
     '/quizzes/$id/bingo-card',

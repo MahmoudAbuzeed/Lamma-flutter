@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -19,6 +18,7 @@ import 'glass_pane.dart';
 import 'glow_card.dart';
 import 'lamma_button.dart';
 import 'lamma_emoji.dart';
+import 'pack_icon.dart';
 import 'quiz_style.dart';
 
 /// The two stops of a format's pane, for surfaces that tint themselves by format.
@@ -28,22 +28,26 @@ List<Color> formatGradient(BuildContext context, QuizFormat f) {
 }
 
 /// Cover art: the quiz's own cover image when it has one, otherwise a glass pane in its
-/// category's colour holding the category's picture. A premium pack carries its mark in
+/// category's colour holding its animated icon. A premium pack carries its mark in
 /// a corner.
 class QuizCover extends StatelessWidget {
   const QuizCover({
     required this.card,
     super.key,
     this.radius = LammaRadius.md,
-    this.emojiSize,
+    this.iconSize,
+    this.iconAt = Alignment.center,
     this.lattice = true,
   });
 
   final QuizCard card;
   final double radius;
 
-  /// Size of the picture; by default it scales with the cover.
-  final double? emojiSize;
+  /// Size of the icon; by default it scales with the cover.
+  final double? iconSize;
+
+  /// Where the icon sits: a cover with a label along its foot lifts it clear.
+  final Alignment iconAt;
   final bool lattice;
 
   @override
@@ -102,23 +106,11 @@ class QuizCover extends StatelessWidget {
     return _pane();
   }
 
-  /// Covers of one category share its picture, so each quiz gets one of three compositions
-  /// (and the format in a corner) to keep a rail from looking stamped. Thumbnails are too
-  /// small for either and stay centred.
+  /// The pack's icon drawn on its glass: a cover to look at plays it again now and then, a
+  /// thumbnail in a list only once.
   Widget _pane() => LayoutBuilder(
     builder: (context, box) {
       final side = box.biggest.shortestSide;
-      final roomy = side >= _roomyFrom;
-      // Where the picture's centre sits (as an alignment), its size against the cover's
-      // short side, and its tilt.
-      final (at, scale, tilt) = switch (roomy ? card.coverVariant : 0) {
-        1 => (const AlignmentDirectional(0.52, 0.42), 0.95, -0.14),
-        2 => (const AlignmentDirectional(-0.42, 0.38), 0.78, 0.12),
-        _ => (AlignmentDirectional.center, 0.62, 0.0),
-      };
-      final size = emojiSize ?? (side * scale).clamp(24.0, 128.0);
-      final badge = (side * 0.26).clamp(20.0, 30.0);
-      final shift = at.resolve(Directionality.of(context));
       return Skeleton.leaf(
         child: GlassPane(
           hue: card.hue,
@@ -126,35 +118,15 @@ class QuizCover extends StatelessWidget {
           padding: EdgeInsets.zero,
           lattice: lattice,
           shadow: false,
-          glowAt: at,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: Transform.translate(
-                  offset: Offset(shift.x * box.biggest.width / 2, shift.y * box.biggest.height / 2),
-                  child: Transform.rotate(
-                    angle: tilt,
-                    child: LammaEmoji(card.art, size: size),
-                  ),
-                ),
-              ),
-              if (roomy && card.showsFormatBadge)
-                PositionedDirectional(
-                  start: LammaSpace.sm - 2,
-                  top: LammaSpace.sm - 2,
-                  child: Container(
-                    width: badge,
-                    height: badge,
-                    alignment: Alignment.center,
-                    decoration: ShapeDecoration(
-                      color: context.pane(card.hue).onFaint,
-                      shape: const CircleBorder(),
-                    ),
-                    child: LammaEmoji(card.format.emoji, size: badge * 0.62),
-                  ),
-                ),
-            ],
+          glowAt: iconAt,
+          child: Align(
+            alignment: iconAt,
+            child: PackIconView(
+              card.icon,
+              color: context.pane(card.hue).on,
+              size: iconSize ?? (side * 0.58).clamp(24.0, 112.0),
+              play: side >= _roomyFrom ? PackIconPlay.replay : PackIconPlay.once,
+            ),
           ),
         ),
       );
@@ -232,60 +204,60 @@ class _QuizCardTileState extends State<QuizCardTile> {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final muted = LammaType.labelSm.copyWith(color: c.textMuted);
     final difficulty = card.difficulty;
-    // The play icon says what the number counts; the full "12 plays" didn't fit a rail card.
-    final stats = Row(
+    Widget stat(IconData icon, String text, {String? semantics, Color? color}) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(LammaIcons.playCircle, size: LammaIconSize.xs, color: c.textMuted),
+        Icon(icon, size: LammaIconSize.xs, color: color ?? c.textMuted),
         const SizedBox(width: 3),
-        Text(
-          NumberFormat.compact(locale: 'en').format(card.plays),
-          style: muted,
-          semanticsLabel: l10n.plays(card.plays),
+        Flexible(
+          child: Text(
+            text,
+            style: color == null ? muted : muted.copyWith(color: color),
+            semanticsLabel: semantics,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        const SizedBox(width: 10),
-        if (widget.byline)
-          Flexible(
-            child: Text(
-              card.questionsLabel(l10n),
-              style: muted,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-        else ...[
-          Icon(LammaIcons.timer, size: LammaIconSize.xs, color: c.textMuted),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(
-              l10n.minutesShort(card.minutes),
-              style: muted,
-              semanticsLabel: l10n.minutesLong(card.minutes),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-        if (difficulty != null) ...[
-          const SizedBox(width: LammaSpace.sm),
-          const Spacer(),
-          // The colour alone said nothing; amber as small text would not be readable.
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: c.difficulty(difficulty.wire), shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(
-              difficulty.label(l10n),
-              style: muted,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ],
     );
+    final played = stat(LammaIcons.playCircle, card.playedLabel(l10n), color: c.textSecondary);
+    final length = widget.byline
+        ? Text(
+            card.questionsLabel(l10n),
+            style: muted,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )
+        : stat(
+            LammaIcons.timer,
+            l10n.minutesShort(card.minutes),
+            semantics: l10n.minutesLong(card.minutes),
+          );
+    final level = difficulty == null
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The colour alone said nothing; amber as small text would not be readable.
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: c.difficulty(difficulty.wire),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  difficulty.label(l10n),
+                  style: muted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          );
     // The title keeps its own language's direction, so its words and punctuation read
     // right, but lines up with the card's other lines: a title on the far side of a card
     // whose label and stats sit on this side looked misplaced.
@@ -325,9 +297,11 @@ class _QuizCardTileState extends State<QuizCardTile> {
       overflow: TextOverflow.ellipsis,
     );
     final tap = widget.onTap ?? () => context.push(Routes.quiz(card.id));
+    final edge = card.isPremium ? BorderSide(color: c.coin, width: 1.5) : null;
     if (widget.horizontal) {
       return GlowCard(
         onTap: tap,
+        borderSide: edge,
         padding: const EdgeInsets.all(QuizCardTile._pad),
         child: Row(
           children: [
@@ -345,7 +319,12 @@ class _QuizCardTileState extends State<QuizCardTile> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
-                children: [category, title, const SizedBox(height: 6), stats],
+                children: [
+                  category,
+                  title,
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 10, runSpacing: 2, children: [played, length, ?level]),
+                ],
               ),
             ),
           ],
@@ -355,6 +334,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
     final width = widget.width ?? QuizCardTile.railWidth;
     final front = GlowCard(
       onTap: tap,
+      borderSide: edge,
       padding: const EdgeInsets.all(QuizCardTile._pad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,6 +347,17 @@ class _QuizCardTileState extends State<QuizCardTile> {
                 child: QuizCover(
                   card: card,
                   radius: LammaRadius.inner(LammaRadius.lg, QuizCardTile._pad),
+                  iconAt: const Alignment(0, -0.4),
+                ),
+              ),
+              // Clear of the premium mark in the opposite corner.
+              PositionedDirectional(
+                start: 44,
+                end: 6,
+                bottom: 6,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _PlayedPill(card.playedLabel(l10n), played: card.plays > 0),
                 ),
               ),
               if (widget.flippable)
@@ -386,7 +377,12 @@ class _QuizCardTileState extends State<QuizCardTile> {
           category,
           title,
           const Spacer(),
-          stats,
+          Row(
+            children: [
+              Flexible(child: length),
+              if (level != null) ...[const SizedBox(width: LammaSpace.sm), Flexible(child: level)],
+            ],
+          ),
         ],
       ),
     );
@@ -400,7 +396,7 @@ class _QuizCardTileState extends State<QuizCardTile> {
               back: _Back(
                 card: card,
                 arabic: arabic,
-                stats: stats,
+                stats: played,
                 onFlipBack: () => setState(() => _flipped = false),
               ),
             )
@@ -408,6 +404,37 @@ class _QuizCardTileState extends State<QuizCardTile> {
     );
     return box;
   }
+}
+
+/// How often a pack was played, on its cover: dark glass, readable over any picture.
+class _PlayedPill extends StatelessWidget {
+  const _PlayedPill(this.label, {required this.played});
+
+  final String label;
+  final bool played;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: 3),
+    decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.6), shape: LammaShape.chip),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (played) ...[
+          const Icon(LammaIcons.playCircle, size: LammaIconSize.xs, color: LammaPanes.cream),
+          const SizedBox(width: 3),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            style: LammaType.labelSm.copyWith(color: LammaPanes.cream),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Description, stats and a quick Play that lands on the quiz with its default mode picked.
