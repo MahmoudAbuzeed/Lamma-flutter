@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
 
 part 'room_models.freezed.dart';
 part 'room_models.g.dart';
@@ -44,6 +45,9 @@ abstract class RoomSettings with _$RoomSettings {
     String? nextPartyFlow,
     bool? nextHostPlays,
 
+    /// `choices | typing`: how everyone answers the choice questions of the next match.
+    String? nextAnswerWay,
+
     /// Aflam: the points a team needs, and the seconds an actor has on stage.
     int? nextTargetScore,
     int? nextActSeconds,
@@ -57,6 +61,7 @@ abstract class RoomSettings with _$RoomSettings {
   factory RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);
 
   bool get tableParty => nextPartyFlow == 'table';
+  AnswerWay get answerWay => AnswerWay.fromWire(nextAnswerWay);
 }
 
 /// Questions per game a host may choose; a count above the quiz is not offered.
@@ -91,6 +96,9 @@ abstract class Room with _$Room {
     DateTime? createdAt,
     String? livekitRoom,
     String? currentMatchId,
+
+    /// The owner of a pinned room, which stays when everyone leaves; null for any other.
+    String? ownerUserId,
   }) = _Room;
 
   const Room._();
@@ -99,6 +107,7 @@ abstract class Room with _$Room {
 
   bool get isPublic => visibility == 'PUBLIC';
   bool get inMatch => status == 'IN_MATCH';
+  bool get isPinned => ownerUserId != null;
 }
 
 @freezed
@@ -294,9 +303,35 @@ abstract class RoomSummary with _$RoomSummary {
     @Default(0) int members,
     String? myRole,
     Map<String, dynamic>? host,
+
+    /// The owner of a pinned room. Such a room is on the list of everyone who plays in it,
+    /// with a seat in it now ([seated]) or not.
+    String? ownerUserId,
+    @Default(true) bool seated,
+
+    /// How many of its players are in it right now.
+    @Default(0) int connected,
   }) = _RoomSummary;
 
+  const RoomSummary._();
+
   factory RoomSummary.fromJson(Map<String, dynamic> json) => _$RoomSummaryFromJson(json);
+
+  bool get isPinned => ownerUserId != null;
+}
+
+/// `POST /rooms/:id/call`: how many players were told, out of those who are not in the room.
+@freezed
+abstract class RoomCall with _$RoomCall {
+  const factory RoomCall({
+    @Default(0) int notified,
+    @Default(0) int away,
+
+    /// When the room can be called again (epoch ms); null is now.
+    int? nextCallAt,
+  }) = _RoomCall;
+
+  factory RoomCall.fromJson(Map<String, dynamic> json) => _$RoomCallFromJson(json);
 }
 
 /// `POST /rooms/:id/invites`.

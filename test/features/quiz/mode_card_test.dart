@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/l10n/l10n.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/home/presentation/widgets/mode_rail.dart';
 import 'package:lamma/features/play/presentation/mode_intro_card.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/presentation/mode_card.dart';
+import 'package:lamma/features/quiz/presentation/mode_explainer.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
+import 'package:lamma_contracts/lamma_contracts.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fixtures.dart';
@@ -17,29 +20,13 @@ class _Discover extends Mock implements DiscoverRepository;
 
 void main() {
   group('ModeCard', () {
-    testWidgets('the front sells the mode; the back lists its rules and plays it', (tester) async {
-      var played = false;
-      await pumpScreen(
-        tester,
-        Center(
-          child: ModeCard(mode: officialMode('speed-run'), onPlay: () => played = true),
-        ),
-      );
+    testWidgets('it names the mode and says one line about it', (tester) async {
+      await pumpScreen(tester, Center(child: ModeCard(mode: officialMode('speed-run'))));
       expect(find.text('speed-run'), findsOneWidget);
       expect(find.text('5 seconds a question. Ready?'), findsOneWidget);
-      expect(find.text("Let's play!"), findsNothing);
-      await tester.tap(find.byTooltip('Flip for details'));
-      await settle(tester);
-      expect(find.textContaining('5s'), findsOneWidget);
-      expect(find.text("Let's play!"), findsOneWidget);
-      await tester.tap(find.text("Let's play!"));
-      expect(played, isTrue);
-      await tester.tap(find.byTooltip('Flip back'));
-      await settle(tester);
-      expect(find.text("Let's play!"), findsNothing);
     });
 
-    testWidgets('with onSelect a tap selects and the check appears', (tester) async {
+    testWidgets('a tap picks it and the check appears', (tester) async {
       var selected = false;
       await pumpScreen(
         tester,
@@ -64,7 +51,7 @@ void main() {
       await pumpScreen(
         tester,
         Center(
-          child: ModeCard(mode: officialMode('speed-run'), onPlay: () {}),
+          child: ModeCard(mode: officialMode('speed-run'), onSelect: () {}),
         ),
         locale: arEG,
       );
@@ -92,10 +79,11 @@ void main() {
         ],
       );
       expect(find.text('Play your way'), findsOneWidget);
-      expect(find.text('speed-run'), findsOneWidget);
-      await tester.tap(find.byTooltip('Flip for details').first);
+      expect(find.text("Let's play!"), findsNothing);
+      await tester.tap(find.text('speed-run'));
       await settle(tester);
-      await tester.tap(find.text("Let's play!").first);
+      expect(find.text('5 seconds for each question.'), findsOneWidget);
+      await tester.tap(find.text("Let's play!"));
       await settle(tester);
       expect(nav, contains('/quiz/x?mode=speed-run'));
     });
@@ -117,12 +105,60 @@ void main() {
           discoverRepositoryProvider.overrideWithValue(repo),
         ],
       );
-      await tester.tap(find.byTooltip('Flip for details').first);
+      await tester.tap(find.text('classic'));
       await settle(tester);
-      await tester.tap(find.text("Let's play!").first);
+      await tester.tap(find.text("Let's play!"));
       await settle(tester);
       expect(find.text('No quiz fits this mode right now'), findsOneWidget);
       expect(nav, isEmpty);
+    });
+  });
+
+  group('ModeExplainer', () {
+    ModeWords words(String slug, {DifficultyLevel? level, bool live = false}) {
+      final mode = officialMode(slug);
+      return modeWordsOf(
+        lookupL10n(en),
+        mode,
+        level == null ? mode.parsed : applyDifficulty(mode.parsed, level),
+        live: live,
+      );
+    }
+
+    test('says the time and how each mode is won or lost', () {
+      expect(words('classic').time, 'One clock for all the questions together.');
+      expect(words('classic', live: true).time, startsWith('8 to 30 seconds'));
+      expect(words('classic').ends.last, 'A wrong answer costs nothing.');
+      expect(words('sudden-death').time, '10 seconds for each question.');
+      expect(words('sudden-death').ends.last, 'Your first wrong answer ends the game for you.');
+      expect(words('wager-party').what, contains('points'));
+      expect(words('wager-party').ends, [
+        'Right wins you the points you bet, and wrong loses them.',
+      ]);
+    });
+
+    test('follows the level: less time, and a wrong answer costs points', () {
+      expect(words('speed-run').time, '5 seconds for each question.');
+      expect(words('speed-run', level: DifficultyLevel.hard).time, isNot(words('speed-run').time));
+      expect(
+        words('classic', level: DifficultyLevel.hard).ends.last,
+        'A wrong answer takes points away.',
+      );
+    });
+
+    testWidgets('fits every language at a large text size', (tester) async {
+      for (final locale in [en, arEG]) {
+        for (final mode in officialModesFixture) {
+          await pumpScreen(
+            tester,
+            SingleChildScrollView(
+              child: ModeExplainer(mode: mode, onPlay: () {}),
+            ),
+            locale: locale,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
     });
   });
 

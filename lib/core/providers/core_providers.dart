@@ -16,6 +16,7 @@ import '../auth/signup_pow.dart';
 import '../auth/social_sign_in.dart';
 import '../auth/user.dart';
 import '../config/env.dart';
+import '../errors/error_reporter.dart';
 import '../flags/feature_flags.dart';
 import '../l10n/app_locale.dart';
 import '../network/api_client.dart';
@@ -404,9 +405,16 @@ class AuthController extends _$AuthController {
     return state.isGuest ? state.user!.id : null;
   }
 
-  /// Returns false when the provider is not configured or the user cancelled.
+  /// Returns false when the provider is not configured or the user cancelled. What Google
+  /// itself refuses never reaches the backend's log, so it is reported from here.
   Future<bool> signInWithGoogle() async {
-    final idToken = await ref.read(socialSignInProvider).googleIdToken();
+    final String? idToken;
+    try {
+      idToken = await ref.read(socialSignInProvider).googleIdToken();
+    } catch (e, stack) {
+      ref.read(errorReporterProvider).record(e, stack, source: 'google_sign_in');
+      rethrow;
+    }
     if (idToken == null) return false;
     final result = await _repo.google(
       idToken: idToken,

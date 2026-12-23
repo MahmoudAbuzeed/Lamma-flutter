@@ -179,6 +179,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               playContext: s.uri.queryParameters['context'] ?? 'SOLO',
               packId: s.uri.queryParameters['pack'],
               difficulty: s.uri.queryParameters['difficulty'],
+              answers: s.uri.queryParameters['answers'],
             ),
           ),
           GoRoute(
@@ -189,6 +190,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               playContext: s.uri.queryParameters['context'] ?? 'SOLO',
               packId: s.uri.queryParameters['pack'],
               difficulty: s.uri.queryParameters['difficulty'],
+              answers: s.uri.queryParameters['answers'],
             ),
           ),
         ],

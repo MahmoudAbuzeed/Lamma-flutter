@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
@@ -177,8 +178,45 @@ class ItemSecondsOption extends StatelessWidget {
   }
 }
 
-/// What the host chose, as everyone in the lobby reads it: how many
-/// questions and how long each one runs.
+/// Choices or typing, for every question of the game.
+class AnswerWaySegments extends StatelessWidget {
+  const AnswerWaySegments({required this.selected, required this.onChanged, super.key});
+
+  final AnswerWay selected;
+  final ValueChanged<AnswerWay> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return PartySegments<AnswerWay>(
+      values: AnswerWay.values,
+      selected: selected,
+      label: (w) => switch (w) {
+        AnswerWay.choices => l10n.answerWayChoices,
+        AnswerWay.typing => l10n.answerWayTyping,
+      },
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// How everyone in the room answers, which the host picks before the game.
+class AnswerWayOption extends StatelessWidget {
+  const AnswerWayOption({required this.selected, required this.onChanged, super.key});
+
+  final AnswerWay selected;
+  final ValueChanged<AnswerWay> onChanged;
+
+  @override
+  Widget build(BuildContext context) => PartyOption(
+    title: context.l10n.answerWayTitle,
+    note: context.l10n.answerWayNote,
+    child: AnswerWaySegments(selected: selected, onChanged: onChanged),
+  );
+}
+
+/// What the host chose, as everyone in the lobby reads it: how many questions, how long
+/// each one runs, and that the answers are typed when they are.
 class GameSummary extends StatelessWidget {
   const GameSummary({required this.settings, required this.quizItems, super.key});
 
@@ -187,11 +225,33 @@ class GameSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l10n = context.l10n;
     final count = ItemCountOption.within(settings.nextItemCount, quizItems) ?? quizItems;
     final seconds = settings.nextItemSeconds;
-    Widget chip(IconData icon, String text) => Container(
+    return Wrap(
+      spacing: LammaSpace.sm,
+      runSpacing: LammaSpace.sm,
+      children: [
+        if (count > 0) GameChip(icon: LammaIcons.listChecks, label: l10n.items(count)),
+        if (seconds != null) GameChip(icon: LammaIcons.timer, label: l10n.secondsShort(seconds)),
+        if (settings.answerWay == AnswerWay.typing)
+          GameChip(icon: LammaIcons.keyboard, label: l10n.answerWayTyped),
+      ],
+    );
+  }
+}
+
+/// One of the host's choices as a chip.
+class GameChip extends StatelessWidget {
+  const GameChip({required this.icon, required this.label, super.key});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md, vertical: LammaSpace.xs + 2),
       decoration: ShapeDecoration(color: c.surfaceRaised, shape: const StadiumBorder()),
       child: Row(
@@ -199,17 +259,9 @@ class GameSummary extends StatelessWidget {
         children: [
           Icon(icon, size: LammaIconSize.sm, color: c.textSecondary),
           const SizedBox(width: LammaSpace.xs),
-          Text(text, style: LammaType.labelLg.copyWith(color: c.textPrimary)),
+          Text(label, style: LammaType.labelLg.copyWith(color: c.textPrimary)),
         ],
       ),
-    );
-    return Wrap(
-      spacing: LammaSpace.sm,
-      runSpacing: LammaSpace.sm,
-      children: [
-        if (count > 0) chip(LammaIcons.listChecks, l10n.items(count)),
-        if (seconds != null) chip(LammaIcons.timer, l10n.secondsShort(seconds)),
-      ],
     );
   }
 }

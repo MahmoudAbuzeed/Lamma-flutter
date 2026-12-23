@@ -19,24 +19,15 @@ import '../../../play/data/play_difficulty_controller.dart';
 import '../../../quiz/data/quiz_repository.dart';
 import '../../../quiz/domain/mode.dart';
 import '../../../quiz/presentation/mode_card.dart';
+import '../../../quiz/presentation/mode_explainer.dart';
 
-/// "Play your way": the official solo modes as flip cards. Play on a card's back draws a
-/// random quiz the mode applies to and opens it with the mode preselected.
+/// "Play your way": the official solo modes. A tap on a card says how the mode is played, and
+/// Play under it draws a random quiz the mode applies to and opens it with the mode picked.
 class ModeRail extends ConsumerStatefulWidget {
   const ModeRail({super.key});
 
   /// Room-only modes are left to the party side of Home.
-  static const priority = [
-    'speed-run',
-    'minefield',
-    'sudden-death',
-    'wager-party',
-    'trivia-bingo',
-    'classic',
-    'forced-order',
-    'random-order',
-    'buzzer',
-  ];
+  static const priority = ['classic', 'speed-run', 'sudden-death', 'wager-party', 'trivia-bingo'];
 
   static List<Mode> pick(List<Mode> all) {
     final bySlug = {
@@ -46,7 +37,7 @@ class ModeRail extends ConsumerStatefulWidget {
     return [
       for (final slug in priority)
         if (bySlug[slug] != null) bySlug[slug]!,
-    ].take(6).toList();
+    ];
   }
 
   @override
@@ -55,6 +46,7 @@ class ModeRail extends ConsumerStatefulWidget {
 
 class _ModeRailState extends ConsumerState<ModeRail> {
   String? _playingRef;
+  String? _pickedRef;
 
   Future<void> _play(Mode mode) async {
     if (_playingRef != null) return;
@@ -86,9 +78,11 @@ class _ModeRailState extends ConsumerState<ModeRail> {
     }
   }
 
-  void _flipped(Mode mode, bool back) {
-    ref.read(hapticsProvider).light();
-    if (back) ref.read(analyticsProvider).track('mode_card_flip', props: {'mode': mode.ref});
+  void _pick(Mode mode) {
+    ref.read(hapticsProvider).tap();
+    final open = _pickedRef != mode.ref;
+    setState(() => _pickedRef = open ? mode.ref : null);
+    if (open) ref.read(analyticsProvider).track('mode_card_pick', props: {'mode': mode.ref});
   }
 
   @override
@@ -99,6 +93,7 @@ class _ModeRailState extends ConsumerState<ModeRail> {
     if (all == null && modes.hasError) return const SizedBox.shrink();
     final list = all == null ? null : ModeRail.pick(all);
     if (list != null && list.isEmpty) return const SizedBox.shrink();
+    final picked = list?.where((m) => m.ref == _pickedRef).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -120,14 +115,27 @@ class _ModeRailState extends ConsumerState<ModeRail> {
                       horizontal: true,
                       child: ModeCard(
                         mode: m,
-                        playing: _playingRef == m.ref,
-                        onPlay: () => _play(m),
-                        onFlipped: (back) => _flipped(m, back),
+                        selected: m.ref == _pickedRef,
+                        onSelect: () => _pick(m),
                       ),
                     );
                   },
                 ),
         ),
+        if (picked != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LammaSpace.gutter,
+              LammaSpace.md,
+              LammaSpace.gutter,
+              0,
+            ),
+            child: ModeExplainer(
+              mode: picked,
+              playing: _playingRef == picked.ref,
+              onPlay: () => _play(picked),
+            ),
+          ),
       ],
     );
   }

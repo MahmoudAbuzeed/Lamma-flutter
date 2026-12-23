@@ -18,7 +18,7 @@ extension PlaySelectors on WidgetRef {
   String? mediaUrl(PlayArgs args, String? mediaId, {bool audio = false}) {
     final detail = read(playSessionProvider(args)).detail;
     final p = detail?.preloadFor(mediaId);
-    return resolveMediaUrl(audio ? p?.audioUrl : p?.imageUrl());
+    return audio ? resolveMediaUrl(p?.audioUrl) : p?.mediaLink;
   }
 
   /// The credit to show with a picture, when its licence asks for one.

@@ -80,6 +80,7 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
           sending: s.answerStatus == 'sending',
           bet: s.finaleBet ?? (s.me == null ? null : s.finale?.stakeOf(s.me!)),
           level: s.item?.difficulty ?? s.finale?.difficulty,
+          typing: s.typedAnswers,
         ),
       ),
     );
@@ -128,6 +129,7 @@ class _PartyQuestionViewState extends ConsumerState<PartyQuestionView> {
                       item: item,
                       matchId: widget.matchId,
                       answered: false,
+                      typing: q.typing,
                       hint: l10n.answerFieldHint,
                       onAnswer: (_) async {},
                       onDraft: (p) {

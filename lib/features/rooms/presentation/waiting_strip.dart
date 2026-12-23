@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../data/pending_invites.dart';
+import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'pinned_rooms.dart';
 
 /// What is waiting for the player right now, above everything else on the party side:
 /// invitations that just arrived and rooms of theirs with a game running. Built only while
@@ -122,16 +128,34 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 }
 
 /// A room of the player's own: its name, code and how many are in it.
-class RoomTile extends StatelessWidget {
+class RoomTile extends ConsumerWidget {
   const RoomTile({required this.room, super.key});
 
   final RoomSummary room;
 
+  /// Off my home without going in: my own is unpinned, someone else's is only forgotten.
+  Future<void> _drop(BuildContext context, WidgetRef ref, {required bool mine}) async {
+    if (!await confirmDropRoom(context, mine: mine) || !context.mounted) return;
+    final rooms = ref.read(roomsRepositoryProvider);
+    try {
+      await (mine ? rooms.unpin(room.id) : rooms.forget(room.id));
+      if (context.mounted) ref.invalidate(myRoomsProvider);
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final l10n = context.l10n;
     final live = room.status == 'IN_MATCH';
-    final tone = live ? c.coral : c.correct;
+    final pinned = room.isPinned;
+    final empty = pinned && room.connected == 0;
+    final mine = pinned
+        ? room.ownerUserId == ref.watch(authControllerProvider.select((s) => s.user?.id))
+        : room.myRole == 'HOST';
+    final tone = live ? c.coral : (empty ? c.saffronText : c.correct);
     final meta = LammaType.statSm.copyWith(color: c.textSecondary);
     return Padding(
       padding: const EdgeInsets.only(bottom: LammaSpace.sm),
@@ -149,7 +173,7 @@ class RoomTile extends StatelessWidget {
                 shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
               ),
               child: Icon(
-                live ? LammaIcons.live : LammaIcons.users,
+                live ? LammaIcons.live : (pinned ? LammaIcons.pin : LammaIcons.users),
                 size: LammaIconSize.md,
                 color: tone,
               ),
@@ -165,24 +189,47 @@ class RoomTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Row(
-                    children: [
-                      Text(room.code, style: meta, textDirection: TextDirection.ltr),
-                      const SizedBox(width: LammaSpace.md),
-                      Icon(LammaIcons.users, size: LammaIconSize.xs, color: c.textMuted),
-                      const SizedBox(width: LammaSpace.xs),
-                      Text('${room.members}', style: meta, textDirection: TextDirection.ltr),
-                    ],
-                  ),
+                  if (pinned)
+                    Text(
+                      empty ? l10n.roomEmptyNow : l10n.roomPlayersNow(room.connected),
+                      style: LammaType.labelMd.copyWith(color: empty ? c.textSecondary : tone),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  else
+                    Row(
+                      children: [
+                        Text(room.code, style: meta, textDirection: TextDirection.ltr),
+                        const SizedBox(width: LammaSpace.md),
+                        Icon(LammaIcons.users, size: LammaIconSize.xs, color: c.textMuted),
+                        const SizedBox(width: LammaSpace.xs),
+                        Text('${room.members}', style: meta, textDirection: TextDirection.ltr),
+                      ],
+                    ),
                 ],
               ),
             ),
-            if (room.myRole == 'HOST') ...[
+            if (mine) ...[
               const SizedBox(width: LammaSpace.sm),
               const LammaEmoji('👑', size: LammaIconSize.md),
             ],
             const SizedBox(width: LammaSpace.sm),
-            Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
+            if (pinned)
+              PopupMenuButton<bool>(
+                key: ValueKey('pinned-menu-${room.id}'),
+                onSelected: (_) => unawaited(_drop(context, ref, mine: mine)),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: true,
+                    child: ListTile(
+                      leading: const Icon(LammaIcons.pinOff),
+                      title: Text(mine ? l10n.unpinRoom : l10n.forgetRoom),
+                    ),
+                  ),
+                ],
+              )
+            else
+              Icon(LammaIcons.chevronEnd, size: LammaIconSize.sm, color: c.textMuted),
           ],
         ),
       ),

@@ -12,6 +12,7 @@ import '../../../../shared/audio/haptics_service.dart';
 import '../../../../shared/audio/sfx_service.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../play/data/answer_way_controller.dart';
 import '../../../play/data/play_difficulty_controller.dart';
 import '../../../progress/domain/progress.dart';
 import '../../../quiz/presentation/format_label.dart';
@@ -90,6 +91,7 @@ class DailyDoseHero extends ConsumerWidget {
               modeId,
               context: 'DAILY',
               difficulty: ref.read(playDifficultyControllerProvider).wire,
+              answers: ref.read(answerWayControllerProvider).name,
             ),
           );
     final share = correct != null && total != null && total > 0 ? correct / total : null;

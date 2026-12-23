@@ -9,6 +9,7 @@ import 'package:lamma/features/play/hud/streak_banner.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
+import 'package:lamma/features/quiz/domain/quiz_document.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fixtures.dart';

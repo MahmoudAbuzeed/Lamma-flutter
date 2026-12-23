@@ -72,6 +72,17 @@ void main() {
     expect(read().single.title, 'The match is starting');
   });
 
+  test('a call from a pinned room waits like an invitation, with the way in', () async {
+    socket.push('notify', {
+      'kind': 'room_call',
+      'title': 'Omar is waiting for you in Thursday crew',
+      'data': {'roomId': 'r1', 'roomCode': '123456'},
+    });
+    await flush();
+    expect(read().single.kind, 'room_call');
+    expect(read().single.roomCode, '123456');
+  });
+
   test('dismiss and join both clear the entry', () async {
     socket
       ..push('social:invite', {

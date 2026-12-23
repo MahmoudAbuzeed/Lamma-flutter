@@ -18,7 +18,17 @@ abstract class PlayArgs with _$PlayArgs {
     @Default(PlayContext.solo) PlayContext context,
     String? packId,
     @Default(PlayDifficulty.medium) PlayDifficulty difficulty,
+
+    /// Picked before the play starts, for every question of it.
+    @Default(AnswerWay.choices) AnswerWay answerWay,
   }) = _PlayArgs;
+
+  const PlayArgs._();
+
+  /// Whether [item] is answered by typing in this play: a typed question always, a choice
+  /// question of words when the player picked typing.
+  bool types(QuizItem item) =>
+      item.input.kind.isText || (answerWay == AnswerWay.typing && typableChoices(item));
 }
 
 enum PlayStatus { loading, ready, running, finished, submitting, submitted, error }
@@ -214,12 +224,4 @@ abstract class PlaySessionState with _$PlaySessionState {
         : (localScore > w.min ? localScore : w.min);
     return (w.min, hi);
   }
-}
-
-/// A choice question that can be answered by typing: every choice is words, not a picture.
-bool typableChoices(QuizItem item) {
-  if (item.input.kind != InputKind.mcq) return false;
-  final options = item.input.options ?? const <Option>[];
-  return options.length >= 2 &&
-      options.every((o) => o.mediaId == null && (o.text?.trim().isNotEmpty ?? false));
 }

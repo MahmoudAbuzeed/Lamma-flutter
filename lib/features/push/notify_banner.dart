@@ -27,6 +27,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
   return switch (kind) {
     'invite' ||
     'room_opened_by_friend' ||
+    'room_call' ||
     'match_starting' when roomCode != null => Routes.roomByCode(roomCode, invite: inviteCode),
     'friend_request' || 'friend_accepted' || 'friend_joined_app' => Routes.friends,
     'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
@@ -46,7 +47,7 @@ String _emojiFor(String kind) => switch (kind) {
   'pack_failed' => '😕',
   'quiz_approved' => '🎉',
   'quiz_declined' => '📝',
-  'join_request' => '🔔',
+  'join_request' || 'room_call' => '🔔',
   'join_request_approved' => '🎉',
   'head_to_head_reset_request' => '🔔',
   'head_to_head_reset_done' => '🤝',

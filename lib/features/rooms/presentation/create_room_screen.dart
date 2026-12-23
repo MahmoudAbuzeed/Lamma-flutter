@@ -17,6 +17,7 @@ import '../../play/data/play_difficulty_controller.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'pinned_rooms.dart';
 import 'room_size_picker.dart';
 
 /// Host a party: name, privacy, size and call options, then the lobby. A quiz
@@ -45,6 +46,9 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
 
   /// A private room on the players' home list ("Show on home").
   bool _listed = true;
+
+  /// The room stays when everyone leaves.
+  bool _pinned = false;
   bool _creating = false;
   PlayDifficulty _difficulty = PlayDifficulty.medium;
 
@@ -91,6 +95,9 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
             'difficulty': _difficulty.wire,
           },
         );
+      if (_pinned && mounted) {
+        await pinNewRoom(context, ref, roomId: state.room.id, name: _title.text.trim());
+      }
       if (mounted) context.pushReplacement(Routes.room(state.room.id));
     } catch (e) {
       if (!mounted) return;
@@ -125,11 +132,10 @@ class _CreateRoomScreenState extends ConsumerState<CreateRoomScreen> {
             QuizCardTile(card: card, horizontal: true),
             const SizedBox(height: LammaSpace.lg),
           ],
-          LammaTextField(
-            label: l10n.roomTitle,
-            hint: l10n.roomTitleHint,
-            controller: _title,
-            textInputAction: TextInputAction.done,
+          RoomNameAndPin(
+            name: _title,
+            pinned: _pinned,
+            onPinned: (v) => setState(() => _pinned = v),
           ),
           const SizedBox(height: LammaSpace.lg),
           if (publicOn) ...[

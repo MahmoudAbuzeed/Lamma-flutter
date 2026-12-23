@@ -115,4 +115,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
   });
+
+  group('a match with typed answers', () {
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+
+    testWidgets('takes text for a choice of words and sends the choice it names', (tester) async {
+      final sent = <AnswerPayload>[];
+      final pending = <AnswerPayload?>[];
+      await pumpScreen(
+        tester,
+        Scaffold(
+          body: LiveAnswerInput(
+            item: _mcq(),
+            answered: false,
+            typing: true,
+            onAnswer: (p) async => sent.add(p),
+            onPending: pending.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(McqOptions), findsNothing);
+      expect(find.text('Cairo'), findsNothing, reason: 'the choices would give it away');
+
+      await type(tester, 'cairo');
+      // Time running out before the send key counts what was typed.
+      expect(pending.last?.toJson(), {'optionId': 'a'});
+      expect(sent, isEmpty, reason: 'nothing goes out while typing');
+      await type(tester, 'Paris');
+      expect(pending.last?.toJson(), {'text': 'Paris'});
+      await type(tester, 'giza ');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      expect(sent.single.toJson(), {'optionId': 'b'});
+    });
+
+    testWidgets('a party draft carries the choice too', (tester) async {
+      final drafts = <AnswerPayload?>[];
+      await pumpScreen(
+        tester,
+        Scaffold(
+          body: LiveAnswerInput(
+            item: _mcq(),
+            answered: false,
+            typing: true,
+            onAnswer: (_) async => fail('a draft never sends on its own'),
+            onDraft: drafts.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await type(tester, 'Aswan');
+      expect(drafts.last?.toJson(), {'optionId': 'c'});
+      await type(tester, '');
+      expect(drafts.last, isNull);
+    });
+
+    testWidgets('leaves true or false as buttons', (tester) async {
+      await pumpScreen(
+        tester,
+        Scaffold(
+          body: LiveAnswerInput(
+            item: _trueFalse(),
+            answered: false,
+            typing: true,
+            onAnswer: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TrueFalseInput), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+  });
 }

@@ -21,7 +21,9 @@ import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
 import '../../monetization/presentation/premium_gate.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
+import '../../play/data/answer_way_controller.dart';
 import '../../play/data/play_difficulty_controller.dart';
+import '../../rooms/presentation/party_options.dart' show AnswerWaySegments;
 import '../../topics/presentation/topic_progress.dart';
 import '../data/quiz_repository.dart';
 import '../domain/mode.dart';
@@ -31,6 +33,7 @@ import '../domain/quiz_enums.dart';
 import 'format_label.dart';
 import 'leaderboard_view.dart';
 import 'mode_card.dart';
+import 'mode_explainer.dart';
 import 'mode_style.dart';
 
 /// Whether the quiz page leads with "Play with friends" and keeps solo play as the second
@@ -132,6 +135,15 @@ class _Body extends ConsumerWidget {
     final locked = detail.locked;
     // The Daily Dose and party matches run at their own level.
     final showLevel = playContext != 'DAILY' && !partyRules && !topicDone && !locked;
+    // Choices or typing is picked here, once for the whole play.
+    final showWay =
+        mode != null &&
+        !partyRules &&
+        !topicDone &&
+        !locked &&
+        !mode.parsed.bingo.enabled &&
+        detail.asksWords;
+    final answerWay = ref.watch(answerWayControllerProvider);
     final friendsFirst = friendsLead(
       appMode: ref.watch(effectiveAppModeProvider),
       hostPartyOn: hostPartyOn,
@@ -147,6 +159,7 @@ class _Body extends ConsumerWidget {
               context: playContext,
               packId: packId,
               difficulty: difficulty.wire,
+              answers: showWay ? answerWay.name : null,
             ),
           );
     void playWithFriends() =>
@@ -249,28 +262,15 @@ class _Body extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: _ModeRail(
-                modes: detail.modes,
+                modes: [
+                  for (final m in detail.modes)
+                    if (m.isParty || !m.isRoomOnly) m,
+                ],
                 selectedRef: modeRef,
-                bestFor: detail.bestFor,
                 onSelect: (m) {
                   ref.read(hapticsProvider).tap();
                   onMode(m);
                 },
-                onFlipped: () => ref.read(hapticsProvider).light(),
-                onPlay: topicDone || locked
-                    ? null
-                    : (m) {
-                        onMode(m);
-                        context.push(
-                          Routes.play(
-                            card.id,
-                            m.ref,
-                            context: playContext,
-                            packId: packId,
-                            difficulty: difficulty.wire,
-                          ),
-                        );
-                      },
               ),
             ),
             SliverToBoxAdapter(
@@ -283,6 +283,17 @@ class _Body extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
+                    if (mode != null) ...[
+                      ModeExplainer(
+                        mode: mode,
+                        // A mix draws its level at the start, so it shows the mode as written.
+                        rules: showLevel && difficulty.level != null
+                            ? applyDifficulty(mode.parsed, difficulty.level!)
+                            : null,
+                      ),
+                      if (bank != null || best != null || isGuest)
+                        const SizedBox(height: LammaSpace.sm),
+                    ],
                     if (bank != null) ...[
                       SizedBox(
                         width: double.infinity,
@@ -386,6 +397,21 @@ class _Body extends ConsumerWidget {
                       showHeader: false,
                       onChanged: (d) => ref.read(playDifficultyControllerProvider.notifier).set(d),
                     ),
+                    const SizedBox(height: LammaSpace.md),
+                  ],
+                  if (showWay) ...[
+                    AnswerWaySegments(
+                      selected: answerWay,
+                      onChanged: (w) => ref.read(answerWayControllerProvider.notifier).set(w),
+                    ),
+                    if (answerWay == AnswerWay.typing && detail.keepsChoices) ...[
+                      const SizedBox(height: LammaSpace.xs),
+                      Text(
+                        l10n.answerWaySoloNote,
+                        style: LammaType.labelMd.copyWith(color: c.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: LammaSpace.md),
                   ],
                   if (locked)
@@ -508,23 +534,11 @@ class _PlayPair extends StatelessWidget {
 /// The quiz's modes as cards; opens scrolled to the selected one (a mode picked on Home
 /// may sit third or fourth in the list).
 class _ModeRail extends StatefulWidget {
-  const _ModeRail({
-    required this.modes,
-    required this.selectedRef,
-    required this.bestFor,
-    required this.onSelect,
-    required this.onFlipped,
-    required this.onPlay,
-  });
+  const _ModeRail({required this.modes, required this.selectedRef, required this.onSelect});
 
   final List<Mode> modes;
   final String? selectedRef;
-  final MyBest? Function(String modeId) bestFor;
   final ValueChanged<Mode> onSelect;
-  final VoidCallback onFlipped;
-
-  /// Null when the quiz has nothing to play alone right now.
-  final ValueChanged<Mode>? onPlay;
 
   @override
   State<_ModeRail> createState() => _ModeRailState();
@@ -568,10 +582,7 @@ class _ModeRailState extends State<_ModeRail> {
             child: ModeCard(
               mode: m,
               selected: m.ref == widget.selectedRef,
-              best: widget.bestFor(m.id),
               onSelect: () => widget.onSelect(m),
-              onFlipped: (_) => widget.onFlipped(),
-              onPlay: m.isParty || widget.onPlay == null ? null : () => widget.onPlay!(m),
             ),
           );
         },
@@ -590,7 +601,8 @@ class ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = modeStyleOf(context, mode).accent;
+    final style = modeStyleOf(context, mode);
+    final accent = style.accent;
     return Squishy(
       onTap: onTap,
       child: AnimatedContainer(
@@ -626,7 +638,7 @@ class ModeChip extends StatelessWidget {
             ),
             const SizedBox(height: LammaSpace.xs),
             EmojiText(
-              mode.ruleTagLine,
+              style.hook,
               style: LammaType.labelSm.copyWith(color: c.textSecondary),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

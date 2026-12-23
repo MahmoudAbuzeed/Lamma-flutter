@@ -36,6 +36,9 @@ abstract class Mode with _$Mode {
   /// Played only live in a room; solo play is refused (`MODE_LIVE_ONLY`).
   bool get isParty => slug == 'party' || parsed.party.enabled;
 
+  /// Makes sense only against others: there is nobody to beat to the buzzer in a solo play.
+  bool get isRoomOnly => isParty || parsed.buzzer.enabled;
+
   /// Emoji for the rule that defines this mode.
   String get emoji {
     final r = parsed;

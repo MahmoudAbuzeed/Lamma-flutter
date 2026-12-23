@@ -25,6 +25,7 @@ export 'look_picker.dart';
 export 'mascot.dart';
 export 'mascot_reaction.dart';
 export 'media_credit.dart';
+export 'net_picture.dart';
 export 'nour_buddy.dart';
 export 'otp_field.dart';
 export 'pack_icon.dart';

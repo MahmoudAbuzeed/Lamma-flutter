@@ -132,13 +132,19 @@ class DiscoverRepository {
     parse: (j) => Paged.fromJson(asJson(j), QuizCard.fromJson).items,
   );
 
-  /// Premium packs, most played first, in every language: there are few, an admin picks
-  /// each one, and a card is drawn in its own language anyway.
-  Future<Paged<QuizCard>> premium({String? formats, String? cursor, int limit = 20}) => _api.get(
+  /// Premium packs, in every language: there are few, an admin picks each one, and a card is
+  /// drawn in its own language anyway. Most played first, or [newest] first where a new pack
+  /// has to be seen before anybody has played it.
+  Future<Paged<QuizCard>> premium({
+    String? formats,
+    String? cursor,
+    int limit = 20,
+    bool newest = false,
+  }) => _api.get(
     '/quizzes',
     query: {
       'premium': 'true',
-      'sort': 'popular',
+      'sort': newest ? 'new' : 'popular',
       'formats': ?formats,
       'cursor': ?cursor,
       'limit': limit,
@@ -240,11 +246,12 @@ Future<List<QuizCard>> topicsPreview(Ref ref) async {
   return page.items;
 }
 
-/// The first premium packs: Home and Discover show their section only when there are some.
+/// The premium packs of Home and Discover, new ones first: the section shows only when there
+/// are some, and holds all of them while they are few.
 @riverpod
 Future<List<QuizCard>> premiumPreview(Ref ref) async {
   ref.cacheFor(const Duration(minutes: 5));
-  final page = await ref.watch(discoverRepositoryProvider).premium(limit: 10);
+  final page = await ref.watch(discoverRepositoryProvider).premium(limit: 30, newest: true);
   return page.items;
 }
 
@@ -252,7 +259,9 @@ Future<List<QuizCard>> premiumPreview(Ref ref) async {
 @riverpod
 Future<List<QuizCard>> premiumPicks(Ref ref, {String? formats}) async {
   ref.cacheFor(const Duration(minutes: 5));
-  final page = await ref.watch(discoverRepositoryProvider).premium(formats: formats, limit: 50);
+  final page = await ref
+      .watch(discoverRepositoryProvider)
+      .premium(formats: formats, limit: 50, newest: true);
   return page.items;
 }
 

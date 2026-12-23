@@ -94,6 +94,7 @@ void main() {
         Routes.roomByCode('ABCD', invite: 'xyz'),
       );
       expect(notifyPath('room_opened_by_friend', {'roomCode': 'ABCD'}), '/r/ABCD');
+      expect(notifyPath('room_call', {'roomId': 'r1', 'roomCode': '123456'}), '/r/123456');
       expect(notifyPath('friend_request', const {}), Routes.friends);
       expect(notifyPath('pack_ready', {'packId': 'p1'}), Routes.pack('p1'));
       expect(notifyPath('quiz_approved', {'quizId': 'q1'}), Routes.myPacks);

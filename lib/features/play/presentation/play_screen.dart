@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -9,7 +8,7 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/media/media_url.dart';
+import '../../../core/media/picture_cache.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
@@ -52,6 +51,7 @@ class PlayScreen extends ConsumerStatefulWidget {
     this.playContext = 'SOLO',
     this.packId,
     this.difficulty,
+    this.answers,
   });
 
   final String quizId;
@@ -61,6 +61,9 @@ class PlayScreen extends ConsumerStatefulWidget {
 
   /// `EASY | MEDIUM | HARD | RANDOM` (the player's choice; random is drawn by the engine).
   final String? difficulty;
+
+  /// `choices | typing`, picked before the start for the whole play.
+  final String? answers;
 
   @override
   ConsumerState<PlayScreen> createState() => _PlayScreenState();
@@ -73,6 +76,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     context: parsePlayContext(widget.playContext),
     packId: widget.packId,
     difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
+    answerWay: AnswerWay.fromWire(widget.answers),
   );
   final _scorePill = GlobalKey(debugLabel: 'scorePill');
   bool _started = false;
@@ -157,6 +161,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
           context: widget.playContext,
           packId: widget.packId,
           difficulty: widget.difficulty,
+          answers: widget.answers,
         ),
       );
     }
@@ -194,9 +199,10 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final urls =
         s.detail?.preload
             .where((p) => p.kind == 'image')
-            .map((p) => resolveMediaUrl(p.imageUrl()))
-            .whereType<String>() ??
-        const Iterable<String>.empty();
+            .map((p) => p.mediaLink)
+            .whereType<String>()
+            .toList() ??
+        const <String>[];
     // The cat that marks a streak, and Nour's moods: both would otherwise be decoded in the
     // frame of a right answer. They load during the countdown; nothing waits for them.
     if (decor) {
@@ -210,7 +216,13 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     unawaited(Mascot.precacheAll());
     final futures = urls
         .take(12)
-        .map((u) => precacheImage(CachedNetworkImageProvider(u), context).catchError((_) {}));
+        .map((u) => precacheImage(pictureProvider(u), context, onError: (_, _) {}))
+        .toList();
+    // The rest of a long quiz comes while the first questions are played.
+    if (urls.length > 12) {
+      final cache = ref.read(pictureCacheProvider);
+      unawaited(Future.wait(futures).then((_) => cache.warm(urls.skip(12))));
+    }
     await Future.wait(futures).timeout(const Duration(seconds: 3), onTimeout: () => const []);
     if (!mounted || !_stillReady) return;
     final sfx = ref.read(sfxServiceProvider);

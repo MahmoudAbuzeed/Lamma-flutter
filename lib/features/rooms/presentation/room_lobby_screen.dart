@@ -31,6 +31,7 @@ import '../../monetization/presentation/premium_gate.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../quiz/presentation/mode_explainer.dart';
 import '../../quiz/presentation/quiz_detail_screen.dart';
 import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
@@ -39,6 +40,7 @@ import 'host_party_screen.dart';
 import 'invite_friends_sheet.dart';
 import 'join_requests_sheet.dart';
 import 'party_options.dart';
+import 'pinned_rooms.dart';
 import 'room_player_sheet.dart';
 import 'room_size_picker.dart';
 
@@ -208,41 +210,14 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                 onPressed: () => _settingsSheet(context, room),
                 icon: const Icon(LammaIcons.tune),
               ),
-              PopupMenuButton<String>(
-                onSelected: (v) => v == 'close' ? _confirmClose() : _muteAll(),
-                itemBuilder: (_) => [
-                  if (!callOff)
-                    PopupMenuItem(
-                      value: 'mute',
-                      child: ListTile(
-                        leading: const Icon(LammaIcons.micOff),
-                        title: Text(l10n.muteAll),
-                      ),
-                    ),
-                  PopupMenuItem(
-                    value: 'close',
-                    child: ListTile(
-                      leading: Icon(LammaIcons.close, color: c.wrong),
-                      title: Text(l10n.closeRoom),
-                    ),
-                  ),
-                ],
-              ),
             ],
-            if (!session.iAmHost && room != null)
-              PopupMenuButton<String>(
-                onSelected: (_) => unawaited(
-                  showReportSheet(context, target: ReportTarget.room, targetId: widget.roomId),
-                ),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'report',
-                    child: ListTile(
-                      leading: const Icon(LammaIcons.flag),
-                      title: Text(l10n.reportRoom),
-                    ),
-                  ),
-                ],
+            if (room != null)
+              _RoomMenu(
+                isHost: session.iAmHost,
+                pinned: room.isPinned,
+                isOwner: room.ownerUserId == myId,
+                callOff: callOff,
+                onPick: (pick) => unawaited(_onMenu(pick, room)),
               ),
           ],
         ),
@@ -297,6 +272,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                     ),
                   ),
                   const SizedBox(height: LammaSpace.md),
+                  if (room.isPinned || session.iAmHost) ...[
+                    PinnedRoomCard(roomId: widget.roomId),
+                    const SizedBox(height: LammaSpace.md),
+                  ],
                   CallBar(roomId: widget.roomId),
                   VideoStrip(roomId: widget.roomId, onParticipantTap: _openPlayer),
                   const SizedBox(height: LammaSpace.md),
@@ -640,12 +619,44 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         );
   }
 
-  Future<void> _confirmClose() async {
+  Future<void> _onMenu(_RoomMenuItem pick, Room room) async {
+    switch (pick) {
+      case _RoomMenuItem.mute:
+        await _muteAll();
+      case _RoomMenuItem.report:
+        await showReportSheet(context, target: ReportTarget.room, targetId: widget.roomId);
+      case _RoomMenuItem.close:
+        await _confirmClose(pinned: room.isPinned);
+      case _RoomMenuItem.rename:
+        final name = await showRoomNameSheet(
+          context,
+          title: context.l10n.renameRoom,
+          action: context.l10n.save,
+          initial: room.title ?? '',
+        );
+        if (name != null) await _try(() => _room.rename(name));
+      case _RoomMenuItem.unpin:
+        if (await confirmDropRoom(context, mine: true)) await _try(_room.unpin);
+      case _RoomMenuItem.forget:
+        if (await confirmDropRoom(context, mine: false)) await _try(_room.forget);
+    }
+  }
+
+  Future<void> _try(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _confirmClose({required bool pinned}) async {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.closeRoomConfirm),
+        content: pinned ? Text(l10n.closePinnedRoomNote) : null,
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.closeRoom)),
@@ -771,6 +782,56 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+enum _RoomMenuItem { mute, rename, unpin, forget, report, close }
+
+/// What a player can do about the room itself. A pinned room is its owner's: whoever runs it
+/// while they are away has no say in its name or its end.
+class _RoomMenu extends StatelessWidget {
+  const _RoomMenu({
+    required this.isHost,
+    required this.pinned,
+    required this.isOwner,
+    required this.callOff,
+    required this.onPick,
+  });
+
+  final bool isHost;
+  final bool pinned;
+  final bool isOwner;
+  final bool callOff;
+  final ValueChanged<_RoomMenuItem> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final inCharge = pinned ? isOwner : isHost;
+    final items = [
+      if (isHost && !callOff) (_RoomMenuItem.mute, LammaIcons.micOff, l10n.muteAll),
+      if (inCharge) (_RoomMenuItem.rename, LammaIcons.edit, l10n.renameRoom),
+      if (pinned && isOwner) (_RoomMenuItem.unpin, LammaIcons.pinOff, l10n.unpinRoom),
+      if (pinned && !isOwner) (_RoomMenuItem.forget, LammaIcons.pinOff, l10n.forgetRoom),
+      if (!isHost) (_RoomMenuItem.report, LammaIcons.flag, l10n.reportRoom),
+      if (inCharge) (_RoomMenuItem.close, LammaIcons.close, l10n.closeRoom),
+    ];
+    return PopupMenuButton<_RoomMenuItem>(
+      onSelected: onPick,
+      itemBuilder: (_) => [
+        for (final (value, icon, label) in items)
+          PopupMenuItem(
+            value: value,
+            child: ListTile(
+              leading: Icon(
+                icon,
+                color: value == _RoomMenuItem.close ? context.colors.wrong : null,
+              ),
+              title: Text(label),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -985,7 +1046,8 @@ class _PickedQuiz extends ConsumerWidget {
               ),
             );
     }
-    final card = ref.watch(quizDetailProvider(quizId)).value?.card;
+    final detail = ref.watch(quizDetailProvider(quizId)).value;
+    final card = detail?.card;
     if (card == null) {
       return const Padding(
         padding: EdgeInsets.all(LammaSpace.lg),
@@ -1053,6 +1115,13 @@ class _PickedQuiz extends ConsumerWidget {
             selected: settings.nextItemSeconds ?? ItemSecondsOption.initial,
             onChanged: (v) => onPatch({'nextItemSeconds': v}),
           ),
+          if (detail!.asksWords) ...[
+            const SizedBox(height: LammaSpace.md),
+            AnswerWayOption(
+              selected: settings.answerWay,
+              onChanged: (w) => onPatch({'nextAnswerWay': w.name}),
+            ),
+          ],
         ],
       ],
     );
@@ -1078,33 +1147,50 @@ class _GameOptions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final quizId = settings.nextQuizId;
-    final card = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value?.card;
+    final detail = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value;
+    final card = detail?.card;
     if (card == null) return const SizedBox.shrink();
     final modeRef = settings.nextModeId;
     final mode = modeRef == null ? null : ref.watch(modeByRefProvider(modeRef)).value;
     final party = mode?.isParty ?? modeRef == 'party';
+    final level = PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: LammaSpace.lg),
-        if (isHost)
-          _ModePicker(format: card.format.wire, selected: modeRef, onSelect: onPickMode)
-        else if (mode != null && !party)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              height: _modeRailHeight(context),
-              child: ModeChip(mode: mode, selected: true),
-            ),
+        if (isHost) _ModePicker(format: card.format.wire, selected: modeRef, onSelect: onPickMode),
+        if (mode != null && !party) ...[
+          if (isHost) const SizedBox(height: LammaSpace.sm),
+          ModeExplainer(
+            mode: mode,
+            live: true,
+            rules: level.level == null ? null : applyDifficulty(mode.parsed, level.level!),
           ),
+        ],
         if (isHost && !party) ...[
           const SizedBox(height: LammaSpace.sm),
           DifficultyPicker(
-            value: PlayDifficulty.tryParse(settings.nextDifficulty) ?? PlayDifficulty.medium,
+            value: level,
             onChanged: (d) => onPatch({'nextDifficulty': d.wire}),
 
             showHeader: false,
           ),
+        ],
+        // A party's is with its count and seconds; a Bingo card is only ever tapped.
+        if (!party && detail!.asksWords && !(mode?.parsed.bingo.enabled ?? false)) ...[
+          if (isHost) ...[
+            const SizedBox(height: LammaSpace.md),
+            AnswerWayOption(
+              selected: settings.answerWay,
+              onChanged: (w) => onPatch({'nextAnswerWay': w.name}),
+            ),
+          ] else if (settings.answerWay == AnswerWay.typing) ...[
+            const SizedBox(height: LammaSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GameChip(icon: LammaIcons.keyboard, label: context.l10n.answerWayTyped),
+            ),
+          ],
         ],
         if (party) ...[
           const SizedBox(height: LammaSpace.md),

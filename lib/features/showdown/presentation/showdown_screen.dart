@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -29,11 +31,18 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
     duration: const Duration(seconds: 2),
   );
   String? _joinedRoom;
+  bool _opened = false;
+
+  /// The room, held from the moment an opponent is found. A room controller nobody listens to
+  /// is disposed in the middle of its join: the player then never hears the match, and is not
+  /// brought back to the room after a dropped connection.
+  ProviderSubscription<RoomSession>? _room;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref
           .read(showdownControllerProvider.notifier)
           .queue(lang: ref.read(localeControllerProvider).wire);
@@ -55,8 +64,30 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
 
   @override
   void dispose() {
+    _room?.close();
     _pulse.dispose();
     super.dispose();
+  }
+
+  Future<void> _enterRoom(String roomId) async {
+    if (_joinedRoom == roomId) return;
+    _joinedRoom = roomId;
+    _room?.close();
+    _room = ref.listenManual(roomControllerProvider(roomId), (_, r) => _openMatch(r.matchId));
+    final joined = await ref.read(roomControllerProvider(roomId).notifier).join();
+    if (!mounted || joined || _opened) return;
+    ref
+        .read(showdownControllerProvider.notifier)
+        .failed(ref.read(roomControllerProvider(roomId)).lastErrorCode);
+  }
+
+  /// Opens the match once, whoever names it first: the queue's answer, `match:pending`, or the
+  /// room as the join found it.
+  void _openMatch(String? matchId) {
+    final roomId = _joinedRoom;
+    if (matchId == null || roomId == null || _opened || !mounted) return;
+    _opened = true;
+    context.pushReplacement('${Routes.match(matchId)}?room=$roomId&showdown=1');
   }
 
   @override
@@ -65,18 +96,13 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
     final c = context.colors;
     final pane = context.pane(_hue);
     final s = ref.watch(showdownControllerProvider);
-    ref.listen(showdownControllerProvider.select((s) => s.roomId), (_, roomId) async {
-      if (roomId == null || _joinedRoom == roomId) return;
-      _joinedRoom = roomId;
-      await ref.read(roomControllerProvider(roomId).notifier).join();
+    // Changes only: what an earlier 1v1 left in the state is cleared by `queue`, never entered.
+    ref.listen(showdownControllerProvider.select((s) => (s.roomId, s.matchId)), (_, next) {
+      final (roomId, matchId) = next;
+      if (roomId == null) return;
+      unawaited(_enterRoom(roomId));
+      _openMatch(matchId);
     });
-    if (s.roomId != null) {
-      ref.listen(roomControllerProvider(s.roomId!).select((r) => r.matchId), (_, matchId) {
-        if (matchId != null && mounted) {
-          context.pushReplacement('${Routes.match(matchId)}?room=${s.roomId}&showdown=1');
-        }
-      });
-    }
     final matched = s.status == ShowdownStatus.matched;
     final status = Text(
       switch (s.status) {

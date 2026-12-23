@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
@@ -14,8 +13,10 @@ import 'package:lamma/features/play/renderers/question_deck.dart';
 import 'package:lamma/features/play/renderers/renderers.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
+import 'package:lamma/features/quiz/domain/quiz_document.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fake_socket.dart';
@@ -362,109 +363,106 @@ void main() {
     expect(find.text('3 من 6'), findsOneWidget);
   });
 
-  testWidgets('a choice question can be typed instead, judged when sent, and back to the choices', (
-    tester,
-  ) async {
-    final detail = fixtureDetail('mcq-1');
-    final repo = _Repo();
-    when(() => repo.submitPlay(any(), any())).thenAnswer(
-      (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
-    );
-    await pumpScreen(
-      tester,
-      PlayScreen(quizId: detail.id, modeRef: 'classic'),
-      overrides: [
-        quizDetailProvider(detail.id).overrideWith((ref) async => detail),
-        quizRepositoryProvider.overrideWithValue(repo),
-        progressVersionProvider.overrideWith(_Version.new),
-        soundEnabledProvider.overrideWith(_SoundOff.new),
-        revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
-      ],
-    );
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    final session = playSessionProvider(PlayArgs(quizId: detail.id, modeRef: 'classic'));
-    final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
-    String rightText(String itemId) {
-      final input = fixtureAnswers('mcq-1')[itemId]!['input'] as Map;
-      final options = (input['options'] as List).cast<Map<String, dynamic>>();
-      return options.firstWhere((o) => o['id'] == input['correctOptionId'])['text'] as String;
-    }
-
-    Future<void> settle() async {
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
+  testWidgets(
+    'typing picked before the start holds for every choice question, with no way to switch',
+    (tester) async {
+      final detail = fixtureDetail('mcq-1');
+      final repo = _Repo();
+      when(() => repo.submitPlay(any(), any())).thenAnswer(
+        (_) async => const PlayResult(playId: 'p1', score: 1, maxScore: 1, correct: 1, total: 1),
+      );
+      await pumpScreen(
+        tester,
+        PlayScreen(quizId: detail.id, modeRef: 'classic', answers: 'typing'),
+        overrides: [
+          quizDetailProvider(detail.id).overrideWith((ref) async => detail),
+          quizRepositoryProvider.overrideWithValue(repo),
+          progressVersionProvider.overrideWith(_Version.new),
+          soundEnabledProvider.overrideWith(_SoundOff.new),
+          revealHoldPolicyProvider.overrideWithValue(const RevealHoldPolicy()),
+        ],
+      );
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
       }
-    }
-
-    Future<void> next() async {
-      await tester.ensureVisible(find.byKey(AnswerPanel.nextKey));
-      await tester.tap(find.byKey(AnswerPanel.nextKey));
-      await settle();
-    }
-
-    // The choices come first, with the way to type under them.
-    expect(find.byType(McqOptions), findsOneWidget);
-    expect(find.byType(TypedAnswerField), findsNothing);
-    await tester.ensureVisible(find.byKey(AnswerWaySwitch.typeKey));
-    await tester.tap(find.byKey(AnswerWaySwitch.typeKey));
-    await settle();
-    expect(find.byType(McqOptions), findsNothing);
-    expect(
-      find.descendant(of: find.byType(QuestionCard), matching: find.byType(TextField)),
-      findsOneWidget,
-    );
-    expect(find.byKey(AnswerWaySwitch.choicesKey), findsOneWidget);
-    expect(find.text('عدّي'), findsNothing);
-    expect(find.text("I don't know"), findsNothing, reason: 'no way past a question unanswered');
-
-    // The right choice answers as it is typed.
-    final first = container.read(session).currentItem!;
-    await tester.enterText(find.byType(TextField), rightText(first.id));
-    await settle();
-    expect(find.text('Correct!'), findsOneWidget);
-    expect(find.byKey(AnswerWaySwitch.choicesKey), findsNothing);
-    await next();
-
-    // Typing stays for the next choice question; something that names no choice is wrong
-    // once sent, and the right answer is shown.
-    while (!typableChoices(container.read(session).currentItem!)) {
-      await tester.tap(
-        find.descendant(of: find.byType(TrueFalseInput), matching: find.byType(Squishy)).first,
+      final session = playSessionProvider(
+        PlayArgs(quizId: detail.id, modeRef: 'classic', answerWay: AnswerWay.typing),
       );
-      await settle();
-      await next();
-    }
-    final second = container.read(session).currentItem!;
-    expect(find.byType(McqOptions), findsNothing);
-    await tester.enterText(find.byType(TextField), 'zzzz');
-    await tester.pump();
-    expect(find.text('Wrong'), findsNothing, reason: 'nothing is judged before it is sent');
-    await tester.tap(find.byKey(TypedAnswerField.sendKey));
-    await settle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Wrong'), findsOneWidget);
-    expect(find.text('The right answer: ${rightText(second.id)}'), findsOneWidget);
-    expect(find.text('zzzz'), findsOneWidget, reason: 'the card keeps what was typed');
-    expect(container.read(session).answers[second.id]!.correct, isFalse);
-    await next();
+      final container = ProviderScope.containerOf(tester.element(find.byType(PlayScreen)));
+      String rightText(String itemId) {
+        final input = fixtureAnswers('mcq-1')[itemId]!['input'] as Map;
+        final options = (input['options'] as List).cast<Map<String, dynamic>>();
+        return options.firstWhere((o) => o['id'] == input['correctOptionId'])['text'] as String;
+      }
 
-    // Back to the choices, and the pick is kept for next time.
-    while (!typableChoices(container.read(session).currentItem!)) {
-      await tester.tap(
-        find.descendant(of: find.byType(TrueFalseInput), matching: find.byType(Squishy)).first,
+      Future<void> settle() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      Future<void> next() async {
+        await tester.ensureVisible(find.byKey(AnswerPanel.nextKey));
+        await tester.tap(find.byKey(AnswerPanel.nextKey));
+        await settle();
+      }
+
+      // Typed from the first question on: a field on the card and no choices to look at.
+      expect(find.byType(McqOptions), findsNothing);
+      expect(
+        find.descendant(of: find.byType(QuestionCard), matching: find.byType(TextField)),
+        findsOneWidget,
       );
+      expect(find.text('Show the choices'), findsNothing);
+      expect(find.text('عدّي'), findsNothing);
+      expect(find.text("I don't know"), findsOneWidget, reason: 'the way on when nothing comes');
+
+      // The right choice answers as it is typed.
+      final first = container.read(session).currentItem!;
+      await tester.enterText(find.byType(TextField), rightText(first.id));
       await settle();
+      expect(find.text('Correct!'), findsOneWidget);
       await next();
-    }
-    await tester.ensureVisible(find.byKey(AnswerWaySwitch.choicesKey));
-    await tester.tap(find.byKey(AnswerWaySwitch.choicesKey));
-    await settle();
-    expect(find.byType(McqOptions), findsOneWidget);
-    expect(find.byType(TypedAnswerField), findsNothing);
-    expect(container.read(prefsProvider).typeChoices, isFalse);
-  });
+
+      // Typing stays for the next choice question; something that names no choice is wrong
+      // once sent, and the right answer is shown.
+      while (!typableChoices(container.read(session).currentItem!)) {
+        await tester.tap(
+          find.descendant(of: find.byType(TrueFalseInput), matching: find.byType(Squishy)).first,
+        );
+        await settle();
+        await next();
+      }
+      final second = container.read(session).currentItem!;
+      expect(find.byType(McqOptions), findsNothing);
+      await tester.enterText(find.byType(TextField), 'zzzz');
+      await tester.pump();
+      expect(find.text('Wrong'), findsNothing, reason: 'nothing is judged before it is sent');
+      await tester.tap(find.byKey(TypedAnswerField.sendKey));
+      await settle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Wrong'), findsOneWidget);
+      expect(find.text('The right answer: ${rightText(second.id)}'), findsOneWidget);
+      expect(find.text('zzzz'), findsOneWidget, reason: 'the card keeps what was typed');
+      expect(container.read(session).answers[second.id]!.correct, isFalse);
+      await next();
+
+      // «معرفش» is a miss that shows the right answer.
+      while (!typableChoices(container.read(session).currentItem!)) {
+        await tester.tap(
+          find.descendant(of: find.byType(TrueFalseInput), matching: find.byType(Squishy)).first,
+        );
+        await settle();
+        await next();
+      }
+      final third = container.read(session).currentItem!;
+      await tester.ensureVisible(find.text("I don't know"));
+      await tester.tap(find.text("I don't know"));
+      await settle();
+      expect(container.read(session).answers[third.id]!.passed, isTrue);
+      expect(find.text('The right answer: ${rightText(third.id)}'), findsOneWidget);
+    },
+  );
 
   testWidgets('leaving the app mid-quiz is said on return, and the play goes on', (tester) async {
     final detail = fixtureDetail('mcq-1');

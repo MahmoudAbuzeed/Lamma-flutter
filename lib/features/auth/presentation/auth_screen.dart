@@ -90,12 +90,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return [l10n.nourHello1, l10n.nourHello2, l10n.nourHello3];
   }
 
-  Future<void> _run(String key, Future<void> Function() action) async {
+  /// [action] answers false when the player closed the provider's sheet: nothing to cheer.
+  Future<void> _run(String key, Future<Object?> Function() action) async {
     setState(() => _busy = key);
     _buddy.say(context.l10n.nourChecking, mood: MascotMood.thinking);
     try {
-      await action();
-      if (mounted) {
+      final done = await action();
+      if (!mounted) return;
+      if (done == false) {
+        _buddy.say(context.l10n.nourOops);
+      } else {
         _doodles.cheer();
         _buddy.say(context.l10n.nourLetsGo, mood: MascotMood.celebrate, hop: true);
       }

@@ -4,9 +4,23 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../config/env.dart';
 
+/// Android's Google sheet closed without an account. It reports a player who changed their mind
+/// and an app Google does not know (the certificate this build is signed with has no Android
+/// client in the Google Cloud project, docs/RELEASE.md) with the same code, so the player is
+/// told that it did not finish, and [detail] goes to the error reports.
+class GoogleSignInUnfinished implements Exception {
+  const GoogleSignInUnfinished([this.detail]);
+
+  final String? detail;
+
+  @override
+  String toString() => 'GoogleSignInUnfinished(${detail ?? 'no detail'})';
+}
+
 /// Native Google / Apple credentials; the backend verifies the tokens. Both
 /// answer null when the player closes the system sheet: that is a change of
-/// mind, not an error to show.
+/// mind, not an error to show. On Android Google's sheet cannot tell
+/// ([GoogleSignInUnfinished]).
 class SocialSignIn {
   SocialSignIn({this.googleServicesAvailable = true});
 
@@ -33,8 +47,9 @@ class SocialSignIn {
       final account = await GoogleSignIn.instance.authenticate();
       return account.authentication.idToken;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      rethrow;
+      if (e.code != GoogleSignInExceptionCode.canceled) rethrow;
+      if (defaultTargetPlatform != TargetPlatform.android) return null;
+      throw GoogleSignInUnfinished(e.description);
     }
   }
 

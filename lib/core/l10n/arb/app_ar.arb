@@ -22,6 +22,7 @@
   "authSubtitle": "سجّل الدخول لاستعادة تقدّمك، أو تابع بدون حساب.",
   "continueAsGuest": "المتابعة بدون حساب",
   "signInWithGoogle": "المتابعة بحساب جوجل",
+  "googleSignInUnfinished": "لم يكتمل الدخول بحساب جوجل. حاول مجددًا أو اختر طريقة أخرى للدخول.",
   "signInWithApple": "المتابعة بحساب آبل",
   "signInWithEmail": "المتابعة بالبريد الإلكتروني",
   "login": "تسجيل الدخول",
@@ -58,6 +59,8 @@
   "errorTimeout": "تأخر الخادم في الرد. حاول مجددًا.",
   "pageNotFound": "هذه الصفحة غير موجودة.",
   "retry": "حاول مجددًا",
+  "pictureLoading": "جارٍ تحميل الصورة",
+  "pictureRetry": "حمّل الصورة مرة أخرى",
   "cancel": "إلغاء",
   "ok": "حسنًا",
   "save": "حفظ",
@@ -840,10 +843,9 @@
   "dailySealed": "جرعة اليوم جاهزة",
   "dailyOpen": "اضغط لفتحها",
   "playYourWay": "العب بطريقتك",
-  "modesRailHint": "اقلب البطاقة لترى القواعد",
+  "modesRailHint": "اضغط طريقة لتعرف كيف تُلعب",
   "flipForDetails": "اقلب لرؤية التفاصيل",
   "flipBack": "عودة",
-  "playThisMode": "العب بهذا النمط",
   "noQuizForMode": "لا يوجد اختبار مناسب لهذا النمط الآن",
   "noDescription": "لا يوجد وصف",
   "avgScorePct": "متوسط النتيجة {pct}٪",
@@ -882,11 +884,46 @@
       }
     }
   },
-  "modeHookWagerParty": "راهن بعملاتك قبل أن تجيب.",
+  "modeHookWagerParty": "راهن بنقاطك قبل أن تجيب.",
   "modeHookBuzzer": "أول من يضغط يجيب.",
-  "modeHookLive5": "5 أسئلة سريعة مع لاعبين أونلاين.",
+  "modeHookLive5": "5 أسئلة سريعة، 10 ثوانٍ لكل سؤال.",
   "modeHookShowdown": "واحد ضد واحد. من الأقوى؟",
   "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط.",
+  "modeWhatClassic": "اللعبة الأساسية: اقرأ السؤال، أجب، واجمع النقاط.",
+  "modeWhatSuddenDeath": "كل سؤال قد يكون الأخير، ففكّر قبل أن تضغط.",
+  "modeWhatSpeedRun": "وقت قصير جدًا لكل سؤال، والسرعة هي الأهم.",
+  "modeWhatWagerParty": "قبل أن تجيب تختار كم نقطة تراهن بها على السؤال.",
+  "modeWhatBuzzer": "يرى الجميع السؤال، وأول من يضغط الزر يجيب.",
+  "modeWhatTriviaBingo": "تحصل على بطاقة بينجو، وكل إجابة صحيحة تعلّم مربعًا فيها.",
+  "modeWhatParty": "لعبة للمجموعة: المضيف يديرها ويحكم على الإجابات.",
+  "modeTimeQuestion": "{seconds, plural, =1{ثانية واحدة لكل سؤال.} =2{ثانيتان لكل سؤال.} few{{seconds} ثوانٍ لكل سؤال.} other{{seconds} ثانية لكل سؤال.}}",
+  "@modeTimeQuestion": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeTimeQuiz": "مؤقت واحد لكل الأسئلة معًا.",
+  "modeTimeShared": "من 8 إلى 30 ثانية لكل سؤال، بحسب طول الاختبار.",
+  "modeTimeNone": "بلا مؤقت. خذ وقتك.",
+  "modeTimeHost": "المضيف يحدد وقت كل سؤال.",
+  "modeEndScore": "كل إجابة صحيحة تكسبك نقاطًا، والأسرع تكسبك أكثر.",
+  "modeEndPenalty": "الإجابة الخاطئة تخصم من نقاطك.",
+  "modeEndNoPenalty": "الإجابة الخاطئة لا تخصم شيئًا.",
+  "modeEndSuddenDeath": "أول إجابة خاطئة تنهي اللعبة بالنسبة إليك.",
+  "modeEndLives": "{lives, plural, =1{أول إجابة خاطئة تنهي اللعبة بالنسبة إليك.} =2{إجابتان خاطئتان تنهيان اللعبة بالنسبة إليك.} few{{lives} إجابات خاطئة تنهي اللعبة بالنسبة إليك.} other{{lives} إجابة خاطئة تنهي اللعبة بالنسبة إليك.}}",
+  "@modeEndLives": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeEndWager": "الصحيحة تكسبك ما راهنت به، والخاطئة تخسّرك إياه.",
+  "modeEndBuzzer": "إن ضغطت وأخطأت خرجت من ذلك السؤال.",
+  "modeEndBingo": "أول خط مكتمل في البطاقة يفوز.",
+  "modeEndParty": "تمنح كل إجابة النقاط التي تراها، والسؤال الأخير رهان.",
   "dailyDone": "أنهيت جرعة اليوم",
   "scoreOf": "{correct} من {total} صحيحة",
   "@scoreOf": {
@@ -1312,8 +1349,12 @@
   "answerWrong": "إجابة خاطئة",
   "passQuestion": "لا أعرف",
   "answerPassed": "بلا إجابة",
-  "typeTheAnswer": "اكتب الإجابة بنفسك",
-  "showTheChoices": "اعرض الاختيارات",
+  "answerWayTitle": "كيف تجيبون؟",
+  "answerWayChoices": "اختيارات",
+  "answerWayTyping": "كتابة",
+  "answerWayNote": "يجيب الجميع بالطريقة نفسها طوال اللعبة. أسئلة الصواب والخطأ والصور تبقى اختيارات.",
+  "answerWaySoloNote": "أسئلة الصواب والخطأ والصور تبقى اختيارات.",
+  "answerWayTyped": "الإجابة بالكتابة",
   "typeChoiceHint": "اكتب الإجابة ثم أرسلها",
   "rightAnswerIs": "الإجابة الصحيحة: {answer}",
   "@rightAnswerIs": {
@@ -1793,5 +1834,43 @@
   },
   "h2hAsksReset": "يطلب تصفير النتيجة",
   "h2hWaitingShort": "بانتظار الرد",
-  "gameLengthEdit": "غيّر عدد الأسئلة والوقت"
+  "gameLengthEdit": "غيّر عدد الأسئلة والوقت",
+  "pinRoom": "ثبّت الغرفة",
+  "pinRoomHint": "تبقى موجودة باسمها بعد خروج الجميع، ويعود إليها من لعب فيها بلا رمز",
+  "roomPinned": "ثُبّتت الغرفة. تجدها في الرئيسية في أي وقت",
+  "pinnedRoom": "غرفة مثبّتة",
+  "pinnedRooms": "غرفك المثبّتة",
+  "pinnedRoomOwner": "صاحبها {name}",
+  "@pinnedRoomOwner": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "pinnedRoomDefaultName": "غرفة {name}",
+  "@pinnedRoomDefaultName": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "callPlayers": "نادِ اللاعبين",
+  "callPlayersHint": "إشعار لمن يلعبون هنا وليسوا موجودين بأنك تنتظرهم",
+  "callAgainIn": "النداء مجددًا بعد {minutes} د",
+  "@callAgainIn": {
+    "placeholders": { "minutes": {"type": "int"} }
+  },
+  "calledPlayers": "{count, plural, =1{أرسلنا إشعارًا إلى لاعب واحد} =2{أرسلنا إشعارًا إلى لاعبَين} few{أرسلنا إشعارًا إلى {count} لاعبين} other{أرسلنا إشعارًا إلى {count} لاعبًا}}",
+  "@calledPlayers": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nobodyToCall": "لا يوجد غائب لتناديه. أرسل الرمز إلى أصدقائك",
+  "callReachedNobody": "لم يصل الإشعار إلى أحد الآن. أرسل إليهم الدعوة",
+  "roomEmptyNow": "لا أحد فيها الآن",
+  "roomPlayersNow": "{count, plural, =1{لاعب واحد فيها الآن} =2{لاعبان فيها الآن} few{{count} لاعبين فيها الآن} other{{count} لاعبًا فيها الآن}}",
+  "@roomPlayersNow": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "renameRoom": "غيّر اسم الغرفة",
+  "unpinRoom": "ألغِ التثبيت",
+  "unpinRoomConfirm": "هل تريد إلغاء تثبيت الغرفة؟",
+  "unpinRoomNote": "تختفي عند كل من يلعب فيها، وتُغلق حين يخرج الجميع",
+  "forgetRoom": "أزلها من عندي",
+  "forgetRoomConfirm": "هل تريد إزالة الغرفة من عندك؟",
+  "forgetRoomNote": "ستحتاج إلى الرمز للعودة إليها",
+  "closePinnedRoomNote": "ستختفي الغرفة المثبّتة عند كل من يلعب فيها"
 }

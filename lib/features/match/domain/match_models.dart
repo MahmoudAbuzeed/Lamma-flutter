@@ -141,6 +141,22 @@ abstract class MatchItem with _$MatchItem {
   }) = _MatchItem;
 
   factory MatchItem.fromJson(Map<String, dynamic> json) => _$MatchItemFromJson(json);
+
+  const MatchItem._();
+
+  /// The pictures the question is asked with (its own, its choices', the one to tap), as
+  /// `NetPicture` links. A picture box's reward is not one of them.
+  List<String> get questionPictures {
+    final ids = {
+      item.prompt.mediaId,
+      image?.mediaId,
+      for (final o in item.input.options ?? const <Option>[]) o.mediaId,
+    };
+    return [
+      for (final p in preload)
+        if (p.kind == 'image' && (ids.contains(p.id) || ids.contains(p.assetId))) ?p.mediaLink,
+    ];
+  }
 }
 
 @freezed

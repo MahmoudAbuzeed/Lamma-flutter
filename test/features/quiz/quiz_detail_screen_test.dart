@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/app_mode/app_mode.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/l10n/gen/l10n.dart';
@@ -11,15 +12,18 @@ import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
 import 'package:lamma/features/community/data/community_repository.dart';
+import 'package:lamma/features/play/data/answer_way_controller.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/features/quiz/domain/leaderboard.dart';
+import 'package:lamma/features/quiz/domain/mode.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma/features/quiz/presentation/format_label.dart';
 import 'package:lamma/features/quiz/presentation/leaderboard_view.dart';
 import 'package:lamma/features/quiz/presentation/quiz_detail_screen.dart';
+import 'package:lamma/features/rooms/presentation/party_options.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/quiz_card_tile.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -100,7 +104,8 @@ void main() {
     }
     expect(find.text('42 plays'), findsOneWidget);
     expect(find.byIcon(LammaIcons.question), findsOneWidget);
-    expect(find.byIcon(LammaIcons.timer), findsOneWidget);
+    // The length of the quiz, and the time the picked mode gives.
+    expect(find.byIcon(LammaIcons.timer), findsNWidgets(2));
     expect(find.text('Mona'), findsOneWidget);
     expect(find.text('Your best'), findsOneWidget);
     expect(find.text('900'), findsOneWidget);
@@ -108,12 +113,56 @@ void main() {
     expect(find.textContaining('fixture'), findsNothing);
   });
 
+  group('choices or typing', () {
+    Finder way(String label) =>
+        find.descendant(of: find.byType(AnswerWaySegments), matching: find.text(label));
+
+    Future<ProviderContainer> open(WidgetTester tester, QuizDetail detail) async {
+      await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        overrides: [
+          quizDetailProvider('q1').overrideWith((ref) async => detail),
+          ..._overrides().skip(1),
+        ],
+      );
+      return ProviderScope.containerOf(tester.element(find.byType(QuizDetailScreen)));
+    }
+
+    QuizDetail withDoc(String fixture, {List<Mode>? modes}) => QuizDetail(
+      card: _detail.card,
+      doc: fixtureDetail(fixture).doc,
+      modes: modes ?? _detail.modes,
+    );
+
+    testWidgets('is picked beside the play button and remembered', (tester) async {
+      final c = await open(tester, withDoc('mcq-1'));
+      expect(way('Choices'), findsOneWidget);
+      expect(way('Typing'), findsOneWidget);
+      expect(c.read(answerWayControllerProvider), AnswerWay.choices);
+      expect(find.text('True or false and picture questions stay choices.'), findsNothing);
+
+      await tester.tap(way('Typing'));
+      await settle(tester);
+      expect(c.read(answerWayControllerProvider), AnswerWay.typing);
+      expect(c.read(prefsProvider).typeChoices, isTrue);
+      // This quiz has true or false questions too, which nobody types.
+      expect(find.text('True or false and picture questions stay choices.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is not offered where no question has choices of words', (tester) async {
+      await open(tester, withDoc('classic-1'));
+      expect(find.byType(AnswerWaySegments), findsNothing);
+    });
+  });
+
   testWidgets('scrolled up, a tab starts below the pinned bar and tabs, not under them', (
     tester,
   ) async {
     await pumpScreen(tester, const QuizDetailScreen(quizId: 'q1'), overrides: _overrides());
     // A short phone, so the page has to scroll for the header to collapse.
-    tester.view.physicalSize = const Size(390 * 3, 700 * 3);
+    tester.view.physicalSize = const Size(390 * 3, 760 * 3);
     await settle(tester);
     for (var i = 0; i < 8; i++) {
       await tester.drag(find.byType(NestedScrollView), const Offset(0, -250));

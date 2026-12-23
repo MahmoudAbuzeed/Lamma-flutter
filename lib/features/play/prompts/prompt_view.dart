@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -6,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
 import '../../../shared/widgets/media_credit.dart';
+import '../../../shared/widgets/net_picture.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 
@@ -162,11 +162,11 @@ class ZoomableImage extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 1,
                 maxScale: 4,
-                child: CachedNetworkImage(
-                  imageUrl: url!,
+                child: NetPicture(
+                  url!,
                   fit: BoxFit.contain,
-                  placeholder: (_, _) => const SizedBox.expand(),
-                  errorWidget: (_, _, _) => placeholder,
+                  width: double.infinity,
+                  height: double.infinity,
                 ),
               ),
             ),

@@ -303,6 +303,17 @@ void main() {
       expect(again.toJson(), party.toJson());
     });
 
+    test('answers are choices unless the host asked for typing, and round-trips', () {
+      expect(party.answerWay, AnswerWay.choices);
+      expect(party.toJson(), isNot(contains('answerWay')));
+      final typed = ModeRules.fromJson({...party.toJson(), 'answerWay': 'typing'});
+      expect(typed.answerWay, AnswerWay.typing);
+      expect(typed.toJson()['answerWay'], 'typing');
+      expect(applyDifficulty(typed, DifficultyLevel.hard).answerWay, AnswerWay.typing);
+      // A way this build does not know shows the choices.
+      expect(ModeRules.fromJson(const {'answerWay': 'voice'}).answerWay, AnswerWay.choices);
+    });
+
     test('the flow is referee unless a match asks for the table, and round-trips', () {
       expect(party.party.flow, PartyFlow.referee);
       expect(party.party.isTable, isFalse);

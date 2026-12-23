@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -6,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
 import '../../../shared/widgets/media_credit.dart';
+import '../../../shared/widgets/net_picture.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../domain/answer_payload.dart';
 import '../engine/play_session.dart';
@@ -104,11 +104,7 @@ class _BoxState extends ConsumerState<_Box> {
                   borderRadius: BorderRadius.circular(LammaRadius.md),
                   child: SizedBox(
                     height: 220,
-                    child: WithMediaCredit(
-                      credit: credit,
-                      fill: true,
-                      child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover),
-                    ),
+                    child: WithMediaCredit(credit: credit, fill: true, child: NetPicture(url)),
                   ),
                 ),
                 const SizedBox(height: LammaSpace.md),
@@ -194,7 +190,7 @@ class _BoxState extends ConsumerState<_Box> {
                           ),
                         )
                       else
-                        CachedNetworkImage(imageUrl: _url!, fit: BoxFit.cover),
+                        NetPicture(_url!),
                       if (found != null)
                         PositionedDirectional(
                           start: 0,

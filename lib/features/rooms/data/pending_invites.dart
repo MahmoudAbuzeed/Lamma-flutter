@@ -9,7 +9,7 @@ part 'pending_invites.g.dart';
 
 /// A room invitation received while the app was open: a direct invite
 /// (`social:invite`) or a room notification (`notify` invite,
-/// room_opened_by_friend, match_starting).
+/// room_opened_by_friend, match_starting, room_call).
 class PendingInvite {
   const PendingInvite({
     required this.roomCode,
@@ -36,7 +36,7 @@ class PendingInvite {
   final String? body;
 }
 
-const _roomKinds = {'invite', 'room_opened_by_friend', 'match_starting'};
+const _roomKinds = {'invite', 'room_opened_by_friend', 'match_starting', 'room_call'};
 const _maxInvites = 10;
 const _maxAge = Duration(minutes: 30);
 

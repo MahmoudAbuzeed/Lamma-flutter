@@ -22,6 +22,7 @@
   "authSubtitle": "Sign in to pick up your progress, or carry on without an account.",
   "continueAsGuest": "Continue without an account",
   "signInWithGoogle": "Continue with Google",
+  "googleSignInUnfinished": "Google sign-in didn't finish. Try again, or use another way to sign in.",
   "signInWithApple": "Continue with Apple",
   "signInWithEmail": "Continue with email",
   "login": "Log in",
@@ -58,6 +59,8 @@
   "errorTimeout": "The server took too long. Try again.",
   "pageNotFound": "That page doesn't exist.",
   "retry": "Try again",
+  "pictureLoading": "Loading the picture",
+  "pictureRetry": "Load the picture again",
   "cancel": "Cancel",
   "ok": "OK",
   "save": "Save",
@@ -850,10 +853,9 @@
   "dailySealed": "Today's dose is ready",
   "dailyOpen": "Tap to open",
   "playYourWay": "Play your way",
-  "modesRailHint": "Flip a card for the rules",
+  "modesRailHint": "Tap a way to play to see how it works",
   "flipForDetails": "Flip for details",
   "flipBack": "Flip back",
-  "playThisMode": "Play this mode",
   "noQuizForMode": "No quiz fits this mode right now",
   "noDescription": "No description",
   "avgScorePct": "Avg. score {pct}%",
@@ -892,11 +894,46 @@
       }
     }
   },
-  "modeHookWagerParty": "Bet your coins before you answer.",
+  "modeHookWagerParty": "Bet your points before you answer.",
   "modeHookBuzzer": "First to buzz answers.",
-  "modeHookLive5": "Five quick questions, live with others.",
+  "modeHookLive5": "Five quick questions, ten seconds each.",
   "modeHookShowdown": "One on one. Who's stronger?",
   "modeHookTriviaBingo": "Answer right, complete the line.",
+  "modeWhatClassic": "The basic game: read the question, answer it, collect points.",
+  "modeWhatSuddenDeath": "Every question can be your last, so think before you tap.",
+  "modeWhatSpeedRun": "Very little time for each question. It is all about being quick.",
+  "modeWhatWagerParty": "Before you answer, you choose how many points to bet on the question.",
+  "modeWhatBuzzer": "Everyone sees the question, and the first to press the buzzer answers it.",
+  "modeWhatTriviaBingo": "You get a bingo card, and every right answer marks a square on it.",
+  "modeWhatParty": "A game for a group: the host runs it and judges the answers.",
+  "modeTimeQuestion": "{seconds, plural, =1{1 second for each question.} other{{seconds} seconds for each question.}}",
+  "@modeTimeQuestion": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeTimeQuiz": "One clock for all the questions together.",
+  "modeTimeShared": "8 to 30 seconds for each question, by how long the quiz is.",
+  "modeTimeNone": "No clock. Take your time.",
+  "modeTimeHost": "The host sets the time for each question.",
+  "modeEndScore": "Every right answer scores, and a faster one scores more.",
+  "modeEndPenalty": "A wrong answer takes points away.",
+  "modeEndNoPenalty": "A wrong answer costs nothing.",
+  "modeEndSuddenDeath": "Your first wrong answer ends the game for you.",
+  "modeEndLives": "{lives, plural, =1{Your first wrong answer ends the game for you.} other{{lives} wrong answers end the game for you.}}",
+  "@modeEndLives": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeEndWager": "Right wins you the points you bet, and wrong loses them.",
+  "modeEndBuzzer": "Buzz and get it wrong, and you sit out that question.",
+  "modeEndBingo": "The first full line on the card wins.",
+  "modeEndParty": "You give each answer the points you think it is worth, and the last question is a bet.",
   "dailyDone": "Done for today",
   "scoreOf": "{correct} of {total} correct",
   "@scoreOf": {
@@ -1336,8 +1373,12 @@
   "answerWrong": "Wrong",
   "passQuestion": "I don't know",
   "answerPassed": "No answer",
-  "typeTheAnswer": "Type the answer",
-  "showTheChoices": "Show the choices",
+  "answerWayTitle": "How to answer",
+  "answerWayChoices": "Choices",
+  "answerWayTyping": "Typing",
+  "answerWayNote": "Everyone answers the same way for the whole game. True or false and picture questions stay choices.",
+  "answerWaySoloNote": "True or false and picture questions stay choices.",
+  "answerWayTyped": "Answers are typed",
   "typeChoiceHint": "Type the answer and send it",
   "rightAnswerIs": "The right answer: {answer}",
   "@rightAnswerIs": {
@@ -1817,5 +1858,43 @@
   },
   "h2hAsksReset": "Wants to reset the score",
   "h2hWaitingShort": "Waiting for their answer",
-  "gameLengthEdit": "Change the questions and the timer"
+  "gameLengthEdit": "Change the questions and the timer",
+  "pinRoom": "Pin the room",
+  "pinRoomHint": "It stays when everyone leaves, and whoever played in it comes back without a code",
+  "roomPinned": "Room pinned. Find it on Home any time",
+  "pinnedRoom": "Pinned room",
+  "pinnedRooms": "Your pinned rooms",
+  "pinnedRoomOwner": "{name}’s room",
+  "@pinnedRoomOwner": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "pinnedRoomDefaultName": "{name}’s room",
+  "@pinnedRoomDefaultName": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "callPlayers": "Call everyone",
+  "callPlayersHint": "Tells the players who are not here that you are waiting for them",
+  "callAgainIn": "Call again in {minutes} min",
+  "@callAgainIn": {
+    "placeholders": { "minutes": {"type": "int"} }
+  },
+  "calledPlayers": "{count, plural, =1{1 player was told} other{{count} players were told}}",
+  "@calledPlayers": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nobodyToCall": "Nobody is away to call. Send your friends the code",
+  "callReachedNobody": "The notification reached nobody this time. Send them the invite",
+  "roomEmptyNow": "Nobody in it now",
+  "roomPlayersNow": "{count, plural, =1{1 player in it now} other{{count} players in it now}}",
+  "@roomPlayersNow": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "renameRoom": "Rename the room",
+  "unpinRoom": "Unpin the room",
+  "unpinRoomConfirm": "Unpin the room?",
+  "unpinRoomNote": "It goes from everyone’s Home and closes once nobody is in it",
+  "forgetRoom": "Remove from my Home",
+  "forgetRoomConfirm": "Remove the room from your Home?",
+  "forgetRoomNote": "You will need its code to come back",
+  "closePinnedRoomNote": "The pinned room goes from everyone’s Home"
 }

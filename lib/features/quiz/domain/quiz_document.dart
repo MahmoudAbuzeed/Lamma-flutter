@@ -278,3 +278,11 @@ abstract class Clue with _$Clue {
 
   factory Clue.fromJson(Map<String, dynamic> json) => _$ClueFromJson(json);
 }
+
+/// A choice question that can be answered by typing: every choice is words, not a picture.
+bool typableChoices(QuizItem item) {
+  if (item.input.kind != InputKind.mcq) return false;
+  final options = item.input.options ?? const <Option>[];
+  return options.length >= 2 &&
+      options.every((o) => o.mediaId == null && (o.text?.trim().isNotEmpty ?? false));
+}

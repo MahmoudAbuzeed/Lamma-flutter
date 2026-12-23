@@ -1,5 +1,4 @@
 import '../../../../core/l10n/l10n.dart';
-import '../../../../core/media/media_url.dart';
 import '../../../play/domain/answer_payload.dart';
 import '../../../quiz/domain/quiz_detail.dart';
 import '../../../quiz/domain/quiz_document.dart';
@@ -56,8 +55,7 @@ String difficultyLabel(L10n l10n, String? wire) => switch (wire) {
 };
 
 /// The picture of a prompt or an option, from the item's preload manifest.
-String? matchMediaUrl(MatchItem? item, String? mediaId) =>
-    resolveMediaUrl(matchPreload(item, mediaId)?.imageUrl());
+String? matchMediaUrl(MatchItem? item, String? mediaId) => matchPreload(item, mediaId)?.mediaLink;
 
 /// The preload entry of one media reference of a live item.
 PreloadEntry? matchPreload(MatchItem? item, String? mediaId) {

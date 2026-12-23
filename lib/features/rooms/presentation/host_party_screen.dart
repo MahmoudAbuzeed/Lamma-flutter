@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:lamma_contracts/lamma_contracts.dart' show PartyFlow;
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay, PartyFlow;
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -19,6 +19,7 @@ import '../../quiz/domain/quiz_card.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
 import 'party_options.dart';
+import 'pinned_rooms.dart';
 import 'room_size_picker.dart';
 
 /// The settings a room is created with for a party played around a table:
@@ -51,6 +52,7 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   int? _count;
   bool _countChosen = false;
   int _seconds = ItemSecondsOption.initial;
+  AnswerWay _answerWay = AnswerWay.choices;
 
   /// Null is a room with no player limit.
   int? _maxPlayers = 8;
@@ -60,6 +62,9 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   /// A private room on the players' home list ("Show on home").
   bool _listed = true;
   bool _more = false;
+
+  /// The room stays when everyone leaves.
+  bool _pinned = false;
   bool _creating = false;
 
   @override
@@ -100,6 +105,7 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
               ...tablePartySettings(),
               'nextItemCount': ?count,
               'nextItemSeconds': _seconds,
+              if (_answerWay == AnswerWay.typing) 'nextAnswerWay': _answerWay.name,
             },
           );
       ref
@@ -111,8 +117,12 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
             'maxPlayers': size ?? 'unlimited',
             'itemCount': count ?? 'all',
             'itemSeconds': _seconds,
+            'answerWay': _answerWay.name,
           },
         );
+      if (_pinned && mounted) {
+        await pinNewRoom(context, ref, roomId: state.room.id, name: _title.text.trim());
+      }
       if (mounted) context.pushReplacement(Routes.room(state.room.id));
     } catch (e) {
       if (!mounted) return;
@@ -138,7 +148,8 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
     final planMax = plan.maxPlayers;
     final size = roomSizeWithin(_maxPlayers, planMax);
     final quizId = _quizId;
-    final card = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value?.card;
+    final detail = quizId == null ? null : ref.watch(quizDetailProvider(quizId)).value;
+    final card = detail?.card;
     final quizItems = card?.itemCount ?? 0;
     // A quiz page can send a format a party cannot play; it is named, not hosted.
     final soloOnly = card != null && !playsInParty(card.format);
@@ -167,6 +178,12 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
             Text(l10n.soloOnlyQuiz, style: LammaType.labelMd.copyWith(color: c.wrong)),
           ],
           const SizedBox(height: LammaSpace.xl),
+          RoomNameAndPin(
+            name: _title,
+            pinned: _pinned,
+            onPinned: (v) => setState(() => _pinned = v),
+          ),
+          const SizedBox(height: LammaSpace.lg),
           if (publicOn) ...[
             PartyOption(
               title: l10n.whoCanJoin,
@@ -191,6 +208,10 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
           const SizedBox(height: LammaSpace.lg),
           ItemSecondsOption(selected: _seconds, onChanged: (s) => setState(() => _seconds = s)),
           const SizedBox(height: LammaSpace.lg),
+          if (detail == null || detail.asksWords) ...[
+            AnswerWayOption(selected: _answerWay, onChanged: (w) => setState(() => _answerWay = w)),
+            const SizedBox(height: LammaSpace.lg),
+          ],
           RowGroup(
             children: [
               LammaListRow(
@@ -203,20 +224,6 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
                 onTap: () => setState(() => _more = !_more),
               ),
               if (_more) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    LammaSpace.lg,
-                    LammaSpace.sm,
-                    LammaSpace.lg,
-                    LammaSpace.md,
-                  ),
-                  child: LammaTextField(
-                    label: l10n.roomTitle,
-                    hint: l10n.roomTitleHint,
-                    controller: _title,
-                    textInputAction: TextInputAction.done,
-                  ),
-                ),
                 RoomSizeRow(
                   size: size,
                   planMax: planMax,

@@ -1,10 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
+import '../../../core/media/media_url.dart';
 import 'bank.dart';
 import 'mode.dart';
 import 'quiz_card.dart';
 import 'quiz_document.dart';
+import 'quiz_enums.dart';
 
 part 'quiz_detail.freezed.dart';
 part 'quiz_detail.g.dart';
@@ -61,6 +63,16 @@ class QuizDetail {
   final bool locked;
 
   String get id => card.id;
+
+  /// Whether choosing between choices and typing means anything here: some question has
+  /// choices that are all words. Without the document (a premium pack) it is taken to.
+  bool get asksWords =>
+      doc?.items.any(typableChoices) ??
+      (card.format == QuizFormat.multipleChoice || card.format == QuizFormat.classic);
+
+  /// Whether some question stays as it is when the player picks typing.
+  bool get keepsChoices =>
+      doc?.items.any((i) => !i.input.kind.isText && !typableChoices(i)) ?? false;
 
   /// A topic with no round left for this player.
   bool get topicFinished => bank?.finished ?? false;
@@ -148,6 +160,13 @@ abstract class PreloadEntry with _$PreloadEntry {
     }
     return url;
   }
+
+  /// What to show or play: a picture as `NetPicture` takes it, or a sound's address.
+  String? get mediaLink => kind == null || kind == 'image'
+      ? pictureLink(imageUrl(), assetId: assetId)
+      : resolveMediaUrl(audioUrl);
+
+  String? get thumbPicture => pictureLink(thumbUrl, assetId: assetId);
 
   String? get thumbUrl => variants?['thumb'] ?? url;
 

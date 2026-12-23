@@ -83,6 +83,28 @@ class RoomsRepository {
   Future<InviteInfo> inviteInfo(String code) =>
       _api.get('/invites/$code', parse: (j) => InviteInfo.fromJson(asJson(j)));
 
+  /// Keeps the room when everyone leaves, under [title]; its host becomes its owner.
+  Future<RoomState> pin(String id, {required String title}) => _api.post(
+    '/rooms/$id/pin',
+    data: {'title': title},
+    parse: (j) => RoomState.fromJson(asJson(j)),
+  );
+
+  /// The owner lets a pinned room go. True when nobody was in it, so it closed at once.
+  Future<bool> unpin(String id) =>
+      _api.delete('/rooms/$id/pin', parse: (j) => asJson(j)['closed'] == true);
+
+  /// Takes someone else's pinned room off my home.
+  Future<void> forget(String id) => _api.delete('/rooms/$id/pin/mine', parse: (_) {});
+
+  /// The name as the server saved it.
+  Future<String?> rename(String id, String title) =>
+      _api.patch('/rooms/$id', data: {'title': title}, parse: (j) => asJson(j)['title'] as String?);
+
+  /// Tells the pinned room's players who are not in it that I am.
+  Future<RoomCall> call(String id) =>
+      _api.post('/rooms/$id/call', parse: (j) => RoomCall.fromJson(asJson(j)));
+
   Future<void> close(String id) => _api.post('/rooms/$id/close', parse: (_) {});
 
   Future<MatchSnapshot> match(String matchId) =>

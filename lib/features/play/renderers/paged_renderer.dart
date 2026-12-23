@@ -11,7 +11,6 @@ import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
-import '../data/choice_typing_controller.dart';
 import '../domain/answer_payload.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -127,10 +126,9 @@ class _PagedRendererState extends ConsumerState<PagedRenderer> {
     ref.listen(provider.select(_answered), (_, now) {
       if (now) _showEnd(animate: true);
     });
-    final typingChoices = ref.watch(choiceTypingControllerProvider);
     if (item == null) return const SizedBox.shrink();
     final waiting = marks.codeUnits.indexed.where((e) => e.$1 != index && e.$2 == 0x6f).length;
-    final typed = item.input.kind.isText || (typingChoices && typableChoices(item));
+    final typed = args.types(item);
     final deck = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,8 +415,8 @@ class _Card extends ConsumerWidget {
       promptMedia,
       audio: item.prompt.kind == PromptKind.audio || item.prompt.kind == PromptKind.tts,
     );
-    final choice = typableChoices(item) && ref.watch(choiceTypingControllerProvider);
-    final typed = item.input.kind.isText || choice;
+    final typed = args.types(item);
+    final choice = typed && !item.input.kind.isText;
     final typedText = answer?.typed ?? answer?.payload.toJson()['text'] as String?;
     // Only the card on top holds the field; one leaving shows what was answered.
     final current = ref.watch(provider.select((s) => s.currentItem?.id == item.id));
@@ -577,14 +575,13 @@ class _CardAnswerField extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (result != null) ...[result, Offstage(child: row)] else row,
-        if (!choice)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsets.only(top: LammaSpace.sm),
-              child: PassQuestionButton(args: args),
-            ),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsets.only(top: LammaSpace.sm),
+            child: PassQuestionButton(args: args),
           ),
+        ),
       ],
     );
   }
@@ -615,16 +612,8 @@ class _Input extends ConsumerWidget {
       if (correct == true) ScoreFly.run(context, ref, args, itemId: item.id, from: origin);
     }
 
-    final typable = typableChoices(item);
-    final typingChoices = typable && ref.watch(choiceTypingControllerProvider);
-    // Open questions only: an answered one has nothing left to switch.
-    final way = typable && answer == null
-        ? Padding(
-            padding: const EdgeInsets.only(top: LammaSpace.md),
-            child: Center(child: AnswerWaySwitch(typing: typingChoices)),
-          )
-        : null;
-    if (typingChoices) return way ?? const SizedBox.shrink();
+    // Typed on the card, not picked under it.
+    if (args.types(item)) return const SizedBox.shrink();
     final Widget? input = switch (item.input.kind) {
       InputKind.mcq => McqOptions(
         options: item.input.options ?? const [],
@@ -663,40 +652,8 @@ class _Input extends ConsumerWidget {
       InputKind.typed || InputKind.handwriting || InputKind.voice => null,
       _ => InputComingSoon(label: item.input.kind.wire),
     };
-    if (input == null) return const SizedBox.shrink();
-    if (way == null) return input;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [input, way],
-    );
+    return input ?? const SizedBox.shrink();
   }
-}
-
-/// Between picking a choice and typing the answer: [typing] says which way the question is
-/// answered now, and the button offers the other. The pick stays for the next questions.
-class AnswerWaySwitch extends ConsumerWidget {
-  const AnswerWaySwitch({required this.typing, super.key});
-
-  final bool typing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    return LammaButton(
-      key: typing ? choicesKey : typeKey,
-      label: typing ? l10n.showTheChoices : l10n.typeTheAnswer,
-      icon: Icon(typing ? LammaIcons.listChecks : LammaIcons.keyboard),
-      kind: LammaButtonKind.ghost,
-      size: LammaButtonSize.md,
-      expand: false,
-      onPressed: () => ref.read(choiceTypingControllerProvider.notifier).set(typing: !typing),
-    );
-  }
-
-  /// To typing, and back to the choices: for tests and the walk-through driver.
-  static const typeKey = ValueKey('answer-type');
-  static const choicesKey = ValueKey('answer-choices');
 }
 
 /// The input of a new question rises in under its card; the old one fades out and takes no
@@ -744,7 +701,7 @@ class PassQuestionButton extends ConsumerWidget {
     final show = ref.watch(
       provider.select((s) {
         final item = s.currentItem;
-        return s.isPaged && item != null && !s.isAnswered(item.id) && item.input.kind.isText;
+        return s.isPaged && item != null && !s.isAnswered(item.id) && args.types(item);
       }),
     );
     if (!show) return const SizedBox.shrink();

@@ -79,6 +79,7 @@ dev_dependencies:
   mocktail: ^1.0.5
   flutter_gen_runner: ^5.15.0
   flutter_launcher_icons: ^0.14.4
+  flutter_cache_manager: 3.5.0
 
 flutter:
   uses-material-design: true

@@ -4,6 +4,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
@@ -37,6 +38,9 @@ abstract class RoomSession with _$RoomSession {
     /// Bumped when the host mutes me or everyone; [mutedUserId] null = everyone.
     @Default(0) int mutedSeq,
     String? mutedUserId,
+
+    /// When the players of a pinned room can be called again; null is now.
+    DateTime? callAgainAt,
   }) = _RoomSession;
 
   const RoomSession._();
@@ -205,6 +209,8 @@ class RoomController extends _$RoomController {
         _dropRequest(data['requestId'] as String?);
       case 'room:settings_changed':
         _applySettings(data['settings']);
+      case 'room:info_changed':
+        _applyInfo(title: data['title'] as String?, ownerUserId: data['ownerUserId'] as String?);
       case 'room:role_changed':
         if (s == null) return;
         final id = data['userId'] as String?;
@@ -494,6 +500,66 @@ class RoomController extends _$RoomController {
       await socket.emitAck('room:leave', {'roomId': roomId});
     }
     if (ref.mounted) state = state.copyWith(status: RoomStatus.left);
+  }
+
+  void _applyInfo({required String? title, required String? ownerUserId}) {
+    final s = state.state;
+    if (s == null) return;
+    state = state.copyWith(
+      state: s.copyWith(
+        room: s.room.copyWith(title: title, ownerUserId: ownerUserId),
+      ),
+    );
+  }
+
+  /// Pins the room to me, its host. The refusals of these five are thrown for the screen to show.
+  Future<void> pin(String title) async {
+    final room = (await ref.read(roomsRepositoryProvider).pin(roomId, title: title)).room;
+    if (!ref.mounted) return;
+    _applyInfo(title: room.title, ownerUserId: room.ownerUserId);
+    ref.invalidate(myRoomsProvider);
+  }
+
+  /// Lets my pinned room go; it closes once nobody is in it.
+  Future<void> unpin() async {
+    await ref.read(roomsRepositoryProvider).unpin(roomId);
+    if (!ref.mounted) return;
+    _applyInfo(title: state.state?.room.title, ownerUserId: null);
+    ref.invalidate(myRoomsProvider);
+  }
+
+  /// Takes someone else's pinned room off my home; I stay in it for now.
+  Future<void> forget() async {
+    await ref.read(roomsRepositoryProvider).forget(roomId);
+    if (ref.mounted) ref.invalidate(myRoomsProvider);
+  }
+
+  Future<void> rename(String title) async {
+    final saved = await ref.read(roomsRepositoryProvider).rename(roomId, title);
+    if (!ref.mounted) return;
+    _applyInfo(title: saved, ownerUserId: state.state?.room.ownerUserId);
+    ref.invalidate(myRoomsProvider);
+  }
+
+  /// Calls the players who are not here. A call somebody else made a moment ago starts the
+  /// same wait.
+  Future<RoomCall> callPlayers() async {
+    try {
+      final call = await ref.read(roomsRepositoryProvider).call(roomId);
+      final next = call.nextCallAt;
+      if (ref.mounted) {
+        state = state.copyWith(
+          callAgainAt: next == null ? null : DateTime.fromMillisecondsSinceEpoch(next),
+        );
+      }
+      return call;
+    } on ApiHttpError catch (e) {
+      final seconds = (e.params?['seconds'] as num?)?.toInt();
+      if (e.code == ErrorCodes.roomCallCooldown && seconds != null && ref.mounted) {
+        state = state.copyWith(callAgainAt: DateTime.now().add(Duration(seconds: seconds)));
+      }
+      rethrow;
+    }
   }
 
   Future<void> close() async {

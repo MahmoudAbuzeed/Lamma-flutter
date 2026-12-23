@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:lamma_contracts/lamma_contracts.dart' show ModeRules, PartyFinaleRule, PartyRule;
+import 'package:lamma_contracts/lamma_contracts.dart'
+    show AnswerWay, ModeRules, PartyFinaleRule, PartyRule;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/media/picture_cache.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
@@ -96,6 +98,9 @@ abstract class LiveMatchState with _$LiveMatchState {
   static final _parsedParty = Expando<PartyRule>('party');
 
   MatchPhase get phaseKind => phase.kind;
+
+  /// The host had everyone type the answers: a choice question of words shows no choices.
+  bool get typedAnswers => AnswerWay.fromWire(rules?['answerWay']) == AnswerWay.typing;
 
   /// The party rules of the match, or null when it is not a party. Parsed
   /// once per rules map: the screen asks several times on every build.
@@ -205,6 +210,13 @@ class MatchController extends _$MatchController {
   AnswerPayload? _pending;
   int _pendingItem = -1;
   Timer? _deadlineTimer;
+  Timer? _itemTimer;
+
+  /// How long the question may be missing after its phase opened before it is asked for again.
+  static const missingItemGrace = Duration(seconds: 1);
+
+  /// The longest a question is held for its pictures.
+  static const pictureWait = Duration(seconds: 6);
 
   /// How long before the question's deadline the unsent answer goes out. The
   /// server takes an answer until 250 ms after the deadline (plus RTT credit),
@@ -218,6 +230,7 @@ class MatchController extends _$MatchController {
     ref.onDispose(() {
       _sub?.cancel();
       _deadlineTimer?.cancel();
+      _itemTimer?.cancel();
     });
     // `match:started` often goes out before this controller exists (it is
     // built when the match screen opens); a snapshot brings the rules, host
@@ -339,6 +352,18 @@ class MatchController extends _$MatchController {
     _deadlineTimer = Timer(Duration(milliseconds: math.max(0, ms)), () => _sendPending(seq));
   }
 
+  /// A question whose `match:item` never came (it went out while this device was joining) would
+  /// be an empty screen to the end of its time: a snapshot brings it.
+  void _expectItem() {
+    _itemTimer?.cancel();
+    _itemTimer = null;
+    if (state.phaseKind != MatchPhase.question || state.isAflam) return;
+    final itemIdx = state.phase.itemIdx;
+    _itemTimer = Timer(missingItemGrace, () {
+      if (state.phase.itemIdx == itemIdx && state.item?.itemIdx != itemIdx) unawaited(resync());
+    });
+  }
+
   /// Time is up and the player has not sent: what they typed or chose counts
   /// as their answer. A party sends the chosen value, or else the lowest one
   /// still free, which is what the server would spend on a silent player.
@@ -434,10 +459,11 @@ class MatchController extends _$MatchController {
           _pending = null;
         }
         _armDeadline();
+        _expectItem();
       case 'match:item':
         final item = MatchItem.fromJson(d);
         state = state.copyWith(item: item, reveal: null, myAnswer: null, answerStatus: null);
-        unawaited(mediaReady(item.itemIdx));
+        unawaited(_readyFor(item));
       case 'match:answer_count':
         final who = d['userId'];
         state = state.copyWith(
@@ -976,6 +1002,17 @@ class MatchController extends _$MatchController {
   /// Host, while the result shows: the turn was counted wrong.
   Future<String> aflamOverride({required bool guessed}) async =>
       (await _aflamEmit('match:aflam_override', {'guessed': guessed}))['status'] as String? ?? 'ok';
+
+  /// Tells the server this player can see the question: once its pictures are on the device, or
+  /// after [pictureWait] for one that does not come (the server waits 8 s at most).
+  Future<void> _readyFor(MatchItem item) async {
+    final pictures = item.questionPictures;
+    if (pictures.isNotEmpty) {
+      await ref.read(pictureCacheProvider).warm(pictures).timeout(pictureWait, onTimeout: () {});
+      if (!ref.mounted || state.item?.itemIdx != item.itemIdx) return;
+    }
+    await mediaReady(item.itemIdx);
+  }
 
   Future<void> mediaReady(int itemIdx) async {
     await ref.read(gameSocketProvider)?.emitAck('match:media_ready', {

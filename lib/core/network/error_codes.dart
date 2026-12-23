@@ -37,6 +37,7 @@ abstract final class ErrorCodes {
   static const joinRequestNotNeeded = 'JOIN_REQUEST_NOT_NEEDED';
   static const joinRequestCooldown = 'JOIN_REQUEST_COOLDOWN';
   static const joinRequestNotFound = 'JOIN_REQUEST_NOT_FOUND';
+  static const roomCallCooldown = 'ROOM_CALL_COOLDOWN';
   static const showdownOff = 'SHOWDOWN_OFF';
   static const livekitOff = 'LIVEKIT_OFF';
   static const modeBuilderOff = 'MODE_BUILDER_OFF';

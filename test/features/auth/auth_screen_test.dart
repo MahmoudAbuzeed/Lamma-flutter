@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/auth/auth_repository.dart';
 import 'package:lamma/core/auth/auth_state.dart';
+import 'package:lamma/core/auth/social_sign_in.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/network/error_envelope.dart';
@@ -379,6 +380,21 @@ void main() {
     await settle(tester);
     expect(auth.calls, ['google']);
     expect(find.byType(SnackBar), findsNothing);
+    expect(find.text("Yesss! Let's go 🚀"), findsNothing);
+  });
+
+  testWidgets('an Android Google sheet that ends without an account is said, not cheered', (
+    tester,
+  ) async {
+    final (_, auth) = await _pump(tester);
+    auth.fail = const GoogleSignInUnfinished('[16] Account reauth failed.');
+    await tester.tap(_circle(SignInMethod.google));
+    await settle(tester);
+    expect(
+      find.text("Google sign-in didn't finish. Try again, or use another way to sign in."),
+      findsOneWidget,
+    );
+    expect(find.text("Yesss! Let's go 🚀"), findsNothing);
   });
 
   testWidgets('a failure is said, and the buttons work again', (tester) async {

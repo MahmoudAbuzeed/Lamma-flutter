@@ -86,7 +86,7 @@ void main() {
       locale: en,
     );
     final image = tester.widget<ZoomableImage>(find.byType(ZoomableImage));
-    expect(image.url, 'https://cdn.test/img1/800.webp');
+    expect(image.url, 'https://cdn.test/img1/800.webp#cat-img1');
     expect(image.credit, _credit);
     expect(find.text('Which film is this?'), findsOneWidget);
   });
@@ -114,7 +114,7 @@ void main() {
       locale: en,
     );
     final options = tester.widget<McqOptions>(find.byType(McqOptions));
-    expect(options.mediaUrl!('flagA'), 'https://cdn.test/flagA/800.webp');
+    expect(options.mediaUrl!('flagA'), 'https://cdn.test/flagA/800.webp#cat-flagA');
     expect(options.mediaUrl!('missing'), isNull);
   });
 }

@@ -74,6 +74,7 @@ abstract final class Routes {
     String context = 'SOLO',
     String? packId,
     String? difficulty,
+    String? answers,
   }) => Uri(
     path: '/quiz/$id/play',
     queryParameters: {
@@ -81,6 +82,7 @@ abstract final class Routes {
       'context': context,
       'pack': ?packId,
       'difficulty': ?difficulty,
+      'answers': ?answers,
     },
   ).toString();
 
@@ -90,6 +92,7 @@ abstract final class Routes {
     String context = 'SOLO',
     String? packId,
     String? difficulty,
+    String? answers,
   }) => Uri(
     path: '/quiz/$id/results',
     queryParameters: {
@@ -97,6 +100,7 @@ abstract final class Routes {
       'context': context,
       'pack': ?packId,
       'difficulty': ?difficulty,
+      'answers': ?answers,
     },
   ).toString();
 

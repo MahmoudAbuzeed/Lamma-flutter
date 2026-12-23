@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/network/api_client.dart';
 import 'package:lamma/core/network/paged.dart';
 import 'package:lamma/core/router/routes.dart';
@@ -123,6 +124,25 @@ void main() {
       expect(query, {'premium': 'true', 'sort': 'popular', 'cursor': 'c1', 'limit': 20});
     },
   );
+
+  test('the sections hold every pack while they are few, the new ones first', () async {
+    final repo = _Discover();
+    when(
+      () => repo.premium(
+        formats: any(named: 'formats'),
+        limit: any(named: 'limit'),
+        newest: true,
+      ),
+    ).thenAnswer((_) async => Paged(items: _packs));
+    final container = ProviderContainer(
+      overrides: [discoverRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(premiumPreviewProvider.future), _packs);
+    expect(await container.read(premiumPicksProvider().future), _packs);
+    verify(() => repo.premium(limit: 30, newest: true)).called(1);
+    verify(() => repo.premium(limit: 50, newest: true)).called(1);
+  });
 
   group('Home', () {
     Future<NavLog> pumpHome(WidgetTester tester, List<QuizCard> premium, List<Object> plan) =>

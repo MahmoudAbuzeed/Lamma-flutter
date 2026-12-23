@@ -162,6 +162,17 @@ abstract final class LammaIcons {
     fontPackage: _package,
   );
   static const IconData bell = IconData(0xe0ce, fontFamily: 'PhosphorBold', fontPackage: _package);
+  static const IconData pin = IconData(0xe3e2, fontFamily: 'PhosphorBold', fontPackage: _package);
+  static const IconData pinOff = IconData(
+    0xe3e4,
+    fontFamily: 'PhosphorBold',
+    fontPackage: _package,
+  );
+  static const IconData callOut = IconData(
+    0xe324,
+    fontFamily: 'PhosphorBold',
+    fontPackage: _package,
+  );
   static const IconData mail = IconData(0xe218, fontFamily: 'PhosphorBold', fontPackage: _package);
   static const IconData signIn = IconData(
     0xe428,

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -147,7 +146,7 @@ class _OptionTile extends StatelessWidget {
         ? null
         : ClipRRect(
             borderRadius: BorderRadius.circular(LammaRadius.sm),
-            child: CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, width: double.infinity),
+            child: NetPicture(url, width: double.infinity),
           );
     final label = Padding(
       padding: EdgeInsets.only(top: imageUrl != null ? 6 : 0),

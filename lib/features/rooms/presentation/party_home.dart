@@ -29,11 +29,12 @@ import '../domain/room_models.dart';
 import 'join_code_card.dart';
 import 'lobby_rooms_section.dart';
 import 'party_hero.dart';
+import 'pinned_rooms.dart';
 import 'waiting_strip.dart';
 
 /// Home in party mode (لمّة): everything played with other people. From the top: what is
 /// waiting for the player now (invitations, a room of theirs in a match), hosting a party,
-/// joining one by its code, the other games, then friends, missions and rooms. A sliver, so
+/// joining one by its code, the rooms they pinned, the other games, then friends, missions and rooms. A sliver, so
 /// it sits under Home's header and switch.
 class PartyHome extends ConsumerStatefulWidget {
   const PartyHome({super.key});
@@ -55,7 +56,8 @@ class PartyHome extends ConsumerStatefulWidget {
 
 class _PartyHomeState extends ConsumerState<PartyHome> {
   /// A room in a match: it is waiting for its player at the top of the page.
-  static bool _isLive(RoomSummary room) => room.status == 'IN_MATCH';
+  /// A pinned room others are playing in without them keeps its place among the pinned ones.
+  static bool _isLive(RoomSummary room) => room.status == 'IN_MATCH' && room.seated;
 
   /// Above this text size two game tiles side by side have no room for their words.
   static const double _tilesUpToScale = 1.3;
@@ -142,9 +144,13 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
       for (final r in mine)
         if (_isLive(r)) r,
     ];
+    final pinned = [
+      for (final r in mine)
+        if (r.isPinned && !_isLive(r)) r,
+    ];
     final idle = [
       for (final r in mine)
-        if (!_isLive(r)) r,
+        if (!r.isPinned && !_isLive(r)) r,
     ];
     final Widget Function(bool tile)? aflam = aflamOn
         ? (tile) => FeatureCard(
@@ -203,6 +209,10 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             ),
           ),
         if (roomsOn) ...[gap, entry('join', const JoinCodeCard())],
+        if (pinned.isNotEmpty) ...[
+          sectionGap,
+          entry('pinned', PinnedRoomsSection(rooms: pinned), gutter: false),
+        ],
         if (games.isNotEmpty) ...[
           // Alone on the page (Showdown with no rooms) a game needs no title over it.
           if (roomsOn) ...[

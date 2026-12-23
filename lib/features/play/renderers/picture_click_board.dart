@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/lamma_emoji.dart';
 import '../../../shared/widgets/media_credit.dart';
+import '../../../shared/widgets/net_picture.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
@@ -85,21 +85,18 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
   /// [local] is in the drawn picture's own coordinates: the detector sits inside the
   /// viewer's transform, so zoom and pan are already undone.
   void _tap(Offset local, double scale, List<Region> regions) {
-    final px = Offset(local.dx / scale, local.dy / scale);
-    for (final r in regions.reversed) {
-      final path = regionPath(r.shape);
-      if (path != null && path.contains(px)) {
-        final ok = ref.read(playSessionProvider(widget.args).notifier).answerRegion(r.id);
-        playFeedback(ref, ok, at: context);
-        setState(() {
-          _flashRegion = r.id;
-          _flashCorrect = ok;
-        });
-        Future<void>.delayed(const Duration(milliseconds: 700), () {
-          if (mounted) setState(() => _flashRegion = null);
-        });
-        return;
-      }
+    final hit = regionAt(local, scale, regions);
+    if (hit != null) {
+      final ok = ref.read(playSessionProvider(widget.args).notifier).answerRegion(hit.id);
+      playFeedback(ref, ok, at: context);
+      setState(() {
+        _flashRegion = hit.id;
+        _flashCorrect = ok;
+      });
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) setState(() => _flashRegion = null);
+      });
+      return;
     }
     ref.read(playSessionProvider(widget.args).notifier);
     playFeedback(ref, null);
@@ -150,27 +147,32 @@ class _PictureClickBoardState extends ConsumerState<PictureClickBoard> {
                           child: SizedBox.fromSize(
                             size: displayed,
                             child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
                               onTapUp: (d) => _tap(d.localPosition, scale, regions),
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
                                   if (url != null)
-                                    CachedNetworkImage(imageUrl: url, fit: BoxFit.fill)
+                                    NetPicture(url, fit: BoxFit.fill)
                                   else
                                     ColoredBox(
                                       color: c.surfaceRaised,
                                       child: const Center(child: LammaEmoji('🖼️', size: 60)),
                                     ),
-                                  CustomPaint(
-                                    painter: _RegionsPainter(
-                                      regions: regions,
-                                      scale: scale,
-                                      answered: answered,
-                                      flashId: _flashRegion,
-                                      flashCorrect: _flashCorrect,
-                                      correct: c.correct,
-                                      wrong: c.wrong,
-                                      outline: c.saffron.withValues(alpha: 0.35),
+                                  // Never takes a tap: the button of a picture that did not
+                                  // load lies under it.
+                                  IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _RegionsPainter(
+                                        regions: regions,
+                                        scale: scale,
+                                        answered: answered,
+                                        flashId: _flashRegion,
+                                        flashCorrect: _flashCorrect,
+                                        correct: c.correct,
+                                        wrong: c.wrong,
+                                        outline: c.saffron.withValues(alpha: 0.35),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -210,6 +212,90 @@ Path? regionPath(RegionShape? s) {
       return p..close();
     default:
       return null;
+  }
+}
+
+/// The region under [local], a point of the picture drawn at [scale]; the last drawn wins.
+Region? regionAt(Offset local, double scale, List<Region> regions) {
+  final px = Offset(local.dx / scale, local.dy / scale);
+  for (final r in regions.reversed) {
+    if (regionPath(r.shape)?.contains(px) ?? false) return r;
+  }
+  return null;
+}
+
+/// The picture of a live "tap the picture" question: as wide as it is given, one tap picks a
+/// region, and the picked one stays marked.
+class PictureTapArea extends StatelessWidget {
+  const PictureTapArea({
+    required this.link,
+    required this.image,
+    required this.regions,
+    required this.picked,
+    required this.onPick,
+    super.key,
+    this.credit,
+  });
+
+  /// A `pictureLink`.
+  final String link;
+  final ImageBase image;
+  final List<Region> regions;
+  final String? picked;
+
+  /// Null while the answer cannot change.
+  final ValueChanged<String>? onPick;
+  final String? credit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final w = image.width ?? 1000;
+    final h = image.height ?? 1000;
+    return WithMediaCredit(
+      credit: credit,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(LammaRadius.md),
+        child: AspectRatio(
+          aspectRatio: w / h,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final scale = box.maxWidth / w;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: onPick == null
+                    ? null
+                    : (d) {
+                        final hit = regionAt(d.localPosition, scale, regions);
+                        if (hit != null) onPick!(hit.id);
+                      },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    NetPicture(link, fit: BoxFit.fill),
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: _RegionsPainter(
+                          regions: regions,
+                          scale: scale,
+                          answered: const {},
+                          flashId: picked,
+                          flashCorrect: picked == null ? null : true,
+                          // Chosen, not judged: the brand colour, never the green of a right one.
+                          correct: c.saffron,
+                          wrong: c.wrong,
+                          outline: c.saffron.withValues(alpha: 0.35),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -22,6 +22,7 @@
   "authSubtitle": "سجّل دخول عشان ترجع لتقدّمك، أو كمّل من غير حساب.",
   "continueAsGuest": "كمّل من غير حساب",
   "signInWithGoogle": "كمّل بجوجل",
+  "googleSignInUnfinished": "الدخول بجوجل ماكملش. جرّب تاني أو ادخل بطريقة تانية.",
   "signInWithApple": "كمّل بآبل",
   "signInWithEmail": "كمّل بالإيميل",
   "login": "سجّل دخول",
@@ -58,6 +59,8 @@
   "errorTimeout": "السيرفر اتأخر أوي في الرد. جرّب تاني.",
   "pageNotFound": "الصفحة دي مش موجودة.",
   "retry": "جرّب تاني",
+  "pictureLoading": "الصورة بتحمّل",
+  "pictureRetry": "حمّل الصورة تاني",
   "cancel": "بلاش",
   "ok": "تمام",
   "save": "احفظ",
@@ -881,10 +884,9 @@
   "dailySealed": "جرعة النهارده جاهزة",
   "dailyOpen": "دوس تفتحها",
   "playYourWay": "العب على مزاجك",
-  "modesRailHint": "اقلب الكارت تشوف القواعد",
+  "modesRailHint": "دوس على طريقة تعرف بتتلعب إزاي",
   "flipForDetails": "اقلب تشوف التفاصيل",
   "flipBack": "ارجع للوش",
-  "playThisMode": "العب بالطريقة دي",
   "noQuizForMode": "مفيش كويز مناسب للطريقة دي دلوقتي",
   "noDescription": "مفيش وصف",
   "avgScorePct": "متوسط النتيجة {pct}٪",
@@ -923,11 +925,46 @@
       }
     }
   },
-  "modeHookWagerParty": "راهن بعملاتك قبل ما تجاوب.",
+  "modeHookWagerParty": "راهن بنقطك قبل ما تجاوب.",
   "modeHookBuzzer": "أول واحد يدوس يجاوب.",
-  "modeHookLive5": "5 أسئلة سريعة مع ناس أونلاين.",
+  "modeHookLive5": "5 أسئلة سريعة، 10 ثواني لكل سؤال.",
   "modeHookShowdown": "واحد ضد واحد. مين الأقوى؟",
   "modeHookTriviaBingo": "جاوب صح وكمّل الخط.",
+  "modeWhatClassic": "اللعبة الأساسية: اقرا السؤال، جاوب، ولِمّ نقط.",
+  "modeWhatSuddenDeath": "كل سؤال ممكن يبقى آخر سؤال ليك، ففكّر قبل ما تدوس.",
+  "modeWhatSpeedRun": "وقت قصير جدًا لكل سؤال، والشاطر هو السريع.",
+  "modeWhatWagerParty": "قبل ما تجاوب بتختار تراهن بكام نقطة على السؤال.",
+  "modeWhatBuzzer": "كله شايف السؤال، وأول واحد يدوس على الزرار هو اللي يجاوب.",
+  "modeWhatTriviaBingo": "بتاخد كارت بينجو، وكل إجابة صح بتعلّم مربع فيه.",
+  "modeWhatParty": "لعبة للمّة كلها: صاحب الأوضة بيمشّيها وبيحكم على الإجابات.",
+  "modeTimeQuestion": "{seconds, plural, =1{ثانية واحدة لكل سؤال.} =2{ثانيتين لكل سؤال.} few{{seconds} ثواني لكل سؤال.} other{{seconds} ثانية لكل سؤال.}}",
+  "@modeTimeQuestion": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "modeTimeQuiz": "تايمر واحد لكل الأسئلة مع بعض.",
+  "modeTimeShared": "من 8 لـ30 ثانية لكل سؤال، على حسب طول الكويز.",
+  "modeTimeNone": "من غير تايمر. خد وقتك.",
+  "modeTimeHost": "صاحب الأوضة بيحدد وقت كل سؤال.",
+  "modeEndScore": "كل إجابة صح بنقط، وكل ما تبقى أسرع تاخد أكتر.",
+  "modeEndPenalty": "الإجابة الغلط بتخصم من نقطك.",
+  "modeEndNoPenalty": "الإجابة الغلط مابتخصمش حاجة.",
+  "modeEndSuddenDeath": "أول إجابة غلط تطلّعك من اللعبة.",
+  "modeEndLives": "{lives, plural, =1{أول إجابة غلط تطلّعك من اللعبة.} =2{إجابتين غلط يطلّعوك من اللعبة.} few{{lives} إجابات غلط يطلّعوك من اللعبة.} other{{lives} إجابة غلط يطلّعوك من اللعبة.}}",
+  "@modeEndLives": {
+    "placeholders": {
+      "lives": {
+        "type": "int"
+      }
+    }
+  },
+  "modeEndWager": "لو صح تكسب اللي راهنت بيه، ولو غلط تخسره.",
+  "modeEndBuzzer": "لو دوست وغلطت، بتقعد برّه السؤال ده.",
+  "modeEndBingo": "أول خط كامل في الكارت يكسب.",
+  "modeEndParty": "بتدّي كل إجابة النقط اللي شايفها تستاهلها، وآخر سؤال رهان.",
   "dailyDone": "خلّصت جرعة النهارده",
   "scoreOf": "{correct} من {total} صح",
   "@scoreOf": {
@@ -1374,8 +1411,12 @@
   "answerWrong": "غلط",
   "passQuestion": "معرفش",
   "answerPassed": "من غير إجابة",
-  "typeTheAnswer": "اكتب الإجابة بنفسك",
-  "showTheChoices": "ورّيني الاختيارات",
+  "answerWayTitle": "هتجاوبوا إزاي؟",
+  "answerWayChoices": "اختيارات",
+  "answerWayTyping": "كتابة",
+  "answerWayNote": "الكل بيجاوب بنفس الطريقة في الجولة كلها. أسئلة صح وغلط والصور بتفضل اختيارات.",
+  "answerWaySoloNote": "أسئلة صح وغلط والصور بتفضل اختيارات.",
+  "answerWayTyped": "الإجابة كتابة",
   "typeChoiceHint": "اكتب الإجابة وابعتها",
   "rightAnswerIs": "الإجابة الصح: {answer}",
   "@rightAnswerIs": {
@@ -1994,5 +2035,43 @@
   },
   "h2hAsksReset": "طالب تصفير النتيجة",
   "h2hWaitingShort": "مستنيين الرد",
-  "gameLengthEdit": "غيّر عدد الأسئلة والوقت"
+  "gameLengthEdit": "غيّر عدد الأسئلة والوقت",
+  "pinRoom": "ثبّت الروم",
+  "pinRoomHint": "يفضل موجود باسمه لما الكل يخرج، واللي لعب فيه يرجع من غير كود",
+  "roomPinned": "الروم اتثبّت. هتلاقيه في الرئيسية أي وقت",
+  "pinnedRoom": "روم متثبّت",
+  "pinnedRooms": "روماتك المتثبّتة",
+  "pinnedRoomOwner": "بتاع {name}",
+  "@pinnedRoomOwner": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "pinnedRoomDefaultName": "روم {name}",
+  "@pinnedRoomDefaultName": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "callPlayers": "نادي الناس",
+  "callPlayersHint": "إشعار للي بيلعبوا هنا ومش موجودين إنك مستنيهم",
+  "callAgainIn": "تنادي تاني بعد {minutes} د",
+  "@callAgainIn": {
+    "placeholders": { "minutes": {"type": "int"} }
+  },
+  "calledPlayers": "{count, plural, =1{بعتنا إشعار للاعب واحد} =2{بعتنا إشعار للاعبين اتنين} few{بعتنا إشعار لـ{count} لاعيبة} other{بعتنا إشعار لـ{count} لاعب}}",
+  "@calledPlayers": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nobodyToCall": "مفيش حد غايب تناديه. ابعت الكود لصحابك",
+  "callReachedNobody": "الإشعار ما وصلش لحد دلوقتي. ابعتلهم الدعوة",
+  "roomEmptyNow": "محدش جوه دلوقتي",
+  "roomPlayersNow": "{count, plural, =1{واحد جوه دلوقتي} =2{اتنين جوه دلوقتي} other{{count} جوه دلوقتي}}",
+  "@roomPlayersNow": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "renameRoom": "غيّر اسم الروم",
+  "unpinRoom": "فكّ التثبيت",
+  "unpinRoomConfirm": "تفكّ تثبيت الروم؟",
+  "unpinRoomNote": "هيختفي من عند كل اللي بيلعبوا فيه، ويتقفل لما الكل يخرج",
+  "forgetRoom": "شيله من عندي",
+  "forgetRoomConfirm": "تشيل الروم من عندك؟",
+  "forgetRoomNote": "عشان ترجعله هتحتاج الكود",
+  "closePinnedRoomNote": "الروم المتثبّت هيختفي من عند كل اللي بيلعبوا فيه"
 }

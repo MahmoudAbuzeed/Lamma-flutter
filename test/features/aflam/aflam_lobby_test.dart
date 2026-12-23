@@ -187,7 +187,7 @@ void main() {
 
   testWidgets('a quiz room never offers Aflam: it is a pack of its own on Home', (tester) async {
     await lobby(tester, _Room(settings: _quiz));
-    await scrollTo(tester, find.text('Classic'));
+    await scrollTo(tester, find.text('Classic').first);
     expect(find.text('Aflam'), findsNothing);
     expect(find.text('Play Aflam'), findsNothing);
     expect(find.byType(AflamLobbyPanel), findsNothing);

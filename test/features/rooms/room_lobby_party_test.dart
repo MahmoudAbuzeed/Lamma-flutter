@@ -425,6 +425,10 @@ void main() {
         {'nextItemSeconds': 45},
       ]);
       expect(room.starts, isEmpty);
+      await tester.ensureVisible(find.text('Typing'));
+      await tester.tap(find.text('Typing'));
+      await settle(tester);
+      expect(room.patches.last, {'nextAnswerWay': 'typing'});
 
       await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
       await settle(tester);

@@ -31,7 +31,10 @@ abstract class ShowdownState with _$ShowdownState {
   String get opponentName => opponent?['name'] as String? ?? '';
 }
 
-/// `showdown:queue` → `showdown:matched` (a bot steps in after 10 s).
+/// `showdown:queue` → `showdown:matched` (a bot steps in after 10 s) → `match:pending`.
+///
+/// Both events are taken here, by one listener that is there from the start: the second can
+/// come right behind the first, before anything on the screen listens to the room.
 @Riverpod(keepAlive: true)
 class ShowdownController extends _$ShowdownController {
   StreamSubscription<GameEvent>? _sub;
@@ -39,15 +42,24 @@ class ShowdownController extends _$ShowdownController {
   @override
   ShowdownState build() {
     final socket = ref.watch(gameSocketProvider);
-    _sub = socket?.on<ShowdownMatchedEvent>().listen((e) {
-      state = state.copyWith(
-        status: ShowdownStatus.matched,
-        roomId: e.roomId,
-        code: e.code,
-        quizId: e.quizId,
-        opponent: e.opponent,
-        isBot: e.isBot,
-      );
+    _sub = socket?.events.listen((e) {
+      if (e is ShowdownMatchedEvent) {
+        state = state.copyWith(
+          status: ShowdownStatus.matched,
+          roomId: e.roomId,
+          // The queue's own answer may have named the match of this same room already.
+          matchId: e.roomId == state.roomId ? state.matchId : null,
+          code: e.code,
+          quizId: e.quizId,
+          opponent: e.opponent,
+          isBot: e.isBot,
+        );
+      } else if (e is MatchEvent &&
+          e.name == 'match:pending' &&
+          state.roomId != null &&
+          e.roomId == state.roomId) {
+        state = state.copyWith(matchId: e.matchId);
+      }
     });
     ref.onDispose(() => _sub?.cancel());
     return const ShowdownState();
@@ -82,4 +94,8 @@ class ShowdownController extends _$ShowdownController {
   }
 
   void reset() => state = const ShowdownState();
+
+  /// The room the server made could not be entered.
+  void failed(String? code) =>
+      state = state.copyWith(status: ShowdownStatus.error, errorCode: code);
 }

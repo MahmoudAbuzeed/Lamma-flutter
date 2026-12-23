@@ -46,6 +46,7 @@ ICONS = [
     ("checkCircle", "checkCircle", FILL), ("cancelCircle", "xCircle", FILL),
     ("block", "prohibit", BOLD), ("flag", "flag", BOLD), ("lock", "lock", FILL),
     ("eye", "eye", BOLD), ("eyeOff", "eyeSlash", BOLD), ("bell", "bell", BOLD),
+    ("pin", "pushPin", BOLD), ("pinOff", "pushPinSlash", BOLD), ("callOut", "megaphone", BOLD),
     ("mail", "envelopeSimple", BOLD),
     ("signIn", "signIn", BOLD), ("signOut", "signOut", BOLD), ("refresh", "arrowClockwise", BOLD),
     ("replay", "arrowCounterClockwise", BOLD), ("sync", "arrowsClockwise", BOLD),

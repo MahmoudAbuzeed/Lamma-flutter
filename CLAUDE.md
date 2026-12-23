@@ -98,7 +98,9 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   on those routes means a bad provider token, so the interceptor never refreshes after it.
   Google, Apple and email are round `SignInCircle`s in one `SignInCircles` row (each brand's
   colours, `GoogleBrand` / `AppleBrand`, same size); Google shows only while
-  `GOOGLE_CLIENT_ID` is set.
+  `GOOGLE_CLIENT_ID` is set. On Android a Google account picked and then refused means the build's
+  signing certificate is not registered with the Google client: the screen says the sign-in did
+  not finish (`googleSignInUnfinished`), since nothing in the app can fix it.
 - **Phone sign-in leads** while the server's `phone_auth` flag is true (fail-closed, worked
   out by the server); with it off email leads. The welcome screen's `PhoneSignInForm` sends
   the digits and the picked country's ISO code (`startPhone`, a fresh `powSolution` every
@@ -162,7 +164,7 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   a slim paper row (`_DoseDone`), and its capsule reads «time left» until then. Party: what is
   waiting first (`WaitingStrip`: fresh invitations and the player's rooms that are `IN_MATCH`),
   then the hero, `JoinCodeCard` directly under it («Join» is a ghost until `roomJoinPath` takes
-  the text), the other games as two `FeatureCard(tile: true)` side by side (stacked rows at
+  the text), then the player's pinned rooms, the other games as two `FeatureCard(tile: true)` side by side (stacked rows at
   large text), then premium picks, friends, missions, packs and rooms. Every section is a
   `HomeEntry` (`home_entrance.dart`): dealt in once when Home opens or the switch flips, from
   the side the switch moved to, never again for a section that arrives late; a band with its
@@ -250,17 +252,37 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   answer, keeps the verdict the keys gave, and shows no fact when the call fails. A map prompt has
   no next button and still moves on after a beat (`RevealHoldPolicy`). A paged quiz goes in
   order: the dots only show progress and `nextItem()` never skips an open question.
-- **Every question is a choice, and typing it is the player's pick.** Every catalogue question is
-  a choice (the seed refuses a format change, so a quiz keeps its format and its items became
-  `mcq`); the one typed quiz left is the GRID crossword. In a paged play a choice question of
-  words (`typableChoices`) can be typed instead (`AnswerWaySwitch`, kept per device by
-  `choiceTypingControllerProvider`): the field sits on the card, the right choice answers as it is
-  typed (`typeChoice`), and the send key judges anything else (`sendTypedChoice`, matched to a
-  choice by `ChoiceMatcher`; text that names none is a miss). The server still gets an
-  `OptionAnswer`, so nothing on the wire changed. The way out of typing is back to the choices,
-  never a skip. A typed question that still reaches a paged play (a studio quiz, an old pack)
-  gets «معرفش» (`passItem`, a miss that shows the answer). A PICTURE_BOX of choices plays paged,
-  its picture shown once answered.
+- **Every question is a choice, and one way of answering holds for the whole game.** Every
+  catalogue question is a choice (the seed refuses a format change, so a quiz keeps its format and
+  its items became `mcq`); the one typed quiz left is the GRID crossword. Tapping a choice or
+  typing it (`AnswerWay`, in `lamma_contracts`) is picked before the game and never inside it.
+  Solo: on the quiz page (`AnswerWaySegments`, shown while `QuizDetail.asksWords`), remembered per
+  device by `answerWayControllerProvider` and carried in the play's own link (`?answers=`), so
+  playing again keeps it. A room: the host's setting `nextAnswerWay`, which reaches everyone as
+  `rules.answerWay` of the match (contracts 0.41.0); the 1v1 and Trivia Bingo always show choices.
+  With typing, a question whose choices are words (`typableChoices`) shows a field in place of
+  them: the right choice answers as it is typed (`typeChoice`), the send key judges anything else
+  (`sendTypedChoice`, matched to a choice by `ChoiceMatcher`; text that names none is a miss), and
+  «معرفش» (`passItem`) is a miss that shows the answer. The server still gets an `OptionAnswer`.
+  Questions of pictures, maps and orders are answered as ever. A PICTURE_BOX of choices plays
+  paged, its picture shown once answered.
+- **A mode says what it is where it is picked.** The server lists the modes worth choosing between
+  (contracts 0.41.0: no minefield, forced or random order, live-5, showdown or teams; an old room or
+  a link can still name one, so its rules and screens stay). A `ModeCard` carries a plain line and
+  the picked one opens its explainer (`mode_explainer.dart`: what you do, the time, how it ends),
+  worded from the mode's rules, not from its slug. `Mode.isRoomOnly` modes are not offered solo.
+- **A question's picture is a `NetPicture`** (`lib/shared/widgets/net_picture.dart`), never a bare
+  `CachedNetworkImage`: it is cached under its key and not its signed link (`pictureCacheKey`),
+  says that it is loading, tries once more by itself, then offers the button that loads it again.
+  In a match `match:media_ready` goes out once the picture is on the device or has failed.
+- **A pinned room is a room that stays** (contracts 0.41.0). `Room.ownerUserId` is set
+  (`isPinned`): it is on Party Home (`PinnedRoomsSection`) with nobody in it, and who played in it
+  joins by its id, no code. The owner renames, unpins and closes it (the lobby's `_RoomMenu`);
+  whoever hosts while they are away does not, and every other player can only take it off their
+  Home. «نادي الناس» (`PinnedRoomCard`, `RoomController.callPlayers`) tells the players who are
+  not there; the wait between two calls is the server's (`callAgainAt`, from `nextCallAt` or a
+  `ROOM_CALL_COOLDOWN`). `RoomSummary.seated` is false for a pinned room the player is out of: a
+  match running in it is not theirs to go back to.
 - **Accounts are optional.** The intro's last step makes a guest session (`continueAsGuest`) and
   the app opens; `/auth` is only what a signed-out player lands on (log-out, expired session,
   `guest_play` off) and what a guest opens to sign in (`?upgrade=1`). An action that needs an

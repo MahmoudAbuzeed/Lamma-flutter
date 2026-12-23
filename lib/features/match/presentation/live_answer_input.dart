@@ -4,12 +4,14 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../play/domain/answer_payload.dart';
+import '../../play/engine/choice_matcher.dart';
 import '../../play/inputs/discrete_inputs.dart';
 import '../../play/renderers/globe_quiz_board.dart';
+import '../../play/renderers/picture_click_board.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../domain/match_models.dart';
-import 'party/party_format.dart' show matchMediaUrl;
+import 'party/party_format.dart' show matchMediaUrl, matchPreload;
 
 /// The answer control of one live item, by its `input.kind`.
 ///
@@ -28,10 +30,15 @@ class LiveAnswerInput extends StatefulWidget {
     this.hint,
     this.matchId,
     this.onPending,
+    this.typing = false,
   });
 
   final MatchItem item;
   final bool answered;
+
+  /// The match has its answers typed: a choice question of words takes text, and sends the
+  /// choice that text names.
+  final bool typing;
   final Future<void> Function(AnswerPayload) onAnswer;
 
   /// The answer as it stands, null while there is none.
@@ -58,6 +65,10 @@ class LiveAnswerInput extends StatefulWidget {
 
 class _LiveAnswerInputState extends State<LiveAnswerInput> {
   final _text = TextEditingController();
+  late final bool _typesChoice = widget.typing && typableChoices(widget.item.item);
+  late final ChoiceMatcher _choices = ChoiceMatcher({
+    for (final o in widget.item.item.input.options ?? const <Option>[]) o.id: o.text ?? '',
+  });
   String? _picked;
   final Map<String, String> _buckets = {};
   List<String>? _order;
@@ -88,7 +99,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
     // A draft is changed freely until the caller sends it, so it shows as chosen, not as sent.
     final state = answered ? PickState.pending : (_drafting ? PickState.selected : PickState.none);
     switch (input.kind) {
-      case InputKind.mcq:
+      case InputKind.mcq when !_typesChoice:
         return McqOptions(
           options: input.options ?? const [],
           picked: _picked,
@@ -152,6 +163,26 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
               ),
           ],
         );
+        // A diagram or a photo to tap: its picture is the question. Without a link to it the
+        // names of its parts are what is left.
+        final base = widget.item.image;
+        final picture = matchMediaUrl(widget.item, base?.mediaId);
+        final spots = widget.item.regions ?? const <Region>[];
+        if (base != null && picture != null && spots.any((r) => r.shape != null)) {
+          return PictureTapArea(
+            link: picture,
+            image: base,
+            regions: spots,
+            picked: _picked,
+            credit: matchPreload(widget.item, base.mediaId)?.attribution,
+            onPick: answered
+                ? null
+                : (id) {
+                    setState(() => _picked = id);
+                    _commit(RegionAnswer(id));
+                  },
+          );
+        }
         final mapId = widget.item.mapAssetId;
         if (mapId == null || widget.item.pool != null) return chipWrap(context);
         // The question body scrolls, so the globe takes a fixed share of the screen.
@@ -203,6 +234,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           size: LammaButtonSize.md,
           onPressed: answered ? null : () => _commit(BucketsAnswer(_buckets)),
         );
+      case InputKind.mcq:
       case InputKind.typed:
       case InputKind.handwriting:
       case InputKind.voice:
@@ -215,7 +247,7 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
           textInputAction: TextInputAction.send,
           style: LammaType.titleLg.copyWith(color: c.textPrimary),
           decoration: InputDecoration(
-            hintText: widget.hint ?? '…',
+            hintText: _typesChoice ? l10n.typeChoiceHint : widget.hint ?? '…',
             suffixIcon: _drafting
                 ? null
                 : IconButton(
@@ -233,17 +265,24 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
 
   void _draftText(String value) {
     final t = value.trim();
-    widget.onDraft?.call(t.isEmpty ? null : TextAnswer(t));
+    widget.onDraft?.call(t.isEmpty ? null : _payloadOf(t));
   }
 
   void _pendingText(String value) {
     final t = value.trim();
-    widget.onPending?.call(t.isEmpty ? null : TextAnswer(t));
+    widget.onPending?.call(t.isEmpty ? null : _payloadOf(t));
   }
 
   void _sendText() {
     final t = _text.text.trim();
     if (t.isEmpty) return;
-    widget.onAnswer(TextAnswer(t));
+    widget.onAnswer(_payloadOf(t));
+  }
+
+  /// What [text] sends. The keys of a live match stay on the server, so a typed choice is
+  /// only turned into the choice it names; text that names none goes as it is and is wrong.
+  AnswerPayload _payloadOf(String text) {
+    final id = _typesChoice ? _choices.match(text, words: true) : null;
+    return id == null ? TextAnswer(text) : OptionAnswer(id);
   }
 }

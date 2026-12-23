@@ -120,12 +120,14 @@ Future<void> showRoomPlayerSheet(
                                 Navigator.pop(ctx, () => repo().livekitKick(roomId, userId)),
                           ),
                         ],
-                        LammaListRow(
-                          icon: LammaIcons.userRemove,
-                          title: l10n.kick,
-                          danger: true,
-                          onTap: () => Navigator.pop(ctx, () => room.kick(userId)),
-                        ),
+                        // Whoever runs a pinned room for now cannot put its owner out.
+                        if (userId != session.state?.room.ownerUserId)
+                          LammaListRow(
+                            icon: LammaIcons.userRemove,
+                            title: l10n.kick,
+                            danger: true,
+                            onTap: () => Navigator.pop(ctx, () => room.kick(userId)),
+                          ),
                       ],
                     ),
                     const SizedBox(height: LammaSpace.md),

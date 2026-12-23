@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException;
 
+import '../auth/social_sign_in.dart';
 import '../l10n/l10n.dart';
 import '../media/media_upload_exception.dart';
 import '../network/api_exception.dart';
@@ -30,6 +32,7 @@ String describeError(BuildContext context, Object error) {
     ApiTimeout() => l10n.errorTimeout,
     ApiCancelled() => '',
     ApiParseError() => l10n.errorGeneric,
+    GoogleSignInUnfinished() || GoogleSignInException() => l10n.googleSignInUnfinished,
     MediaUploadException(:final failure) => switch (failure) {
       MediaUploadFailure.rejected => l10n.uploadRejected,
       MediaUploadFailure.failed => l10n.uploadFailed,

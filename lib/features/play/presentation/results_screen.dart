@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,7 +7,6 @@ import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../core/media/media_url.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
@@ -37,6 +35,7 @@ class ResultsScreen extends ConsumerStatefulWidget {
     this.playContext = 'SOLO',
     this.packId,
     this.difficulty,
+    this.answers,
   });
 
   final String quizId;
@@ -44,6 +43,7 @@ class ResultsScreen extends ConsumerStatefulWidget {
   final String playContext;
   final String? packId;
   final String? difficulty;
+  final String? answers;
 
   @override
   ConsumerState<ResultsScreen> createState() => _ResultsScreenState();
@@ -56,6 +56,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     context: parsePlayContext(widget.playContext),
     packId: widget.packId,
     difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
+    answerWay: AnswerWay.fromWire(widget.answers),
   );
   bool _celebrated = false;
 
@@ -268,15 +269,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                         index: i,
                         prompt: item.prompt.text ?? '',
                         // Ten "whose flag is this?" rows read the same; the picture tells them apart.
-                        pictureUrl: resolveMediaUrl(
-                          s.detail
-                              ?.preloadFor(
-                                item.prompt.kind == PromptKind.image
-                                    ? item.prompt.mediaId
-                                    : item.mediaId,
-                              )
-                              ?.thumbUrl,
-                        ),
+                        pictureUrl: s.detail
+                            ?.preloadFor(
+                              item.prompt.kind == PromptKind.image
+                                  ? item.prompt.mediaId
+                                  : item.mediaId,
+                            )
+                            ?.thumbPicture,
                         answerText: ReviewAnswerText(
                           item: item,
                           doc: s.doc,
@@ -329,6 +328,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                               context: widget.playContext,
                               packId: widget.packId,
                               difficulty: widget.difficulty,
+                              answers: widget.answers,
                             ),
                           );
                         },
@@ -846,14 +846,7 @@ class _ReviewRow extends StatelessWidget {
               if (pictureUrl case final url?) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(LammaRadius.sm),
-                  child: CachedNetworkImage(
-                    imageUrl: url,
-                    width: _thumb,
-                    height: _thumb,
-                    fit: BoxFit.cover,
-                    placeholder: (_, _) => ColoredBox(color: c.surfaceRaised),
-                    errorWidget: (_, _, _) => ColoredBox(color: c.surfaceRaised),
-                  ),
+                  child: NetPicture(url, width: _thumb, height: _thumb),
                 ),
                 const SizedBox(width: LammaSpace.sm),
               ],

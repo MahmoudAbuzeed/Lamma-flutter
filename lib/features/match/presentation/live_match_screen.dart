@@ -6,7 +6,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
 import '../../../core/l10n/l10n.dart';
-import '../../../core/media/media_url.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
@@ -18,15 +17,15 @@ import '../../call/presentation/call_widgets.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
 import '../../play/prompts/prompt_view.dart';
-import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
+import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
 import 'live_answer_input.dart';
 import 'match_focus_reporter.dart';
 import 'match_widgets.dart';
-import 'party/party_format.dart' show matchPreload;
+import 'party/party_format.dart' show matchMediaUrl, matchPreload;
 import 'party/party_match_view.dart';
 
 export 'match_widgets.dart' show HostBubble, showToastShort;
@@ -58,6 +57,9 @@ class LiveMatchScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
     final isAflam = aflam || ref.watch(matchControllerProvider(matchId).select((s) => s.isAflam));
+    // A 1v1 has no lobby under it, so the match itself holds the room: without a listener the
+    // room controller goes, and a dropped connection never comes back to the questions.
+    if (roomId case final id?) ref.listen(roomControllerProvider(id), (_, _) {});
     // The host ended the game: back to the room's lobby, still in the room.
     ref.listen(matchControllerProvider(matchId).select((s) => s.endedByHost), (_, ended) {
       if (ended && roomId != null && context.mounted && context.canPop()) {
@@ -412,7 +414,7 @@ class _PhaseBody extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
                   child: PromptView(
                     prompt: m.item!.item.prompt,
-                    mediaUrl: _url(m, m.item!.item.prompt.mediaId),
+                    mediaUrl: matchMediaUrl(m.item, m.item!.item.prompt.mediaId),
                     mediaCredit: matchPreload(m.item, m.item!.item.prompt.mediaId)?.attribution,
                   ),
                 ),
@@ -436,7 +438,7 @@ class _PhaseBody extends ConsumerWidget {
             PopIn(
               child: PromptView(
                 prompt: item.item.prompt,
-                mediaUrl: _url(m, item.item.prompt.mediaId),
+                mediaUrl: matchMediaUrl(item, item.item.prompt.mediaId),
                 mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
               ),
             ),
@@ -453,6 +455,7 @@ class _PhaseBody extends ConsumerWidget {
                     item: item,
                     matchId: matchId,
                     answered: m.myAnswer != null,
+                    typing: m.typedAnswers,
                     onAnswer: onAnswer,
                     onPending: ref.read(matchControllerProvider(matchId).notifier).setPending,
                   ),
@@ -495,7 +498,7 @@ class _PhaseBody extends ConsumerWidget {
               PromptView(
                 prompt: item.item.prompt,
                 compact: true,
-                mediaUrl: _url(m, item.item.prompt.mediaId),
+                mediaUrl: matchMediaUrl(item, item.item.prompt.mediaId),
                 mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
               ),
             const SizedBox(height: LammaSpace.md),
@@ -634,14 +637,6 @@ class _PhaseBody extends ConsumerWidget {
     final hi = max < (score > min ? score : min) ? max : (score > min ? score : min);
     final bet = await showWagerSheet(context, min: min, max: hi, score: score);
     if (bet != null) await onWager(bet);
-  }
-
-  static String? _url(LiveMatchState m, String? mediaId) {
-    if (mediaId == null) return null;
-    for (final p in m.item?.preload ?? const <PreloadEntry>[]) {
-      if (p.id == mediaId || p.assetId == mediaId) return resolveMediaUrl(p.imageUrl());
-    }
-    return null;
   }
 
   static String? _optionText(MatchItem? item, String? optionId) {

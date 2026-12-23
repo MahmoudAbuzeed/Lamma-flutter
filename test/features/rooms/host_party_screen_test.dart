@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/network/api_exception.dart';
+import 'package:lamma/core/network/error_envelope.dart';
 import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/router/routes.dart';
 import 'package:lamma/core/theme/theme.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/quiz/data/quiz_repository.dart';
@@ -93,8 +96,9 @@ void main() {
       expect(find.text('Questions per game'), findsOneWidget);
       expect(find.text('Question timer'), findsOneWidget);
       expect(find.text('Who can join'), findsOneWidget);
-      // The room's own settings stay out of the way until asked for.
-      expect(find.text('Room name'), findsNothing);
+      // The name is asked for up front; the room's other settings wait until asked for.
+      expect(find.text('Room name'), findsOneWidget);
+      expect(find.text('Allow joining mid-game'), findsNothing);
 
       await tester.tap(find.text('5'));
       await tester.tap(find.text('45s'));
@@ -116,6 +120,17 @@ void main() {
       expect(nav, contains('/room/room1'));
     },
   );
+
+  testWidgets('the host can have everyone type the answers', (tester) async {
+    await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
+    expect(find.text('How to answer'), findsOneWidget);
+    await tester.ensureVisible(find.text('Typing'));
+    await tester.tap(find.text('Typing'));
+    await tester.pump();
+    await tester.tap(find.text('Create the party'));
+    await settle(tester);
+    expect(created()['nextAnswerWay'], 'typing');
+  });
 
   testWidgets('a quiz a party cannot play is named and not hosted', (tester) async {
     await pumpScreen(
@@ -196,7 +211,37 @@ void main() {
     expect(find.text('Who can join'), findsNothing);
   });
 
-  testWidgets('more options hold the room name, its size and late joining', (tester) async {
+  testWidgets('a room can be made to stay, under its name or its owner’s', (tester) async {
+    when(() => rooms.pin(any(), title: any(named: 'title')))
+        .thenAnswer((_) async => const RoomState(room: Room(id: 'room1')));
+    final nav = await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
+    await tester.tap(find.byKey(const ValueKey('pin-new-room')));
+    await settle(tester);
+    await tester.tap(find.text('Create the party'));
+    await settle(tester);
+    verify(() => rooms.pin('room1', title: 'Mona Adel’s room')).called(1);
+    expect(nav, [Routes.room('room1')]);
+  });
+
+  testWidgets('a room that could not be pinned is opened all the same', (tester) async {
+    when(() => rooms.pin(any(), title: any(named: 'title'))).thenThrow(
+      const ApiHttpError(
+        ErrorEnvelope(statusCode: 409, code: 'PINNED_ROOMS_LIMIT', message: 'Three at most.'),
+      ),
+    );
+    final nav = await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
+    await tester.enterText(find.byType(TextField), 'Crew');
+    await tester.tap(find.byKey(const ValueKey('pin-new-room')));
+    await settle(tester);
+    await tester.tap(find.text('Create the party'));
+    await settle(tester);
+    verify(() => rooms.pin('room1', title: 'Crew')).called(1);
+    expect(nav, [Routes.room('room1')]);
+  });
+
+  testWidgets('the room has a name, and more options hold its size and late joining', (
+    tester,
+  ) async {
     await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
     await scrollTo(tester, find.text('More options'));
     await tester.tap(find.text('More options'));

@@ -67,15 +67,15 @@ enum PackIcon {
   /// The icon of one of Lamma's own packs that says more than its category's, by the
   /// catalogue name in its `catalog:` tag; null for every other pack.
   static PackIcon? ofCatalogue(String name) => switch (name) {
-    'why-is-that' => bulb,
-    'unbelievable-but-true' || 'topic-strange-facts' => search,
-    'stars-and-nicknames' => microphone,
+    'why-is-that' || 'mind-tricks' => bulb,
+    'unbelievable-but-true' || 'topic-strange-facts' || 'heists-and-mysteries' => search,
+    'stars-and-nicknames' || 'korean-wave' => microphone,
     'say-it-in-egyptian' => chat,
     'nineties-kids' => retro,
-    'emoji-riddles' || 'films-by-emoji' || 'arabic-films-emoji' => smile,
+    'emoji-riddles' || 'films-by-emoji' || 'arabic-films-emoji' || 'trends-and-memes' => smile,
     'topic-egyptian-cinema' || 'egyptian-film-quotes' => camera,
     'topic-space' || 'space-quiz' || 'msa-space' || 'en-space' => rocket,
-    'topic-world-cup' || 'topic-euro-copa' || 'en-football' => trophy,
+    'topic-world-cup' || 'topic-euro-copa' || 'en-football' || 'tv-game-shows' => trophy,
     'topic-quran' => literature,
     'topic-ramadan-feasts' || 'ramadan-and-eid' || 'ramadan-series' => religion,
     _ => null,

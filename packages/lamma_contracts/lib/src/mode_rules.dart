@@ -324,6 +324,15 @@ class PartyRule {
   };
 }
 
+/// How the choice questions of a game are answered (`rules.answerWay`), one way for the
+/// whole game: tapping a choice, or typing the answer with the choices hidden.
+enum AnswerWay {
+  choices,
+  typing;
+
+  static AnswerWay fromWire(Object? v) => v == 'typing' ? typing : choices;
+}
+
 class ModeRules {
   const ModeRules({
     required this.timer,
@@ -342,6 +351,7 @@ class ModeRules {
     required this.bingo,
     required this.tolerance,
     this.party = defaultParty,
+    this.answerWay = AnswerWay.choices,
   });
 
   /// Merges a partial rules object over the defaults (`mergeRules`).
@@ -398,6 +408,9 @@ class ModeRules {
   final ToleranceRule tolerance;
   final PartyRule party;
 
+  /// Set by the host for one match; a mode never carries it, so missing is choices.
+  final AnswerWay answerWay;
+
   ModeRules merge(Map<String, dynamic>? json) {
     if (json == null) return this;
     return ModeRules(
@@ -417,6 +430,7 @@ class ModeRules {
       bingo: bingo.merge(json['bingo'] as Map<String, dynamic>?),
       tolerance: tolerance.merge(json['tolerance'] as Map<String, dynamic>?),
       party: party.merge(json['party'] as Map<String, dynamic>?),
+      answerWay: json.containsKey('answerWay') ? AnswerWay.fromWire(json['answerWay']) : answerWay,
     );
   }
 
@@ -438,6 +452,7 @@ class ModeRules {
     'bingo': bingo.toJson(),
     'tolerance': tolerance.toJson(),
     'party': party.toJson(),
+    if (answerWay != AnswerWay.choices) 'answerWay': answerWay.name,
   };
 
   /// Mirror of the server's `validateRuleCombination`; error strings are the
