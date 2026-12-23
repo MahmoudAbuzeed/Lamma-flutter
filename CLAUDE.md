@@ -66,6 +66,11 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   after reconnect `room:join` again and apply the snapshot. The server reads the token once, when
   the connection opens, so `gameSocketProvider` is one connection per account (keyed on the user's
   id, not on being signed in): a guest who signs in gets a new one.
+- **A room can close while the app is away**: the server closes a room nobody has been connected
+  to for 30 minutes, and nobody is connected to hear `room:closed` then. The rejoin after a
+  reconnect is where the app learns it: `GameSocket.onRejoinRefused` gets the server's code, and
+  `ROOM_NOT_FOUND` is the room having closed (`RoomController` ends the lobby as for
+  `room:closed`). A join the server never answered is not a refusal.
 - **After a solo play.** The play's answer names a completed mission by its slug only, and its
   level is read before badge rewards are paid (`badge:unlocked` comes over the socket, often
   before the answer). So the result page takes mission titles from `dailyProvider`, shows the
