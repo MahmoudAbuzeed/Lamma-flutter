@@ -153,6 +153,10 @@ abstract final class Routes {
   static const showdown = '/showdown';
   static const friends = '/friends';
 
+  /// The record between me and other players, and the one with [userId].
+  static const headToHead = '/head-to-head';
+  static String headToHeadWith(String userId) => '/head-to-head/$userId';
+
   /// A super admin's tools (handoff 12.1), and watching one room unseen.
   static const moderation = '/moderation';
   static String modWatch(String roomId) => '/moderation/watch/$roomId';

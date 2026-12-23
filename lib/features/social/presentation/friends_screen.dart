@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -79,6 +81,11 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
           title: l10n.friends,
           actions: [
             IconButton(
+              tooltip: l10n.h2hTitle,
+              onPressed: () => context.push(Routes.headToHead),
+              icon: const Icon(LammaIcons.ranking, size: LammaIconSize.lg),
+            ),
+            IconButton(
               tooltip: l10n.inviteFriends,
               onPressed: () => shareFriendInvite(context, ref),
               icon: const Icon(LammaIcons.userAdd, size: LammaIconSize.lg),
@@ -152,6 +159,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                           index: i,
                           child: FriendRow(
                             friend: f,
+                            onTap: () => context.push(Routes.headToHeadWith(f.id)),
                             trailing: PopupMenuButton<String>(
                               icon: Icon(
                                 LammaIcons.more,

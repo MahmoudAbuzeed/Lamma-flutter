@@ -1716,5 +1716,106 @@
         "type": "int"
       }
     }
-  }
+  },
+  "h2hTitle": "Head to head",
+  "h2hYou": "You",
+  "h2hScoreWith": "Score between you",
+  "h2hPlayed": "{n, plural, =0{No games yet} =1{1 game} other{{n} games}}",
+  "@h2hPlayed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hDraws": "{n, plural, =1{1 draw} other{{n} draws}}",
+  "@h2hDraws": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTogether": "{n} on the same team",
+  "@h2hTogether": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hSince": "Counting since {date}",
+  "@h2hSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hNoGames": "No games between you yet. The score starts with the first game you finish together.",
+  "h2hEmptyTitle": "No scores yet",
+  "h2hEmptyBody": "Finish a game with someone and your score with them shows here.",
+  "h2hGamesTitle": "Games",
+  "h2hWon": "Won",
+  "h2hLost": "Lost",
+  "h2hDrawn": "Draw",
+  "h2hSameTeam": "Same team",
+  "h2hReset": "Reset the score",
+  "h2hResetConfirmTitle": "Reset the score with {name}?",
+  "@h2hResetConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetConfirmBody": "It goes back to zero only when {name} agrees too, and it cannot be undone.",
+  "@h2hResetConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAsk": "Ask to reset",
+  "h2hResetSent": "Sent. Waiting for {name}.",
+  "@h2hResetSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetWaiting": "Waiting for {name} to agree to the reset",
+  "@h2hResetWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetTakeBack": "Take it back",
+  "h2hResetAsked": "{name} wants to reset the score",
+  "@h2hResetAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAskedBody": "Agree and it goes back to zero for both of you. It cannot be undone.",
+  "h2hResetAgree": "Agree",
+  "h2hResetDone": "The score is reset",
+  "h2hResetDropped": "The request is cancelled",
+  "h2hResetDeclined": "{name} said no to the reset",
+  "@h2hResetDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hAsksReset": "Wants to reset the score",
+  "h2hWaitingShort": "Waiting for their answer",
+  "gameLengthEdit": "Change the questions and the timer"
 }

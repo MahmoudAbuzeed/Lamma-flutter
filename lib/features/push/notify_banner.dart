@@ -23,6 +23,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
   final inviteCode = data['inviteCode'] as String?;
   final packId = data['packId'] as String?;
   final roomId = data['roomId'] as String?;
+  final userId = data['userId'] as String?;
   return switch (kind) {
     'invite' ||
     'room_opened_by_friend' ||
@@ -31,6 +32,8 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
     'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
     'quiz_approved' || 'quiz_declined' => Routes.myPacks,
     'join_request' || 'join_request_approved' when roomId != null => Routes.room(roomId),
+    'head_to_head_reset_request' ||
+    'head_to_head_reset_done' when userId != null => Routes.headToHeadWith(userId),
     _ => null,
   };
 }
@@ -45,6 +48,8 @@ String _emojiFor(String kind) => switch (kind) {
   'quiz_declined' => '📝',
   'join_request' => '🔔',
   'join_request_approved' => '🎉',
+  'head_to_head_reset_request' => '🔔',
+  'head_to_head_reset_done' => '🤝',
   _ => '🏮',
 };
 
@@ -186,7 +191,11 @@ class _NotifyBannerHostState extends ConsumerState<NotifyBannerHost> {
   void _open(NotifyEvent e) {
     final path = notifyPath(e.kind, e.payload);
     _hide();
-    if (path != null) unawaited(ref.read(routerProvider).push(path));
+    if (path == null) return;
+    final router = ref.read(routerProvider);
+    // Already there (a record open when its reset is answered): nothing to stack.
+    if (router.routerDelegate.currentConfiguration.uri.path == path) return;
+    unawaited(router.push(path));
   }
 
   @override

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../call/data/call_controller.dart';
@@ -12,14 +14,16 @@ import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
 import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/moderate_sheet.dart';
+import '../../social/data/head_to_head_repository.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/domain/social_models.dart';
 import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
 
-/// What I can do about another player in a room: report or block them, and as
-/// the host also move, mute or remove them. Opened from their row in the
-/// lobby or their video tile on any screen of the room.
+/// What I can do about another player in a room: read the score between us,
+/// report or block them, and as the host also move, mute or remove them.
+/// Opened from their row in the lobby or their video tile on any screen of
+/// the room.
 Future<void> showRoomPlayerSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -49,6 +53,7 @@ Future<void> showRoomPlayerSheet(
         // outlives this sheet.
         builder: (ctx, sheetRef, _) {
           final blocked = sheetRef.watch(blockedIdsProvider).contains(userId);
+          final record = sheetRef.watch(headToHeadWithProvider(userId)).value?.record;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(LammaSpace.gutter),
@@ -65,6 +70,25 @@ Future<void> showRoomPlayerSheet(
                           name,
                           style: LammaType.titleLg.copyWith(color: ctx.colors.textPrimary),
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: LammaSpace.md),
+                  RowGroup(
+                    children: [
+                      LammaListRow(
+                        icon: LammaIcons.ranking,
+                        title: l10n.h2hScoreWith,
+                        // Mine first; the numbers wait for the read, the row does not.
+                        trailing: record == null
+                            ? null
+                            : Text(
+                                '${record.wins} : ${record.losses}',
+                                style: LammaType.statLg.copyWith(color: ctx.colors.textPrimary),
+                              ),
+                        onTap: () => Navigator.pop(ctx, () async {
+                          if (context.mounted) await context.push(Routes.headToHeadWith(userId));
+                        }),
                       ),
                     ],
                   ),

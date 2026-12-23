@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/router/routes.dart';
 import 'package:lamma/features/rooms/data/room_controller.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/rooms/presentation/room_player_sheet.dart';
+import 'package:lamma/features/social/data/head_to_head_repository.dart';
 import 'package:lamma/features/social/data/social_repository.dart';
+import 'package:lamma/features/social/domain/head_to_head.dart';
 import 'package:lamma/features/social/domain/social_models.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/pump_screen.dart';
 
@@ -50,9 +54,32 @@ class _Blocked extends BlockedUsers {
   }
 }
 
-Future<_Blocked> _open(WidgetTester tester, {required bool host, String userId = 'u2'}) async {
+/// The record with whoever is asked about: 4 wins to 2. With [fails] the
+/// read does not come back.
+class _Records extends Mock implements HeadToHeadRepository {
+  _Records({this.fails = false});
+
+  final bool fails;
+
+  @override
+  Future<HeadToHead> get(String userId) async => fails
+      ? throw StateError('offline')
+      : HeadToHead(
+          user: Friend(id: userId, name: 'Omar'),
+          record: const HeadToHeadRecord(played: 6, wins: 4, losses: 2),
+        );
+}
+
+late NavLog _nav;
+
+Future<_Blocked> _open(
+  WidgetTester tester, {
+  required bool host,
+  String userId = 'u2',
+  bool recordFails = false,
+}) async {
   final blocked = _Blocked();
-  await pumpScreen(
+  _nav = await pumpScreen(
     tester,
     Consumer(
       builder: (context, ref, _) => TextButton(
@@ -63,6 +90,7 @@ Future<_Blocked> _open(WidgetTester tester, {required bool host, String userId =
     overrides: [
       roomControllerProvider('r1').overrideWith(() => _Room(host: host)),
       blockedUsersProvider.overrideWith(() => blocked),
+      headToHeadRepositoryProvider.overrideWithValue(_Records(fails: recordFails)),
     ],
   );
   await tester.tap(find.text('open'));
@@ -114,6 +142,27 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(blocked.blocked, isEmpty);
+  });
+
+  testWidgets('the score between us is on the sheet, mine first, and opens the record', (
+    tester,
+  ) async {
+    await _open(tester, host: false);
+    expect(find.text('Score between you'), findsOneWidget);
+    expect(find.text('4 : 2'), findsOneWidget);
+    await tester.tap(find.text('Score between you'));
+    await settle(tester);
+    expect(_nav, [Routes.headToHeadWith('u2')]);
+  });
+
+  testWidgets('a score that cannot be read leaves the row and the rest of the sheet', (
+    tester,
+  ) async {
+    await _open(tester, host: true, recordFails: true);
+    expect(find.text('Score between you'), findsOneWidget);
+    expect(find.textContaining(' : '), findsNothing);
+    expect(find.text('Report'), findsOneWidget);
+    expect(find.text('Remove from room'), findsOneWidget);
   });
 
   testWidgets('there is nothing to open about myself', (tester) async {

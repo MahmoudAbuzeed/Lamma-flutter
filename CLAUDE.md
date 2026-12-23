@@ -182,7 +182,10 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   decides the screen and `PartyMatchView` draws it; `LiveMatchScreen` keeps every other mode. The
   setup is `HostPartyScreen` (`/room/host`): the question count and the seconds live in room
   settings (`nextItemCount`, `nextItemSeconds`, `nextPartyFlow`, `nextHostPlays`), so Play again
-  repeats the game. A party with no `flow` is the older referee game: it renders in the same view
+  repeats the game. «Another pack» (`MatchExit.change`) only picks the pack and never starts it:
+  the host is back in the lobby, where the count and the seconds open under the quiz
+  (`_lengthOpen`; in a new lobby they are folded into the game line, and a tap opens them) and
+  each choice is saved as it is made. A party with no `flow` is the older referee game: it renders in the same view
   with less data, so never assume the answer feed (`peerAnswers`) or the stakes table is there.
   Scores come from the server (leaderboard, podium, corrections), never summed from reveals.
   From contracts 0.21.0 a wrong answer on a main question scores 0 (its value is still spent) and
@@ -191,6 +194,15 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   stakes are the rules' `party.finale.bets` (0, 10, 20, `finaleStakes`), and a bet with no
   answer is lost. Room codes are six digits; Party Home's field (`room_code_input.dart`) still
   takes an older letter code or a pasted invite link, and «ادخل» waits for one.
+- **The score between two players** (contracts 0.40.0, handoff 12.2; `features/social`). The
+  server counts it from the matches both finished, so the app records nothing: it reads
+  `headToHeadWithProvider(userId)` again whenever a screen opens it (a match that ends sends no
+  event). `HeadToHeadScreen` (`/head-to-head/:userId`; from a friend's row, the room player
+  sheet and the reset notifications) and the list (`/head-to-head`) put my number first, on my
+  side. A reset takes both players and each sends the same call (`agree()`); `drop()` takes
+  mine back or declines theirs; `social:head_to_head_reset` carries the pair as I now see it.
+  In a game with teams `score` is not a player's own points, so a game row shows them only
+  when neither side has a team.
 - **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
   name it; contracts 0.33.0). `GET /modes?format=` never lists it, and it is a pack of its own, not a mode of a
   quiz: Party Home shows it as a tile under «ألعاب تانية», beside Showdown (`aflam-entry`,

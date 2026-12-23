@@ -189,46 +189,77 @@ void main() {
     expectNoEmojiText(tester);
   });
 
-  testWidgets('the host reads the game in the lobby and changes it in the room settings', (
+  testWidgets('the host reads the game in a line under the quiz, and a tap opens its choices', (
     tester,
   ) async {
     final (room, _) = await lobby(tester, _Room(settings: _table));
+    // A new lobby is about the code: the choices made on the way in stay folded.
     expect(find.text('10 questions'), findsOneWidget);
     expect(find.text('30s'), findsOneWidget);
     expect(find.byType(PartySegments<int?>), findsNothing);
     // A party's timer is the host's own number, so there is no level to pick.
     expect(find.byType(DifficultyPicker), findsNothing);
 
-    await tester.tap(find.byTooltip('Room settings'));
+    await tester.tap(find.text('10 questions'));
     await settle(tester);
+    final quiz = tester.getTopLeft(find.text('Egyptian films from a single frame')).dy;
+    final count = tester.getTopLeft(find.byType(ItemCountOption)).dy;
+    final code = tester.getTopLeft(find.text('ABCD12')).dy;
+    expect(quiz, lessThan(count));
+    expect(count, lessThan(code));
     expect(tester.widget<PartySegments<int?>>(find.byType(PartySegments<int?>)).selected, 10);
-    await tester.tap(find.text('15'));
-    await tester.tap(find.text('60s'));
-    await tester.pump();
-    await tester.tap(find.text('Save'));
-    await settle(tester);
-    expect(room.patches.single, containsPair('nextItemCount', 15));
-    expect(room.patches.single, containsPair('nextItemSeconds', 60));
+    expect(tester.widget<PartySegments<int>>(find.byType(PartySegments<int>)).selected, 30);
+    // The choices say it now; the line would say it twice.
+    expect(find.byType(GameSummary), findsNothing);
+    expect(room.patches, isEmpty);
   });
 
-  testWidgets('the settings of another mode say nothing about questions', (tester) async {
-    final (room, _) = await lobby(
-      tester,
-      _Room(
-        settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'classic'),
-      ),
-    );
-    await tester.tap(find.byTooltip('Room settings'));
+  testWidgets('each choice is saved as it is made, and Start plays it', (tester) async {
+    final (room, _) = await lobby(tester, _Room(settings: _table));
+    await tester.tap(find.text('30s'));
     await settle(tester);
-    expect(find.byType(PartySegments<int?>), findsNothing);
-    await tester.tap(find.text('Save'));
+
+    await tester.tap(find.text('15'));
     await settle(tester);
-    expect(room.patches.single, isNot(contains('nextItemCount')));
+    expect(room.patches, [
+      {'nextItemCount': 15},
+    ]);
+    expect(tester.widget<PartySegments<int?>>(find.byType(PartySegments<int?>)).selected, 15);
+    await tester.tap(find.text('60s'));
+    await settle(tester);
+    expect(room.patches.last, {'nextItemSeconds': 60});
+
+    // The whole quiz is no count at all, whichever way it is chosen.
+    await tester.tap(find.text('20'));
+    await settle(tester);
+    expect(room.patches.last, {'nextItemCount': null});
+    expect(tester.widget<PartySegments<int?>>(find.byType(PartySegments<int?>)).selected, isNull);
+
+    await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
+    await settle(tester);
+    expect(room.starts, [('q1', 'party')]);
   });
+
+  for (final mode in ['party', 'classic']) {
+    testWidgets('the room settings keep the room, and say nothing about questions ($mode)', (
+      tester,
+    ) async {
+      final (room, _) = await lobby(tester, _Room(settings: _table.copyWith(nextModeId: mode)));
+      final before = find.byType(PartySegments<int?>).evaluate().length;
+      await tester.tap(find.byTooltip('Room settings'));
+      await settle(tester);
+      expect(find.byType(PartySegments<int?>).evaluate().length, before);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(room.patches.single, isNot(contains('nextItemCount')));
+      expect(room.patches.single, isNot(contains('nextItemSeconds')));
+    });
+  }
 
   testWidgets('everyone else reads what the host chose', (tester) async {
     await lobby(tester, _Room(settings: _table, host: false));
     expect(find.byType(PartySegments<int?>), findsNothing);
+    expect(find.byType(PartySegments<int>), findsNothing);
     expect(find.text('10 questions'), findsOneWidget);
     expect(find.text('30s'), findsOneWidget);
     expect(find.text('Waiting for the host to start'), findsOneWidget);
@@ -304,7 +335,7 @@ void main() {
     expect(room.patches, isEmpty);
   });
 
-  testWidgets('the host changes the quiz from a button beside the game line', (tester) async {
+  testWidgets('the host changes the quiz from a button under it', (tester) async {
     final (_, nav) = await lobby(tester, _Room(settings: _table));
     await tester.tap(find.widgetWithText(LammaButton, 'Change'));
     await settle(tester);
@@ -343,7 +374,7 @@ void main() {
   });
 
   group('another pack after a party', () {
-    testWidgets('the host picks a pack and the next game starts on it, in the same room', (
+    testWidgets('the host picks a pack and is back in the lobby with it: nothing starts yet', (
       tester,
     ) async {
       final room = _Room(settings: _table);
@@ -364,6 +395,39 @@ void main() {
       // Ten questions do not fit a pack of six: it is played whole.
       expect(room.patches.single, containsPair('nextItemCount', null));
       expect(room.patches.single, containsPair('nextItemSeconds', 30));
+      expect(room.starts, isEmpty);
+      expect(find.text('Cairo street food'), findsOneWidget);
+      expect(find.text('ABCD12'), findsOneWidget);
+      // The length and the timer were chosen for the last pack: they are open to set again.
+      expect(find.byType(ItemCountOption), findsOneWidget);
+      expect(find.byType(ItemSecondsOption), findsOneWidget);
+    });
+
+    testWidgets('the host sets the new pack’s game, then starts it', (tester) async {
+      final room = _Room(settings: _table);
+      await lobby(tester, room);
+      room.matchStarts('m1');
+      await settle(tester);
+      _popTop(tester, MatchExit.change);
+      await settle(tester);
+      _popTop(tester, _otherPack);
+      await settle(tester);
+
+      // A pack of six offers five or all of it.
+      final counts = tester.widget<PartySegments<int?>>(find.byType(PartySegments<int?>));
+      expect(counts.selected, isNull);
+      expect(counts.disabled, {10, 15, 20});
+      await tester.tap(find.text('5'));
+      await tester.tap(find.text('45s'));
+      await settle(tester);
+      expect(room.patches.skip(1), [
+        {'nextItemCount': 5},
+        {'nextItemSeconds': 45},
+      ]);
+      expect(room.starts, isEmpty);
+
+      await tester.tap(find.widgetWithText(LammaButton, 'Start the party'));
+      await settle(tester);
       expect(room.starts, [('q2', 'party')]);
     });
 
@@ -380,6 +444,7 @@ void main() {
       expect(room.patches, isEmpty);
       expect(room.starts, isEmpty);
       expect(find.text('ABCD12'), findsOneWidget);
+      expect(find.byType(ItemCountOption), findsNothing);
       expect(nav, hasLength(2));
     });
 
@@ -402,7 +467,7 @@ void main() {
 
       expect(room.patches.last, containsPair('autoRematch', true));
       expect(room.patches.last, containsPair('nextQuizId', 'q2'));
-      expect(room.starts, [('q2', 'party')]);
+      expect(room.starts, isEmpty);
     });
 
     testWidgets('Play again keeps the pack', (tester) async {
@@ -435,6 +500,13 @@ void main() {
         stressed: true,
         quizItems: 12,
       );
+      expect(tester.takeException(), isNull);
+      // With the game's choices open too.
+      await tester.tap(
+        find.descendant(of: find.byType(GameSummary), matching: find.byType(Icon)).first,
+      );
+      await settle(tester);
+      expect(find.byType(ItemCountOption), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(
         tester.widgetList<GlassPane>(find.byType(GlassPane)).where((p) => p.hero),

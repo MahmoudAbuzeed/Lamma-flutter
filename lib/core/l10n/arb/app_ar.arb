@@ -1692,5 +1692,106 @@
         "type": "int"
       }
     }
-  }
+  },
+  "h2hTitle": "وجهًا لوجه",
+  "h2hYou": "أنت",
+  "h2hScoreWith": "النتيجة بينكما",
+  "h2hPlayed": "{n, plural, =0{لا ألعاب بعد} =1{لعبة واحدة} =2{لعبتان} few{{n} ألعاب} other{{n} لعبة}}",
+  "@h2hPlayed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hDraws": "{n, plural, =1{تعادل واحد} =2{تعادلان} few{{n} تعادلات} other{{n} تعادل}}",
+  "@h2hDraws": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hTogether": "{n} في الفريق نفسه",
+  "@h2hTogether": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "h2hSince": "العدّ منذ {date}",
+  "@h2hSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hNoGames": "لا ألعاب بينكما بعد. تبدأ النتيجة من أول لعبة تكملانها معًا.",
+  "h2hEmptyTitle": "لا نتائج بعد",
+  "h2hEmptyBody": "أكمل لعبة مع أحدهم وستظهر النتيجة بينكما هنا.",
+  "h2hGamesTitle": "الألعاب",
+  "h2hWon": "فوز",
+  "h2hLost": "خسارة",
+  "h2hDrawn": "تعادل",
+  "h2hSameTeam": "الفريق نفسه",
+  "h2hReset": "صفّر النتيجة",
+  "h2hResetConfirmTitle": "تصفير النتيجة مع {name}؟",
+  "@h2hResetConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetConfirmBody": "تعود إلى الصفر فقط عندما يوافق {name} أيضًا، ولا يمكن التراجع بعدها.",
+  "@h2hResetConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAsk": "اطلب التصفير",
+  "h2hResetSent": "أُرسل الطلب. بانتظار {name}.",
+  "@h2hResetSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetWaiting": "بانتظار موافقة {name} على التصفير",
+  "@h2hResetWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetTakeBack": "اسحب الطلب",
+  "h2hResetAsked": "{name} يريد تصفير النتيجة",
+  "@h2hResetAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hResetAskedBody": "إن وافقت عادت إلى الصفر لكما، ولا يمكن التراجع بعدها.",
+  "h2hResetAgree": "موافق",
+  "h2hResetDone": "صُفّرت النتيجة",
+  "h2hResetDropped": "أُلغي الطلب",
+  "h2hResetDeclined": "{name} رفض التصفير",
+  "@h2hResetDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "h2hAsksReset": "يطلب تصفير النتيجة",
+  "h2hWaitingShort": "بانتظار الرد",
+  "gameLengthEdit": "غيّر عدد الأسئلة والوقت"
 }
