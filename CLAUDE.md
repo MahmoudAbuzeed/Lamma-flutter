@@ -41,7 +41,7 @@ lib/shared/widgets/      LammaButton, GlowCard (paper), GlassPane, LammaEmoji / 
 lib/shared/audio/        SfxService (audioplayers pool), HapticsService
 lib/features/<feature>/  data (repositories) → domain (freezed models) → presentation (screens, widgets); play/engine is the solo play engine
 packages/lamma_contracts pure Dart: normalizer, matcher, salted keys, mode rules, scoring; tests run contracts/vectors.json and the 50 fixtures
-assets/                  bundled fonts (Baloo Bhaijaan 2, Readex Pro, Cairo), synthesized sfx, maps, images, emoji art (Fluent 3D, MIT)
+assets/                  bundled fonts (Baloo Bhaijaan 2, Readex Pro, Cairo), synthesized sfx, maps, images, stickers, emoji art (Fluent 3D, MIT)
 tool/                    emoji/ (builds assets/emoji), icons/ (builds LammaIcons), mascot/ (fetches assets/lottie/cat), pack_icons/ (fetches assets/lottie/packs), maps/, sfx/, drive/
 .claude/skills/          Flutter skills (official flutter/agent-plugins subset, building-flutter-apps, flutter-ui) + project skills
 ```
@@ -341,6 +341,20 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   that waits, and a party moves the buttons into its header (`CallBar(compact: true)`). Tests
   fake the room through `callRoomFactoryProvider` (`test/features/call/`). The simulator has no
   camera and no real audio session: those two are checked on a phone.
+- **A sticker reaches WhatsApp as a pack, never alone** (`features/stickers`, github.com/WhatsApp/stickers).
+  No app can put a sticker in a chat, so `showStickerInviteSheet` has two steps: the pack goes into
+  WhatsApp once, then `shareRoomInvite(codeLine:)` sends the link and the room's code as text and
+  the player taps the sticker there. The text-only WhatsApp row stays beside it, and with no
+  WhatsApp the same words go to the share sheet. `StickerPackStore` keeps the pack in one folder
+  (`pack.json` and its files) that `StickerContentProvider.kt` and `WhatsAppStickersChannel`
+  (`AppDelegate.swift`) read: rename a key in all three. One bad file makes WhatsApp refuse the
+  whole pack, so every file passes `stickerForPack` / `soundForPack` first (512 by 512, moving,
+  500 KB, 10 s; a sound with no gaps and no edit list). The first of `builtInStickers` is the
+  default and the pack's icon; a bundled sticker has its sound as `.opus` for WhatsApp and `.m4a`
+  for playing here, and a changed file needs `builtInEdition` raised. Never change
+  `StickerPack.packId`. Players add their own from files (`Android/media/com.whatsapp/…` on
+  Android; WhatsApp on iPhone gives no app its stickers), and those stay on the phone. Android says
+  whether WhatsApp has the pack; iPhone never does (`Prefs.stickerPackSent`).
 - **Uncaught errors are reported**, not just logged: `bootstrap` routes Flutter, platform and zone
   errors to `ErrorReporter`, which sends `app_error` analytics events. A new env key goes into every
   `env/*.json` (a test compares `prod.json` with the keys the app reads); a link host change goes

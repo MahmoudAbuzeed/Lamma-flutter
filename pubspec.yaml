@@ -96,6 +96,7 @@ flutter:
     - assets/lottie/packs/
     - assets/emoji/
     - assets/emoji/animated/
+    - assets/stickers/
 
   shaders:
     - shaders/globe.frag

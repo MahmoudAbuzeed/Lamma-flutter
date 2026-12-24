@@ -69,7 +69,7 @@ ICONS = [
     ("category", "squaresFour", BOLD), ("globe", "globeHemisphereWest", BOLD),
     ("map", "mapTrifold", BOLD), ("live", "broadcast", BOLD), ("keyboard", "keyboard", BOLD),
     ("draw", "scribble", BOLD), ("image", "image", BOLD), ("imageAdd", "imageSquare", BOLD),
-    ("camera", "camera", BOLD), ("gift", "gift", FILL), ("medal", "medal", FILL),
+    ("camera", "camera", BOLD), ("sticker", "sticker", BOLD), ("gift", "gift", FILL), ("medal", "medal", FILL),
     ("ranking", "ranking", BOLD), ("listChecks", "listChecks", BOLD),
     # people and calls
     ("user", "user", BOLD), ("userAdd", "userPlus", BOLD), ("userRemove", "userMinus", BOLD),

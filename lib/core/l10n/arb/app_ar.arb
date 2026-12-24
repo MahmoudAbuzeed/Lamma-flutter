@@ -1917,5 +1917,47 @@
   "forgetRoom": "أزلها من عندي",
   "forgetRoomConfirm": "هل تريد إزالة الغرفة من عندك؟",
   "forgetRoomNote": "ستحتاج إلى الرمز للعودة إليها",
-  "closePinnedRoomNote": "ستختفي الغرفة المثبّتة عند كل من يلعب فيها"
+  "closePinnedRoomNote": "ستختفي الغرفة المثبّتة عند كل من يلعب فيها",
+  "whatsappSticker": "واتساب مع ملصق",
+  "stickerInviteTitle": "ادعُهم بملصق",
+  "stickerInviteHint": "اضغط على الملصق لتراه وتسمعه",
+  "stickerAddToWhatsapp": "أضف الملصقات إلى واتساب",
+  "stickerAddOnce": "مرة واحدة فقط: يطلب منك واتساب التأكيد، ثم تبقى بين ملصقاتك.",
+  "stickerAddAgain": "غير موجودة في واتساب؟ أضفها مرة أخرى",
+  "stickerSendInvite": "أرسل الرابط والرمز",
+  "stickerThenSend": "ثم افتح ملصقاتك في المحادثة نفسها واضغط على ملصقنا.",
+  "stickerNoWhatsapp": "واتساب غير مثبّت على هذا الهاتف، فيصل أصدقاءك الرابط والرمز نصًا.",
+  "stickerAddFailed": "لم يقبل واتساب الملصقات. ما زال بإمكانك إرسال الرابط والرمز.",
+  "stickerNumber": "الملصق {n}",
+  "@stickerNumber": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerAddYours": "أضف ملصقاتك",
+  "stickerImportTitle": "أضف ملصقاتك من واتساب",
+  "stickerImportAndroid": "يحفظ واتساب ملصقاتك كملفات على هذا الهاتف. اختر ما تريده منها، ويمكنك اختيار أكثر من واحد.",
+  "stickerImportIphone": "لا يسمح واتساب على الآيفون للتطبيقات الأخرى بقراءة ملصقاتك. افتح واتساب ويب على الكمبيوتر، واحفظ الملصق كصورة، وأرسل الملف إلى هاتفك، ثم اختره هنا.",
+  "stickerImportSound": "لا يحتوي الملف على صوت. يمكنك إضافة صوت هنا بعد ذلك.",
+  "stickerPickFiles": "اختر الملفات",
+  "stickerNotOne": "هذا الملف ليس ملصق واتساب",
+  "stickerTooBig": "يقبل واتساب ملصقات حتى 10 ثوانٍ و500 كيلوبايت",
+  "stickerPackFull": "الحزمة ممتلئة: 30 ملصقًا على الأكثر",
+  "stickerAddSound": "أضف صوتًا",
+  "stickerChangeSound": "غيّر الصوت",
+  "stickerRecordSound": "سجّل صوتًا",
+  "stickerRecordHint": "حتى 10 ثوانٍ",
+  "stickerPickSound": "اختر ملف صوت",
+  "stickerBadSound": "هذا الصوت لا يصلح هنا. استخدم ملف .opus أو .m4a حتى 10 ثوانٍ.",
+  "stickerRemove": "إزالة",
+  "inviteCodeLine": "رمز الغرفة: {code}",
+  "@inviteCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  }
 }

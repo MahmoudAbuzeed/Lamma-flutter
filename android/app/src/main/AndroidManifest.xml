@@ -55,6 +55,14 @@
                 <data android:scheme="lamma"/>
             </intent-filter>
         </activity>
+        <!-- WhatsApp reads the sticker pack here (StickerContentProvider.kt); the permission is
+             WhatsApp's own, so no other app can. -->
+        <provider
+            android:name=".StickerContentProvider"
+            android:authorities="${applicationId}.stickercontentprovider"
+            android:enabled="true"
+            android:exported="true"
+            android:readPermission="com.whatsapp.sticker.READ"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -75,6 +83,9 @@
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
+        <!-- Sticker packs: whether WhatsApp is here, and whether it has the pack. -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
         <!-- url_launcher: WhatsApp invites and hosted checkout pages. -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>

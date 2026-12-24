@@ -363,6 +363,11 @@ abstract final class LammaIcons {
     fontFamily: 'PhosphorBold',
     fontPackage: _package,
   );
+  static const IconData sticker = IconData(
+    0xe5ac,
+    fontFamily: 'PhosphorBold',
+    fontPackage: _package,
+  );
   static const IconData gift = IconData(0xe276, fontFamily: 'PhosphorFill', fontPackage: _package);
   static const IconData medal = IconData(0xe320, fontFamily: 'PhosphorFill', fontPackage: _package);
   static const IconData ranking = IconData(

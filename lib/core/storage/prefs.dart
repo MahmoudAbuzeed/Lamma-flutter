@@ -31,6 +31,7 @@ class Prefs {
   static const _pushAsked = 'push_asked';
   static const _lastPhoneCountry = 'last_phone_country';
   static const _typeChoices = 'type_choices';
+  static const _stickerPackSent = 'sticker_pack_sent';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
 
@@ -59,6 +60,11 @@ class Prefs {
   /// Choice questions are answered by typing rather than picking.
   bool get typeChoices => _prefs.getBool(_typeChoices) ?? false;
   Future<void> setTypeChoices(bool v) => _prefs.setBool(_typeChoices, v);
+
+  /// Version of the sticker pack last handed to WhatsApp on iPhone, which never says whether
+  /// it has one.
+  String? get stickerPackSent => _prefs.getString(_stickerPackSent);
+  Future<void> setStickerPackSent(String v) => _prefs.setString(_stickerPackSent, v);
 
   bool get sound => _prefs.getBool(_sound) ?? true;
   Future<void> setSound(bool v) => _prefs.setBool(_sound, v);

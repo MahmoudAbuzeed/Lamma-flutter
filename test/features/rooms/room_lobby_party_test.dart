@@ -202,6 +202,14 @@ void main() {
     expectNoEmojiText(tester);
   });
 
+  testWidgets('the code card offers WhatsApp with a sticker beside plain WhatsApp', (tester) async {
+    await lobby(tester, _Room(settings: _table), stressed: true);
+    expect(tester.takeException(), isNull);
+    expect(find.text('WhatsApp'), findsOneWidget);
+    await pick(tester, find.text('WhatsApp + sticker'));
+    expect(find.text('Invite with a sticker'), findsOneWidget);
+  });
+
   testWidgets('the host reads the game in a line under the quiz, and a tap opens its choices', (
     tester,
   ) async {

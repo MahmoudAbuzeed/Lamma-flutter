@@ -1941,5 +1941,47 @@
   "forgetRoom": "Remove from my Home",
   "forgetRoomConfirm": "Remove the room from your Home?",
   "forgetRoomNote": "You will need its code to come back",
-  "closePinnedRoomNote": "The pinned room goes from everyone’s Home"
+  "closePinnedRoomNote": "The pinned room goes from everyone’s Home",
+  "whatsappSticker": "WhatsApp + sticker",
+  "stickerInviteTitle": "Invite with a sticker",
+  "stickerInviteHint": "Tap a sticker to see and hear it",
+  "stickerAddToWhatsapp": "Add the stickers to WhatsApp",
+  "stickerAddOnce": "Only once: WhatsApp asks you to confirm, then they stay with your stickers.",
+  "stickerAddAgain": "Not in WhatsApp? Add them again",
+  "stickerSendInvite": "Send the link and code",
+  "stickerThenSend": "Then, in the same chat, open your stickers and tap ours.",
+  "stickerNoWhatsapp": "WhatsApp isn’t on this phone, so your friends get the link and code as text.",
+  "stickerAddFailed": "WhatsApp didn’t take the stickers. Your friends can still get the link and code.",
+  "stickerNumber": "Sticker {n}",
+  "@stickerNumber": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerAddYours": "Add yours",
+  "stickerImportTitle": "Add your WhatsApp stickers",
+  "stickerImportAndroid": "WhatsApp keeps your stickers as files on this phone. Pick the ones you want; you can choose more than one.",
+  "stickerImportIphone": "WhatsApp on iPhone doesn’t let other apps read your stickers. On a computer, open WhatsApp Web, save the sticker as a picture, send the file to your phone, then pick it here.",
+  "stickerImportSound": "The file has no sound in it. You can add one here after.",
+  "stickerPickFiles": "Pick the files",
+  "stickerNotOne": "That file isn’t a WhatsApp sticker",
+  "stickerTooBig": "WhatsApp takes stickers up to 10 seconds and 500 KB",
+  "stickerPackFull": "The pack is full: 30 stickers at most",
+  "stickerAddSound": "Add a sound",
+  "stickerChangeSound": "Change the sound",
+  "stickerRecordSound": "Record a sound",
+  "stickerRecordHint": "Up to 10 seconds",
+  "stickerPickSound": "Pick a sound file",
+  "stickerBadSound": "That sound doesn’t work here. Use an .opus or .m4a file, up to 10 seconds.",
+  "stickerRemove": "Remove",
+  "inviteCodeLine": "Room code: {code}",
+  "@inviteCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  }
 }

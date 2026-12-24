@@ -63,6 +63,10 @@
 	<string>لمّة تستخدم الكاميرا في غرف الفيديو ولتصوير صورة بروفايلك.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Lamma connects to a game server on your local network during development.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>لمّة تستخدم الميكروفون في الغرف الصوتية وللإجابة بالصوت.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

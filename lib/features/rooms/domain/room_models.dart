@@ -362,7 +362,13 @@ abstract class RoomInvite with _$RoomInvite {
     String? delivery,
   }) = _RoomInvite;
 
+  const RoomInvite._();
+
   factory RoomInvite.fromJson(Map<String, dynamic> json) => _$RoomInviteFromJson(json);
+
+  /// The words the server puts in the WhatsApp link (the room's name and the link), or the
+  /// link alone.
+  String get message => Uri.tryParse(whatsapp ?? '')?.queryParameters['text'] ?? link;
 }
 
 /// `GET /invites/:code`.

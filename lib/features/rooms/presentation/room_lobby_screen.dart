@@ -31,6 +31,7 @@ import '../../monetization/presentation/premium_gate.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../stickers/presentation/sticker_invite_sheet.dart';
 import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
@@ -937,6 +938,12 @@ class _CodeCard extends ConsumerWidget {
                 icon: LammaIcons.chat,
                 label: l10n.whatsapp,
                 onTap: () => shareRoomInvite(ref, roomId, whatsapp: true),
+              ),
+              _PaneAction(
+                pane: pane,
+                icon: LammaIcons.sticker,
+                label: l10n.whatsappSticker,
+                onTap: () => showStickerInviteSheet(context, roomId: roomId),
               ),
               _PaneAction(
                 pane: pane,

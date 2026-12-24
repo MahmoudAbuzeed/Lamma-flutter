@@ -2118,5 +2118,47 @@
   "forgetRoom": "شيله من عندي",
   "forgetRoomConfirm": "تشيل الروم من عندك؟",
   "forgetRoomNote": "عشان ترجعله هتحتاج الكود",
-  "closePinnedRoomNote": "الروم المتثبّت هيختفي من عند كل اللي بيلعبوا فيه"
+  "closePinnedRoomNote": "الروم المتثبّت هيختفي من عند كل اللي بيلعبوا فيه",
+  "whatsappSticker": "واتساب باستيكر",
+  "stickerInviteTitle": "اعزمهم باستيكر",
+  "stickerInviteHint": "دوس على الاستيكر تشوفه وتسمعه",
+  "stickerAddToWhatsapp": "ضيف الاستيكرات لواتساب",
+  "stickerAddOnce": "مرة واحدة بس: واتساب هيسألك تأكد، وبعدها يفضلوا عندك مع استيكراتك.",
+  "stickerAddAgain": "مش لاقيهم في واتساب؟ ضيفهم تاني",
+  "stickerSendInvite": "ابعت اللينك والكود",
+  "stickerThenSend": "وبعدها في نفس الشات افتح الاستيكرات ودوس على بتاعنا.",
+  "stickerNoWhatsapp": "واتساب مش على الموبايل ده، فصحابك هيوصلهم اللينك والكود كلام.",
+  "stickerAddFailed": "واتساب ماخدش الاستيكرات. لسه تقدر تبعت اللينك والكود.",
+  "stickerNumber": "الاستيكر {n}",
+  "@stickerNumber": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerAddYours": "ضيف بتوعك",
+  "stickerImportTitle": "ضيف استيكراتك من واتساب",
+  "stickerImportAndroid": "واتساب بيحفظ استيكراتك ملفات على الموبايل ده. اختار اللي عايزه، وممكن أكتر من واحد.",
+  "stickerImportIphone": "واتساب على الآيفون مابيسمحش لتطبيق تاني يقرا استيكراتك. افتح واتساب ويب على الكمبيوتر، احفظ الاستيكر كصورة، ابعت الملف لموبايلك، وبعدين اختاره من هنا.",
+  "stickerImportSound": "الملف مابيبقاش فيه صوت. تقدر تضيف صوت هنا بعدها.",
+  "stickerPickFiles": "اختار الملفات",
+  "stickerNotOne": "الملف ده مش استيكر واتساب",
+  "stickerTooBig": "واتساب بياخد استيكرات لحد 10 ثواني و500 كيلوبايت",
+  "stickerPackFull": "الباكدج اتملت: آخرها 30 استيكر",
+  "stickerAddSound": "ضيف صوت",
+  "stickerChangeSound": "غيّر الصوت",
+  "stickerRecordSound": "سجّل صوت",
+  "stickerRecordHint": "لحد 10 ثواني",
+  "stickerPickSound": "اختار ملف صوت",
+  "stickerBadSound": "الصوت ده مش هينفع. استخدم ملف .opus أو .m4a لحد 10 ثواني.",
+  "stickerRemove": "شيله",
+  "inviteCodeLine": "كود الروم: {code}",
+  "@inviteCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  }
 }

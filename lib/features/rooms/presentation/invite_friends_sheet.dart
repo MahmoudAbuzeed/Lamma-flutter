@@ -12,12 +12,19 @@ import '../../../shared/widgets/widgets.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/domain/social_models.dart';
 import '../../social/presentation/friend_widgets.dart';
+import '../../stickers/presentation/sticker_invite_sheet.dart';
 import '../data/room_controller.dart';
 import '../domain/room_models.dart';
 
 /// Shares the room's invite link, by WhatsApp when asked. The invite is
-/// created once per lobby visit and again after it expires.
-Future<void> shareRoomInvite(WidgetRef ref, String roomId, {bool whatsapp = false}) async {
+/// created once per lobby visit and again after it expires. [codeLine] goes under the link:
+/// the room's code in words, for an invite that goes with a sticker.
+Future<void> shareRoomInvite(
+  WidgetRef ref,
+  String roomId, {
+  bool whatsapp = false,
+  String? codeLine,
+}) async {
   final cached = ref.read(roomControllerProvider(roomId)).invite;
   final fresh = cached?.expiresAt == null || cached!.expiresAt!.isAfter(DateTime.now());
   final invite = cached != null && fresh
@@ -26,15 +33,26 @@ Future<void> shareRoomInvite(WidgetRef ref, String roomId, {bool whatsapp = fals
   if (invite == null) return;
   ref
       .read(analyticsProvider)
-      .track('invite_share', props: {'roomId': roomId, 'channel': whatsapp ? 'whatsapp' : 'share'});
+      .track(
+        'invite_share',
+        props: {
+          'roomId': roomId,
+          'channel': whatsapp ? 'whatsapp' : 'share',
+          if (codeLine != null) 'sticker': true,
+        },
+      );
+  final text = codeLine == null ? invite.link : '${invite.message}\n$codeLine';
   if (whatsapp && invite.whatsapp != null) {
-    final uri = Uri.parse(invite.whatsapp!);
+    final uri = codeLine == null
+        ? Uri.parse(invite.whatsapp!)
+        // Encoded by hand: a query built by Uri writes a space as "+", which WhatsApp shows.
+        : Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       return;
     }
   }
-  await SharePlus.instance.share(ShareParams(text: invite.link));
+  await SharePlus.instance.share(ShareParams(text: text));
 }
 
 Future<void> showInviteFriendsSheet(BuildContext context, {required String roomId}) {
@@ -140,6 +158,11 @@ class _InviteFriendsBodyState extends ConsumerState<InviteFriendsBody> {
               icon: LammaIcons.chat,
               title: l10n.whatsapp,
               onTap: () => shareRoomInvite(ref, widget.roomId, whatsapp: true),
+            ),
+            LammaListRow(
+              icon: LammaIcons.sticker,
+              title: l10n.whatsappSticker,
+              onTap: () => showStickerInviteSheet(context, roomId: widget.roomId),
             ),
             LammaListRow(
               icon: LammaIcons.share,

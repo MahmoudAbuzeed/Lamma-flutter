@@ -10,24 +10,28 @@ import '../../core/l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import 'lamma_button.dart';
 
-/// Records 16 kHz mono WAV until the user stops or [maxDuration] passes.
+/// Records mono sound until the user stops or [maxDuration] passes: 16 kHz WAV, or with
+/// [compressed] an M4A small enough to travel with a sticker.
 /// Returns the bytes, or null when cancelled or the mic is not allowed.
 Future<Uint8List?> showRecorderSheet(
   BuildContext context, {
   Duration maxDuration = const Duration(seconds: 60),
   String? prompt,
+  bool compressed = false,
 }) {
   return showModalBottomSheet<Uint8List>(
     context: context,
     isDismissible: false,
-    builder: (_) => _RecorderSheet(maxDuration: maxDuration, prompt: prompt),
+    builder: (_) =>
+        _RecorderSheet(maxDuration: maxDuration, prompt: prompt, compressed: compressed),
   );
 }
 
 class _RecorderSheet extends StatefulWidget {
-  const _RecorderSheet({required this.maxDuration, this.prompt});
+  const _RecorderSheet({required this.maxDuration, required this.compressed, this.prompt});
 
   final Duration maxDuration;
+  final bool compressed;
   final String? prompt;
 
   @override
@@ -61,10 +65,15 @@ class _RecorderSheetState extends State<_RecorderSheet> {
       return;
     }
     final dir = await getTemporaryDirectory();
-    await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1),
-      path: '${dir.path}/lamma_recording.wav',
-    );
+    await (widget.compressed
+        ? _recorder.start(
+            const RecordConfig(bitRate: 64000, numChannels: 1),
+            path: '${dir.path}/lamma_recording.m4a',
+          )
+        : _recorder.start(
+            const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1),
+            path: '${dir.path}/lamma_recording.wav',
+          ));
     if (!mounted) return;
     setState(() => _recording = true);
     final started = DateTime.now();
