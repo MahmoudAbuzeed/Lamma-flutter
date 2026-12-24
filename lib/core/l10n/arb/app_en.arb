@@ -886,14 +886,8 @@
   "modeHookForcedOrder": "In order. No skipping.",
   "modeHookRandomOrder": "A new order every time.",
   "modeHookSuddenDeath": "One mistake and it's over.",
-  "modeHookSpeedRun": "{seconds} seconds a question. Ready?",
-  "@modeHookSpeedRun": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "modeHookSpeedRun": "The faster you answer, the more you score.",
+  "modeHookTeams": "Two teams, one answer each.",
   "modeHookWagerParty": "Bet your points before you answer.",
   "modeHookBuzzer": "First to buzz answers.",
   "modeHookLive5": "Five quick questions, ten seconds each.",
@@ -901,7 +895,8 @@
   "modeHookTriviaBingo": "Answer right, complete the line.",
   "modeWhatClassic": "The basic game: read the question, answer it, collect points.",
   "modeWhatSuddenDeath": "Every question can be your last, so think before you tap.",
-  "modeWhatSpeedRun": "Very little time for each question. It is all about being quick.",
+  "modeWhatSpeedRun": "Speed wins: the sooner you answer before the question's time runs out, the more points you get.",
+  "modeWhatTeams": "Two teams face off: everyone suggests an answer to their own team, and the captain locks one answer for all of it.",
   "modeWhatWagerParty": "Before you answer, you choose how many points to bet on the question.",
   "modeWhatBuzzer": "Everyone sees the question, and the first to press the buzzer answers it.",
   "modeWhatTriviaBingo": "You get a bingo card, and every right answer marks a square on it.",
@@ -934,6 +929,7 @@
   "modeEndBuzzer": "Buzz and get it wrong, and you sit out that question.",
   "modeEndBingo": "The first full line on the card wins.",
   "modeEndParty": "You give each answer the points you think it is worth, and the last question is a bet.",
+  "modeEndTeams": "The team with more points wins. If the captain locks nothing, the most suggested answer is sent.",
   "dailyDone": "Done for today",
   "scoreOf": "{correct} of {total} correct",
   "@scoreOf": {
@@ -1430,6 +1426,55 @@
   "aflamVideoUnavailable": "A public room or one with no player limit has no video, so Aflam cannot be played here.",
   "teamRed": "Red team",
   "teamBlue": "Blue team",
+  "teamRedShort": "Red",
+  "teamBlueShort": "Blue",
+  "gameMode": "Game mode",
+  "playAloneBody": "No room, at your own pace",
+  "teamsNeedBoth": "Each team needs at least one player",
+  "teamsStarHint": "The star is the captain, who locks the team's answer",
+  "captain": "Captain",
+  "makeCaptain": "Make {name} the captain",
+  "@makeCaptain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameTheTeam": "Team name",
+  "teamSuggest": "Suggest to your team",
+  "teamLock": "Lock the team's answer",
+  "teamCaptainHint": "You are the captain. Choose, then lock the team's answer.",
+  "teamMemberHint": "Your pick shows to your team only. {captain} locks the answer.",
+  "@teamMemberHint": {
+    "placeholders": {
+      "captain": {
+        "type": "String"
+      }
+    }
+  },
+  "teamSuggestions": "Team suggestions",
+  "teamNoSuggestions": "No suggestions yet",
+  "teamYou": "You",
+  "teamLockedAnswer": "Your team's answer is locked",
+  "teamWaitOther": "Waiting for the other team…",
+  "teamAutoSent": "Nobody locked, so the most suggested answer was sent",
+  "teamNoAnswer": "No answer",
+  "teamWins": "{team} wins!",
+  "@teamWins": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "teamDraw": "It's a draw!",
+  "teamNowCaptain": "You are the captain now",
+  "teamVoicePrivate": "Only your team can hear you",
+  "teamAnswerLocked": "Locked",
+  "awardTeamBrain": "Team brain",
+  "awardUnheard": "Should have listened",
+  "awardSharpshooter": "Sharpshooter",
   "aflamTeamsTitle": "The two teams",
   "aflamNoTeam": "No team yet",
   "aflamNoTeamHint": "Whoever has no team joins the smaller one at the start",
@@ -1858,7 +1903,7 @@
   },
   "h2hAsksReset": "Wants to reset the score",
   "h2hWaitingShort": "Waiting for their answer",
-  "gameLengthEdit": "Change the questions and the timer",
+  "gameLengthEdit": "Change the mode, the questions and the timer",
   "pinRoom": "Pin the room",
   "pinRoomHint": "It stays when everyone leaves, and whoever played in it comes back without a code",
   "roomPinned": "Room pinned. Find it on Home any time",

@@ -23,7 +23,7 @@ void main() {
     testWidgets('it names the mode and says one line about it', (tester) async {
       await pumpScreen(tester, Center(child: ModeCard(mode: officialMode('speed-run'))));
       expect(find.text('speed-run'), findsOneWidget);
-      expect(find.text('5 seconds a question. Ready?'), findsOneWidget);
+      expect(find.text('The faster you answer, the more you score.'), findsOneWidget);
     });
 
     testWidgets('a tap picks it and the check appears', (tester) async {
@@ -56,7 +56,7 @@ void main() {
         locale: arEG,
       );
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('يلا؟'), findsOneWidget);
+      expect(find.textContaining('كل ما تجاوب أسرع'), findsOneWidget);
     });
   });
 

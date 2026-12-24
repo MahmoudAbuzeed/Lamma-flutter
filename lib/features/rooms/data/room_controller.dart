@@ -425,6 +425,10 @@ class RoomController extends _$RoomController {
   Future<AckErr<Map<String, dynamic>>?> shuffleTeams() =>
       _teamEmit('room:teams', {'action': 'shuffle'});
 
+  /// Names a side or hands its armband to [captainId]: that side's captain, or the host.
+  Future<AckErr<Map<String, dynamic>>?> editTeam(int team, {String? name, String? captainId}) =>
+      _teamEmit('room:team_edit', {'team': team, 'name': ?name, 'captainId': ?captainId});
+
   Future<AckErr<Map<String, dynamic>>?> _teamEmit(
     String event,
     Map<String, dynamic> payload,

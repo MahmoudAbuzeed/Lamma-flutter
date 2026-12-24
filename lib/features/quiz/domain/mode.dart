@@ -36,8 +36,14 @@ abstract class Mode with _$Mode {
   /// Played only live in a room; solo play is refused (`MODE_LIVE_ONLY`).
   bool get isParty => slug == 'party' || parsed.party.enabled;
 
+  /// Two teams answering together, a captain locking for each; solo play is refused too.
+  bool get isTeams => parsed.isTeamPlay;
+
   /// Makes sense only against others: there is nobody to beat to the buzzer in a solo play.
-  bool get isRoomOnly => isParty || parsed.buzzer.enabled;
+  bool get isRoomOnly => isParty || isTeams || parsed.buzzer.enabled;
+
+  /// Each question has its own clock, which a room's host sets.
+  bool get timesQuestions => parsed.timer.kind == TimerKind.perItem;
 
   /// Emoji for the rule that defines this mode.
   String get emoji {

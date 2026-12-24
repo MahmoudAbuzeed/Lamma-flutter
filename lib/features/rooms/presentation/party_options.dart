@@ -4,6 +4,8 @@ import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
+import '../../../shared/widgets/widgets.dart';
+import '../../quiz/domain/mode.dart';
 import '../domain/room_models.dart';
 
 /// One choice out of a few, side by side on a track. A value in [disabled]
@@ -215,26 +217,35 @@ class AnswerWayOption extends StatelessWidget {
   );
 }
 
-/// What the host chose, as everyone in the lobby reads it: how many questions, how long
-/// each one runs, and that the answers are typed when they are.
+/// What the host chose, as everyone in the lobby reads it: the mode, how many questions, how
+/// long each one runs or the level, and that the answers are typed when they are.
 class GameSummary extends StatelessWidget {
-  const GameSummary({required this.settings, required this.quizItems, super.key});
+  const GameSummary({required this.settings, required this.quizItems, super.key, this.mode});
 
   final RoomSettings settings;
   final int quizItems;
+
+  /// Null while it is being read.
+  final Mode? mode;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final count = ItemCountOption.within(settings.nextItemCount, quizItems) ?? quizItems;
-    final seconds = settings.nextItemSeconds;
+    final mode = this.mode;
+    final bingo = mode?.parsed.bingo.enabled ?? false;
+    final seconds = mode == null || mode.timesQuestions ? settings.nextItemSeconds : null;
     return Wrap(
       spacing: LammaSpace.sm,
       runSpacing: LammaSpace.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (count > 0) GameChip(icon: LammaIcons.listChecks, label: l10n.items(count)),
+        if (mode != null) GameChip(emoji: mode.emoji, label: mode.name),
+        if (count > 0 && !bingo) GameChip(icon: LammaIcons.listChecks, label: l10n.items(count)),
         if (seconds != null) GameChip(icon: LammaIcons.timer, label: l10n.secondsShort(seconds)),
-        if (settings.answerWay == AnswerWay.typing)
+        // A party's timer is the host's own number; other modes play at a level.
+        if (mode != null && !mode.isParty) DifficultyBadge(choice: settings.difficulty),
+        if (settings.answerWay == AnswerWay.typing && !bingo)
           GameChip(icon: LammaIcons.keyboard, label: l10n.answerWayTyped),
       ],
     );
@@ -243,9 +254,10 @@ class GameSummary extends StatelessWidget {
 
 /// One of the host's choices as a chip.
 class GameChip extends StatelessWidget {
-  const GameChip({required this.icon, required this.label, super.key});
+  const GameChip({required this.label, super.key, this.icon, this.emoji});
 
-  final IconData icon;
+  final IconData? icon;
+  final String? emoji;
   final String label;
 
   @override
@@ -257,9 +269,19 @@ class GameChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: LammaIconSize.sm, color: c.textSecondary),
+          if (emoji != null)
+            LammaEmoji(emoji!, size: LammaIconSize.sm)
+          else if (icon != null)
+            Icon(icon, size: LammaIconSize.sm, color: c.textSecondary),
           const SizedBox(width: LammaSpace.xs),
-          Text(label, style: LammaType.labelLg.copyWith(color: c.textPrimary)),
+          Flexible(
+            child: Text(
+              label,
+              style: LammaType.labelLg.copyWith(color: c.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );

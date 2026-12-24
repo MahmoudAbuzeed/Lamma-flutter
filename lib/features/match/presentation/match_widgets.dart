@@ -44,6 +44,150 @@ Future<void> confirmEndGame(BuildContext context, WidgetRef ref, String matchId)
   }
 }
 
+/// Asks before a player leaves a game that goes on without them; true to go.
+Future<bool> confirmQuitMatch(BuildContext context) async {
+  final l10n = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.quitPartyConfirm),
+      content: Text(l10n.quitPartyBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: ctx.colors.wrong),
+          child: Text(l10n.quitParty),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// The corner menu of a game's header: read the game again, end it (the
+/// host) or leave it. An action that is not possible now is not listed.
+class MatchMenu extends ConsumerWidget {
+  const MatchMenu({required this.matchId, super.key, this.onQuit, this.onEndGame});
+
+  final String matchId;
+  final VoidCallback? onQuit;
+  final VoidCallback? onEndGame;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    return PopupMenuButton<String>(
+      tooltip: l10n.moreOptions,
+      icon: Icon(LammaIcons.more, color: c.textSecondary),
+      onSelected: (v) => switch (v) {
+        'quit' => onQuit?.call(),
+        'end' => onEndGame?.call(),
+        _ => ref.read(matchControllerProvider(matchId).notifier).resync(),
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'refresh',
+          child: ListTile(leading: const Icon(LammaIcons.sync), title: Text(l10n.refreshMatch)),
+        ),
+        if (onEndGame != null)
+          PopupMenuItem(
+            value: 'end',
+            child: ListTile(
+              leading: Icon(LammaIcons.close, color: c.wrong),
+              title: Text(l10n.endGame),
+            ),
+          ),
+        if (onQuit != null)
+          PopupMenuItem(
+            value: 'quit',
+            child: ListTile(
+              leading: Icon(LammaIcons.signOut, color: c.wrong),
+              title: Text(l10n.quitParty),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Under the winner of a game of two teams: the host starts the next one with
+/// the same teams; everyone can go back to the room.
+class MatchOverBar extends StatelessWidget {
+  const MatchOverBar({
+    required this.isHost,
+    required this.onPlayAgain,
+    required this.onBack,
+    super.key,
+  });
+
+  final bool isHost;
+  final VoidCallback onPlayAgain;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          LammaSpace.gutter,
+          LammaSpace.sm,
+          LammaSpace.gutter,
+          LammaSpace.sm,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isHost) ...[
+              LammaButton(
+                label: l10n.playAgain,
+                icon: const Icon(LammaIcons.replay),
+                onPressed: onPlayAgain,
+              ),
+              const SizedBox(height: LammaSpace.sm),
+            ],
+            LammaButton(
+              label: l10n.aflamBackToRoom,
+              kind: isHost ? LammaButtonKind.secondary : LammaButtonKind.primary,
+              onPressed: onBack,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Said in place of the answer box once the question is lost to leaving the app.
+class LeftAppLine extends StatelessWidget {
+  const LeftAppLine({required this.text, super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(LammaIcons.eyeOff, size: LammaIconSize.md, color: c.textSecondary),
+        const SizedBox(width: LammaSpace.sm),
+        Flexible(
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// What a live match sounds like, whatever it looks like: a cue when the phase
 /// changes, confetti at the podium, and the AI host's voiced lines.
 class MatchSoundtrack extends ConsumerStatefulWidget {
@@ -121,7 +265,12 @@ class HostBubble extends StatelessWidget {
 
   /// Nour's face for a host line's `mood`.
   static MascotMood moodOf(String? wire) => switch (wire) {
-    'correct' || 'streak' || 'podium' => MascotMood.celebrate,
+    'correct' ||
+    'streak' ||
+    'podium' ||
+    'team_correct' ||
+    'team_both' ||
+    'team_podium' => MascotMood.celebrate,
     'wrong' || 'last_place' => MascotMood.sad,
     'nobody' => MascotMood.thinking,
     _ => MascotMood.happy,
@@ -165,6 +314,13 @@ class MatchAwardRow extends StatelessWidget {
 
   final MatchAward award;
 
+  String _label(L10n l10n) => switch (award.key) {
+    'team_brain' => l10n.awardTeamBrain,
+    'unheard' => l10n.awardUnheard,
+    'sharpshooter' => l10n.awardSharpshooter,
+    final key => key.replaceAll('_', ' '),
+  };
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -188,7 +344,7 @@ class MatchAwardRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  award.key.replaceAll('_', ' '),
+                  _label(context.l10n),
                   style: LammaType.titleMd.copyWith(color: c.textPrimary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -205,7 +361,7 @@ class MatchAwardRow extends StatelessWidget {
           if (award.value != null) ...[
             const SizedBox(width: LammaSpace.sm),
             Text(
-              '${award.value}',
+              award.key == 'sharpshooter' ? '${award.value}%' : '${award.value}',
               style: LammaType.statMd.copyWith(color: c.textSecondary),
               textDirection: TextDirection.ltr,
             ),

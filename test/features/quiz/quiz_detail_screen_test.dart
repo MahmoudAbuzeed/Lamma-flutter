@@ -285,13 +285,7 @@ void main() {
       AppMode appMode = AppMode.party,
       bool hostPartyOn = true,
       String playContext = 'SOLO',
-      bool partyRules = false,
-    }) => friendsLead(
-      appMode: appMode,
-      hostPartyOn: hostPartyOn,
-      playContext: playContext,
-      partyRules: partyRules,
-    );
+    }) => friendsLead(appMode: appMode, hostPartyOn: hostPartyOn, playContext: playContext);
 
     test('friends lead only on the party side, for a quiz opened on its own', () {
       expect(leads(), isTrue);
@@ -301,8 +295,6 @@ void main() {
       // The Daily Dose and packs are solo by nature.
       expect(leads(playContext: 'DAILY'), isFalse);
       expect(leads(playContext: 'PACK'), isFalse);
-      // A party ruleset already shows the one button it can.
-      expect(leads(partyRules: true), isFalse);
     });
 
     // The party side with hosted parties on, which the other tests turn off.
@@ -338,6 +330,49 @@ void main() {
       // Straight to the party setup, with this quiz already picked.
       expect(nav.single, '/room/host?quiz=q1');
     });
+
+    testWidgets('a mode picked on the page is the one the party opens on', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const QuizDetailScreen(quizId: 'q1'),
+        prefs: party,
+        overrides: partySide(),
+      );
+      await pick(tester, find.text('speed-run').first);
+      await tester.tap(find.text('Play with friends'));
+      await settle(tester);
+      expect(nav.single, '/room/host?quiz=q1&mode=speed-run');
+    });
+
+    for (final slug in ['party', 'teams']) {
+      testWidgets('with $slug picked the pack can still be played alone', (tester) async {
+        final others = officialMode(slug, formats: ['CLASSIC']);
+        final nav = await pumpScreen(
+          tester,
+          const QuizDetailScreen(quizId: 'q1'),
+          overrides: [
+            ...partySide(
+              detail: slug == 'party'
+                  ? QuizDetail(card: _detail.card, modes: [..._detail.modes, others])
+                  : null,
+            ),
+            // Teams is not in the quiz's list; the page asks for it.
+            flagProvider(FlagKeys.teamPlay).overrideWithValue(true),
+            modesRepositoryProvider.overrideWithValue(
+              FakeModes([
+                officialMode('teams', formats: ['CLASSIC']),
+              ]),
+            ),
+          ],
+        );
+        await pick(tester, find.text(slug).first);
+        expect(button(tester, 'Play with friends').kind, LammaButtonKind.primary);
+        expect(find.byType(DifficultyPicker), findsNothing);
+        await tester.tap(find.text('Solo'));
+        await settle(tester);
+        expect(nav.single, startsWith('/quiz/q1/play?mode=classic'));
+      });
+    }
 
     testWidgets('a quiz a party cannot play offers no party', (tester) async {
       final map = QuizDetail(

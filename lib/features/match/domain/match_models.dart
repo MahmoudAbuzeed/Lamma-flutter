@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../play/domain/play_models.dart';
 import '../../quiz/domain/quiz_detail.dart';
 import '../../quiz/domain/quiz_document.dart';
+import 'team_play.dart';
 
 part 'match_models.freezed.dart';
 part 'match_models.g.dart';
@@ -184,6 +185,10 @@ abstract class MatchReveal with _$MatchReveal {
     Reveal? correct,
     String? explanation,
     @Default(<PlayerReveal>[]) List<PlayerReveal> perPlayer,
+
+    /// A Teams match: each side's answer. [perPlayer] then holds what every
+    /// player suggested, for no points of their own.
+    @Default(<TeamReveal>[]) List<TeamReveal> perTeam,
   }) = _MatchReveal;
 
   const MatchReveal._();
@@ -215,6 +220,8 @@ abstract class MatchAward with _$MatchAward {
     'fastest_thumb' => '⚡',
     'sharpshooter' => '🎯',
     'on_fire' => '🐈',
+    'team_brain' => '🧠',
+    'unheard' => '🗣',
     _ => '🏅',
   };
 }
@@ -383,6 +390,13 @@ abstract class MatchSnapshot with _$MatchSnapshot {
 
     /// An Aflam match: the game as this player may see it.
     Map<String, dynamic>? aflam,
+
+    /// A Teams match: the two sides, which of them answered the open question,
+    /// and what the caller's own side suggested and locked.
+    @Default(<dynamic>[]) List<dynamic> teams,
+    @Default(<int>[]) List<int> teamsLocked,
+    @Default(<PeerAnswer>[]) List<PeerAnswer> teamSuggestions,
+    TeamAnswer? teamAnswer,
   }) = _MatchSnapshot;
 
   const MatchSnapshot._();
@@ -416,7 +430,13 @@ abstract class MatchSnapshot with _$MatchSnapshot {
     if (reveal is Map<String, dynamic> &&
         reveal['correct'] == null &&
         reveal['perPlayer'] == null) {
-      out['reveal'] = {'itemIdx': json['itemIdx'] ?? 0, 'correct': reveal};
+      // A Teams snapshot has the answers of the reveal beside the right one.
+      final teams = json['teamReveal'];
+      out['reveal'] = {
+        'itemIdx': json['itemIdx'] ?? 0,
+        'correct': reveal,
+        if (teams is Map<String, dynamic>) ...teams,
+      };
     }
     return MatchSnapshot.fromJson(out);
   }

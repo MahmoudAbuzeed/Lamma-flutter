@@ -20,9 +20,9 @@ import '../../match/presentation/party/party_parts.dart' show SecondsLeft;
 import '../../play/hud/play_hud.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
+import '../../rooms/presentation/team_look.dart';
 import '../domain/aflam_models.dart';
 import 'aflam_act_view.dart';
-import 'aflam_format.dart';
 import 'aflam_pick_view.dart';
 import 'aflam_result_view.dart';
 
@@ -31,7 +31,7 @@ String aflamTeamLabel(BuildContext context, WidgetRef ref, String? roomId, int t
   final custom = roomId == null
       ? null
       : ref.watch(roomControllerProvider(roomId).select((s) => s.state?.teamName(team)));
-  return aflamTeamName(context.l10n, team, custom: custom);
+  return teamLabel(context.l10n, team, custom: custom);
 }
 
 /// When a server instant falls on this phone's clock.
@@ -118,23 +118,7 @@ class _AflamMatchViewState extends ConsumerState<AflamMatchView> {
   }
 
   Future<void> _confirmQuit() async {
-    final l10n = context.l10n;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.quitPartyConfirm),
-        content: Text(l10n.quitPartyBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: ctx.colors.wrong),
-            child: Text(l10n.quitParty),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) context.pop(MatchExit.quit);
+    if (await confirmQuitMatch(context) && mounted) context.pop(MatchExit.quit);
   }
 
   @override
@@ -212,7 +196,7 @@ class _AflamMatchViewState extends ConsumerState<AflamMatchView> {
       child: LammaScaffold(
         accent: c.coral,
         bottom: showWinner
-            ? AflamWinnerBar(
+            ? MatchOverBar(
                 isHost: v.isHost,
                 onPlayAgain: () => context.pop(MatchExit.again),
                 onBack: () => context.pop(),
@@ -361,11 +345,11 @@ class _Header extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: _Score(
+                  child: TeamScorePill(
                     team: 0,
                     name: aflamTeamLabel(context, ref, roomId, 0),
                     score: h.red,
-                    onStage: live && h.onStage == 0,
+                    lit: live && h.onStage == 0,
                     mine: h.myTeam == 0,
                   ),
                 ),
@@ -387,109 +371,23 @@ class _Header extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: _Score(
+                  child: TeamScorePill(
                     team: 1,
                     name: aflamTeamLabel(context, ref, roomId, 1),
                     score: h.blue,
-                    onStage: live && h.onStage == 1,
+                    lit: live && h.onStage == 1,
                     mine: h.myTeam == 1,
                   ),
                 ),
               ],
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: l10n.moreOptions,
-            icon: Icon(LammaIcons.more, color: c.textSecondary),
-            onSelected: (v) => switch (v) {
-              'quit' => onQuit(),
-              'end' => onEndGame?.call(),
-              _ => ref.read(provider.notifier).resync(),
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'refresh',
-                child: ListTile(
-                  leading: const Icon(LammaIcons.sync),
-                  title: Text(l10n.refreshMatch),
-                ),
-              ),
-              if (h.canEnd && onEndGame != null)
-                PopupMenuItem(
-                  value: 'end',
-                  child: ListTile(
-                    leading: Icon(LammaIcons.close, color: c.wrong),
-                    title: Text(l10n.endGame),
-                  ),
-                ),
-              if (!h.over)
-                PopupMenuItem(
-                  value: 'quit',
-                  child: ListTile(
-                    leading: Icon(LammaIcons.signOut, color: c.wrong),
-                    title: Text(l10n.quitParty),
-                  ),
-                ),
-            ],
+          MatchMenu(
+            matchId: matchId,
+            onQuit: h.over ? null : onQuit,
+            onEndGame: h.canEnd ? onEndGame : null,
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// One side's score. The side on stage is filled in its colour; mine is underlined
-/// by a thicker border.
-class _Score extends StatelessWidget {
-  const _Score({
-    required this.team,
-    required this.name,
-    required this.score,
-    required this.onStage,
-    required this.mine,
-  });
-
-  final int team;
-  final String name;
-  final int score;
-  final bool onStage;
-  final bool mine;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final pane = context.pane(aflamTeamHue(team));
-    final ink = onStage ? pane.on : c.textPrimary;
-    return Semantics(
-      label: '$name: $score',
-      excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: context.motion.structure ? Motion.fast : Duration.zero,
-        padding: const EdgeInsets.symmetric(horizontal: LammaSpace.sm, vertical: LammaSpace.xs),
-        decoration: ShapeDecoration(
-          color: onStage ? pane.top : c.surface,
-          shape: StadiumBorder(
-            side: BorderSide(color: pane.top, width: mine ? 2.5 : 1),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                name,
-                style: LammaType.labelMd.copyWith(color: ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: LammaSpace.xs),
-            CountUp(
-              value: score,
-              style: LammaType.statMd.copyWith(color: ink),
-              duration: Motion.slow,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -546,7 +444,7 @@ class _Starting extends ConsumerWidget {
                     ? l10n.spectatingLabel
                     : l10n.aflamYouAreOn(aflamTeamLabel(context, ref, roomId, myTeam)),
                 style: LammaType.titleMd.copyWith(
-                  color: myTeam == null ? c.textMuted : aflamTeamColor(context, myTeam),
+                  color: myTeam == null ? c.textMuted : teamColor(context, myTeam),
                 ),
                 textAlign: TextAlign.center,
               ),

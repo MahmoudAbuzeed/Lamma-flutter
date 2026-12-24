@@ -158,16 +158,28 @@ class WagerRule {
 }
 
 class TeamRule {
-  const TeamRule({required this.enabled, required this.size});
+  const TeamRule({required this.enabled, required this.size, this.captain = false});
 
   final bool enabled;
   final int size;
 
+  /// `answer: 'captain'`: two teams formed in the lobby, one answer each per question. Off
+  /// (`'each'`, or no key) is the older rule, where players answer alone.
+  final bool captain;
+
   TeamRule merge(Map<String, dynamic>? json) => json == null
       ? this
-      : TeamRule(enabled: _boolFrom(json['enabled'], enabled), size: _intFrom(json['size'], size));
+      : TeamRule(
+          enabled: _boolFrom(json['enabled'], enabled),
+          size: _intFrom(json['size'], size),
+          captain: json.containsKey('answer') ? json['answer'] == 'captain' : captain,
+        );
 
-  Map<String, dynamic> toJson() => {'enabled': enabled, 'size': size};
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'size': size,
+    if (captain) 'answer': 'captain',
+  };
 }
 
 class BuzzerRule {
@@ -410,6 +422,18 @@ class ModeRules {
 
   /// Set by the host for one match; a mode never carries it, so missing is choices.
   final AnswerWay answerWay;
+
+  /// Two teams answer together and a captain locks for each (the server's `isTeamPlay`).
+  bool get isTeamPlay => team.enabled && team.captain;
+
+  /// These rules at the [seconds] a room's host chose for a question, which replace the clock
+  /// of any mode that times each one (the server's `withStartOptions`); null leaves them.
+  ModeRules withItemSeconds(int? seconds) =>
+      seconds == null || timer.kind != TimerKind.perItem || seconds == timer.seconds
+      ? this
+      : merge({
+          'timer': {'seconds': seconds},
+        });
 
   ModeRules merge(Map<String, dynamic>? json) {
     if (json == null) return this;

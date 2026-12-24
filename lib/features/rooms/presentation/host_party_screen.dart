@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay, PartyFlow;
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
 
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
@@ -14,29 +14,26 @@ import '../../../shared/widgets/widgets.dart';
 import '../../monetization/data/subscription_repository.dart';
 import '../../monetization/presentation/paywall.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
+import '../../play/data/play_difficulty_controller.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../quiz/presentation/play_alone.dart';
 import '../data/rooms_repository.dart';
 import '../domain/room_models.dart';
+import 'game_setup.dart';
 import 'party_options.dart';
 import 'pinned_rooms.dart';
 import 'room_size_picker.dart';
 
-/// The settings a room is created with for a party played around a table:
-/// the host answers too and paces every step.
-Map<String, dynamic> tablePartySettings() => {
-  'nextPartyFlow': PartyFlow.table.wire,
-  'nextHostPlays': true,
-};
-
-/// Host a party on one quiz: who can join, how many questions, how long each
-/// one runs. Creating it opens the lobby with all of that already chosen.
+/// Host a party on one quiz: the mode, how many questions, how long each one runs, who can
+/// join. Creating it opens the lobby with all of that already chosen. The pack can be played
+/// alone from here too, with no room.
 class HostPartyScreen extends ConsumerStatefulWidget {
   const HostPartyScreen({super.key, this.quizId, this.modeRef});
 
   final String? quizId;
 
-  /// The party mode to play; the official one unless a quiz page named another.
+  /// The mode to open on; a party unless the quiz page named another.
   final String? modeRef;
 
   @override
@@ -48,11 +45,14 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
   late String? _quizId = widget.quizId;
   bool _public = false;
 
-  /// Null plays the whole quiz; unset until the quiz's length is known.
-  int? _count;
+  /// The game the room opens with. A null count plays the whole quiz, and one the host has
+  /// not chosen follows the quiz's length.
+  late RoomSettings _game = RoomSettings(
+    nextModeId: widget.modeRef ?? 'party',
+    nextItemSeconds: ItemSecondsOption.initial,
+    nextDifficulty: ref.read(playDifficultyControllerProvider).wire,
+  );
   bool _countChosen = false;
-  int _seconds = ItemSecondsOption.initial;
-  AnswerWay _answerWay = AnswerWay.choices;
 
   /// Null is a room with no player limit.
   int? _maxPlayers = 8;
@@ -82,12 +82,17 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
     });
   }
 
-  Future<void> _create(int? size, int quizItems) async {
+  void _patchGame(Map<String, dynamic> patch) => setState(() {
+    _game = RoomSettings.fromJson({..._game.toJson(), ...patch});
+    if (patch.containsKey('nextItemCount')) _countChosen = true;
+  });
+
+  Future<void> _create(int? size, RoomSettings game, {required bool party}) async {
     final quizId = _quizId;
     if (quizId == null) return;
     if (!await ensureGuestName(context, ref) || !mounted) return;
     setState(() => _creating = true);
-    final count = ItemCountOption.within(_countFor(quizItems), quizItems);
+    final typing = game.answerWay == AnswerWay.typing;
     try {
       final state = await ref
           .read(roomsRepositoryProvider)
@@ -101,11 +106,13 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
               'videoEnabled': _video && !_public && size != null,
               if (!_public && ref.read(flagProvider(FlagKeys.roomLobby))) 'listed': _listed,
               'nextQuizId': quizId,
-              'nextModeId': widget.modeRef ?? 'party',
+              'nextModeId': game.nextModeId,
+              // Kept for any mode: the host can still turn the room to a party.
               ...tablePartySettings(),
-              'nextItemCount': ?count,
-              'nextItemSeconds': _seconds,
-              if (_answerWay == AnswerWay.typing) 'nextAnswerWay': _answerWay.name,
+              'nextItemCount': ?game.nextItemCount,
+              'nextItemSeconds': game.nextItemSeconds,
+              if (!party) 'nextDifficulty': game.nextDifficulty,
+              if (typing) 'nextAnswerWay': game.nextAnswerWay,
             },
           );
       ref
@@ -115,9 +122,10 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
           props: {
             'visibility': _public ? 'PUBLIC' : 'PRIVATE',
             'maxPlayers': size ?? 'unlimited',
-            'itemCount': count ?? 'all',
-            'itemSeconds': _seconds,
-            'answerWay': _answerWay.name,
+            'mode': game.nextModeId ?? 'party',
+            'itemCount': game.nextItemCount ?? 'all',
+            'itemSeconds': game.nextItemSeconds ?? ItemSecondsOption.initial,
+            'answerWay': game.answerWay.name,
           },
         );
       if (_pinned && mounted) {
@@ -133,9 +141,6 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
       if (mounted) setState(() => _creating = false);
     }
   }
-
-  /// The host's count, or the one a party starts with for this quiz.
-  int? _countFor(int quizItems) => _countChosen ? _count : ItemCountOption.initial(quizItems);
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +158,19 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
     final quizItems = card?.itemCount ?? 0;
     // A quiz page can send a format a party cannot play; it is named, not hosted.
     final soloOnly = card != null && !playsInParty(card.format);
+    // The mode stays when the pack changes, unless the new one does not have it.
+    final modes = card == null
+        ? null
+        : ref.watch(roomModesProvider(format: card.format.wire)).value;
+    final mode = modes == null ? null : modeIn(modes, _game.nextModeId);
+    final party = mode?.isParty ?? _game.nextModeId == 'party';
+    final game = _game.copyWith(
+      nextModeId: mode?.ref ?? _game.nextModeId,
+      nextItemCount: ItemCountOption.within(
+        _countChosen ? _game.nextItemCount : ItemCountOption.initial(quizItems),
+        quizItems,
+      ),
+    );
     return LammaScaffold(
       accent: c.coral,
       appBar: LammaAppBar(title: l10n.hostParty),
@@ -178,6 +196,8 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
             Text(l10n.soloOnlyQuiz, style: LammaType.labelMd.copyWith(color: c.wrong)),
           ],
           const SizedBox(height: LammaSpace.xl),
+          if (detail != null && !soloOnly)
+            GameSetup(detail: detail, settings: game, onPatch: _patchGame),
           RoomNameAndPin(
             name: _title,
             pinned: _pinned,
@@ -195,21 +215,6 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
                 onChanged: (v) => setState(() => _public = v),
               ),
             ),
-            const SizedBox(height: LammaSpace.lg),
-          ],
-          ItemCountOption(
-            quizItems: quizItems,
-            selected: _countFor(quizItems),
-            onChanged: (n) => setState(() {
-              _count = n;
-              _countChosen = true;
-            }),
-          ),
-          const SizedBox(height: LammaSpace.lg),
-          ItemSecondsOption(selected: _seconds, onChanged: (s) => setState(() => _seconds = s)),
-          const SizedBox(height: LammaSpace.lg),
-          if (detail == null || detail.asksWords) ...[
-            AnswerWayOption(selected: _answerWay, onChanged: (w) => setState(() => _answerWay = w)),
             const SizedBox(height: LammaSpace.lg),
           ],
           RowGroup(
@@ -278,13 +283,18 @@ class _HostPartyScreenState extends ConsumerState<HostPartyScreen> {
             LammaSpace.gutter,
             LammaSpace.sm,
           ),
-          child: LammaButton(
-            label: l10n.createParty,
-            icon: const Icon(LammaIcons.confetti),
-            loading: _creating,
-            onPressed: _creating || quizId == null || soloOnly
+          child: PlayPair(
+            lead: l10n.createParty,
+            leadIcon: LammaIcons.confetti,
+            leadLoading: _creating,
+            onLead: _creating || quizId == null || soloOnly
                 ? null
-                : () => _create(size, quizItems),
+                : () => _create(size, game, party: party),
+            second: l10n.appModeSolo,
+            secondFull: l10n.playSolo,
+            onSecond: quizId == null
+                ? null
+                : () => playPackAlone(context, ref, quizId, detail: detail, picked: mode),
           ),
         ),
       ),

@@ -113,6 +113,14 @@ class CallController extends _$CallController {
   /// People I must not hear for now (the side naming an Aflam title in secret).
   Set<String> _hushed = const {};
 
+  /// The only people who may hear me for now (my side, while a Teams question
+  /// is open), or null for everyone in the call.
+  Set<String>? _confidants;
+
+  /// The room was told to hold my microphone back: it has to be told again
+  /// that everyone may hear me, also when that came while the line was down.
+  bool _confiding = false;
+
   /// Whether I want my microphone open: what I last chose, not what LiveKit
   /// reports (a held microphone reads as off).
   bool _micWanted = false;
@@ -176,7 +184,11 @@ class CallController extends _$CallController {
     );
     _room = room;
     _listener = room.createListener()
-      ..on<lk.ParticipantConnectedEvent>((_) => _refresh())
+      ..on<lk.ParticipantConnectedEvent>((_) {
+        // Someone new is on nobody's list: they would not see my camera either.
+        _applyConfidants();
+        _refresh();
+      })
       ..on<lk.ParticipantDisconnectedEvent>((_) => _refresh())
       ..on<lk.ParticipantNameUpdatedEvent>((_) => _refresh())
       ..on<lk.ActiveSpeakersChangedEvent>((_) => _refresh())
@@ -186,7 +198,11 @@ class CallController extends _$CallController {
       // it is published.
       ..on<lk.TrackSubscribedEvent>((_) => _refresh())
       ..on<lk.TrackUnsubscribedEvent>((_) => _refresh())
-      ..on<lk.LocalTrackPublishedEvent>((_) => _refresh())
+      ..on<lk.LocalTrackPublishedEvent>((_) {
+        // A permission given track by track does not cover a camera opened after it.
+        _applyConfidants();
+        _refresh();
+      })
       ..on<lk.LocalTrackUnpublishedEvent>((_) => _refresh())
       ..on<lk.TrackMutedEvent>((e) {
         // Muted by the host or by me: either way the mic stays shut after an Aflam turn.
@@ -199,8 +215,10 @@ class CallController extends _$CallController {
       ..on<lk.ParticipantPermissionsUpdatedEvent>(_onPermissions)
       ..on<lk.RoomReconnectingEvent>((_) => _setReconnecting(true))
       ..on<lk.RoomReconnectedEvent>((_) {
-        // Everyone is listed again after a reconnect, with no event each.
+        // Everyone is listed again after a reconnect, with no event each, and
+        // who may hear me is not kept across a new connection.
         _setReconnecting(false);
+        _applyConfidants();
         _refresh();
       })
       ..on<lk.RoomDisconnectedEvent>((e) => unawaited(_onDisconnected(room, e.reason)));
@@ -220,6 +238,8 @@ class CallController extends _$CallController {
       await _release(room);
       return;
     }
+    // Joining during a Teams question: before my microphone opens, not after.
+    _applyConfidants();
     // Joining as the Aflam actor mid-turn: the token carries no microphone.
     final local = room.localParticipant;
     final micAllowed = local == null || _maySend(local.permissions, 'MICROPHONE');
@@ -335,6 +355,43 @@ class CallController extends _$CallController {
       }
     }
     _refresh();
+  }
+
+  /// Only the people in [userIds] hear my microphone until a later call says
+  /// otherwise; with null everyone does again. A Teams side talks among
+  /// itself while a question is open: the LiveKit server holds this for what
+  /// I publish, so the other side cannot listen in. Everyone still sees me.
+  void confide(Set<String>? userIds) {
+    if (!ref.mounted) return;
+    final before = _confidants;
+    if (before == null && userIds == null) return;
+    if (before != null && userIds != null) {
+      if (before.length == userIds.length && before.containsAll(userIds)) return;
+    }
+    _confidants = userIds == null ? null : Set.of(userIds);
+    _applyConfidants();
+  }
+
+  void _applyConfidants() {
+    final room = _room;
+    final local = room?.localParticipant;
+    if (room == null || local == null) return;
+    final ids = _confidants;
+    if (ids == null) {
+      if (_confiding) local.setTrackSubscriptionPermissions(allParticipantsAllowed: true);
+      return;
+    }
+    _confiding = true;
+    final cameras = [for (final pub in local.videoTrackPublications) pub.sid];
+    local.setTrackSubscriptionPermissions(
+      allParticipantsAllowed: false,
+      trackPermissions: [
+        for (final id in {...ids, ...room.remoteParticipants.keys})
+          ids.contains(id)
+              ? lk.ParticipantTrackPermission(id, true, null)
+              : lk.ParticipantTrackPermission(id, false, cameras),
+      ],
+    );
   }
 
   /// Asks for [userId]'s camera at its best layer and everyone else's at
@@ -498,6 +555,7 @@ class CallController extends _$CallController {
     final room = _room;
     final listener = _listener;
     _room = null;
+    _confiding = false;
     _listener = null;
     try {
       await listener?.dispose();

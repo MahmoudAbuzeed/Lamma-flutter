@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/network/api_exception.dart';
+import 'package:lamma/core/network/error_envelope.dart';
+import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/bank.dart';
 import 'package:lamma/features/quiz/domain/mode.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
@@ -79,11 +83,16 @@ Map<String, Map<String, dynamic>> fixtureAnswers(String name) {
   };
 }
 
-Mode officialMode(String slug, {Map<String, dynamic> rules = const {}}) => Mode(
+Mode officialMode(
+  String slug, {
+  Map<String, dynamic> rules = const {},
+  List<String> formats = const [],
+}) => Mode(
   id: 'mode-$slug',
   slug: slug,
   name: slug,
   isOfficial: true,
+  applicableFormats: formats,
   rules: switch (slug) {
     'minefield' => {
       'minefield': {'enabled': true, 'lives': 1},
@@ -107,6 +116,35 @@ Mode officialMode(String slug, {Map<String, dynamic> rules = const {}}) => Mode(
       'wager': {'enabled': true, 'min': 100, 'max': 1000},
       ...rules,
     },
+    'party' => {
+      'timer': {'kind': 'perItem', 'seconds': 30},
+      'party': {'enabled': true},
+      ...rules,
+    },
+    'teams' => {
+      'timer': {'kind': 'perItem', 'seconds': 30},
+      'team': {'enabled': true, 'answer': 'captain'},
+      ...rules,
+    },
     _ => rules,
   },
 );
+
+/// A server that knows [known] by slug and answers 404 for any other mode.
+class FakeModes extends Fake implements ModesRepository {
+  FakeModes(this.known);
+
+  final List<Mode> known;
+  final asked = <String>[];
+
+  @override
+  Future<Mode> get(String ref) async {
+    asked.add(ref);
+    return known.firstWhere(
+      (m) => m.slug == ref || m.id == ref,
+      orElse: () => throw const ApiHttpError(
+        ErrorEnvelope(statusCode: 404, code: 'MODE_NOT_FOUND', message: ''),
+      ),
+    );
+  }
+}

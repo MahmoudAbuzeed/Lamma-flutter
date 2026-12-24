@@ -1,21 +1,5 @@
-import 'package:flutter/widgets.dart';
-
 import '../../../core/l10n/gen/l10n.dart';
-import '../../../core/theme/theme.dart';
 import '../domain/aflam_models.dart';
-
-/// The pane a side is drawn in: side 0 is red and side 1 is blue, as the
-/// server's `teamInfo[].color` says.
-PaneHue aflamTeamHue(int team) => team == 0 ? PaneHue.ruby : PaneHue.sapphire;
-
-/// A side's colour for a border, a dot or a score.
-Color aflamTeamColor(BuildContext context, int team) => context.pane(aflamTeamHue(team)).top;
-
-/// The name its players gave a side, or the app's own for its colour.
-String aflamTeamName(L10n l10n, int team, {String? custom}) =>
-    custom != null && custom.trim().isNotEmpty
-    ? custom.trim()
-    : (team == 0 ? l10n.teamRed : l10n.teamBlue);
 
 String aflamKindLabel(L10n l10n, String? kind) => switch (kind) {
   'play' => l10n.aflamKindPlay,

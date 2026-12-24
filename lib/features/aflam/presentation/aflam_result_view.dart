@@ -7,6 +7,7 @@ import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
+import '../../rooms/presentation/team_look.dart';
 import '../domain/aflam_models.dart';
 import 'aflam_format.dart';
 import 'aflam_match_view.dart';
@@ -82,7 +83,7 @@ class _AflamResultViewState extends ConsumerState<AflamResultView> {
                   aflamTeamLabel(context, ref, widget.roomId, team),
                   if (v.guesser != null && v.guesser!.isNotEmpty) l10n.aflamGuessedBy(v.guesser!),
                 ].join(' · '),
-                style: LammaType.titleMd.copyWith(color: aflamTeamColor(context, team)),
+                style: LammaType.titleMd.copyWith(color: teamColor(context, team)),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -186,13 +187,13 @@ class AflamWinnerView extends ConsumerWidget {
     if (game == null) return const SizedBox.shrink();
     final names = {for (final p in v.standings) p.userId: p.name};
     final winner = game.winnerTeam;
-    final pane = context.pane(winner == null ? PaneHue.slate : aflamTeamHue(winner));
+    final pane = context.pane(winner == null ? PaneHue.slate : teamHue(winner));
     final turns = game.turns.where((t) => (t.title ?? '').isNotEmpty).toList();
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
         GlassPane(
-          hue: winner == null ? PaneHue.slate : aflamTeamHue(winner),
+          hue: winner == null ? PaneHue.slate : teamHue(winner),
           hero: true,
           child: Column(
             children: [
@@ -321,10 +322,7 @@ class _TurnRow extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(
-              color: aflamTeamColor(context, turn.team),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: teamColor(context, turn.team), shape: BoxShape.circle),
           ),
           const SizedBox(width: LammaSpace.md),
           Expanded(
@@ -357,56 +355,6 @@ class _TurnRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Under the winner: the host starts the next game with the same teams;
-/// everyone can go back to the room.
-class AflamWinnerBar extends StatelessWidget {
-  const AflamWinnerBar({
-    required this.isHost,
-    required this.onPlayAgain,
-    required this.onBack,
-    super.key,
-  });
-
-  final bool isHost;
-  final VoidCallback onPlayAgain;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          LammaSpace.gutter,
-          LammaSpace.sm,
-          LammaSpace.gutter,
-          LammaSpace.sm,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isHost) ...[
-              LammaButton(
-                label: l10n.playAgain,
-                icon: const Icon(LammaIcons.replay),
-                onPressed: onPlayAgain,
-              ),
-              const SizedBox(height: LammaSpace.sm),
-            ],
-            LammaButton(
-              label: l10n.aflamBackToRoom,
-              kind: isHost ? LammaButtonKind.secondary : LammaButtonKind.primary,
-              onPressed: onBack,
-            ),
-          ],
-        ),
       ),
     );
   }

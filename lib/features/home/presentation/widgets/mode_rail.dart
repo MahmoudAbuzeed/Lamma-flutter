@@ -27,7 +27,7 @@ class ModeRail extends ConsumerStatefulWidget {
   const ModeRail({super.key});
 
   /// Room-only modes are left to the party side of Home.
-  static const priority = ['classic', 'speed-run', 'sudden-death', 'wager-party', 'trivia-bingo'];
+  static const priority = ['speed-run', 'classic', 'sudden-death', 'wager-party', 'trivia-bingo'];
 
   static List<Mode> pick(List<Mode> all) {
     final bySlug = {

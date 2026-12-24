@@ -11,6 +11,7 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../../quiz/presentation/format_label.dart';
+import '../../quiz/presentation/play_alone.dart';
 import '../../studio/data/studio_repository.dart';
 import '../../studio/presentation/studio_tab.dart' show quizStatusStyle;
 import '../data/party_packs.dart';
@@ -101,6 +102,13 @@ class PackRow extends ConsumerWidget {
                 title: l10n.hostWithPack,
                 onTap: () => Navigator.pop(sheet, 'host'),
               ),
+            if (card.published)
+              LammaListRow(
+                icon: LammaIcons.play,
+                title: l10n.playSolo,
+                subtitle: l10n.playAloneBody,
+                onTap: () => Navigator.pop(sheet, 'alone'),
+              ),
             if (card.isPrivate)
               LammaListRow(
                 icon: LammaIcons.globe,
@@ -125,6 +133,8 @@ class PackRow extends ConsumerWidget {
         unawaited(context.push(Routes.partyPack(card.id)));
       case 'host':
         unawaited(context.push(Routes.hostParty(quizId: card.id)));
+      case 'alone':
+        playPackAlone(context, ref, card.id);
       case 'public':
         if (!await _confirm(context, l10n.makePublic, l10n.makePublicBody, l10n.makePublic)) {
           return;

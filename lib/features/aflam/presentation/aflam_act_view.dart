@@ -15,6 +15,7 @@ import '../../call/presentation/stage_video.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../../match/presentation/match_widgets.dart';
+import '../../rooms/presentation/team_look.dart';
 import '../domain/aflam_models.dart';
 import 'aflam_format.dart';
 import 'aflam_match_view.dart';
@@ -90,7 +91,7 @@ class _AflamActViewState extends ConsumerState<AflamActView> {
     );
     final actorId = v.actorId;
     final isActor = v.part == AflamPart.actor;
-    final frame = v.team == null ? null : aflamTeamColor(context, v.team!);
+    final frame = v.team == null ? null : teamColor(context, v.team!);
     return LayoutBuilder(
       builder: (context, box) {
         // The keyboard is up: the stage keeps the room the faces would take.

@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay;
+import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay, PlayDifficulty;
 
 part 'room_models.freezed.dart';
 part 'room_models.g.dart';
@@ -62,6 +62,7 @@ abstract class RoomSettings with _$RoomSettings {
 
   bool get tableParty => nextPartyFlow == 'table';
   AnswerWay get answerWay => AnswerWay.fromWire(nextAnswerWay);
+  PlayDifficulty get difficulty => PlayDifficulty.tryParse(nextDifficulty) ?? PlayDifficulty.medium;
 }
 
 /// Questions per game a host may choose; a count above the quiz is not offered.
@@ -196,6 +197,22 @@ abstract class RoomState with _$RoomState {
     for (final p in players)
       if (teams[p.userId] == team) p,
   ];
+
+  /// Who locks the answers of [team] in a Teams game; null for a side with nobody.
+  String? captainOf(int team) {
+    for (final t in teamInfo) {
+      if (t.team == team && t.captainId != null) return t.captainId;
+    }
+    return side(team).firstOrNull?.userId;
+  }
+
+  /// Whether a game in two teams has someone on each side: a side with nobody connected
+  /// takes a connected player who has none, which the server does at the start.
+  bool get teamsCanStart {
+    int here(int? team) => side(team).where((p) => p.connected).length;
+    final empty = [0, 1].where((t) => here(t) == 0).length;
+    return here(null) >= empty;
+  }
 
   /// The name its players gave [team], if any.
   String? teamName(int team) {

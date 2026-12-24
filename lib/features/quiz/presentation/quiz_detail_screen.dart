@@ -35,19 +35,19 @@ import 'leaderboard_view.dart';
 import 'mode_card.dart';
 import 'mode_explainer.dart';
 import 'mode_style.dart';
+import 'play_alone.dart';
 
 /// Whether the quiz page leads with "Play with friends" and keeps solo play as the second
 /// button: on the party side of the app, for a quiz opened on its own.
 ///
 /// [playContext] `SOLO` means "not a Daily Dose or a pack", which are solo by nature; it is
-/// not the app mode. A party ruleset ([partyRules]) has no solo play to offer either way.
+/// not the app mode.
 @visibleForTesting
 bool friendsLead({
   required AppMode appMode,
   required bool hostPartyOn,
   required String playContext,
-  required bool partyRules,
-}) => appMode == AppMode.party && hostPartyOn && playContext == 'SOLO' && !partyRules;
+}) => appMode == AppMode.party && hostPartyOn && playContext == 'SOLO';
 
 class QuizDetailScreen extends ConsumerStatefulWidget {
   const QuizDetailScreen({
@@ -87,6 +87,7 @@ class _QuizDetailScreenState extends ConsumerState<QuizDetailScreen> {
             _modeRef ??
             (widget.initialModeRef == null ? null : d.modeByRef(widget.initialModeRef!)?.ref) ??
             d.defaultMode?.ref,
+        picked: _modeRef != null,
         onMode: (m) => setState(() => _modeRef = m.ref),
         playContext: widget.playContext,
         packId: widget.packId,
@@ -99,6 +100,7 @@ class _Body extends ConsumerWidget {
   const _Body({
     required this.detail,
     required this.modeRef,
+    required this.picked,
     required this.onMode,
     required this.playContext,
     this.packId,
@@ -106,6 +108,9 @@ class _Body extends ConsumerWidget {
 
   final QuizDetail detail;
   final String? modeRef;
+
+  /// The player tapped the mode here, so a party they host opens on it.
+  final bool picked;
   final ValueChanged<Mode> onMode;
   final String playContext;
   final String? packId;
@@ -116,7 +121,11 @@ class _Body extends ConsumerWidget {
     final l10n = context.l10n;
     final card = detail.card;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final mode = modeRef == null ? null : detail.modeByRef(modeRef!);
+    // Teams is not in the quiz's list: it is played in a room only.
+    final teams = ref.watch(teamsModeProvider).value;
+    final mode = modeRef == null
+        ? null
+        : detail.modeByRef(modeRef!) ?? (teams?.ref == modeRef ? teams : null);
     final best = mode == null ? null : detail.bestFor(mode.id);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
     // A party plays question formats only; the others stay solo.
@@ -125,7 +134,8 @@ class _Body extends ConsumerWidget {
         ref.watch(flagProvider(FlagKeys.party)) &&
         playsInParty(card.format);
     final difficulty = ref.watch(playDifficultyControllerProvider);
-    final partyRules = mode?.isParty ?? false;
+    // Needs other people: a party, or two teams.
+    final roomRules = mode?.isRoomOnly ?? false;
     final bank = detail.bank;
     // A topic with no round left has nothing to play alone until it gets new questions; a
     // party still can, since a room draws from the whole pool.
@@ -134,11 +144,11 @@ class _Body extends ConsumerWidget {
     // place of every way to play. A room they would host is refused the same.
     final locked = detail.locked;
     // The Daily Dose and party matches run at their own level.
-    final showLevel = playContext != 'DAILY' && !partyRules && !topicDone && !locked;
+    final showLevel = playContext != 'DAILY' && !roomRules && !topicDone && !locked;
     // Choices or typing is picked here, once for the whole play.
     final showWay =
         mode != null &&
-        !partyRules &&
+        !roomRules &&
         !topicDone &&
         !locked &&
         !mode.parsed.bingo.enabled &&
@@ -148,22 +158,32 @@ class _Body extends ConsumerWidget {
       appMode: ref.watch(effectiveAppModeProvider),
       hostPartyOn: hostPartyOn,
       playContext: playContext,
-      partyRules: partyRules,
     );
-    final VoidCallback? playAlone = mode == null || topicDone || locked
+    final modes = inModeOrder([
+      for (final m in detail.modes)
+        if (m.isParty ? hostPartyOn : !m.isRoomOnly) m,
+      if (hostPartyOn &&
+          teams != null &&
+          teams.applicableFormats.contains(card.format.wire) &&
+          detail.modeByRef(teams.ref) == null)
+        teams,
+    ]);
+    // A mode for others leaves the pack its own way to be played alone.
+    final solo = detail.soloMode(mode);
+    final VoidCallback? playAlone = solo == null || topicDone || locked
         ? null
         : () => context.push(
             Routes.play(
               card.id,
-              mode.ref,
+              solo.ref,
               context: playContext,
               packId: packId,
               difficulty: difficulty.wire,
-              answers: showWay ? answerWay.name : null,
+              answers: detail.asksWords && !solo.parsed.bingo.enabled ? answerWay.name : null,
             ),
           );
     void playWithFriends() =>
-        context.push(Routes.hostParty(quizId: card.id, modeRef: partyRules ? mode!.ref : null));
+        context.push(Routes.hostParty(quizId: card.id, modeRef: picked ? mode?.ref : null));
     return DefaultTabController(
       length: 3,
       child: LammaScaffold(
@@ -262,10 +282,10 @@ class _Body extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: _ModeRail(
-                modes: [
-                  for (final m in detail.modes)
-                    if (m.isParty || !m.isRoomOnly) m,
-                ],
+                // Whoever came to play alone finds the modes for others last.
+                modes: friendsFirst || roomRules
+                    ? modes
+                    : [...modes.where((m) => !m.isRoomOnly), ...modes.where((m) => m.isRoomOnly)],
                 selectedRef: modeRef,
                 onSelect: (m) {
                   ref.read(hapticsProvider).tap();
@@ -416,14 +436,7 @@ class _Body extends ConsumerWidget {
                   ],
                   if (locked)
                     PremiumLockedPanel(onOpened: () => ref.invalidate(quizDetailProvider(card.id)))
-                  else if (partyRules) ...[
-                    if (hostPartyOn)
-                      LammaButton(
-                        label: l10n.playWithFriends,
-                        icon: const Icon(LammaIcons.togetherActive),
-                        onPressed: playWithFriends,
-                      ),
-                  ] else if (topicDone && hostPartyOn)
+                  else if (topicDone && hostPartyOn)
                     LammaButton(
                       label: l10n.playWithFriends,
                       icon: const Icon(LammaIcons.togetherActive),
@@ -435,8 +448,8 @@ class _Body extends ConsumerWidget {
                       icon: const Icon(LammaIcons.play),
                       onPressed: playAlone,
                     )
-                  else if (friendsFirst)
-                    _PlayPair(
+                  else if (friendsFirst || roomRules)
+                    PlayPair(
                       lead: l10n.playWithFriends,
                       leadIcon: LammaIcons.togetherActive,
                       onLead: playWithFriends,
@@ -445,7 +458,7 @@ class _Body extends ConsumerWidget {
                       onSecond: playAlone,
                     )
                   else
-                    _PlayPair(
+                    PlayPair(
                       lead: l10n.playCta,
                       leadIcon: LammaIcons.play,
                       onLead: playAlone,
@@ -459,74 +472,6 @@ class _Body extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The leading play button and the other way to play. Side by side when both labels fit, the
-/// second one short and read out in full; stacked, each with its whole label, when they do not
-/// (a narrow phone, a large text size).
-class _PlayPair extends StatelessWidget {
-  const _PlayPair({
-    required this.lead,
-    required this.leadIcon,
-    required this.onLead,
-    required this.second,
-    required this.secondFull,
-    required this.onSecond,
-  });
-
-  final String lead;
-  final IconData leadIcon;
-  final VoidCallback? onLead;
-  final String second;
-  final String secondFull;
-  final VoidCallback? onSecond;
-
-  @override
-  Widget build(BuildContext context) {
-    final leadButton = LammaButton(label: lead, icon: Icon(leadIcon), onPressed: onLead);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final needed =
-            LammaButton.widthFor(context, lead, withIcon: true) +
-            LammaSpace.sm +
-            LammaButton.widthFor(context, second);
-        if (needed <= constraints.maxWidth) {
-          return Row(
-            children: [
-              Expanded(child: leadButton),
-              const SizedBox(width: LammaSpace.sm),
-              Semantics(
-                button: true,
-                label: secondFull,
-                onTap: onSecond,
-                excludeSemantics: true,
-                child: LammaButton(
-                  label: second,
-                  kind: LammaButtonKind.secondary,
-                  expand: false,
-                  onPressed: onSecond,
-                ),
-              ),
-            ],
-          );
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            leadButton,
-            const SizedBox(height: LammaSpace.sm),
-            LammaButton(
-              label: secondFull,
-              kind: LammaButtonKind.secondary,
-              size: LammaButtonSize.md,
-              onPressed: onSecond,
-            ),
-          ],
-        );
-      },
     );
   }
 }

@@ -13,6 +13,14 @@ import '../../quiz/domain/quiz_enums.dart';
 import '../domain/match_models.dart';
 import 'party/party_format.dart' show matchMediaUrl, matchPreload;
 
+/// Whether [item] is answered in a text box, where what is there is not an
+/// answer until it is sent; everywhere else a tap says it all.
+bool takesText(MatchItem item, {required bool typing}) => switch (item.item.input.kind) {
+  InputKind.typed || InputKind.handwriting || InputKind.voice => true,
+  InputKind.mcq => typing && typableChoices(item.item),
+  _ => false,
+};
+
 /// The answer control of one live item, by its `input.kind`.
 ///
 /// On its own it sends as soon as the player commits (a tap on an option, the
@@ -31,6 +39,7 @@ class LiveAnswerInput extends StatefulWidget {
     this.matchId,
     this.onPending,
     this.typing = false,
+    this.initial,
   });
 
   final MatchItem item;
@@ -59,6 +68,10 @@ class LiveAnswerInput extends StatefulWidget {
   /// question of the same map.
   final String? matchId;
 
+  /// In draft mode: the answer the control opens with (what the player had
+  /// chosen before a reconnect, or a teammate's answer they took up).
+  final AnswerPayload? initial;
+
   @override
   State<LiveAnswerInput> createState() => _LiveAnswerInputState();
 }
@@ -74,6 +87,32 @@ class _LiveAnswerInputState extends State<LiveAnswerInput> {
   List<String>? _order;
 
   bool get _drafting => widget.onDraft != null;
+
+  @override
+  void initState() {
+    super.initState();
+    switch (widget.initial) {
+      case OptionAnswer(:final optionId):
+        _picked = optionId;
+        if (_typesChoice) {
+          for (final o in widget.item.item.input.options ?? const <Option>[]) {
+            if (o.id == optionId) _text.text = o.text ?? '';
+          }
+        }
+      case RegionAnswer(:final regionId):
+        _picked = regionId;
+      case TrueFalseAnswer(:final value):
+        _picked = '$value';
+      case EmojiAnswer(:final emoji):
+        _picked = emoji;
+      case TextAnswer(:final text):
+        _text.text = text;
+      case OrderAnswer(:final order):
+        _order = order;
+      case SliderAnswer() || BucketsAnswer() || PointAnswer() || null:
+        break;
+    }
+  }
 
   @override
   void dispose() {

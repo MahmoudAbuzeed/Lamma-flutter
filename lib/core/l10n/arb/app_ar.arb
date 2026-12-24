@@ -876,14 +876,8 @@
   "modeHookForcedOrder": "بالترتيب. لا تخطٍّ.",
   "modeHookRandomOrder": "ترتيب مختلف في كل مرة.",
   "modeHookSuddenDeath": "خطأ واحد وينتهي الأمر.",
-  "modeHookSpeedRun": "{seconds} ثوانٍ لكل سؤال. هيا؟",
-  "@modeHookSpeedRun": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "modeHookSpeedRun": "كلما أجبت أسرع، زادت نقاطك.",
+  "modeHookTeams": "فريقان، ولكل فريق إجابة واحدة.",
   "modeHookWagerParty": "راهن بنقاطك قبل أن تجيب.",
   "modeHookBuzzer": "أول من يضغط يجيب.",
   "modeHookLive5": "5 أسئلة سريعة، 10 ثوانٍ لكل سؤال.",
@@ -891,7 +885,8 @@
   "modeHookTriviaBingo": "أجب بشكل صحيح وأكمل الخط.",
   "modeWhatClassic": "اللعبة الأساسية: اقرأ السؤال، أجب، واجمع النقاط.",
   "modeWhatSuddenDeath": "كل سؤال قد يكون الأخير، ففكّر قبل أن تضغط.",
-  "modeWhatSpeedRun": "وقت قصير جدًا لكل سؤال، والسرعة هي الأهم.",
+  "modeWhatSpeedRun": "السرعة هي التي تكسب: كلما أجبت أسرع قبل أن ينتهي وقت السؤال، نلت نقاطًا أكثر.",
+  "modeWhatTeams": "فريقان وجهًا لوجه: يقترح كل لاعب إجابة على فريقه، ويثبّت القائد إجابة واحدة للفريق كله.",
   "modeWhatWagerParty": "قبل أن تجيب تختار كم نقطة تراهن بها على السؤال.",
   "modeWhatBuzzer": "يرى الجميع السؤال، وأول من يضغط الزر يجيب.",
   "modeWhatTriviaBingo": "تحصل على بطاقة بينجو، وكل إجابة صحيحة تعلّم مربعًا فيها.",
@@ -924,6 +919,7 @@
   "modeEndBuzzer": "إن ضغطت وأخطأت خرجت من ذلك السؤال.",
   "modeEndBingo": "أول خط مكتمل في البطاقة يفوز.",
   "modeEndParty": "تمنح كل إجابة النقاط التي تراها، والسؤال الأخير رهان.",
+  "modeEndTeams": "يفوز الفريق صاحب النقاط الأكثر. وإن لم يثبّت القائد إجابة، تُرسل أكثر إجابة اقتُرحت.",
   "dailyDone": "أنهيت جرعة اليوم",
   "scoreOf": "{correct} من {total} صحيحة",
   "@scoreOf": {
@@ -1406,6 +1402,55 @@
   "aflamVideoUnavailable": "الغرفة العامة أو التي بلا حد أقصى للاعبين ليس فيها فيديو، فلا يمكن لعب أفلام هنا.",
   "teamRed": "الفريق الأحمر",
   "teamBlue": "الفريق الأزرق",
+  "teamRedShort": "الأحمر",
+  "teamBlueShort": "الأزرق",
+  "gameMode": "طريقة اللعب",
+  "playAloneBody": "بلا غرفة، وبالوتيرة التي تناسبك",
+  "teamsNeedBoth": "يحتاج كل فريق إلى لاعب واحد على الأقل",
+  "teamsStarHint": "النجمة هي القائد، وهو من يثبّت إجابة الفريق",
+  "captain": "القائد",
+  "makeCaptain": "اجعل {name} القائد",
+  "@makeCaptain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameTheTeam": "اسم الفريق",
+  "teamSuggest": "اقترح على فريقك",
+  "teamLock": "ثبّت إجابة الفريق",
+  "teamCaptainHint": "أنت القائد. اختر، ثم ثبّت إجابة الفريق.",
+  "teamMemberHint": "اختيارك يظهر لفريقك فقط، و{captain} يثبّت الإجابة.",
+  "@teamMemberHint": {
+    "placeholders": {
+      "captain": {
+        "type": "String"
+      }
+    }
+  },
+  "teamSuggestions": "اقتراحات الفريق",
+  "teamNoSuggestions": "لا اقتراحات بعد",
+  "teamYou": "أنت",
+  "teamLockedAnswer": "ثُبّتت إجابة فريقك",
+  "teamWaitOther": "بانتظار الفريق الآخر…",
+  "teamAutoSent": "لم يثبّت أحد، فأُرسلت أكثر إجابة اقتُرحت",
+  "teamNoAnswer": "بلا إجابة",
+  "teamWins": "فاز {team}!",
+  "@teamWins": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "teamDraw": "تعادل!",
+  "teamNowCaptain": "أنت القائد الآن",
+  "teamVoicePrivate": "فريقك فقط يسمعك",
+  "teamAnswerLocked": "ثبّتوا",
+  "awardTeamBrain": "عقل الفريق",
+  "awardUnheard": "كان على حق",
+  "awardSharpshooter": "الأدق",
   "aflamTeamsTitle": "الفريقان",
   "aflamNoTeam": "بلا فريق بعد",
   "aflamNoTeamHint": "من لا فريق له ينضم إلى الفريق الأقل عددًا عند البداية",
@@ -1834,7 +1879,7 @@
   },
   "h2hAsksReset": "يطلب تصفير النتيجة",
   "h2hWaitingShort": "بانتظار الرد",
-  "gameLengthEdit": "غيّر عدد الأسئلة والوقت",
+  "gameLengthEdit": "غيّر طريقة اللعب وعدد الأسئلة والوقت",
   "pinRoom": "ثبّت الغرفة",
   "pinRoomHint": "تبقى موجودة باسمها بعد خروج الجميع، ويعود إليها من لعب فيها بلا رمز",
   "roomPinned": "ثُبّتت الغرفة. تجدها في الرئيسية في أي وقت",

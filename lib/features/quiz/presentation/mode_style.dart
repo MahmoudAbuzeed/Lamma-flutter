@@ -29,12 +29,13 @@ ModeStyle modeStyleOf(BuildContext context, Mode mode) {
     'forced-order' => (c.saffronDeep, l10n.modeHookForcedOrder),
     'random-order' => (c.lagoon, l10n.modeHookRandomOrder),
     'sudden-death' => (c.wrong, l10n.modeHookSuddenDeath),
-    'speed-run' => (c.flameMid, l10n.modeHookSpeedRun(r.timer.seconds)),
+    'speed-run' => (c.flameMid, l10n.modeHookSpeedRun),
     'wager-party' => (c.coin, l10n.modeHookWagerParty),
     'buzzer' => (c.flameStart, l10n.modeHookBuzzer),
     'live-5' => (c.correct, l10n.modeHookLive5),
     'showdown' => (c.flameEnd, l10n.modeHookShowdown),
     'trivia-bingo' => (c.lilac, l10n.modeHookTriviaBingo),
+    'teams' => (c.lagoon, l10n.modeHookTeams),
     _ => (_derivedAccent(c, r), null),
   };
   final description = mode.description;

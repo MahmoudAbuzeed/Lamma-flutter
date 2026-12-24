@@ -132,6 +132,14 @@ Future<NavLog> pumpScreen(
 Future<void> scrollTo(WidgetTester tester, Finder finder) =>
     tester.scrollUntilVisible(finder, 300, scrollable: find.byType(Scrollable).first);
 
+/// Taps [finder] after bringing it on screen, sideways too (a mode in a rail).
+Future<void> pick(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await settle(tester);
+  await tester.tap(finder);
+  await settle(tester);
+}
+
 /// Lets overridden futures resolve and one-shot animations finish. Never
 /// `pumpAndSettle`: the mascot and skeleton shimmer can loop.
 Future<void> settle(WidgetTester tester) async {

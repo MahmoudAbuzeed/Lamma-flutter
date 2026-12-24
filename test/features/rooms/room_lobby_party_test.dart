@@ -11,6 +11,7 @@ import 'package:lamma/features/quiz/domain/mode.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/quiz/presentation/quiz_detail_screen.dart' show ModeChip;
 import 'package:lamma/features/rooms/data/room_controller.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/rooms/presentation/party_options.dart';
@@ -126,6 +127,14 @@ const _party = Mode(
   },
 );
 const _classic = Mode(id: 'classic', slug: 'classic', name: 'Classic');
+const _speed = Mode(
+  id: 'speed-run',
+  slug: 'speed-run',
+  name: 'Speed',
+  rules: {
+    'timer': {'kind': 'perItem', 'seconds': 5},
+  },
+);
 
 const _otherPack = QuizCard(
   id: 'q2',
@@ -168,7 +177,11 @@ void main() {
         ),
         modeByRefProvider('party').overrideWith((ref) async => _party),
         modeByRefProvider('classic').overrideWith((ref) async => _classic),
-        modesProvider(format: 'CLASSIC').overrideWith((ref) async => const [_classic, _party]),
+        modeByRefProvider('speed-run').overrideWith((ref) async => _speed),
+        modesProvider(format: 'CLASSIC')
+            .overrideWith((ref) async => const [_classic, _party, _speed]),
+        modesProvider(format: 'MULTIPLE_CHOICE')
+            .overrideWith((ref) async => const [_classic, _party]),
       ],
     );
     return (room, nav);
@@ -327,8 +340,13 @@ void main() {
         settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'classic'),
       ),
     );
+    // Its level is in the line under the quiz, and a tap opens the choices.
+    expect(find.byType(DifficultyPicker), findsNothing);
+    await tester.tap(find.text('Classic').first);
+    await settle(tester);
     expect(find.byType(DifficultyPicker), findsOneWidget);
-    expect(find.byType(PartySegments<int?>), findsNothing);
+    // Classic has one clock for the whole quiz, so there are no seconds to set.
+    expect(find.byType(ItemSecondsOption), findsNothing);
     await tester.tap(find.widgetWithText(LammaButton, 'Play'));
     await settle(tester);
     expect(room.starts, [('q1', 'classic')]);
@@ -370,6 +388,78 @@ void main() {
       expect(find.text('The host ended the game'), findsNothing);
       expect(find.text('ABCD12'), findsOneWidget);
       expect(room.starts, isEmpty);
+    });
+  });
+
+  group('the mode', () {
+    testWidgets('is changed under the quiz, and speed plays at the host’s seconds', (tester) async {
+      final (room, _) = await lobby(tester, _Room(settings: _table.copyWith(nextItemSeconds: 45)));
+      await tester.tap(find.text('10 questions'));
+      await settle(tester);
+      await pick(tester, find.text('Speed'));
+      expect(room.patches, [
+        {'nextModeId': 'speed-run', 'nextItemSeconds': 45},
+      ]);
+      expect(find.text('45 seconds for each question.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(LammaButton, 'Play'));
+      await settle(tester);
+      expect(room.starts, [('q1', 'speed-run')]);
+      expect(room.patches, hasLength(1));
+    });
+
+    testWidgets('stays when the pack changes, and can be changed there and then', (tester) async {
+      final (room, _) = await lobby(
+        tester,
+        _Room(settings: _table.copyWith(nextModeId: 'speed-run')),
+      );
+      await tester.tap(find.widgetWithText(LammaButton, 'Change'));
+      await settle(tester);
+      _popTop(tester, _otherPack);
+      await settle(tester);
+      expect(room.patches.single, containsPair('nextQuizId', 'q2'));
+      expect(room.patches.single, containsPair('nextModeId', 'speed-run'));
+      expect(room.patches.single, containsPair('nextItemSeconds', 30));
+      expect(find.text('Game mode'), findsOneWidget);
+      await pick(tester, find.widgetWithText(ModeChip, 'Classic'));
+      expect(room.patches.last, {'nextModeId': 'classic'});
+    });
+
+    testWidgets('becomes a party when the new pack does not have it', (tester) async {
+      final (room, _) = await lobby(
+        tester,
+        _Room(settings: _table.copyWith(nextModeId: 'speed-run')),
+      );
+      await tester.tap(find.widgetWithText(LammaButton, 'Change'));
+      await settle(tester);
+      _popTop(tester, _otherPack.copyWith(format: QuizFormat.multipleChoice));
+      await settle(tester);
+      expect(room.patches.single, containsPair('nextModeId', 'party'));
+      expect(room.patches.single, containsPair('nextPartyFlow', 'table'));
+    });
+
+    testWidgets('a speed room made with no seconds starts with the ones its lobby shows', (
+      tester,
+    ) async {
+      final (room, _) = await lobby(
+        tester,
+        _Room(
+          settings: const RoomSettings(maxPlayers: 8, nextQuizId: 'q1', nextModeId: 'speed-run'),
+        ),
+      );
+      await tester.tap(find.widgetWithText(LammaButton, 'Play'));
+      await settle(tester);
+      expect(room.patches, [
+        {'nextItemSeconds': 30},
+      ]);
+      expect(room.starts, [('q1', 'speed-run')]);
+    });
+
+    testWidgets('everyone else reads it, and how it is played', (tester) async {
+      await lobby(tester, _Room(settings: _table.copyWith(nextModeId: 'speed-run'), host: false));
+      expect(find.text('Speed'), findsNWidgets(2));
+      expect(find.textContaining('Speed wins'), findsOneWidget);
+      expect(find.text('30 seconds for each question.'), findsOneWidget);
+      expect(find.text('Game mode'), findsNothing);
     });
   });
 

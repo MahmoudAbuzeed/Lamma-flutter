@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/network/error_envelope.dart';
@@ -11,6 +12,7 @@ import 'package:lamma/features/quiz/data/quiz_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
 import 'package:lamma/features/quiz/domain/quiz_detail.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
+import 'package:lamma/features/quiz/presentation/quiz_detail_screen.dart' show ModeChip;
 import 'package:lamma/features/rooms/data/rooms_repository.dart';
 import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/rooms/presentation/host_party_screen.dart';
@@ -18,6 +20,7 @@ import 'package:lamma/features/rooms/presentation/party_options.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fixtures.dart';
 import '../../helpers/pump_screen.dart';
 
 class _Rooms extends Mock implements RoomsRepository;
@@ -65,6 +68,11 @@ void main() {
   List<Object> stubs(int items, {bool publicRooms = true, QuizFormat? format}) => [
     roomsRepositoryProvider.overrideWithValue(rooms),
     entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+    modesProvider(format: 'CLASSIC').overrideWith(
+      (ref) async => [officialMode('classic'), officialMode('party'), officialMode('speed-run')],
+    ),
+    modesProvider(format: 'MULTIPLE_CHOICE')
+        .overrideWith((ref) async => [officialMode('classic'), officialMode('party')]),
     quizDetailProvider('q1').overrideWith(
       (ref) async => format == null
           ? _quiz(items)
@@ -130,6 +138,140 @@ void main() {
     await tester.tap(find.text('Create the party'));
     await settle(tester);
     expect(created()['nextAnswerWay'], 'typing');
+  });
+
+  group('the mode', () {
+    ModeChip chip(WidgetTester tester, String name) =>
+        tester.widget<ModeChip>(find.widgetWithText(ModeChip, name));
+
+    testWidgets('is picked with the pack, with what it means, and the room opens on it', (
+      tester,
+    ) async {
+      await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
+      expect(find.text('Game mode'), findsOneWidget);
+      expect(chip(tester, 'party').selected, isTrue);
+      // A party's level is nobody's: its timer is the host's own number.
+      expect(find.byType(DifficultyPicker), findsNothing);
+
+      await pick(tester, find.text('speed-run'));
+      expect(chip(tester, 'speed-run').selected, isTrue);
+      expect(find.textContaining('Speed wins'), findsOneWidget);
+      // Speed plays at the host's seconds, never at a number of its own.
+      expect(find.text('30 seconds for each question.'), findsOneWidget);
+      await pick(tester, find.text('45s'));
+      expect(find.text('45 seconds for each question.'), findsOneWidget);
+      expect(find.byType(DifficultyPicker), findsOneWidget);
+
+      await tester.tap(find.text('Create the party'));
+      await settle(tester);
+      final settings = created();
+      expect(settings['nextModeId'], 'speed-run');
+      expect(settings['nextItemSeconds'], 45);
+      expect(settings['nextDifficulty'], 'MEDIUM');
+    });
+
+    testWidgets('classic has no seconds to set', (tester) async {
+      await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: stubs(20));
+      await pick(tester, find.text('classic'));
+      expect(find.byType(ItemSecondsOption), findsNothing);
+      expect(find.byType(ItemCountOption), findsOneWidget);
+    });
+
+    testWidgets('opens on the one the quiz page named', (tester) async {
+      await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1', modeRef: 'speed-run'),
+        overrides: stubs(20),
+      );
+      expect(chip(tester, 'speed-run').selected, isTrue);
+    });
+
+    Future<void> changePack(WidgetTester tester, QuizFormat format) async {
+      final card = QuizCard(id: 'q2', title: 'Another pack', format: format, itemCount: 12);
+      await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1', modeRef: 'speed-run'),
+        overrides: [
+          ...stubs(20),
+          quizDetailProvider('q2').overrideWith((ref) async => QuizDetail(card: card)),
+        ],
+      );
+      await tester.tap(find.text('Egyptian films from a single frame'));
+      await settle(tester);
+      GoRouter.of(tester.element(find.textContaining('stub:'))).pop(card);
+      await settle(tester);
+      expect(find.text('Another pack'), findsOneWidget);
+    }
+
+    testWidgets('stays when the pack changes to one that has it', (tester) async {
+      await changePack(tester, QuizFormat.classic);
+      expect(chip(tester, 'speed-run').selected, isTrue);
+    });
+
+    testWidgets('gives way to a party when the new pack does not have it', (tester) async {
+      await changePack(tester, QuizFormat.multipleChoice);
+      expect(chip(tester, 'party').selected, isTrue);
+      await tester.tap(find.text('Create the party'));
+      await settle(tester);
+      expect(created()['nextModeId'], 'party');
+    });
+
+    testWidgets('Teams is offered only while the server has it on', (tester) async {
+      final teams = officialMode('teams', formats: ['CLASSIC']);
+      List<Object> withTeams({required bool on}) => [
+        ...stubs(20),
+        flagProvider(FlagKeys.teamPlay).overrideWithValue(on),
+        modesRepositoryProvider.overrideWithValue(FakeModes([teams])),
+      ];
+      await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1'),
+        overrides: withTeams(on: false),
+      );
+      expect(find.text('teams'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pumpScreen(tester, const HostPartyScreen(quizId: 'q1'), overrides: withTeams(on: true));
+      await pick(tester, find.text('teams'));
+      expect(find.textContaining('the captain locks one answer'), findsOneWidget);
+      await tester.tap(find.text('Create the party'));
+      await settle(tester);
+      expect(created()['nextModeId'], 'teams');
+    });
+  });
+
+  group('playing the pack alone', () {
+    testWidgets('needs no room, and a party gives way to a mode for one', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1'),
+        overrides: stubs(20),
+      );
+      await tester.tap(find.text('Play solo'));
+      await settle(tester);
+      expect(nav.single, startsWith('/quiz/q1/play?mode=classic'));
+    });
+
+    testWidgets('keeps a mode one can play', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1', modeRef: 'speed-run'),
+        overrides: stubs(20),
+      );
+      await tester.tap(find.text('Play solo'));
+      await settle(tester);
+      expect(nav.single, startsWith('/quiz/q1/play?mode=speed-run'));
+    });
+
+    testWidgets('is the way in for a pack no party plays', (tester) async {
+      final nav = await pumpScreen(
+        tester,
+        const HostPartyScreen(quizId: 'q1'),
+        overrides: stubs(20, format: QuizFormat.map),
+      );
+      await tester.tap(find.text('Play solo'));
+      await settle(tester);
+      expect(nav.single, startsWith('/quiz/q1/play'));
+    });
   });
 
   testWidgets('a quiz a party cannot play is named and not hosted', (tester) async {

@@ -27,11 +27,13 @@ import 'match_focus_reporter.dart';
 import 'match_widgets.dart';
 import 'party/party_format.dart' show matchMediaUrl, matchPreload;
 import 'party/party_match_view.dart';
+import 'teams/teams_match_view.dart';
 
 export 'match_widgets.dart' show HostBubble, showToastShort;
 
 /// The synchronized match. A party has its own screens ([PartyMatchView]) and
-/// so has Aflam ([AflamMatchView]); every other mode plays on the shared ones below.
+/// so have Aflam ([AflamMatchView]) and Teams ([TeamsMatchView]); every other mode plays
+/// on the shared ones below.
 class LiveMatchScreen extends ConsumerWidget {
   const LiveMatchScreen({
     required this.matchId,
@@ -57,6 +59,7 @@ class LiveMatchScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isParty = party || ref.watch(matchControllerProvider(matchId).select((s) => s.isParty));
     final isAflam = aflam || ref.watch(matchControllerProvider(matchId).select((s) => s.isAflam));
+    final isTeams = ref.watch(matchControllerProvider(matchId).select((s) => s.isTeams));
     // A 1v1 has no lobby under it, so the match itself holds the room: without a listener the
     // room controller goes, and a dropped connection never comes back to the questions.
     if (roomId case final id?) ref.listen(roomControllerProvider(id), (_, _) {});
@@ -74,6 +77,8 @@ class LiveMatchScreen extends ConsumerWidget {
             ? AflamMatchView(matchId: matchId, roomId: roomId)
             : isParty
             ? PartyMatchView(matchId: matchId, roomId: roomId)
+            : isTeams
+            ? TeamsMatchView(matchId: matchId, roomId: roomId)
             : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
       ),
     );
@@ -463,7 +468,7 @@ class _PhaseBody extends ConsumerWidget {
               ),
             if (m.lostToLeaving && m.myAnswer == null) ...[
               const SizedBox(height: LammaSpace.md),
-              _LeftAppLine(text: context.l10n.leftAppLiveLost),
+              LeftAppLine(text: context.l10n.leftAppLiveLost),
             ],
             if (m.myAnswer != null) ...[
               const SizedBox(height: LammaSpace.md),
@@ -927,32 +932,6 @@ class _Podium extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Said in place of the answer box once the question is lost to leaving the app.
-class _LeftAppLine extends StatelessWidget {
-  const _LeftAppLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(LammaIcons.eyeOff, size: LammaIconSize.md, color: c.textSecondary),
-        const SizedBox(width: LammaSpace.sm),
-        Flexible(
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-          ),
-        ),
-      ],
     );
   }
 }

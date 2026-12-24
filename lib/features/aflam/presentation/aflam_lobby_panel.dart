@@ -1,22 +1,17 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show PlayDifficulty;
 
-import '../../../core/errors/error_presenter.dart';
 import '../../../core/flags/feature_flags.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
-import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../call/data/call_controller.dart';
-import '../../rooms/data/room_controller.dart';
 import '../../rooms/domain/room_models.dart';
 import '../../rooms/presentation/party_options.dart';
+import '../../rooms/presentation/team_sides.dart';
 import '../domain/aflam_models.dart';
-import 'aflam_format.dart';
 import 'aflam_signals_sheet.dart';
 
 /// What stands between this room and an Aflam game, for the start button and
@@ -91,87 +86,14 @@ class AflamLobbyPanel extends ConsumerWidget {
   /// The host changes a room setting.
   final ValueChanged<Map<String, dynamic>> onPatch;
 
-  RoomController _room(WidgetRef ref) => ref.read(roomControllerProvider(roomId).notifier);
-
-  Future<void> _team(BuildContext context, WidgetRef ref, int? team, {String? userId}) async {
-    final err = await _room(ref).setTeam(team, userId: userId);
-    if (err != null && context.mounted) {
-      showToast(context, err.message.isEmpty ? err.code : err.message);
-    }
-  }
-
-  Future<void> _shuffle(BuildContext context, WidgetRef ref) async {
-    final err = await _room(ref).shuffleTeams();
-    if (err != null && context.mounted) {
-      showToast(context, err.message.isEmpty ? err.code : err.message);
-    }
-  }
-
-  /// Host: where a player sits.
-  void _moveSheet(BuildContext context, WidgetRef ref, RoomPlayer player) {
-    final l10n = context.l10n;
-    final current = state.teams[player.userId];
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(LammaSpace.gutter),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.aflamMoveTo(player.name),
-                style: LammaType.titleLg.copyWith(color: ctx.colors.textPrimary),
-              ),
-              const SizedBox(height: LammaSpace.md),
-              RowGroup(
-                children: [
-                  for (final team in const <int?>[0, 1, null])
-                    if (team != current)
-                      LammaListRow(
-                        icon: team == null ? LammaIcons.userRemove : LammaIcons.users,
-                        title: team == null
-                            ? l10n.aflamNoTeam
-                            : aflamTeamName(l10n, team, custom: state.teamName(team)),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          unawaited(_team(context, ref, team, userId: player.userId));
-                        },
-                      ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final l10n = context.l10n;
     final settings = state.room.settings;
     final isHost = state.iAmHost;
-    final iPlay = myId != null && state.players.any((p) => p.userId == myId);
-    final myTeam = state.teams[myId];
-    final bench = state.side(null);
     final target = settings.nextTargetScore ?? aflamDefaultTarget;
     final seconds = settings.nextActSeconds ?? aflamDefaultActSeconds;
-
-    Widget side(int team) => Expanded(
-      child: _Side(
-        team: team,
-        name: aflamTeamName(l10n, team, custom: state.teamName(team)),
-        players: state.side(team),
-        myId: myId,
-        mine: myTeam == team,
-        onJoin: iPlay && myTeam != team ? () => _team(context, ref, team) : null,
-        onLeave: iPlay && myTeam == team ? () => _team(context, ref, null) : null,
-        onOpen: isHost ? (p) => _moveSheet(context, ref, p) : null,
-      ),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,52 +130,7 @@ class AflamLobbyPanel extends ConsumerWidget {
         else
           _CameraCheck(roomId: roomId),
         const SizedBox(height: LammaSpace.lg),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.aflamTeamsTitle,
-                style: LammaType.titleLg.copyWith(color: c.textPrimary),
-              ),
-            ),
-            if (isHost)
-              TextButton.icon(
-                onPressed: () => _shuffle(context, ref),
-                icon: const Icon(LammaIcons.shuffle, size: LammaIconSize.md),
-                label: Text(l10n.aflamShuffleTeams),
-              ),
-          ],
-        ),
-        const SizedBox(height: LammaSpace.sm),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              side(0),
-              const SizedBox(width: LammaSpace.sm),
-              side(1),
-            ],
-          ),
-        ),
-        if (bench.isNotEmpty) ...[
-          const SizedBox(height: LammaSpace.md),
-          Text(l10n.aflamNoTeam, style: LammaType.titleMd.copyWith(color: c.textPrimary)),
-          const SizedBox(height: LammaSpace.xs),
-          Wrap(
-            spacing: LammaSpace.sm,
-            runSpacing: LammaSpace.sm,
-            children: [
-              for (final p in bench)
-                _Member(
-                  player: p,
-                  isMe: p.userId == myId,
-                  onTap: isHost ? () => _moveSheet(context, ref, p) : null,
-                ),
-            ],
-          ),
-          const SizedBox(height: LammaSpace.xs),
-          Text(l10n.aflamNoTeamHint, style: LammaType.labelMd.copyWith(color: c.textSecondary)),
-        ],
+        TeamSides(roomId: roomId, state: state, myId: myId),
         const SizedBox(height: LammaSpace.lg),
         if (isHost) ...[
           PartyOption(
@@ -292,133 +169,6 @@ class AflamLobbyPanel extends ConsumerWidget {
             textAlign: TextAlign.center,
           ),
       ],
-    );
-  }
-}
-
-/// One side: its colour and name, who sits on it, and the way onto or off it.
-class _Side extends StatelessWidget {
-  const _Side({
-    required this.team,
-    required this.name,
-    required this.players,
-    required this.myId,
-    required this.mine,
-    required this.onJoin,
-    required this.onLeave,
-    required this.onOpen,
-  });
-
-  final int team;
-  final String name;
-  final List<RoomPlayer> players;
-  final String? myId;
-  final bool mine;
-  final VoidCallback? onJoin;
-  final VoidCallback? onLeave;
-
-  /// Host: move this player.
-  final ValueChanged<RoomPlayer>? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l10n = context.l10n;
-    final color = aflamTeamColor(context, team);
-    return Container(
-      padding: const EdgeInsets.all(LammaSpace.md),
-      decoration: ShapeDecoration(
-        color: c.surface,
-        shape: LammaShape.squircle(
-          LammaRadius.lg + context.feel.radiusBoost,
-          side: BorderSide(color: mine ? color : c.hairline, width: mine ? 2 : 1),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: LammaSpace.sm),
-              Expanded(
-                child: Text(
-                  name,
-                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                '${players.length}',
-                style: LammaType.statMd.copyWith(color: c.textSecondary),
-                textDirection: TextDirection.ltr,
-              ),
-            ],
-          ),
-          const SizedBox(height: LammaSpace.sm),
-          for (final p in players)
-            Padding(
-              padding: const EdgeInsets.only(bottom: LammaSpace.xs),
-              child: _Member(
-                player: p,
-                isMe: p.userId == myId,
-                onTap: onOpen == null ? null : () => onOpen!(p),
-              ),
-            ),
-          const Spacer(),
-          if (onJoin != null)
-            LammaButton(
-              label: l10n.aflamJoinTeam,
-              kind: LammaButtonKind.secondary,
-              size: LammaButtonSize.md,
-              onPressed: onJoin,
-            )
-          else if (onLeave != null)
-            TextButton(onPressed: onLeave, child: Text(l10n.aflamLeaveTeam)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A player's face and name, small.
-class _Member extends StatelessWidget {
-  const _Member({required this.player, required this.isMe, this.onTap});
-
-  final RoomPlayer player;
-  final bool isMe;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Squishy(
-      enabled: onTap != null,
-      onTap: onTap,
-      semanticLabel: player.name,
-      child: Opacity(
-        opacity: player.connected ? 1 : 0.5,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            UserAvatar(name: player.name, imageUrl: player.avatarUrl, size: 28),
-            const SizedBox(width: LammaSpace.sm),
-            Flexible(
-              child: Text(
-                player.name,
-                style: LammaType.labelLg.copyWith(color: isMe ? c.saffronText : c.textPrimary),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -103,6 +103,14 @@ class QuizDetail {
     return null;
   }
 
+  /// The mode this is played alone in: [picked] when it can be, else the quiz's own.
+  Mode? soloMode([Mode? picked]) {
+    for (final m in [picked, defaultMode, ...modes]) {
+      if (m != null && !m.isRoomOnly) return m;
+    }
+    return null;
+  }
+
   Mode? get defaultMode => modes.isEmpty
       ? null
       : (modes.cast<Mode?>().firstWhere(

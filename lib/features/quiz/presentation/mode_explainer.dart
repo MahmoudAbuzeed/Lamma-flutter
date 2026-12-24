@@ -23,6 +23,7 @@ ModeWords modeWordsOf(L10n l10n, Mode mode, ModeRules rules, {bool live = false}
     'buzzer' => l10n.modeWhatBuzzer,
     'trivia-bingo' => l10n.modeWhatTriviaBingo,
     'party' => l10n.modeWhatParty,
+    'teams' => l10n.modeWhatTeams,
     _ => own != null && own.isNotEmpty ? own : l10n.modeWhatClassic,
   };
   final time = mode.isParty
@@ -35,6 +36,8 @@ ModeWords modeWordsOf(L10n l10n, Mode mode, ModeRules rules, {bool live = false}
   final out = rules.suddenDeath || rules.minefield.enabled;
   final ends = mode.isParty
       ? [l10n.modeEndParty]
+      : mode.isTeams
+      ? [l10n.modeEndTeams]
       : [
           if (rules.bingo.enabled) l10n.modeEndBingo,
           if (rules.wager.enabled) l10n.modeEndWager else l10n.modeEndScore,
@@ -94,40 +97,39 @@ class ModeExplainer extends StatelessWidget {
         ],
       ),
     );
-    return AnimatedSize(
-      duration: context.motion.decor ? Motion.fast : Duration.zero,
-      alignment: Alignment.topCenter,
-      child: GlowCard(
-        padding: const EdgeInsets.all(LammaSpace.md),
-        accent: style.accent,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                LammaEmoji(style.emblem, size: LammaIconSize.lg),
-                const SizedBox(width: LammaSpace.sm),
-                Expanded(
-                  child: Text(
-                    mode.name,
-                    style: LammaType.titleMd.copyWith(color: c.textPrimary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+    final card = GlowCard(
+      padding: const EdgeInsets.all(LammaSpace.md),
+      accent: style.accent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              LammaEmoji(style.emblem, size: LammaIconSize.lg),
+              const SizedBox(width: LammaSpace.sm),
+              Expanded(
+                child: Text(
+                  mode.name,
+                  style: LammaType.titleMd.copyWith(color: c.textPrimary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ),
-            const SizedBox(height: LammaSpace.xs),
-            Text(words.what, style: LammaType.bodyMd.copyWith(color: c.textPrimary)),
-            line(LammaIcons.timer, words.time),
-            for (final end in words.ends) line(LammaIcons.trophy, end),
-            if (onPlay != null) ...[
-              const SizedBox(height: LammaSpace.md),
-              LammaButton(label: context.l10n.playCta, loading: playing, onPressed: onPlay),
+              ),
             ],
+          ),
+          const SizedBox(height: LammaSpace.xs),
+          Text(words.what, style: LammaType.bodyMd.copyWith(color: c.textPrimary)),
+          line(LammaIcons.timer, words.time),
+          for (final end in words.ends) line(LammaIcons.trophy, end),
+          if (onPlay != null) ...[
+            const SizedBox(height: LammaSpace.md),
+            LammaButton(label: context.l10n.playCta, loading: playing, onPressed: onPlay),
           ],
-        ),
+        ],
       ),
     );
+    // With no motion the size just changes: an AnimatedSize of no duration breaks its own layout.
+    if (!context.motion.decor) return card;
+    return AnimatedSize(duration: Motion.fast, alignment: Alignment.topCenter, child: card);
   }
 }

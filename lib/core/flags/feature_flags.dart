@@ -48,6 +48,7 @@ class FeatureFlags {
     FlagKeys.phoneAuth,
     FlagKeys.aflam,
     FlagKeys.roomLobby,
+    FlagKeys.teamPlay,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -108,6 +109,9 @@ abstract final class FlagKeys {
   /// Computed by the server: rooms on Home with requests to join private ones (contracts 0.38).
   static const roomLobby = 'room_lobby';
 
+  /// Two teams answering together (the mode `teams`); a server that does not name it has none.
+  static const teamPlay = 'team_play';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -139,5 +143,6 @@ abstract final class FlagKeys {
     phoneAuth,
     aflam,
     roomLobby,
+    teamPlay,
   ];
 }

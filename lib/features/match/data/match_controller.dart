@@ -14,6 +14,7 @@ import '../../../core/socket/game_event.dart';
 import '../../aflam/domain/aflam_models.dart';
 import '../../play/domain/answer_payload.dart';
 import '../domain/match_models.dart';
+import '../domain/team_play.dart';
 
 part 'match_controller.freezed.dart';
 part 'match_controller.g.dart';
@@ -39,7 +40,6 @@ abstract class LiveMatchState with _$LiveMatchState {
     Map<String, dynamic>? recap,
     int? wager,
     @Default(false) bool wagerAccepted,
-    @Default(<String, int>{}) Map<String, int> teams,
     @Default(false) bool spectating,
     Map<String, dynamic>? rules,
     @Default(0) int hostLineSeq,
@@ -91,6 +91,9 @@ abstract class LiveMatchState with _$LiveMatchState {
     /// An Aflam match (no quiz): the turn on stage and what this player may
     /// know of it. Null in every other mode.
     AflamGame? aflam,
+
+    /// A match of two teams that answer together. Null in every other mode.
+    TeamPlay? teamPlay,
   }) = _LiveMatchState;
 
   const LiveMatchState._();
@@ -115,8 +118,33 @@ abstract class LiveMatchState with _$LiveMatchState {
 
   bool get isAflam => aflam != null;
 
+  /// Two teams, each held to the one answer its captain locks.
+  bool get isTeams => teamPlay != null;
+
   /// The side this player is on in a match played in two teams.
   int? get myTeam => spectating ? null : standingOf(me ?? '')?.team;
+
+  /// I lock my side's answer.
+  bool get isCaptain => !spectating && (teamPlay?.isCaptain(me) ?? false);
+
+  /// My side has answered the open question.
+  bool get myTeamLocked => teamPlay?.locked.contains(myTeam) ?? false;
+
+  /// What I suggested for the open question.
+  AnswerPayload? get mySuggestion {
+    final mine = teamPlay?.suggestions[me];
+    return mine == null ? null : AnswerPayload.fromJson(mine);
+  }
+
+  /// Teams: I may still have my say on the open question.
+  bool get canSuggest =>
+      isTeams &&
+      phaseKind == MatchPhase.question &&
+      myTeam != null &&
+      !myTeamLocked &&
+      !lostToLeaving;
+
+  bool get canLock => canSuggest && isCaptain && !teamPlay!.locking;
 
   /// This player's part in the Aflam turn on stage.
   AflamPart get aflamPart => aflam?.partOf(me: me, myTeam: myTeam) ?? AflamPart.watcher;
@@ -301,6 +329,7 @@ class MatchController extends _$MatchController {
       myVote: snap.myVote ?? state.myVote,
       difficulty: snap.difficulty ?? state.difficulty,
       aflam: snap.aflam == null ? state.aflam : AflamGame.fromSnapshot(snap.aflam!),
+      teamPlay: _teamsOf(snap) ?? state.teamPlay,
       // A screen that opens after `match:started` went out learns the match
       // from a snapshot, which names the quiz by id only.
       started:
@@ -328,6 +357,10 @@ class MatchController extends _$MatchController {
       state = state.copyWith(
         spectating: snap.players.every((p) => p.userId != _me || p.role == 'SPECTATOR'),
       );
+    }
+    if (state.teamPlay case final play?) {
+      if (play.rows.isNotEmpty) state = state.copyWith(spectating: play.teamOf(_me) == null);
+      _seat(play);
     }
     _armDeadline();
   }
@@ -370,6 +403,12 @@ class MatchController extends _$MatchController {
   Future<void> _sendPending(int phaseSeq) async {
     final payload = _pending;
     if (payload == null || _pendingItem != state.phase.itemIdx) return;
+    if (state.isTeams) {
+      // What a member has not sent is still their say; the server sends what
+      // most of the side suggested when nobody locks.
+      if (state.phase.phaseSeq == phaseSeq) await suggest(payload);
+      return;
+    }
     if (state.phase.phaseSeq != phaseSeq || !state.canAnswer) return;
     final buzzer = state.rules?['buzzer'];
     if (buzzer is Map && buzzer['enabled'] == true && state.buzzWinnerId != _me) return;
@@ -422,10 +461,12 @@ class MatchController extends _$MatchController {
           finaleBet: null,
           finaleBetAccepted: false,
           aflam: _isAflam(started.rules) ? AflamGame.started(_block(d['aflam'])) : null,
+          teamPlay: _isTeams(started.rules) ? TeamPlay(rows: TeamPlay.rowsOf(d['teams'])) : null,
         );
         state = state.copyWith(
           spectating: !state.isReferee && started.players.every((p) => p.userId != _me),
         );
+        if (state.teamPlay case final play?) _seat(play);
       case 'match:phase':
         final phase = PhaseInfo.fromJson(d);
         final newItem = phase.itemIdx != state.phase.itemIdx;
@@ -453,6 +494,7 @@ class MatchController extends _$MatchController {
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
           aflam: _aflamPhase(phase, _block(d['aflam'])),
+          teamPlay: newItem ? state.teamPlay?.onItem() : state.teamPlay,
         );
         if (newItem) {
           _answerId = null;
@@ -506,6 +548,7 @@ class MatchController extends _$MatchController {
         final who = d['userId'];
         if (who is String && _isOpenItem(d) && !state.leftApp.contains(who)) {
           state = state.copyWith(leftApp: {...state.leftApp, who});
+          if (who == _me) _dropMySuggestion();
         }
       case 'match:player_eliminated':
         state = state.copyWith(eliminated: {...state.eliminated, d['userId'] as String? ?? ''});
@@ -522,18 +565,46 @@ class MatchController extends _$MatchController {
       case 'match:player_joined':
         final s = Standing.fromJson(d);
         if (state.standings.every((x) => x.userId != s.userId)) {
-          state = state.copyWith(standings: [...state.standings, s], total: state.total + 1);
+          state = state.copyWith(
+            standings: [...state.standings, s],
+            // A Teams match counts the sides that answered, not the players.
+            total: state.isTeams ? state.total : state.total + 1,
+          );
         }
       case 'match:role_changed':
         if (d['userId'] == _me) state = state.copyWith(spectating: d['role'] == 'SPECTATOR');
         // A promoted spectator is seated on a side: the snapshot has it and the part.
-        if (state.isAflam) unawaited(resync());
+        if (state.isAflam || state.isTeams) unawaited(resync());
+      case 'match:teams':
+        _onTeams(d['teams'], open: _itemOpen);
+      case 'match:team_suggestion':
+        final who = d['userId'];
+        if (who is String && _isOpenItem(d)) {
+          state = state.copyWith(teamPlay: state.teamPlay?.onSuggestion(who, _block(d['payload'])));
+        }
+      case 'match:team_locked':
+        final team = (d['team'] as num?)?.toInt();
+        if (team != null && _isOpenItem(d)) {
+          state = state.copyWith(teamPlay: state.teamPlay?.onLocked(team));
+        }
+      case 'match:team_answer':
+        final team = (d['team'] as num?)?.toInt();
+        if (team != null && _isOpenItem(d)) {
+          state = state.copyWith(
+            teamPlay: state.teamPlay?.onAnswer(team: team, answer: TeamAnswer.fromJson(d)),
+          );
+        }
       case 'match:aflam_suggestions':
         state = state.copyWith(aflam: state.aflam?.onSuggestions(d));
       case 'match:aflam_secret':
         state = state.copyWith(aflam: state.aflam?.onSecret(d));
       case 'match:aflam_guessed':
         state = state.copyWith(aflam: state.aflam?.onGuessed(d));
+      case 'match:reveal' when state.isTeams:
+        final reveal = MatchReveal.fromJson(d);
+        final play = state.teamPlay!.onReveal(reveal.perTeam);
+        state = state.copyWith(reveal: reveal, revealFresh: true, teamPlay: play);
+        _seat(play);
       case 'match:reveal':
         final reveal = MatchReveal.fromJson(d);
         final mine = reveal.forUser(_me);
@@ -645,6 +716,7 @@ class MatchController extends _$MatchController {
         );
       case 'match:leaderboard':
         state = state.copyWith(standings: _standings(d['standings']));
+        _onTeams(d['teams']);
       case 'match:podium':
         final podium = MatchPodium.fromJson(d);
         state = state.copyWith(
@@ -652,6 +724,7 @@ class MatchController extends _$MatchController {
           standings: podium.standings.isEmpty ? state.standings : podium.standings,
           aflam: state.aflam?.onPodium(_block(d['aflam'])),
         );
+        _onTeams(d['teams']);
       case 'match:recap':
         state = state.copyWith(recap: d);
       case 'match:host_line':
@@ -666,6 +739,61 @@ class MatchController extends _$MatchController {
   static bool _isAflam(Map<String, dynamic> rules) {
     final rule = rules['aflam'];
     return rule is Map && rule['enabled'] == true;
+  }
+
+  static bool _isTeams(Map<String, dynamic> rules) =>
+      rules['team'] is Map && ModeRules.fromJson(rules).isTeamPlay;
+
+  /// The open item's points are not shown yet, though a table may have them.
+  bool get _itemOpen =>
+      state.phaseKind == MatchPhase.question ||
+      state.phaseKind == MatchPhase.locked ||
+      (state.phaseKind == MatchPhase.reveal && state.reveal == null);
+
+  /// A snapshot's Teams match. The server scores a side as it locks, so a
+  /// table read while a question is open has those points already.
+  static TeamPlay? _teamsOf(MatchSnapshot snap) {
+    if (!_isTeams(snap.rules)) return null;
+    final locked = snap.teamsLocked.toSet();
+    return TeamPlay(
+      rows: TeamPlay.rowsOf(snap.teams),
+      locked: locked,
+      counted: snap.phaseKind == MatchPhase.reveal ? teamSides.toSet() : locked,
+      suggestions: {for (final s in snap.teamSuggestions) s.userId: ?s.payload},
+      answer: snap.teamAnswer,
+    );
+  }
+
+  /// A table of the two sides came: whoever moved, joined or took the armband.
+  void _onTeams(Object? raw, {bool open = false}) {
+    final play = state.teamPlay?.onTable(raw, open: open);
+    if (play == null) return;
+    state = state.copyWith(teamPlay: play);
+    _seat(play);
+  }
+
+  /// The players carry their side's number and score: nobody scores alone.
+  void _seat(TeamPlay play) {
+    state = state.copyWith(
+      standings: [
+        for (final s in state.standings)
+          switch (play.row(play.teamOf(s.userId))) {
+            final TeamRow r => s.copyWith(
+              team: r.team,
+              score: r.score,
+              rank: r.rank,
+              streak: r.streak,
+            ),
+            null => s,
+          },
+      ],
+    );
+  }
+
+  /// Leaving the app costs a member their say: the server took it back.
+  void _dropMySuggestion() {
+    if (state.myTeamLocked) return;
+    state = state.copyWith(teamPlay: state.teamPlay?.onSuggestion(_me, null));
   }
 
   static Map<String, dynamic>? _block(Object? raw) => switch (raw) {
@@ -805,6 +933,70 @@ class MatchController extends _$MatchController {
     }
   }
 
+  /// Teams: shows my side what I would answer, in place of what I showed
+  /// before. Drawn at once and taken back if the server refuses it.
+  Future<String?> suggest(AnswerPayload payload) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null || !state.canSuggest) return null;
+    final before = state.teamPlay?.suggestions[_me];
+    final mine = payload.toJson();
+    if (const DeepCollectionEquality().equals(before, mine)) return 'accepted';
+    final itemIdx = state.phase.itemIdx;
+    state = state.copyWith(teamPlay: state.teamPlay?.onSuggestion(_me, mine));
+    final ack = await socket.emitAck('match:suggest', {
+      'matchId': matchId,
+      'itemIdx': itemIdx,
+      'seq': state.phase.phaseSeq,
+      'payload': mine,
+    });
+    if (!ref.mounted) return null;
+    final status = switch (ack) {
+      AckOk(:final data) => data['status'] as String? ?? 'accepted',
+      AckErr(:final code) => code,
+    };
+    if (status != 'accepted' &&
+        state.phase.itemIdx == itemIdx &&
+        identical(state.teamPlay?.suggestions[_me], mine)) {
+      state = state.copyWith(teamPlay: state.teamPlay?.onSuggestion(_me, before));
+    }
+    return status;
+  }
+
+  /// Teams, the captain: locks the side's one answer. It is final.
+  Future<String?> lockTeam(AnswerPayload payload) async {
+    final socket = ref.read(gameSocketProvider);
+    final team = state.myTeam;
+    if (socket == null || team == null || !state.canLock) return null;
+    _answerId ??= _uuid.v4();
+    final itemIdx = state.phase.itemIdx;
+    final sent = payload.toJson();
+    state = state.copyWith(teamPlay: state.teamPlay?.copyWith(locking: true));
+    final ack = await socket.emitAck('match:answer', {
+      'matchId': matchId,
+      'itemIdx': itemIdx,
+      'seq': state.phase.phaseSeq,
+      'answerId': _answerId,
+      'payload': sent,
+    });
+    if (!ref.mounted) return null;
+    final status = switch (ack) {
+      AckOk(:final data) => data['status'] as String? ?? 'accepted',
+      AckErr(:final code) => code,
+    };
+    if (state.phase.itemIdx != itemIdx) return status;
+    state = state.copyWith(
+      teamPlay: status == 'accepted'
+          ? state.teamPlay?.onAnswer(
+              team: team,
+              answer: TeamAnswer(byUserId: _me, payload: sent),
+            )
+          : state.teamPlay?.copyWith(locking: false),
+    );
+    // The side had answered already, or somebody else wears the armband now.
+    if (status == 'dup' || status == 'not_captain') unawaited(resync());
+    return status;
+  }
+
   /// Tells the server the app went to the background ([focused] false) or came
   /// back after [awayMs]. True when the server holds that this player left the
   /// app during the open question.
@@ -822,6 +1014,7 @@ class MatchController extends _$MatchController {
     if (ack case AckOk(:final data) when data['leftApp'] == true) {
       if (state.phase.itemIdx == itemIdx && !state.leftApp.contains(_me)) {
         state = state.copyWith(leftApp: {...state.leftApp, _me});
+        _dropMySuggestion();
       }
       return true;
     }

@@ -266,11 +266,35 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   «معرفش» (`passItem`) is a miss that shows the answer. The server still gets an `OptionAnswer`.
   Questions of pictures, maps and orders are answered as ever. A PICTURE_BOX of choices plays
   paged, its picture shown once answered.
-- **A mode says what it is where it is picked.** The server lists the modes worth choosing between
-  (contracts 0.41.0: no minefield, forced or random order, live-5, showdown or teams; an old room or
-  a link can still name one, so its rules and screens stay). A `ModeCard` carries a plain line and
-  the picked one opens its explainer (`mode_explainer.dart`: what you do, the time, how it ends),
-  worded from the mode's rules, not from its slug. `Mode.isRoomOnly` modes are not offered solo.
+- **A mode says what it is where it is picked, and it is picked with the pack.** The server lists
+  the modes worth choosing between (contracts 0.41.0: no minefield, forced or random order, live-5,
+  showdown or teams; an old room or a link can still name one, so its rules and screens stay). A
+  `ModeCard` carries a plain line and the picked one opens its explainer (`mode_explainer.dart`:
+  what you do, the time, how it ends), worded from the mode's rules, not from its slug.
+  `Mode.isRoomOnly` modes are not offered solo. `inModeOrder` is the one order of a list of modes.
+  A room picks its mode in `GameSetup` (`features/rooms/presentation/game_setup.dart`), the same on
+  `HostPartyScreen` and in the lobby, from `roomModesProvider(format)`. A new pack goes through
+  `packPatch`: the mode stays when the pack has it, else the party comes back. A mode with a clock
+  for each question, Speed Run included, plays at the host's `nextItemSeconds`
+  (`ModeRules.withItemSeconds`), and its words say that number: never write a mode's own seconds
+  into a room's copy. A solo play has no such setting and keeps the mode's own.
+- **Any pack can be played alone.** `playPackAlone` (`features/quiz/presentation/play_alone.dart`)
+  is the one way in, from the quiz page on either side of Home (`PlayPair`) and from the menu of a
+  pack of one's own. A mode that needs other people gives way to the pack's solo one
+  (`QuizDetail.soloMode`). Aflam has no pack, and a finished topic has nothing left to play alone.
+- **Teams («فريقين»): one answer a side, and its captain sends it** (flag `team_play`, off unless
+  the server says true; contracts 0.38.0, `rules.team.answer == 'captain'`, `ModeRules.isTeamPlay`).
+  `GET /modes` leaves it out for older apps, so `teamsModeProvider` reads it by its slug, once.
+  The lobby shows `TeamSides` (sides from `room:team`, the captain's star and the name
+  from `room:team_edit`), which Aflam shares; it starts once `RoomState.teamsCanStart`. In the match
+  `LiveMatchState.teamPlay` (`TeamPlay`, `features/match/domain/team_play.dart`) is the whole of it
+  and `TeamsMatchView` draws it. A tap is a suggestion the side sees (`suggest`, `match:suggest`),
+  never an answer; only the captain's button answers (`lockTeam`, `match:answer`), and when time
+  runs out the server takes the most suggested. Points come at the reveal: a `match:teams` table
+  read while a question is open already counts a side that has locked, so `onTable(open: true)`
+  keeps the scores on screen, or they would give the answer away. While a question is open a
+  player's own microphone goes to their side only (`CallController.confide`): the one who speaks
+  restricts it, so never pair it with `hush`, whose resubscribe a restriction swallows.
 - **A question's picture is a `NetPicture`** (`lib/shared/widgets/net_picture.dart`), never a bare
   `CachedNetworkImage`: it is cached under its key and not its signed link (`pictureCacheKey`),
   says that it is loading, tries once more by itself, then offers the button that loads it again.

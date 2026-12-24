@@ -27,10 +27,19 @@ Future<String?> showRoomNameSheet(
   required String action,
   String? note,
   String initial = '',
+  String? label,
+  int maxLength = roomNameMax,
 }) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _RoomNameSheet(title: title, action: action, note: note, initial: initial),
+  builder: (_) => _RoomNameSheet(
+    title: title,
+    action: action,
+    note: note,
+    initial: initial,
+    label: label,
+    maxLength: maxLength,
+  ),
 );
 
 class _RoomNameSheet extends StatefulWidget {
@@ -38,13 +47,19 @@ class _RoomNameSheet extends StatefulWidget {
     required this.title,
     required this.action,
     required this.initial,
+    required this.maxLength,
     this.note,
+    this.label,
   });
 
   final String title;
   final String action;
   final String? note;
   final String initial;
+  final int maxLength;
+
+  /// What is named, when it is not the room.
+  final String? label;
 
   @override
   State<_RoomNameSheet> createState() => _RoomNameSheetState();
@@ -86,11 +101,11 @@ class _RoomNameSheetState extends State<_RoomNameSheet> {
             ],
             const SizedBox(height: LammaSpace.lg),
             LammaTextField(
-              label: context.l10n.roomTitle,
-              hint: context.l10n.roomTitleHint,
+              label: widget.label ?? context.l10n.roomTitle,
+              hint: widget.label == null ? context.l10n.roomTitleHint : null,
               controller: _name,
               autofocus: true,
-              maxLength: roomNameMax,
+              maxLength: widget.maxLength,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
             ),

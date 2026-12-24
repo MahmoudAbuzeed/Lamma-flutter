@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/flags/feature_flags.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/paged.dart';
@@ -228,6 +229,64 @@ Future<List<Mode>> modes(Ref ref, {String? format}) {
     ..cacheFor(const Duration(minutes: 30))
     ..watch(localeControllerProvider);
   return ref.watch(modesRepositoryProvider).list(format: format);
+}
+
+/// The order modes are offered in, wherever there is more than one to pick from.
+const _modeOrder = [
+  'party',
+  'speed-run',
+  'classic',
+  'teams',
+  'sudden-death',
+  'buzzer',
+  'wager-party',
+  'trivia-bingo',
+];
+
+/// [modes] in the app's order; one it does not know keeps its place after them.
+List<Mode> inModeOrder(Iterable<Mode> modes) {
+  int place(Mode m) {
+    final at = m.isOfficial ? _modeOrder.indexOf(m.slug ?? '') : -1;
+    return at < 0 ? _modeOrder.length : at;
+  }
+
+  final indexed = modes.indexed.toList()
+    ..sort((a, b) {
+      final byPlace = place(a.$2).compareTo(place(b.$2));
+      return byPlace != 0 ? byPlace : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in indexed) e.$2];
+}
+
+/// The mode two teams play, or null while the server has it off. `GET /modes` leaves it out,
+/// for the app versions with no captain's screen, so it is read by its slug. It is read once:
+/// the other modes wait for this one, so a failure leaves it out rather than try again.
+@riverpod
+Future<Mode?> teamsMode(Ref ref) async {
+  if (!ref.watch(flagProvider(FlagKeys.teamPlay))) return null;
+  ref.watch(localeControllerProvider);
+  try {
+    final mode = await ref.watch(modesRepositoryProvider).get('teams');
+    if (ref.mounted) ref.cacheFor(const Duration(minutes: 30));
+    return mode;
+  } on ApiException {
+    return null;
+  }
+}
+
+/// Every mode a room may pick for a quiz of [format].
+@riverpod
+Future<List<Mode>> roomModes(Ref ref, {required String format}) async {
+  final teamsRead = ref.watch(teamsModeProvider.future);
+  final listed = await ref.watch(modesProvider(format: format).future);
+  final teams = await teamsRead;
+  return inModeOrder([
+    ...listed,
+    if (teams != null &&
+        teams.applicableFormats.contains(format) &&
+        listed.every((m) => m.id != teams.id))
+      teams,
+  ]);
 }
 
 @riverpod

@@ -33,6 +33,26 @@ class _Local extends Fake implements lk.LocalParticipant {
     canPublish: true,
   );
 
+  /// The last word on who may hear and see me: null for everyone, else each
+  /// person's whole or per-track permission.
+  Map<String, Object>? allowed;
+  int permissionCalls = 0;
+  final cameras = <_LocalCamera>[];
+
+  @override
+  void setTrackSubscriptionPermissions({
+    required bool allParticipantsAllowed,
+    List<lk.ParticipantTrackPermission> trackPermissions = const [],
+  }) {
+    permissionCalls++;
+    allowed = allParticipantsAllowed
+        ? null
+        : {
+            for (final p in trackPermissions)
+              p.participantIdentity: p.allTracksAllowed ? 'all' : p.allowedTrackSids!,
+          };
+  }
+
   @override
   String get identity => 'me';
   @override
@@ -44,7 +64,7 @@ class _Local extends Fake implements lk.LocalParticipant {
   @override
   bool isCameraEnabled() => cam;
   @override
-  List<lk.LocalTrackPublication<lk.LocalVideoTrack>> get videoTrackPublications => const [];
+  List<lk.LocalTrackPublication<lk.LocalVideoTrack>> get videoTrackPublications => cameras;
 
   @override
   Future<lk.LocalTrackPublication?> setMicrophoneEnabled(
@@ -66,6 +86,17 @@ class _Local extends Fake implements lk.LocalParticipant {
     cameraOptions = cameraCaptureOptions;
     return null;
   }
+}
+
+class _LocalCamera extends Fake implements lk.LocalTrackPublication<lk.LocalVideoTrack> {
+  _LocalCamera(this.sid);
+
+  @override
+  final String sid;
+  @override
+  lk.LocalVideoTrack? get track => null;
+  @override
+  bool get muted => false;
 }
 
 class _VideoTrack extends Fake implements lk.RemoteVideoTrack;
@@ -578,6 +609,56 @@ void main() {
 
       call.controller.hush(const {});
       expect(omar.mics.single.subscribed, isTrue);
+      await call.leaveRoom();
+    });
+
+    test('my voice goes to my side only, and everyone still sees me', () async {
+      final call = _Call();
+      await call.controller.connect();
+      expect(call.room.local.permissionCalls, 0, reason: 'an ordinary call asks for nothing');
+      call.room.remotes.addAll({'u2': _Remote('u2', 'Omar'), 'u3': _Remote('u3', 'Sara')});
+      call.room.local.cameras.add(_LocalCamera('TR_mine'));
+
+      call.controller.confide({'u2', 'u9'});
+      // u9 is on my side and not in the call yet.
+      expect(call.room.local.allowed, {
+        'u2': 'all',
+        'u9': 'all',
+        'u3': ['TR_mine'],
+      });
+
+      // Someone who joins the call meanwhile sees me and does not hear me.
+      final ali = _Remote('u4', 'Ali');
+      call.room.remotes['u4'] = ali;
+      await call.emit(lk.ParticipantConnectedEvent(participant: ali));
+      expect(call.room.local.allowed!['u4'], ['TR_mine']);
+
+      call.controller.confide(null);
+      expect(call.room.local.allowed, isNull);
+      await call.leaveRoom();
+    });
+
+    test('joining the call during a question is private from the start', () async {
+      final call = _Call();
+      call.room.remotes['u3'] = _Remote('u3', 'Sara');
+      call.controller.confide({'u2'});
+      await call.controller.connect();
+      expect(call.room.local.allowed, {'u2': 'all', 'u3': <String>[]});
+      await call.leaveRoom();
+    });
+
+    test('a reconnect says again who may hear me, also that everyone may', () async {
+      final call = _Call();
+      await call.controller.connect();
+      call.controller.confide({'u2'});
+      call.room.local.allowed = null;
+      await call.emit(const lk.RoomReconnectedEvent());
+      expect(call.room.local.allowed, {'u2': 'all'});
+      call.controller.confide(null);
+      // The line was down when the question closed: the server still holds it.
+      call.room.local.allowed = {'u2': 'all'};
+      await call.emit(const lk.RoomReconnectedEvent());
+      expect(call.room.local.allowed, isNull);
       await call.leaveRoom();
     });
 
