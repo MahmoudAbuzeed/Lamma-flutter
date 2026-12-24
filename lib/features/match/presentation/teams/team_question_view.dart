@@ -38,6 +38,10 @@ class _TeamQuestionViewState extends ConsumerState<TeamQuestionView> {
   AnswerPayload? _initial;
   int _opened = 0;
 
+  /// The answer field has the keyboard. The scaffold hides the keyboard's
+  /// inset from its body, so focus is what the bar under the question goes by.
+  bool _typing = false;
+
   MatchController get _match => ref.read(matchControllerProvider(widget.matchId).notifier);
 
   @override
@@ -135,17 +139,24 @@ class _TeamQuestionViewState extends ConsumerState<TeamQuestionView> {
                   opacity: q.open ? 1 : 0.6,
                   child: IgnorePointer(
                     ignoring: !q.open,
-                    child: LiveAnswerInput(
-                      key: ValueKey('team-input-${item.itemIdx}-$_opened'),
-                      item: item,
-                      matchId: widget.matchId,
-                      answered: !q.open,
-                      typing: q.typing,
-                      initial: _initial,
-                      hint: context.l10n.answerFieldHint,
-                      onAnswer: (_) async {},
-                      onDraft: (p) => _onDraft(p, text: text),
-                      onSubmitDraft: _suggest,
+                    child: Focus(
+                      skipTraversal: true,
+                      canRequestFocus: false,
+                      onFocusChange: (has) {
+                        if (has != _typing) setState(() => _typing = has);
+                      },
+                      child: LiveAnswerInput(
+                        key: ValueKey('team-input-${item.itemIdx}-$_opened'),
+                        item: item,
+                        matchId: widget.matchId,
+                        answered: !q.open,
+                        typing: q.typing,
+                        initial: _initial,
+                        hint: context.l10n.answerFieldHint,
+                        onAnswer: (_) async {},
+                        onDraft: (p) => _onDraft(p, text: text),
+                        onSubmitDraft: _suggest,
+                      ),
                     ),
                   ),
                 ),
@@ -167,6 +178,7 @@ class _TeamQuestionViewState extends ConsumerState<TeamQuestionView> {
           matchId: widget.matchId,
           draft: _draft,
           text: text,
+          tight: _typing,
           lost: q.lost,
           onSuggest: _suggest,
           onLock: _lock,
@@ -409,6 +421,7 @@ class _TeamBar extends ConsumerWidget {
     required this.matchId,
     required this.draft,
     required this.text,
+    required this.tight,
     required this.lost,
     required this.onSuggest,
     required this.onLock,
@@ -417,6 +430,9 @@ class _TeamBar extends ConsumerWidget {
   final String matchId;
   final ValueNotifier<AnswerPayload?> draft;
   final bool text;
+
+  /// The keyboard is up: the button alone, without the line over it.
+  final bool tight;
   final bool lost;
   final VoidCallback onSuggest;
   final VoidCallback onLock;
@@ -440,7 +456,6 @@ class _TeamBar extends ConsumerWidget {
         );
       }),
     );
-    final tight = MediaQuery.viewInsetsOf(context).bottom > 0;
     Widget line(String words) => Text(
       words,
       textAlign: TextAlign.center,

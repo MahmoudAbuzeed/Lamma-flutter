@@ -12,34 +12,72 @@ import '../../../shared/widgets/widgets.dart';
 import '../../social/data/social_repository.dart';
 import '../data/call_controller.dart';
 
-/// Join button, then mic / camera toggles and who is in the call. Renders
-/// nothing when LiveKit is off for this server or flag.
+/// Whether [CallBar] has anything to show for this room: the server has calls,
+/// and has not just said it has none.
+bool callOffered(WidgetRef ref, String roomId) =>
+    ref.watch(flagProvider(FlagKeys.voiceCalls)) &&
+    ref.watch(callControllerProvider(roomId).select((s) => s.status != CallStatus.unavailable));
+
+/// Join button, then mic / camera toggles, who is in the call and the way out
+/// of it. Renders nothing when LiveKit is off for this server or flag.
+///
+/// Every screen of a room carries it, in every phase of a match and with the
+/// keyboard up, so it is also what tells the player about their call (a
+/// blocked mic, a dropped connection).
 class CallBar extends ConsumerWidget {
-  const CallBar({required this.roomId, super.key});
+  const CallBar({required this.roomId, super.key, this.compact = false});
 
   final String roomId;
 
+  /// The buttons alone, for a narrow place such as a header.
+  final bool compact;
+
+  void _listen(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final provider = callControllerProvider(roomId);
+    // The lobby stays mounted under a match: only the screen on top speaks.
+    bool onTop() => ModalRoute.of(context)?.isCurrent ?? true;
+    ref
+      ..listen(provider.select((s) => s.noticeSeq), (_, _) {
+        if (!onTop()) return;
+        final text = switch (ref.read(provider).notice) {
+          CallNotice.micBlocked => l10n.micBlocked,
+          CallNotice.cameraBlocked => l10n.cameraBlocked,
+          CallNotice.removed => l10n.callRemoved,
+          CallNotice.dropped => l10n.callDropped,
+          CallNotice.unavailable => l10n.callsUnavailable,
+          null => null,
+        };
+        if (text != null) showToast(context, text);
+      })
+      ..listen(provider.select((s) => s.status), (_, next) {
+        // The full bar writes it beside the button; here there is no room for it.
+        if (compact && next == CallStatus.failed && onTop()) showToast(context, l10n.callFailed);
+      });
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    _listen(context, ref);
     final c = context.colors;
     final l10n = context.l10n;
     final provider = callControllerProvider(roomId);
+    if (!callOffered(ref, roomId)) return const SizedBox.shrink();
     final status = ref.watch(provider.select((s) => s.status));
     final n = ref.read(provider.notifier);
-    if (status == CallStatus.unavailable || !ref.watch(flagProvider(FlagKeys.voiceCalls))) {
-      return const SizedBox.shrink();
-    }
     if (status == CallStatus.off || status == CallStatus.failed) {
+      final join = LammaButton(
+        label: l10n.joinVoice,
+        icon: const Icon(LammaIcons.headset),
+        kind: LammaButtonKind.secondary,
+        size: LammaButtonSize.md,
+        expand: false,
+        onPressed: n.connect,
+      );
+      if (compact) return Align(alignment: AlignmentDirectional.centerStart, child: join);
       return Row(
         children: [
-          LammaButton(
-            label: l10n.joinVoice,
-            icon: const Icon(LammaIcons.headset),
-            kind: LammaButtonKind.secondary,
-            size: LammaButtonSize.md,
-            expand: false,
-            onPressed: n.connect,
-          ),
+          join,
           if (status == CallStatus.failed) ...[
             const SizedBox(width: LammaSpace.sm),
             Flexible(
@@ -56,9 +94,6 @@ class CallBar extends ConsumerWidget {
       provider.select((s) => (s.micOn, s.camOn, s.canPublish, s.videoAllowed, s.reconnecting)),
     );
     final micAllowed = ref.watch(provider.select((s) => s.micAllowed));
-    final ids = ref.watch(
-      provider.select((s) => [for (final p in s.participants) '${p.identity}\u0000${p.name}']),
-    );
     Widget toggle({
       required bool on,
       required IconData onIcon,
@@ -105,26 +140,12 @@ class CallBar extends ConsumerWidget {
               tooltip: l10n.camera,
               onTap: call.$3 ? n.toggleCam : null,
             ),
-          const SizedBox(width: LammaSpace.md),
-          Expanded(
-            child: SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final id in ids)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: LammaSpace.sm - 2),
-                      child: _CallAvatar(
-                        roomId: roomId,
-                        identity: id.split('\u0000').first,
-                        name: id.split('\u0000').last,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          if (compact)
+            const Spacer()
+          else ...[
+            const SizedBox(width: LammaSpace.md),
+            Expanded(child: _CallFaces(roomId: roomId)),
+          ],
           if (status == CallStatus.connecting || call.$5)
             const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           IconButton(
@@ -132,6 +153,39 @@ class CallBar extends ConsumerWidget {
             onPressed: n.disconnect,
             icon: Icon(LammaIcons.callEnd, color: c.wrong),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is in the call, in one scrolling line.
+class _CallFaces extends ConsumerWidget {
+  const _CallFaces({required this.roomId});
+
+  final String roomId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ids = ref.watch(
+      callControllerProvider(roomId).select(
+        (s) => [for (final p in s.participants) '${p.identity}\u0000${p.name}'].join('\u0001'),
+      ),
+    );
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final id in ids.isEmpty ? const <String>[] : ids.split('\u0001'))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: LammaSpace.sm - 2),
+              child: _CallAvatar(
+                roomId: roomId,
+                identity: id.split('\u0000').first,
+                name: id.split('\u0000').last,
+              ),
+            ),
         ],
       ),
     );
@@ -195,10 +249,6 @@ class SpeakingRing extends ConsumerWidget {
 
 /// Video tiles of every participant with a camera on. While a question is
 /// open ([compact]) it keeps at most three small tiles, local first.
-///
-/// Every screen of a room carries the strip, while [CallBar] steps aside
-/// during a question, so the strip is also what tells the player about their
-/// call (a blocked mic, a dropped connection).
 class VideoStrip extends ConsumerWidget {
   const VideoStrip({
     required this.roomId,
@@ -220,20 +270,6 @@ class VideoStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    ref.listen(callControllerProvider(roomId).select((s) => s.noticeSeq), (_, _) {
-      // The lobby stays mounted under a match: only the screen on top speaks.
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-      final text = switch (ref.read(callControllerProvider(roomId)).notice) {
-        CallNotice.micBlocked => l10n.micBlocked,
-        CallNotice.cameraBlocked => l10n.cameraBlocked,
-        CallNotice.removed => l10n.callRemoved,
-        CallNotice.dropped => l10n.callDropped,
-        CallNotice.unavailable => l10n.callsUnavailable,
-        null => null,
-      };
-      if (text != null) showToast(context, text);
-    });
     final view = ref.watch(
       callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
     );

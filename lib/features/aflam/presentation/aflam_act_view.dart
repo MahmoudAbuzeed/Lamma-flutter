@@ -43,6 +43,10 @@ class _AflamActViewState extends ConsumerState<AflamActView> {
 
   static const double _facesHeight = 360;
 
+  /// Under this height (a small phone with the keyboard up) a guesser keeps the
+  /// hint and the field, and the stage the rest.
+  static const double _shortHeight = 260;
+
   @override
   void initState() {
     super.initState();
@@ -152,7 +156,10 @@ class _AflamActViewState extends ConsumerState<AflamActView> {
               ),
               child: switch (v.part) {
                 AflamPart.actor => _ActorPanel(matchId: widget.matchId, prep: _prep),
-                AflamPart.guesser => _GuesserPanel(matchId: widget.matchId),
+                AflamPart.guesser => _GuesserPanel(
+                  matchId: widget.matchId,
+                  short: box.maxHeight < _shortHeight,
+                ),
                 AflamPart.picker => _WatcherPanel(matchId: widget.matchId, knowsTitle: true),
                 AflamPart.watcher => _WatcherPanel(matchId: widget.matchId, knowsTitle: false),
               },
@@ -195,6 +202,8 @@ class _StageEmpty extends ConsumerWidget {
   final String? roomId;
   final bool isActor;
 
+  static const double _shortHeight = 210;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -203,37 +212,47 @@ class _StageEmpty extends ConsumerWidget {
         ? CallStatus.unavailable
         : ref.watch(callControllerProvider(room).select((s) => s.status));
     final inCall = status == CallStatus.connected;
-    return Padding(
-      padding: const EdgeInsets.all(LammaSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const LammaEmoji('🎭', size: 56),
-          const SizedBox(height: LammaSpace.md),
-          if (isActor && room != null)
-            ActorCameraPrompt(roomId: room, onDark: true)
-          else ...[
-            Text(
-              inCall || room == null ? l10n.aflamStageNoVideo(name) : l10n.aflamStageJoinCall,
-              style: LammaType.bodyLg.copyWith(color: LammaPanes.cream),
-              textAlign: TextAlign.center,
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Little is left of the stage under the keyboard: the words alone, and the call
+        // bar under the stage has the button.
+        final short = box.maxHeight < _shortHeight;
+        return Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(short ? LammaSpace.sm : LammaSpace.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!short) ...[
+                  const LammaEmoji('🎭', size: 56),
+                  const SizedBox(height: LammaSpace.md),
+                ],
+                if (isActor && room != null)
+                  ActorCameraPrompt(roomId: room, onDark: true)
+                else ...[
+                  Text(
+                    inCall || room == null ? l10n.aflamStageNoVideo(name) : l10n.aflamStageJoinCall,
+                    style: LammaType.bodyLg.copyWith(color: LammaPanes.cream),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (!short && !inCall && room != null && status != CallStatus.unavailable) ...[
+                    const SizedBox(height: LammaSpace.sm),
+                    LammaButton(
+                      label: l10n.joinVoice,
+                      icon: const Icon(LammaIcons.headset),
+                      kind: LammaButtonKind.accent,
+                      size: LammaButtonSize.md,
+                      expand: false,
+                      loading: status == CallStatus.connecting,
+                      onPressed: () => ref.read(callControllerProvider(room).notifier).connect(),
+                    ),
+                  ],
+                ],
+              ],
             ),
-            if (!inCall && room != null && status != CallStatus.unavailable) ...[
-              const SizedBox(height: LammaSpace.sm),
-              LammaButton(
-                label: l10n.joinVoice,
-                icon: const Icon(LammaIcons.headset),
-                kind: LammaButtonKind.accent,
-                size: LammaButtonSize.md,
-                expand: false,
-                loading: status == CallStatus.connecting,
-                onPressed: () => ref.read(callControllerProvider(room).notifier).connect(),
-              ),
-            ],
-          ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -392,9 +411,12 @@ class _ActorPanelState extends ConsumerState<_ActorPanel> {
 /// A teammate of the actor: what is known about the title, a field for a
 /// guess, and the guesses that were not it.
 class _GuesserPanel extends ConsumerStatefulWidget {
-  const _GuesserPanel({required this.matchId});
+  const _GuesserPanel({required this.matchId, required this.short});
 
   final String matchId;
+
+  /// The hint and the field alone.
+  final bool short;
 
   @override
   ConsumerState<_GuesserPanel> createState() => _GuesserPanelState();
@@ -444,7 +466,7 @@ class _GuesserPanelState extends ConsumerState<_GuesserPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HintStrip(matchId: widget.matchId, lead: l10n.aflamGuessOrSay),
+        _HintStrip(matchId: widget.matchId, lead: widget.short ? null : l10n.aflamGuessOrSay),
         const SizedBox(height: LammaSpace.sm),
         Shake(
           controller: _shake,
@@ -462,7 +484,7 @@ class _GuesserPanelState extends ConsumerState<_GuesserPanel> {
             ),
           ),
         ),
-        _Guesses(matchId: widget.matchId),
+        if (!widget.short) _Guesses(matchId: widget.matchId),
       ],
     );
   }

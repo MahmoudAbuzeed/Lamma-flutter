@@ -204,23 +204,20 @@ class _AflamMatchViewState extends ConsumerState<AflamMatchView> {
             : null,
         body: SafeArea(
           bottom: false,
-          // With the keyboard up the stage keeps the room: the faces and the
-          // call's buttons wait until it is down.
+          // With the keyboard up the stage keeps the room: the faces wait
+          // until it is down, the call's buttons stay.
           child: LayoutBuilder(
             builder: (context, box) => _body(
               context,
               v: (phase: v.phase, turnIdx: v.turnIdx, showWinner: showWinner, onStage: onStage),
               stage: stage,
-              tight: box.maxHeight < _tightHeight,
+              tight: keyboardLeavesLittle(context, box),
             ),
           ),
         ),
       ),
     );
   }
-
-  /// Under this height the keyboard is up on any phone the app runs on.
-  static const double _tightHeight = 480;
 
   Widget _body(
     BuildContext context, {
@@ -253,13 +250,13 @@ class _AflamMatchViewState extends ConsumerState<AflamMatchView> {
             ),
           ),
         ),
-        if (room != null && !showWinner && !tight)
+        if (room != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               LammaSpace.gutter,
-              LammaSpace.xs,
+              tight ? 0 : LammaSpace.xs,
               LammaSpace.gutter,
-              LammaSpace.sm,
+              tight ? 0 : LammaSpace.sm,
             ),
             child: SafeArea(
               top: false,

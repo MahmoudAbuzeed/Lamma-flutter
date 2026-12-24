@@ -35,18 +35,6 @@ class PartyMatchView extends ConsumerWidget {
   final String matchId;
   final String? roomId;
 
-  /// Stages where people are looking at each other's answers or scores, so
-  /// the call controls sit with them.
-  static const _social = {
-    PartyStage.waiting,
-    PartyStage.judging,
-    PartyStage.scores,
-    PartyStage.vote,
-    PartyStage.stake,
-    PartyStage.stakes,
-    PartyStage.winner,
-  };
-
   Future<void> _confirmQuit(BuildContext context, {required bool host}) async {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
@@ -140,53 +128,64 @@ class PartyMatchView extends ConsumerWidget {
         ),
         body: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              PartyHeader(
-                matchId: matchId,
-                onQuit: () => _confirmQuit(context, host: ref.read(provider).isHost),
-                onEndGame: room == null ? null : () => confirmEndGame(context, ref, matchId),
-              ),
-              if (room != null)
-                VideoStrip(
-                  roomId: room,
-                  compact: v.stage == PartyStage.answering,
-                  onParticipantTap: (id) =>
-                      showRoomPlayerSheet(context, ref, roomId: room, userId: id),
-                ),
-              if (room != null && _social.contains(v.stage))
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-                  child: RepaintBoundary(child: CallBar(roomId: room)),
-                ),
-              AnimatedSize(
-                duration: context.motion.structure ? Motion.base : Duration.zero,
-                curve: Motion.standard,
-                alignment: Alignment.topCenter,
-                child: v.line != null && v.stage != PartyStage.answering
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          LammaSpace.gutter,
-                          LammaSpace.xs,
-                          LammaSpace.gutter,
-                          0,
-                        ),
-                        child: HostBubble(
-                          key: ValueKey(v.lineSeq),
-                          text: v.line!.text,
-                          mood: HostBubble.moodOf(v.line!.mood),
-                          direction: direction,
-                        ),
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: context.motion.structure ? Motion.enter : Duration.zero,
-                  child: KeyedSubtree(key: ValueKey('${v.stage.name}-${v.itemIdx}'), child: stage),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // With the keyboard up on a small phone the question keeps the room: the faces
+              // wait, and the call's buttons take the title's place in the header.
+              final tight = keyboardLeavesLittle(context, box);
+              return Column(
+                children: [
+                  PartyHeader(
+                    matchId: matchId,
+                    callRoomId: tight ? room : null,
+                    onQuit: () => _confirmQuit(context, host: ref.read(provider).isHost),
+                    onEndGame: room == null ? null : () => confirmEndGame(context, ref, matchId),
+                  ),
+                  if (room != null && !tight)
+                    VideoStrip(
+                      roomId: room,
+                      compact: v.stage == PartyStage.answering,
+                      onParticipantTap: (id) =>
+                          showRoomPlayerSheet(context, ref, roomId: room, userId: id),
+                    ),
+                  if (room != null && !tight)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
+                      child: RepaintBoundary(child: CallBar(roomId: room)),
+                    ),
+                  AnimatedSize(
+                    duration: context.motion.structure ? Motion.base : Duration.zero,
+                    curve: Motion.standard,
+                    alignment: Alignment.topCenter,
+                    child: v.line != null && v.stage != PartyStage.answering
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              LammaSpace.gutter,
+                              LammaSpace.xs,
+                              LammaSpace.gutter,
+                              0,
+                            ),
+                            child: HostBubble(
+                              key: ValueKey(v.lineSeq),
+                              text: v.line!.text,
+                              mood: HostBubble.moodOf(v.line!.mood),
+                              direction: direction,
+                            ),
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: context.motion.structure ? Motion.enter : Duration.zero,
+                      child: KeyedSubtree(
+                        key: ValueKey('${v.stage.name}-${v.itemIdx}'),
+                        child: stage,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

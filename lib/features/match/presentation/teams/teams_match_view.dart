@@ -107,9 +107,6 @@ class _TeamsMatchViewState extends ConsumerState<TeamsMatchView> {
       });
   }
 
-  /// Under this height the keyboard is up on any phone the app runs on.
-  static const double _tightHeight = 480;
-
   @override
   Widget build(BuildContext context) {
     _listen();
@@ -166,7 +163,7 @@ class _TeamsMatchViewState extends ConsumerState<TeamsMatchView> {
           child: LayoutBuilder(
             builder: (context, box) {
               // With the keyboard up the question keeps the room.
-              final tight = box.maxHeight < _tightHeight;
+              final tight = keyboardLeavesLittle(context, box);
               return Column(
                 children: [
                   _Header(
@@ -212,20 +209,20 @@ class _TeamsMatchViewState extends ConsumerState<TeamsMatchView> {
                       ),
                     ),
                   ),
-                  if (room != null && !showWinner && !tight)
+                  if (room != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
+                      padding: EdgeInsets.fromLTRB(
                         LammaSpace.gutter,
-                        LammaSpace.xs,
+                        tight ? 0 : LammaSpace.xs,
                         LammaSpace.gutter,
-                        LammaSpace.sm,
+                        tight ? 0 : LammaSpace.sm,
                       ),
                       child: SafeArea(
                         top: false,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _PrivateVoice(matchId: widget.matchId, roomId: room),
+                            if (!tight) _PrivateVoice(matchId: widget.matchId, roomId: room),
                             RepaintBoundary(child: CallBar(roomId: room)),
                           ],
                         ),

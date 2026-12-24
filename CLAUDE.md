@@ -334,7 +334,11 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   arrives as a LiveKit permission update. Video tiles are built from `CallState.videoTracks`,
   filled on `TrackSubscribed` (a published camera cannot be drawn yet); the participant list is
   read again after a reconnect. A mic or camera that will not start, a removal and a dropped call
-  raise a `CallNotice`, shown by `VideoStrip` (the one call widget on every room screen). Tests
+  raise a `CallNotice`, shown by `CallBar`. The bar (join, or mic, camera and leave) is on the
+  lobby and on every live screen in every phase, a question, the results and the keyboard
+  included: never hide it by stage (`match_call_controls_test.dart` opens every mode and phase).
+  When the keyboard leaves little height (`keyboardLeavesLittle`) it is `VideoStrip`, the faces,
+  that waits, and a party moves the buttons into its header (`CallBar(compact: true)`). Tests
   fake the room through `callRoomFactoryProvider` (`test/features/call/`). The simulator has no
   camera and no real audio session: those two are checked on a phone.
 - **Uncaught errors are reported**, not just logged: `bootstrap` routes Flutter, platform and zone

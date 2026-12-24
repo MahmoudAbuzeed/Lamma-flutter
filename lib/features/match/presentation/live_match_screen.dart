@@ -111,90 +111,97 @@ class _ClassicMatch extends ConsumerWidget {
       child: LammaScaffold(
         accent: showdown ? c.coral : c.saffron,
         body: SafeArea(
-          child: Column(
-            children: [
-              _PhaseBar(
-                m: m,
-                deadline: deadline,
-                onLeave: isOver ? () => context.pop() : null,
-                onEndGame: roomId != null && !showdown && m.canEndGame
-                    ? () => confirmEndGame(context, ref, matchId)
-                    : null,
-                onResync: notifier.resync,
-              ),
-              _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
-              if (roomId != null)
-                VideoStrip(
-                  roomId: roomId!,
-                  compact: m.phaseKind == MatchPhase.question,
-                  onParticipantTap: (id) =>
-                      showRoomPlayerSheet(context, ref, roomId: roomId!, userId: id),
-                ),
-              if (m.hostLine != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    LammaSpace.md,
-                    LammaSpace.xs,
-                    LammaSpace.md,
-                    0,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // With the keyboard up the question keeps the room.
+              final tight = keyboardLeavesLittle(context, box);
+              return Column(
+                children: [
+                  _PhaseBar(
+                    m: m,
+                    deadline: deadline,
+                    onLeave: isOver ? () => context.pop() : null,
+                    onEndGame: roomId != null && !showdown && m.canEndGame
+                        ? () => confirmEndGame(context, ref, matchId)
+                        : null,
+                    onResync: notifier.resync,
                   ),
-                  child: HostBubble(
-                    text: m.hostLine!.text,
-                    mood: HostBubble.moodOf(m.hostLine?.mood),
-                    key: ValueKey(m.hostLineSeq),
-                  ),
-                ),
-              Expanded(
-                child: Directionality(
-                  textDirection: AppLocale.directionFor(lang),
-                  child: AnimatedSwitcher(
-                    duration: Motion.enter,
-                    child: _PhaseBody(
-                      key: ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
-                      matchId: matchId,
-                      m: m,
-                      myId: myId,
-                      showdown: showdown,
-                      deadline: deadline,
-                      onAnswer: (payload) async {
-                        final status = await notifier.answer(payload);
-                        if (status == 'accepted') {
-                          ref.read(hapticsProvider).correct();
-                        } else if (status == 'beaten' || status == 'late') {
-                          ref.read(hapticsProvider).wrong();
-                          if (context.mounted) {
-                            showToastShort(
-                              context,
-                              status == 'beaten' ? l10n.beatenToIt : l10n.timeUp,
-                            );
-                          }
-                        }
-                      },
-                      onBuzz: () async {
-                        final s = await notifier.buzz();
-                        unawaited(ref.read(sfxServiceProvider).play(Sfx.buzz));
-                        if (s == 'won') ref.read(hapticsProvider).heavy();
-                      },
-                      onWager: (points) => notifier.placeWager(points),
-                      onLeave: () => context.pop(),
+                  if (!tight)
+                    _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
+                  if (roomId != null && !tight)
+                    VideoStrip(
+                      roomId: roomId!,
+                      compact: m.phaseKind == MatchPhase.question,
+                      onParticipantTap: (id) =>
+                          showRoomPlayerSheet(context, ref, roomId: roomId!, userId: id),
+                    ),
+                  if (m.hostLine != null && !tight)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        LammaSpace.md,
+                        LammaSpace.xs,
+                        LammaSpace.md,
+                        0,
+                      ),
+                      child: HostBubble(
+                        text: m.hostLine!.text,
+                        mood: HostBubble.moodOf(m.hostLine?.mood),
+                        key: ValueKey(m.hostLineSeq),
+                      ),
+                    ),
+                  Expanded(
+                    child: Directionality(
+                      textDirection: AppLocale.directionFor(lang),
+                      child: AnimatedSwitcher(
+                        duration: Motion.enter,
+                        child: _PhaseBody(
+                          key: ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
+                          matchId: matchId,
+                          m: m,
+                          myId: myId,
+                          showdown: showdown,
+                          deadline: deadline,
+                          onAnswer: (payload) async {
+                            final status = await notifier.answer(payload);
+                            if (status == 'accepted') {
+                              ref.read(hapticsProvider).correct();
+                            } else if (status == 'beaten' || status == 'late') {
+                              ref.read(hapticsProvider).wrong();
+                              if (context.mounted) {
+                                showToastShort(
+                                  context,
+                                  status == 'beaten' ? l10n.beatenToIt : l10n.timeUp,
+                                );
+                              }
+                            }
+                          },
+                          onBuzz: () async {
+                            final s = await notifier.buzz();
+                            unawaited(ref.read(sfxServiceProvider).play(Sfx.buzz));
+                            if (s == 'won') ref.read(hapticsProvider).heavy();
+                          },
+                          onWager: (points) => notifier.placeWager(points),
+                          onLeave: () => context.pop(),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              if (roomId != null && !isOver)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
-                  child: CallBar(roomId: roomId!),
-                ),
-              if (m.spectating && !isOver)
-                Padding(
-                  padding: const EdgeInsets.all(LammaSpace.sm),
-                  child: Text(
-                    l10n.spectatingLabel,
-                    style: LammaType.labelLg.copyWith(color: c.textMuted),
-                  ),
-                ),
-            ],
+                  if (roomId != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
+                      child: RepaintBoundary(child: CallBar(roomId: roomId!)),
+                    ),
+                  if (m.spectating && !isOver)
+                    Padding(
+                      padding: const EdgeInsets.all(LammaSpace.sm),
+                      child: Text(
+                        l10n.spectatingLabel,
+                        style: LammaType.labelLg.copyWith(color: c.textMuted),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),

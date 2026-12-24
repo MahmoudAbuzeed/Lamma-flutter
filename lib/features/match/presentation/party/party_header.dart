@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../call/presentation/call_widgets.dart';
 import '../../../play/hud/play_hud.dart';
 import '../../../quiz/data/quiz_repository.dart';
 import '../../data/match_controller.dart';
@@ -13,13 +14,23 @@ import 'party_format.dart';
 /// The top of every party screen: the countdown while one is running, what
 /// is being played, and the way out.
 class PartyHeader extends ConsumerWidget {
-  const PartyHeader({required this.matchId, required this.onQuit, super.key, this.onEndGame});
+  const PartyHeader({
+    required this.matchId,
+    required this.onQuit,
+    super.key,
+    this.onEndGame,
+    this.callRoomId,
+  });
 
   final String matchId;
   final VoidCallback onQuit;
 
   /// Host: stop the game for everyone and go back to the lobby. Null outside a room.
   final VoidCallback? onEndGame;
+
+  /// The room whose call buttons stand where the title was, while there is no height for a
+  /// row of their own.
+  final String? callRoomId;
 
   /// The match's own title, or the quiz's from the catalogue when the match
   /// was learned from a snapshot, which names the quiz by id only.
@@ -68,6 +79,7 @@ class PartyHeader extends ConsumerWidget {
         '${l10n.finaleTitle} · ${difficultyLabel(l10n, h.level)}',
       _ => _quizTitle(ref, h.quiz, h.quizId) ?? l10n.partyMode,
     };
+    final callRoom = callRoomId;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         LammaSpace.gutter,
@@ -88,12 +100,14 @@ class PartyHeader extends ConsumerWidget {
           ),
           const SizedBox(width: LammaSpace.md),
           Expanded(
-            child: Text(
-              title,
-              style: LammaType.titleLg.copyWith(color: c.textPrimary),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: callRoom != null && callOffered(ref, callRoom)
+                ? RepaintBoundary(child: CallBar(roomId: callRoom, compact: true))
+                : Text(
+                    title,
+                    style: LammaType.titleLg.copyWith(color: c.textPrimary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
           ),
           PopupMenuButton<String>(
             tooltip: l10n.moreOptions,
