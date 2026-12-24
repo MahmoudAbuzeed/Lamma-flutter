@@ -133,41 +133,46 @@ class _ShowdownScreenState extends ConsumerState<ShowdownScreen>
                   radius: LammaRadius.xl,
                   padding: const EdgeInsets.all(LammaSpace.xl),
                   glowAt: const Alignment(0, -0.3),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox.square(
-                        dimension: 200,
-                        child: RepaintBoundary(
-                          child: AnimatedBuilder(
-                            animation: _pulse,
-                            builder: (context, child) => CustomPaint(
-                              painter: _RadarPainter(_pulse.value, pane.on),
-                              child: child,
+                  // The pane sizes its child loosely: without the full width the column hugs the
+                  // start edge whenever no row inside it fills the pane.
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 200,
+                          child: RepaintBoundary(
+                            child: AnimatedBuilder(
+                              animation: _pulse,
+                              builder: (context, child) => CustomPaint(
+                                painter: _RadarPainter(_pulse.value, pane.on),
+                                child: child,
+                              ),
+                              child: const Center(child: LammaEmoji('⚔', size: 84)),
                             ),
-                            child: const Center(child: LammaEmoji('⚔', size: 84)),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: LammaSpace.md),
-                      if (matched)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(child: status),
-                            const SizedBox(width: LammaSpace.sm),
-                            LammaEmoji(s.isBot ? '🤖' : '🙂', size: LammaIconSize.xl),
-                          ],
-                        )
-                      else
-                        status,
-                      const SizedBox(height: LammaSpace.xs),
-                      Text(
-                        l10n.showdownSubtitle,
-                        style: LammaType.labelLg.copyWith(color: pane.onMuted),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                        const SizedBox(height: LammaSpace.md),
+                        if (matched)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(child: status),
+                              const SizedBox(width: LammaSpace.sm),
+                              LammaEmoji(s.isBot ? '🤖' : '🙂', size: LammaIconSize.xl),
+                            ],
+                          )
+                        else
+                          status,
+                        const SizedBox(height: LammaSpace.xs),
+                        Text(
+                          l10n.showdownSubtitle,
+                          style: LammaType.labelLg.copyWith(color: pane.onMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: LammaSpace.lg),
