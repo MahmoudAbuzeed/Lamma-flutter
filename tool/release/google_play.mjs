@@ -148,20 +148,21 @@ async function upload(aab, track, name) {
     },
   });
 
+  const commit = `/edits/${edit.id}:commit`;
+  // A new production build replaces any pending review, just like the iOS release.
+  const review = track === 'production' ? '?changesInReviewBehavior=CANCEL_IN_REVIEW_AND_SUBMIT' : '';
   try {
-    await call('POST', `/edits/${edit.id}:commit`);
+    await call('POST', commit + review);
   } catch (error) {
-    // An app whose changes Play does not send for review by itself (a rejected update, managed
-    // publishing) takes the commit only with this flag; the release then waits in Play Console.
-    if (!String(error.message).includes('changesNotSentForReview')) throw error;
-    await call('POST', `/edits/${edit.id}:commit?changesNotSentForReview=true`);
-    console.log(
-      `::warning::${name} is saved on the ${track} track but Play did not send it for review: ` +
-        'send it in Play Console, Publishing overview',
-    );
+    // After a rejection Play can require a human to send the saved changes for review.
+    if (!(error instanceof PlayError) || !error.message.includes('changesNotSentForReview')) throw error;
+    await call('POST', `${commit}?changesNotSentForReview=true`);
+    const message = `${name} saved on ${track}. Open Play Console → Publishing overview → Send changes for review.`;
+    if (track === 'production') throw new PlayError(message);
+    console.log(`::warning::${message}`);
     return;
   }
-  console.log(`${name} is the ${track} release, for everyone on the track once Play has checked it`);
+  console.log(`Google Play accepted the ${track} release ${name}`);
 }
 
 try {

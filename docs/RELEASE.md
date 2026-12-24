@@ -60,7 +60,7 @@ pushed decides how far it goes:
 | Push (or merged pull request) to | iOS | Android |
 |---|---|---|
 | `testing` | TestFlight, group `internal` | Google Play, internal testing |
-| `main` | TestFlight, then App Store review; Apple releases the version as soon as it approves it | Google Play, production, to every user |
+| `main` | TestFlight, then App Store review; Apple releases the version as soon as it approves it | Google Play production review, with a full rollout after approval and publishing |
 
 Day-to-day work goes to `testing`. `main` takes a pull request from `testing` when a release is
 wanted: every push to it is a store release. Pull requests and other branches get the checks
@@ -113,11 +113,11 @@ What happens, in order:
    Store version, attaches the build, writes What's New and submits it for review, released
    after approval. When only this job fails, run it again alone (`gh run rerun <run id>
    --failed`): the ipa is the run's artifact for seven days.
-4. `google-play-config` and `google-play`, on Linux, beside the iOS jobs: the version code
-   (`tool/release/google_play.mjs`), the bundle signed with the upload key, the upload, and the
-   release of the track with What's New. An empty `google-play` environment skips Android with a
-   warning; a partly filled one fails, naming what is missing.
-5. `release-tag`, for a release that went through on both.
+4. `google-play-config` checks the five Android secrets. On production runs it fails and names
+   every missing secret. Test runs may skip Android when the entire environment is empty.
+   The `google-play` job obtains a fresh version code, signs and archives the AAB, and uploads
+   it with localized release notes. Production commits submit the changes for review.
+5. `release-tag` requires successful submissions to both stores.
 
 The archive is signed by hand: the job writes `ios/Flutter/Signing.xcconfig`, which
 `Release.xcconfig` includes when it exists. The file is gitignored and never exists on a
@@ -160,7 +160,15 @@ together.
 
 ### The `google-play` environment
 
-Settings → Environments → `google-play`. Until it holds anything, Android is skipped.
+1. In Google Cloud, select a project, enable the Google Play Android Developer API, and
+   create a service account for this workflow. Generate its JSON key and keep it in the
+   GitHub environment secret below. [Google Play API setup](https://developers.google.com/android-publisher/getting_started)
+2. In Play Console → Users and permissions, invite the service account's email. Give it
+   app-level access to `app.lamma.lammah` to view app information, release to testing tracks
+   and release to production. Confirm the upload certificate in Play Console matches the
+   keystore used for the last accepted AAB.
+3. A repository admin opens Settings → Environments → `google-play` and adds these five
+   environment secrets. [Repository environments](https://github.com/MahmoudAbuzeed/Lamma-flutter/settings/environments)
 
 | Kind | Name | Value |
 |---|---|---|
@@ -178,10 +186,17 @@ gh secret set ANDROID_KEY_ALIAS --env google-play
 gh secret set ANDROID_KEY_PASSWORD --env google-play
 ```
 
-Google Play takes uploads through its API only once the app has a first release made by hand
-in Play Console. When Play does not send a release for review by itself (after a rejected
-update, or with managed publishing on), the run saves it and warns: send it from the Publishing
-overview.
+Use a test build from `testing` to verify the service account and upload key on the internal
+track. For production, check that the repository variable `RELEASE_FROM_MAIN` is `true`
+and merge the release into `main`. Check the run's `google-play` summary and the version code
+in Play Console → Publishing overview.
+
+A production commit replaces any pending review and submits all ready changes for the app,
+including changes made in Play Console. After a rejection, Google can require a manual
+submission. In that case the workflow saves the release, fails the production job and
+withholds the release tag. Use **Publishing overview → Send changes for review** for that
+saved version. Rerunning the upload creates another build. With managed publishing enabled,
+publish the approved changes in Play Console when ready. [Google Play edit commits](https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit)
 
 ### Rules for both environments
 

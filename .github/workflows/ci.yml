@@ -57,7 +57,7 @@ jobs:
         run: |
           test "$(cat packages/lamma_contracts/contracts/VERSION | tr -d '[:space:]')" = "$(sed -n "s/.*contractsVersion = '\(.*\)';/\1/p" packages/lamma_contracts/lib/src/version.dart)"
       - name: release scripts
-        run: node --test tool/release/versions.test.mjs
+        run: node --test tool/release/*.test.mjs
 
   # The simulator build, when asked for (Run workflow without "test_build"): a store run builds
   # the signed app in the ios-build job below instead.
@@ -397,8 +397,7 @@ jobs:
             echo "- iOS: submitted for App Store review, released by Apple once approved" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # Android waits for its keys: an empty google-play environment skips it with a warning, a
-  # partly filled one fails, naming what is missing.
+  # Production requires all Play credentials. An empty environment still allows iOS-only tests.
   google-play-config:
     needs: store-plan
     runs-on: ubuntu-latest
@@ -409,6 +408,7 @@ jobs:
       - name: the google-play environment is filled in
         id: config
         env:
+          LANE: ${{ needs.store-plan.outputs.lane }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -421,7 +421,7 @@ jobs:
             ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -n "${!name}" ]; then set=$((set + 1)); else missing+=("$name"); fi
           done
-          if [ "$set" = 0 ]; then
+          if [ "$set" = 0 ] && [ "$LANE" = test ]; then
             echo "::warning::Google Play is not set up: the google-play environment is empty, so no Android build was sent (docs/RELEASE.md, \"Store builds from CI\")"
             echo "- Android: skipped, the \`google-play\` environment is empty" >> "$GITHUB_STEP_SUMMARY"
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -439,6 +439,10 @@ jobs:
     if: needs.google-play-config.outputs.ready == 'true'
     runs-on: ubuntu-latest
     environment: google-play
+    # A second edit by the same service account invalidates the first, even across tracks.
+    concurrency:
+      group: google-play-app-lamma-lammah
+      cancel-in-progress: false
     timeout-minutes: 60
     env:
       PACKAGE: app.lamma.lammah
@@ -507,6 +511,15 @@ jobs:
           flutter build appbundle --release --dart-define-from-file=env/prod.json
           --build-name="$VERSION" --build-number="${{ steps.code.outputs.code }}"
 
+      # The same bundle goes to Huawei AppGallery by hand (docs/RELEASE.md, "Android release").
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aab-${{ env.VERSION }}-${{ steps.code.outputs.code }}
+          overwrite: true
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: error
+
       - name: send to Google Play
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -515,15 +528,11 @@ jobs:
         run: |
           node tool/release/google_play.mjs upload "$PACKAGE" \
             build/app/outputs/bundle/release/app-release.aab "$TRACK" "$VERSION ($CODE)"
-          echo "- Android: $VERSION ($CODE) on the Google Play track \`$TRACK\`" >> "$GITHUB_STEP_SUMMARY"
-
-      # The same bundle goes to Huawei AppGallery by hand (docs/RELEASE.md, "Android release").
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aab-${{ env.VERSION }}-${{ steps.code.outputs.code }}
-          path: build/app/outputs/bundle/release/app-release.aab
-          retention-days: 7
-          if-no-files-found: error
+          if [ "$TRACK" = production ]; then
+            echo "- Android $VERSION ($CODE) submitted for Google Play production review" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Android $VERSION ($CODE) on Google Play internal testing" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: remove the upload key
         if: always()
@@ -536,7 +545,7 @@ jobs:
     if: >-
       always() && needs.store-plan.outputs.lane == 'release' &&
       needs.app-store.result == 'success' && needs.google-play-config.result == 'success' &&
-      (needs.google-play.result == 'success' || needs.google-play.result == 'skipped')
+      needs.google-play.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
