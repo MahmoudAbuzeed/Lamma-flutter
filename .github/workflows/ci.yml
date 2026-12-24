@@ -99,6 +99,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # What Gradle downloads, kept between runs: fetched new every time, Maven Central answers
+      # 429 to the runners' shared addresses now and then (tool/ci/retry_downloads.sh).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ github.job }}-
+            gradle-
       - id: fvm
         uses: kuhnroyal/flutter-fvm-config-action@v3
       - uses: subosito/flutter-action@v2
@@ -109,7 +122,7 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
-      - run: flutter build apk --debug --dart-define-from-file=env/ci.json
+      - run: bash tool/ci/retry_downloads.sh flutter build apk --debug --dart-define-from-file=env/ci.json
 
   # Store builds (docs/RELEASE.md, "Store builds from CI"):
   #   a push to testing, or Run workflow with "test_build" from testing or main
@@ -457,6 +470,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # What Gradle downloads, kept between runs: fetched new every time, Maven Central answers
+      # 429 to the runners' shared addresses now and then (tool/ci/retry_downloads.sh).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ github.job }}-
+            gradle-
       - id: fvm
         uses: kuhnroyal/flutter-fvm-config-action@v3
       - uses: subosito/flutter-action@v2
@@ -504,6 +530,7 @@ jobs:
 
       - name: build the signed app bundle
         run: >
+          bash tool/ci/retry_downloads.sh
           flutter build appbundle --release --dart-define-from-file=env/prod.json
           --build-name="$VERSION" --build-number="${{ steps.code.outputs.code }}"
 

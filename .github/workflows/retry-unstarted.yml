@@ -1,0 +1,122 @@
+name: retry unstarted jobs
+
+# GitHub sometimes has no macOS runner to give: the job waits about 15 minutes, is cancelled
+# with no step run ("The job was not acquired by Runner of type hosted even after multiple
+# attempts") and the run ends red with nothing wrong in it. This runs such a job again, with
+# the jobs that wait for it, up to three times a run. Nothing else is run again: a job that
+# started and failed stays failed.
+#
+# A workflow_run trigger is read from the default branch only, so this file acts from `main`
+# for the runs of every branch. "Run workflow" with a run's id does the same by hand.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Id of the ci run to look at (the number in its URL)
+        required: true
+      dry_run:
+        description: Only say which job would be run again
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  checks: read
+
+# A job run again ends as another "completed" of the same run: one of these at a time for it.
+concurrency:
+  group: retry-unstarted-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    # A run of a fork's pull request is not ours to run again.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+      DRY_RUN: ${{ inputs.dry_run || false }}
+    steps:
+      - name: run again the job no runner took
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::not a run id: $RUN_ID"; exit 1; }
+          # The first attempt and three more.
+          last_attempt=4
+
+          jobs_now() { gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100"; }
+
+          # "<id> <name>" of the first job no runner took, or nothing. A job a person cancelled
+          # before it started has no step either: only the runner's own note tells them apart.
+          unstarted() {
+            local candidates id name notes
+            candidates="$(jobs_now | jq -r '.jobs[]
+              | select(.status == "completed" and .conclusion == "cancelled" and ((.steps // []) | length) == 0)
+              | "\(.id) \(.name)"')"
+            while read -r id name; do
+              [ -n "$id" ] || continue
+              notes="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
+              if grep -q 'was not acquired by Runner' <<< "$notes"; then
+                echo "$id $name"
+                return 0
+              fi
+            done <<< "$candidates"
+          }
+
+          for _ in 1 2 3 4; do
+            # A job that is given up on ends its run a moment later.
+            for _ in 1 2 3 4 5 6; do
+              read -r status attempt < <(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.run_attempt)"')
+              [ "$status" = completed ] && break
+              sleep 10
+            done
+            if [ "$status" != completed ]; then
+              echo "Run $RUN_ID is running (attempt $attempt): nothing to do now."
+              exit 0
+            fi
+
+            found="$(unstarted)"
+            if [ -z "$found" ]; then
+              echo "No job of run $RUN_ID was left without a runner."
+              exit 0
+            fi
+            job_id="${found%% *}"
+            job_name="${found#* }"
+            if [ "$attempt" -ge "$last_attempt" ]; then
+              echo "::warning::$job_name of run $RUN_ID got no runner in $attempt attempts. It is left for a person: gh run rerun $RUN_ID --failed"
+              exit 0
+            fi
+            if [ "$DRY_RUN" = true ]; then
+              echo "::notice::$job_name of run $RUN_ID got no runner (attempt $attempt). It would be run again."
+              exit 0
+            fi
+            echo "::notice::$job_name of run $RUN_ID got no runner (attempt $attempt): running it again"
+            gh api --silent -X POST "repos/$REPO/actions/jobs/$job_id/rerun"
+
+            # Until a runner takes it, or it is given up on again (about 15 minutes).
+            deadline=$((SECONDS + 25 * 60))
+            while :; do
+              sleep 30
+              state="$(jobs_now | jq -r --arg name "$job_name" --argjson after "$attempt" '
+                [.jobs[] | select(.name == $name and .run_attempt > $after)][0]
+                | if . == null then "waiting" else .status end')"
+              if [ "$state" = in_progress ]; then
+                echo "A runner took $job_name."
+                exit 0
+              fi
+              [ "$state" = completed ] && break
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::warning::$job_name of run $RUN_ID is still waiting for a runner after 25 minutes."
+                exit 0
+              fi
+            done
+          done

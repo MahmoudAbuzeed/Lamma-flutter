@@ -131,6 +131,14 @@ keeps an artifact 90 days; download the one of a build that goes to the App Stor
 The Android bundle is the artifact `aab-<version>-<code>` for seven days, for Huawei AppGallery,
 which is still uploaded by hand (see "Android release").
 
+Two failures that are not the app's are handled by the pipeline itself. GitHub sometimes has no
+macOS runner to give: the job waits about 15 minutes and is cancelled with no step run, and
+`retry-unstarted.yml` runs it again, with the jobs that wait for it, up to three times a run
+(it acts from `main`, the default branch, for the runs of every branch; "Run workflow" with a
+run's id does the same by hand, and a job that started and failed is never run again by it).
+Maven Central sometimes answers 429 to the Android jobs: they keep Gradle's downloads between
+runs, and `tool/ci/retry_downloads.sh` runs the build again when a download was refused.
+
 ### The `testflight` environment
 
 Settings → Environments → `testflight`: everything Apple, for test builds and releases alike.
