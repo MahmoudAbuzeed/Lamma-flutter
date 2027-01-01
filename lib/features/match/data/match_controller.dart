@@ -12,6 +12,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/socket/ack.dart';
 import '../../../core/socket/game_event.dart';
 import '../../aflam/domain/aflam_models.dart';
+import '../../boards/domain/board_models.dart';
 import '../../play/domain/answer_payload.dart';
 import '../domain/match_models.dart';
 import '../domain/team_play.dart';
@@ -92,6 +93,9 @@ abstract class LiveMatchState with _$LiveMatchState {
     /// know of it. Null in every other mode.
     AflamGame? aflam,
 
+    /// A game with no quiz: the board as it stands. Null in every other mode.
+    BoardView? board,
+
     /// A match of two teams that answer together. Null in every other mode.
     TeamPlay? teamPlay,
   }) = _LiveMatchState;
@@ -117,6 +121,9 @@ abstract class LiveMatchState with _$LiveMatchState {
   bool get isParty => party != null;
 
   bool get isAflam => aflam != null;
+
+  /// A game with no quiz, played on one board.
+  bool get isBoard => board != null;
 
   /// Two teams, each held to the one answer its captain locks.
   bool get isTeams => teamPlay != null;
@@ -329,6 +336,7 @@ class MatchController extends _$MatchController {
       myVote: snap.myVote ?? state.myVote,
       difficulty: snap.difficulty ?? state.difficulty,
       aflam: snap.aflam == null ? state.aflam : AflamGame.fromSnapshot(snap.aflam!),
+      board: _boardOf(snap) ?? state.board,
       teamPlay: _teamsOf(snap) ?? state.teamPlay,
       // A screen that opens after `match:started` went out learns the match
       // from a snapshot, which names the quiz by id only.
@@ -345,6 +353,7 @@ class MatchController extends _$MatchController {
             difficulty: snap.difficulty,
           ),
     );
+    _scoreBoard();
     final wager = snap.myWager;
     if (state.isParty && wager != null && wager > 0) {
       final finaleBet = snap.phaseKind == MatchPhase.finaleWager || snap.itemIdx >= snap.itemCount;
@@ -353,7 +362,7 @@ class MatchController extends _$MatchController {
           : state.copyWith(pick: wager);
     }
     if (state.isReferee && state.spectating) state = state.copyWith(spectating: false);
-    if (snap.aflam != null && snap.players.isNotEmpty) {
+    if ((snap.aflam != null || state.isBoard) && snap.players.isNotEmpty) {
       state = state.copyWith(
         spectating: snap.players.every((p) => p.userId != _me || p.role == 'SPECTATOR'),
       );
@@ -461,6 +470,7 @@ class MatchController extends _$MatchController {
           finaleBet: null,
           finaleBetAccepted: false,
           aflam: _isAflam(started.rules) ? AflamGame.started(_block(d['aflam'])) : null,
+          board: BoardView.ofRules(started.rules),
           teamPlay: _isTeams(started.rules) ? TeamPlay(rows: TeamPlay.rowsOf(d['teams'])) : null,
         );
         state = state.copyWith(
@@ -494,14 +504,23 @@ class MatchController extends _$MatchController {
               ? [...state.picksUsed, state.pick!]
               : state.picksUsed,
           aflam: _aflamPhase(phase, _block(d['aflam'])),
+          board: state.board?.onPhase(
+            _block(d['board']),
+            ended: phase.kind != MatchPhase.boardPlay,
+          ),
           teamPlay: newItem ? state.teamPlay?.onItem() : state.teamPlay,
         );
         if (newItem) {
           _answerId = null;
           _pending = null;
         }
+        _scoreBoard();
         _armDeadline();
         _expectItem();
+      case 'match:board_move':
+        state = state.copyWith(board: state.board?.onMove(d));
+        _scoreBoard();
+        if (d['kind'] == 'miss' && d['userId'] == _me) _freeze(d['freezeMs']);
       case 'match:item':
         final item = MatchItem.fromJson(d);
         state = state.copyWith(item: item, reveal: null, myAnswer: null, answerStatus: null);
@@ -807,6 +826,33 @@ class MatchController extends _$MatchController {
   AflamGame? _aflamPhase(PhaseInfo phase, Map<String, dynamic>? block) {
     final game = state.aflam ?? (block == null ? null : const AflamGame());
     return game?.onPhase(phase.phase, block);
+  }
+
+  /// A snapshot's game with no quiz. The wait after a wrong tap goes on through a dropped
+  /// connection.
+  BoardView? _boardOf(MatchSnapshot snap) {
+    final board = BoardView.ofRules(snap.rules)
+        ?.onPhase(snap.board, ended: snap.phaseKind != MatchPhase.boardPlay);
+    if (board == null || snap.myFreezeMs <= 0) return board;
+    return board.copyWith(frozenUntil: DateTime.now().add(Duration(milliseconds: snap.myFreezeMs)));
+  }
+
+  /// The players' points are the board's: they change with a move, before any table is sent.
+  void _scoreBoard() {
+    final scores = state.board?.scores;
+    if (scores == null || state.podium != null) return;
+    state = state.copyWith(
+      standings: [for (final s in state.standings) s.copyWith(score: scores[s.userId] ?? 0)],
+    );
+  }
+
+  void _freeze(Object? ms) {
+    if (ms is! num || ms <= 0) return;
+    state = state.copyWith(
+      board: state.board?.copyWith(
+        frozenUntil: DateTime.now().add(Duration(milliseconds: ms.toInt())),
+      ),
+    );
   }
 
   void _setAway(String userId, {required bool away}) {
@@ -1195,6 +1241,27 @@ class MatchController extends _$MatchController {
   /// Host, while the result shows: the turn was counted wrong.
   Future<String> aflamOverride({required bool guessed}) async =>
       (await _aflamEmit('match:aflam_override', {'guessed': guessed}))['status'] as String? ?? 'ok';
+
+  /// A move on the board of a game with no quiz: the picture tapped (`symbol`), the place on
+  /// the photo (`x`, `y`), or the card turned over (`card`). What it came to, or the error code.
+  Future<String> boardMove(Map<String, dynamic> move) async {
+    final socket = ref.read(gameSocketProvider);
+    final round = state.board?.round ?? -1;
+    if (socket == null || round < 0) return 'NOT_CONNECTED';
+    final ack = await socket.emitAck('match:board_move', {
+      'matchId': matchId,
+      'round': round,
+      ...move,
+    });
+    if (!ref.mounted) return 'late';
+    switch (ack) {
+      case AckOk(:final data):
+        if (data['status'] == 'wrong' || data['status'] == 'frozen') _freeze(data['freezeMs']);
+        return data['status'] as String? ?? 'late';
+      case AckErr(:final code):
+        return code;
+    }
+  }
 
   /// Tells the server this player can see the question: once its pictures are on the device, or
   /// after [pictureWait] for one that does not come (the server waits 8 s at most).

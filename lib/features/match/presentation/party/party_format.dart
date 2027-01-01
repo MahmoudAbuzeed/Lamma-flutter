@@ -39,10 +39,12 @@ PartyStage partyStageOf(LiveMatchState m) {
     MatchPhase.podium || MatchPhase.ended => PartyStage.winner,
     MatchPhase.paused => PartyStage.paused,
     MatchPhase.aborted => PartyStage.aborted,
-    // Aflam has its own screens; a party never meets these.
+    // Aflam and the board games have their own screens; a party never meets these.
     MatchPhase.aflamPick ||
     MatchPhase.aflamAct ||
     MatchPhase.aflamResult ||
+    MatchPhase.boardPlay ||
+    MatchPhase.boardResult ||
     MatchPhase.unknown => PartyStage.loading,
   };
 }

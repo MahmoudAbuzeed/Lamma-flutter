@@ -13,7 +13,12 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../aflam/presentation/aflam_match_view.dart';
+import '../../boards/domain/board_models.dart';
+import '../../boards/presentation/board_parts.dart' show seatColor;
+import '../../boards/presentation/live_board.dart';
 import '../../call/presentation/call_widgets.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_look.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
 import '../../play/prompts/covered_picture.dart';
@@ -30,7 +35,7 @@ import 'live_answer_input.dart';
 import 'live_pin_views.dart';
 import 'match_focus_reporter.dart';
 import 'match_widgets.dart';
-import 'party/party_format.dart' show matchMediaUrl, matchPreload;
+import 'party/party_format.dart' show matchMediaUrl, matchPreload, placeOf;
 import 'party/party_match_view.dart';
 import 'teams/teams_match_view.dart';
 
@@ -113,10 +118,24 @@ class _ClassicMatch extends ConsumerWidget {
     final deadline = m.endsAt?.subtract(Duration(milliseconds: offset));
     final lang = m.started?.quiz['lang'] as String? ?? ref.watch(localeControllerProvider).wire;
     final isOver = m.phaseKind.isOver;
+    final onBoard = m.phaseKind == MatchPhase.boardPlay || m.phaseKind == MatchPhase.boardResult;
+    final room = roomId;
+    // A game on a board is played again and again: the way to the next one stays in reach.
+    final boardOver =
+        room != null &&
+        m.isBoard &&
+        (m.phaseKind == MatchPhase.podium || m.phaseKind == MatchPhase.ended);
     return PopScope(
       canPop: isOver,
       child: LammaScaffold(
         accent: showdown ? c.coral : c.saffron,
+        bottom: boardOver
+            ? MatchOverBar(
+                isHost: ref.watch(roomControllerProvider(room).select((r) => r.iAmHost)),
+                onPlayAgain: () => context.pop(MatchExit.again),
+                onBack: () => context.pop(),
+              )
+            : null,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
@@ -134,11 +153,19 @@ class _ClassicMatch extends ConsumerWidget {
                     onResync: notifier.resync,
                   ),
                   if (!tight)
-                    _PlayersStrip(standings: m.standings, myId: myId, eliminated: m.eliminated),
+                    _PlayersStrip(
+                      standings: m.standings,
+                      myId: myId,
+                      eliminated: m.eliminated,
+                      // Who found what is told by colour on these two boards.
+                      seats: onBoard && m.board?.kind != BoardKind.quickEye
+                          ? boardSeats(m.standings)
+                          : const [],
+                    ),
                   if (roomId != null && !tight)
                     VideoStrip(
                       roomId: roomId!,
-                      compact: m.phaseKind == MatchPhase.question,
+                      compact: m.phaseKind == MatchPhase.question || onBoard,
                       onParticipantTap: (id) =>
                           showRoomPlayerSheet(context, ref, roomId: roomId!, userId: id),
                     ),
@@ -162,7 +189,10 @@ class _ClassicMatch extends ConsumerWidget {
                       child: AnimatedSwitcher(
                         duration: Motion.enter,
                         child: _PhaseBody(
-                          key: ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
+                          // A board stays where it is from one round to the next.
+                          key: onBoard
+                              ? const ValueKey('board')
+                              : ValueKey('${m.phaseKind}-${m.phase.itemIdx}'),
                           matchId: matchId,
                           m: m,
                           myId: myId,
@@ -242,10 +272,20 @@ class _PhaseBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final idx = m.phase.itemIdx;
-    final total = m.itemCount;
+    final board = m.board;
+    // A board game goes on until somebody has the points, or the photos or the pairs run out.
+    final (done, total) = switch (board?.kind) {
+      null => ((m.phase.itemIdx + 1).clamp(0, m.itemCount), m.itemCount),
+      BoardKind.quickEye => (board!.scores.values.fold(0, (a, b) => a > b ? a : b), board.target),
+      BoardKind.differences => ((board!.round + 1).clamp(0, board.photos), board.photos),
+      BoardKind.memory => (
+        board!.table.where((c) => c.takenBy != null).length ~/ 2,
+        board.table.isEmpty ? board.target : board.table.length ~/ 2,
+      ),
+    };
+    final ticking = m.phaseKind == MatchPhase.question || m.phaseKind == MatchPhase.boardPlay;
     final totalMs = switch (m.phaseKind) {
-      MatchPhase.question => m.itemTimeMs,
+      MatchPhase.question || MatchPhase.boardPlay => m.itemTimeMs,
       MatchPhase.starting => 8000,
       MatchPhase.roundIntro => 3000,
       MatchPhase.reveal => 4000,
@@ -276,15 +316,19 @@ class _PhaseBar extends StatelessWidget {
                 color: c.textSecondary,
               ),
             ),
-          TimerRing(
-            deadline: m.phaseKind == MatchPhase.question ? deadline : null,
-            totalMs: totalMs,
-            onExpired: () {},
-            size: 50,
+          // Between two boards there is nothing to count: the place is kept, without the ring.
+          Opacity(
+            opacity: board != null && !ticking ? 0 : 1,
+            child: TimerRing(
+              deadline: ticking ? deadline : null,
+              totalMs: totalMs,
+              onExpired: () {},
+              size: 50,
+            ),
           ),
           const SizedBox(width: LammaSpace.md),
           Expanded(
-            child: ProgressPill(done: idx < 0 ? 0 : (idx + 1).clamp(0, total), total: total),
+            child: ProgressPill(done: done, total: total),
           ),
           const SizedBox(width: LammaSpace.md),
           if (m.phaseKind == MatchPhase.question) ...[
@@ -307,11 +351,19 @@ class _PhaseBar extends StatelessWidget {
 }
 
 class _PlayersStrip extends StatelessWidget {
-  const _PlayersStrip({required this.standings, required this.myId, required this.eliminated});
+  const _PlayersStrip({
+    required this.standings,
+    required this.myId,
+    required this.eliminated,
+    this.seats = const [],
+  });
 
   final List<Standing> standings;
   final String myId;
   final Set<String> eliminated;
+
+  /// In a game where a player has a colour on the board, who sits where.
+  final List<String> seats;
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +390,19 @@ class _PlayersStrip extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 28),
+                  Container(
+                    padding: seats.isEmpty ? null : const EdgeInsets.all(2),
+                    decoration: seats.isEmpty
+                        ? null
+                        : BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: seatColor(context, seats.indexOf(s.userId)),
+                              width: 3,
+                            ),
+                          ),
+                    child: UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 28),
+                  ),
                   const SizedBox(width: 6),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -413,7 +477,12 @@ class _PhaseBody extends ConsumerWidget {
         return Column(
           children: [
             Expanded(
-              child: _Countdown(deadline: deadline, title: m.started?.quizTitle ?? ''),
+              child: _Countdown(
+                deadline: deadline,
+                title: m.isBoard
+                    ? GameKey.of(m.started?.modeSlug ?? m.board!.kind.wire)?.title(l10n) ?? ''
+                    : m.started?.quizTitle ?? '',
+              ),
             ),
             if (DifficultyLevel.tryParse(m.difficulty) case final DifficultyLevel level)
               Padding(
@@ -678,8 +747,11 @@ class _PhaseBody extends ConsumerWidget {
                 ),
               ),
             ],
-            const SizedBox(height: LammaSpace.lg),
-            LammaButton(label: l10n.ok, onPressed: onLeave),
+            // A board game in a room has its own two ways on, under the page.
+            if (!m.isBoard || roomId == null) ...[
+              const SizedBox(height: LammaSpace.lg),
+              LammaButton(label: l10n.ok, onPressed: onLeave),
+            ],
           ],
         );
       case MatchPhase.paused:
@@ -688,6 +760,9 @@ class _PhaseBody extends ConsumerWidget {
         return Center(
           child: LammaButton(label: l10n.ok, expand: false, onPressed: onLeave),
         );
+      case MatchPhase.boardPlay:
+      case MatchPhase.boardResult:
+        return LiveBoard(matchId: matchId, m: m, myId: myId, endsAt: deadline);
       // Aflam plays on its own screens; these wait here only until its rules arrive.
       case MatchPhase.aflamPick:
       case MatchPhase.aflamAct:
@@ -756,7 +831,8 @@ class _StandingsList extends StatelessWidget {
                     SizedBox(
                       width: 28,
                       child: Text(
-                        '${i + 1}',
+                        // The same score is the same place.
+                        '${placeOf(sorted, s)}',
                         style: LammaType.titleLg.copyWith(color: c.textSecondary),
                       ),
                     ),
@@ -913,12 +989,14 @@ class _Podium extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pane = context.pane(_hue);
-    Widget place(int rank) {
-      final s = top[rank];
+    Widget place(int at) {
+      final s = top[at];
+      // The same score is the same step and the same medal.
+      final rank = placeOf(top, s) - 1;
       final first = rank == 0;
       return Expanded(
         child: PopIn(
-          delay: Duration(milliseconds: _delays[rank]),
+          delay: Duration(milliseconds: _delays[at]),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

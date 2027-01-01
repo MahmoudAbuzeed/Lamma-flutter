@@ -19,6 +19,8 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../aflam/domain/aflam_models.dart';
 import '../../aflam/presentation/aflam_lobby_panel.dart';
+import '../../boards/domain/board_models.dart';
+import '../../boards/presentation/board_length_picker.dart';
 import '../../call/data/call_controller.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../community/data/community_repository.dart';
@@ -200,6 +202,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final teams =
         modeRef != null &&
         !aflam &&
+        game?.board == null &&
         (ref.watch(modeByRefProvider(modeRef)).value?.isTeams ?? false);
     final lobbyOn = ref.watch(flagProvider(FlagKeys.roomLobby));
     return PopScope(
@@ -404,11 +407,22 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         const SizedBox(height: LammaSpace.lg),
                         TeamSides(roomId: widget.roomId, state: state, myId: myId, captains: true),
                       ],
+                      if (game?.board case final board? when session.iAmHost) ...[
+                        const SizedBox(height: LammaSpace.lg),
+                        BoardLengthPicker(
+                          game: game!,
+                          board: board,
+                          value: BoardLength.fromWire(room.settings.nextBoardLength),
+                          onChanged: (l) => _patch({'nextBoardLength': l.wire}),
+                        ),
+                      ],
                       if (game != null) ...[
                         const SizedBox(height: LammaSpace.lg),
                         GameSteps(
                           game: game,
                           room: true,
+                          length: BoardLength.fromWire(room.settings.nextBoardLength),
+                          sayLength: game.board == null || !session.iAmHost,
                           roundSize:
                               ref
                                   .watch(gamesProvider)
@@ -609,10 +623,27 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         );
   }
 
+  /// A game with no quiz: its length is the room's, set above.
+  Future<void> _startBoard(GameKey game) async {
+    setState(() => _starting = true);
+    final err = await _room.startBoard(game.wire);
+    ref
+        .read(analyticsProvider)
+        .track('game_start', props: {'roomId': widget.roomId, 'game': game.wire});
+    if (!mounted) return;
+    setState(() => _starting = false);
+    if (err != null) showToast(context, err.message.isEmpty ? err.code : err.message);
+  }
+
   Future<void> _start() async {
     final s = ref.read(roomControllerProvider(widget.roomId)).state?.room.settings;
     if (s != null && s.nextModeId == aflamModeRef) {
       await _startAflam(s);
+      return;
+    }
+    final board = GameKey.of(s?.nextModeId);
+    if (board?.board != null) {
+      await _startBoard(board!);
       return;
     }
     if (s?.nextQuizId == null || s?.nextModeId == null) return;
@@ -1217,12 +1248,15 @@ class _StartButton extends ConsumerWidget {
     final c = context.colors;
     final l10n = context.l10n;
     final modeRef = settings.nextModeId;
-    final picked = settings.nextQuizId != null && modeRef != null;
+    // A game on a board has no quiz to pick.
+    final board = GameKey.of(modeRef)?.board != null;
+    final picked = board || (settings.nextQuizId != null && modeRef != null);
     final party =
         modeRef != null &&
+        !board &&
         (ref.watch(modeByRefProvider(modeRef)).value?.isParty ?? modeRef == 'party');
-    // A party is played against someone, whoever hosts it.
-    final enough = !party || others > 0;
+    // A party is played against someone, whoever hosts it, and so is a race on one board.
+    final enough = !(party || board) || others > 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

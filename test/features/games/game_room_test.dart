@@ -17,19 +17,21 @@ import 'package:lamma/shared/widgets/widgets.dart';
 import '../../helpers/pump_screen.dart';
 
 class _Room extends RoomController {
-  _Room(this.settings);
+  _Room(this.settings, {this.alone = false});
 
   final RoomSettings settings;
+  final bool alone;
   final patches = <Map<String, dynamic>>[];
+  final started = <String>[];
 
   @override
   RoomSession build(String roomId) => RoomSession(
     status: RoomStatus.joined,
     state: RoomState(
       room: Room(id: 'r1', code: '123456', settings: settings),
-      players: const [
-        RoomPlayer(userId: 'u1', name: 'Mona', role: 'HOST'),
-        RoomPlayer(userId: 'u2', name: 'Omar'),
+      players: [
+        const RoomPlayer(userId: 'u1', name: 'Mona', role: 'HOST'),
+        if (!alone) const RoomPlayer(userId: 'u2', name: 'Omar'),
       ],
       me: const {'role': 'HOST'},
     ),
@@ -41,6 +43,12 @@ class _Room extends RoomController {
   @override
   Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) async {
     patches.add(patch);
+    return null;
+  }
+
+  @override
+  Future<AckErr<Map<String, dynamic>>?> startBoard(String modeRef) async {
+    started.add(modeRef);
     return null;
   }
 }
@@ -56,8 +64,9 @@ void main() {
     RoomSettings settings, {
     Locale locale = en,
     bool reactions = true,
+    bool alone = false,
   }) async {
-    final room = _Room(settings);
+    final room = _Room(settings, alone: alone);
     await pumpScreen(
       tester,
       const RoomLobbyScreen(roomId: 'r1'),
@@ -81,7 +90,7 @@ void main() {
       ) async {
         await lobby(
           tester,
-          RoomSettings(nextQuizId: game.wire, nextModeId: game.wire),
+          RoomSettings(nextQuizId: game.board == null ? game.wire : null, nextModeId: game.wire),
           locale: locale,
         );
         expect(tester.widget<GameLobbyHeader>(find.byType(GameLobbyHeader)).game, game);
@@ -91,6 +100,26 @@ void main() {
       });
     }
   }
+
+  testWidgets('a game on a board asks the host only how long it goes on', (tester) async {
+    final room = await lobby(tester, const RoomSettings(nextModeId: 'quick-eye'));
+    expect(find.text('First to 10 points wins'), findsOneWidget);
+    await tester.tap(find.text('Long'));
+    await settle(tester);
+    expect(room.patches, [
+      {'nextBoardLength': 'LONG'},
+    ]);
+    await tester.tap(find.widgetWithText(LammaButton, 'Play'));
+    await settle(tester);
+    expect(room.started, ['quick-eye']);
+  });
+
+  testWidgets('a game on a board needs somebody to play against', (tester) async {
+    final room = await lobby(tester, const RoomSettings(nextModeId: 'quick-eye'), alone: true);
+    final start = find.widgetWithText(LammaButton, 'Play');
+    expect(tester.widget<LammaButton>(start).onPressed, isNull);
+    expect(room.started, isEmpty);
+  });
 
   testWidgets('a room with a quiz in it shows no game', (tester) async {
     await lobby(tester, const RoomSettings(nextModeId: 'classic'));

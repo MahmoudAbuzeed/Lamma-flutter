@@ -9,6 +9,7 @@ import '../../features/auth/presentation/blocked_screen.dart';
 import '../../features/auth/presentation/email_auth_screens.dart';
 import '../../features/auth/presentation/otp_screen.dart';
 import '../../features/auth/presentation/phone_code_screen.dart';
+import '../../features/boards/presentation/solo_board_screen.dart';
 import '../../features/community/presentation/favorites_screen.dart';
 import '../../features/curation/presentation/curation_screen.dart';
 import '../../features/curation/presentation/pack_review_screens.dart';
@@ -372,6 +373,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         // A link to a game this build does not have opens Home.
         redirect: (_, s) => GameKey.of(s.pathParameters['key']) == null ? Routes.home : null,
         builder: (_, s) => GameScreen(game: GameKey.of(s.pathParameters['key'])!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/games/:key/play',
+        redirect: (_, s) {
+          final game = GameKey.of(s.pathParameters['key']);
+          if (game == null) return Routes.home;
+          return game.board == null || !ref.read(flagProvider(game.flag))
+              ? Routes.game(game.wire)
+              : null;
+        },
+        builder: (_, s) => SoloBoardScreen(game: GameKey.of(s.pathParameters['key'])!),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

@@ -108,6 +108,14 @@ void main() {
       total: 20,
       marks: [for (var i = 0; i < 20; i++) i.isEven],
     ),
+    'nights': RiddlesShare(
+      title: long,
+      emoji: '🌙',
+      points: 3000,
+      solved: 30,
+      nights: [for (var i = 0; i < 30; i++) i.isEven],
+    ),
+    'board': const BoardShare(title: long, emoji: '👀', score: 123456, line: '$long $long'),
   };
   for (final MapEntry(key: name, value: share) in cards.entries) {
     for (final locale in [en, arEG]) {

@@ -15,9 +15,11 @@ class GamesRepository {
 
   Future<List<GameEntry>> list() => _api.get(
     '/games',
+    // The games with no quiz come in a list of their own, which an older server does not send.
     parse: (j) => [
-      for (final g in asJson(j)['games'] as List<dynamic>? ?? const [])
-        GameEntry.fromJson(g as Map<String, dynamic>),
+      for (final list in const ['boards', 'games'])
+        for (final g in asJson(j)[list] as List<dynamic>? ?? const [])
+          GameEntry.fromJson(g as Map<String, dynamic>),
     ],
   );
 }

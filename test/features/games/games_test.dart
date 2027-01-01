@@ -27,7 +27,8 @@ class _Rooms extends Mock implements RoomsRepository;
 GameEntry _entry(GameKey game, {bool solo = true, bool room = true}) => GameEntry(
   key: game.wire,
   mode: GameMode(id: 'mode-${game.wire}', slug: game.wire),
-  quizId: 'pack-${game.wire}',
+  // A game on a board has no pack.
+  quizId: game.board == null ? 'pack-${game.wire}' : null,
   solo: solo,
   room: room,
 );
@@ -147,7 +148,7 @@ void main() {
           GameScreen(game: game),
           locale: locale,
           motion: MotionScale.full,
-          overrides: overrides(),
+          overrides: overrides(on: {game}),
         );
         final l10n = await L10n.delegate.load(locale);
         for (final step in game.steps(l10n)) {
@@ -156,7 +157,12 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.byKey(const ValueKey('game-alone')));
         await tester.pump(const Duration(milliseconds: 400));
-        expect(nav, [Routes.play('pack-${game.wire}', game.wire)]);
+        expect(nav, [
+          if (game.board == null)
+            Routes.play('pack-${game.wire}', game.wire)
+          else
+            Routes.gamePlay(game.wire),
+        ]);
       });
     }
   }
@@ -184,6 +190,26 @@ void main() {
       ),
     ).captured.single;
     expect(settings, {'nextQuizId': 'pack-where-is-it', 'nextModeId': 'where-is-it'});
+    expect(nav, [Routes.room('room9')]);
+  });
+
+  testWidgets('a room for a game on a board is made with the game and no quiz', (tester) async {
+    final nav = await pumpScreen(
+      tester,
+      const GameScreen(game: GameKey.memoryPairs),
+      overrides: overrides(on: {GameKey.memoryPairs}),
+    );
+    await tester.tap(find.byKey(const ValueKey('game-friends')));
+    await settle(tester);
+    final settings = verify(
+      () => rooms.create(
+        title: any(named: 'title'),
+        lang: any(named: 'lang'),
+        visibility: any(named: 'visibility'),
+        settings: captureAny(named: 'settings'),
+      ),
+    ).captured.single;
+    expect(settings, {'nextModeId': 'memory-pairs'});
     expect(nav, [Routes.room('room9')]);
   });
 

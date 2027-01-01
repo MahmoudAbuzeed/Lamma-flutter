@@ -3,16 +3,30 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../boards/domain/board_models.dart';
 import '../domain/game.dart';
 import 'game_look.dart';
 
 /// How a game is played: a picture and a line for each step, then how long a round is.
 class GameSteps extends StatelessWidget {
-  const GameSteps({required this.game, required this.roundSize, super.key, this.room = false});
+  const GameSteps({
+    required this.game,
+    required this.roundSize,
+    super.key,
+    this.room = false,
+    this.length = BoardLength.normal,
+    this.sayLength = true,
+  });
 
   final GameKey game;
   final int roundSize;
   final bool room;
+
+  /// A board game in a room: how long the host set it to be.
+  final BoardLength length;
+
+  /// False where the length is picked on the same screen, with the same words under it.
+  final bool sayLength;
 
   @override
   Widget build(BuildContext context) {
@@ -38,21 +52,23 @@ class GameSteps extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: LammaSpace.md),
-          Divider(height: 1, thickness: 1, color: c.hairline),
-          const SizedBox(height: LammaSpace.md),
-          Row(
-            children: [
-              Icon(LammaIcons.timer, size: LammaIconSize.sm, color: c.textSecondary),
-              const SizedBox(width: LammaSpace.sm),
-              Expanded(
-                child: Text(
-                  l10n.gameRound(roundSize, game.seconds),
-                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+          if (sayLength) ...[
+            const SizedBox(height: LammaSpace.md),
+            Divider(height: 1, thickness: 1, color: c.hairline),
+            const SizedBox(height: LammaSpace.md),
+            Row(
+              children: [
+                Icon(LammaIcons.timer, size: LammaIconSize.sm, color: c.textSecondary),
+                const SizedBox(width: LammaSpace.sm),
+                Expanded(
+                  child: Text(
+                    game.lasts(l10n, roundSize: roundSize, room: room, length: length),
+                    style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

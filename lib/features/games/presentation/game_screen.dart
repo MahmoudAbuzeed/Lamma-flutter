@@ -36,7 +36,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   static const double _shortBelow = 700;
 
   void _playAlone(GameEntry entry) {
-    unawaited(context.push(Routes.play(entry.quizId, entry.mode.slug)));
+    final quizId = entry.quizId;
+    unawaited(
+      context.push(
+        quizId == null ? Routes.gamePlay(widget.game.wire) : Routes.play(quizId, entry.mode.slug),
+      ),
+    );
   }
 
   /// A room made to play this game: its lobby says how it is played and has the code to
@@ -50,7 +55,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           .read(roomsRepositoryProvider)
           .create(
             lang: ref.read(localeControllerProvider).wire,
-            settings: {'nextQuizId': entry.quizId, 'nextModeId': entry.mode.slug},
+            settings: {'nextQuizId': ?entry.quizId, 'nextModeId': entry.mode.slug},
           );
       ref
         ..invalidate(myRoomsProvider)

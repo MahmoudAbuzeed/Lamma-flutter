@@ -2348,5 +2348,164 @@
         "type": "int"
       }
     }
+  },
+  "gameQuickEye": "العين السريعة",
+  "gameQuickEyeLine": "صورة واحدة بس موجودة في الكارتين",
+  "gameQuickEyeStep1": "قدامك كارتين، وفي كل كارت 8 صور",
+  "gameQuickEyeStep2": "صورة واحدة بس موجودة في الاتنين. دوس عليها",
+  "gameQuickEyeStep3": "معاك دقيقة. هات أكبر عدد تقدر عليه",
+  "gameQuickEyeStepRoom": "أول واحد يدوس عليها ياخد النقطة",
+  "gameQuickEyeStep4": "لو دوست على صورة غلط، بتستنى ثانيتين",
+  "gameSpotDifference": "الفرق فين؟",
+  "gameSpotDifferenceLine": "صورتين زي بعض بالظبط، إلا 5 حاجات",
+  "gameSpotDifferenceStep1": "بص كويس على الصورتين، وكبّرهم بصوابعك لو محتاج",
+  "gameSpotDifferenceStep2": "دوس على المكان المختلف، في أي صورة فيهم",
+  "gameSpotDifferenceStep3": "لو دوست على مكان مفيهوش فرق، بتستنى 3 ثواني",
+  "gameSpotDifferenceStepRoom": "كل فرق نقطة للي يلاقيه الأول",
+  "gameMemoryPairs": "كروت الذاكرة",
+  "gameMemoryPairsLine": "لكل صورة فزورة. لاقي كل اتنين مع بعض",
+  "gameMemoryPairsStep1": "كل الكروت مقلوبة. افتح كارتين",
+  "gameMemoryPairsStep2": "لو الصورة هي حل الفزورة، يبقوا جوز وبيفضلوا مفتوحين",
+  "gameMemoryPairsStep3": "لو لأ، بيتقفلوا تاني. افتكر مكانهم",
+  "gameMemoryPairsStepRoom": "لقيت جوز؟ العب تاني. مالقيتش؟ الدور على اللي بعدك",
+  "boardSoloEye": "اللعبة دقيقة واحدة",
+  "boardSoloDiff": "صورة واحدة، ومعاك دقيقة ونص",
+  "boardSoloMemory": "8 أجواز، ومن غير وقت",
+  "boardRoomEye": "{n, plural, few{أول واحد يوصل {n} نقط يكسب} other{أول واحد يوصل {n} نقطة يكسب}}",
+  "@boardRoomEye": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardRoomDiff": "{n, plural, =2{صورتين، ودقيقة ونص لكل صورة} few{{n} صور، ودقيقة ونص لكل صورة} other{{n} صورة، ودقيقة ونص لكل صورة}}",
+  "@boardRoomDiff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardRoomMemory": "{n, plural, few{{n} أجواز، واللي يلاقي أكتر يكسب} other{{n} جوز، واللي يلاقي أكتر يكسب}}",
+  "@boardRoomMemory": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardLength": "طول اللعبة",
+  "boardShort": "قصيرة",
+  "boardNormal": "عادية",
+  "boardLong": "طويلة",
+  "boardYouFound": "النقطة ليك!",
+  "boardFoundBy": "النقطة لـ {name}",
+  "@boardFoundBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "boardNobody": "محدش لقاها",
+  "quickEyeFind": "إيه الصورة اللي في الكارتين؟",
+  "diffLeft": "{n, plural, =1{فاضل فرق واحد} =2{فاضل فرقين} few{فاضل {n} فروق} other{فاضل {n} فرق}}",
+  "@diffLeft": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diffAllFound": "كل الفروق اتلاقت!",
+  "diffMissed": "{n, plural, =1{فرق واحد محدش لقاه} =2{فرقين محدش لقاهم} few{{n} فروق محدش لقاهم} other{{n} فرق محدش لقاهم}}",
+  "@diffMissed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diffGetReady": "الصورتين هيظهروا دلوقتي",
+  "diffGiveUp": "وريني الباقي",
+  "memoryYourTurn": "دورك. افتح كارتين",
+  "memoryTurnOf": "دور {name}",
+  "@memoryTurnOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryOpenTwo": "افتح كارتين",
+  "memoryPairMine": "لقيت جوز! العب تاني",
+  "memoryPairOf": "جوز لـ {name}",
+  "@memoryPairOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryNoPair": "مش زي بعض",
+  "memoryClosedCard": "كارت مقفول {n}",
+  "@memoryClosedCard": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryTurns": "{n, plural, =1{محاولة واحدة} =2{محاولتين} few{{n} محاولات} other{{n} محاولة}}",
+  "@memoryTurns": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardRight": "{n} صح",
+  "@boardRight": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardWrong": "{n} غلط",
+  "@boardWrong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "diffFoundOf": "لقيت {n} من {total}",
+  "@diffFoundOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "boardBest": "أحسن نتيجة ليك: {n}",
+  "@boardBest": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boardPoints": "{n, plural, =1{نقطة} =2{نقطتين} few{نقط} other{نقطة}}",
+  "@boardPoints": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }

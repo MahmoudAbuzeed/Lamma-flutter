@@ -52,6 +52,9 @@ abstract class RoomSettings with _$RoomSettings {
     int? nextTargetScore,
     int? nextActSeconds,
 
+    /// A game with no quiz: `SHORT | NORMAL | LONG`.
+    String? nextBoardLength,
+
     /// A private room on the players' home list ("Show on home"); a public room always is.
     @Default(true) bool listed,
 

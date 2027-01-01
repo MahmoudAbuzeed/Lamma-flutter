@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/flags/feature_flags.dart';
+import '../../boards/domain/board_models.dart';
 
 part 'game.freezed.dart';
 part 'game.g.dart';
@@ -11,7 +12,12 @@ enum GameKey {
   whereIsIt('where-is-it', FlagKeys.gameWhereIsIt),
 
   /// «الصورة المستخبية»: a covered photo whose tiles lift while the clock runs.
-  hiddenPicture('hidden-picture', FlagKeys.gameHiddenPicture);
+  hiddenPicture('hidden-picture', FlagKeys.gameHiddenPicture),
+
+  /// «العين السريعة», «الفرق فين؟» and «كروت الذاكرة»: played on a board, with no quiz.
+  quickEye('quick-eye', FlagKeys.gameQuickEye),
+  spotTheDifference('spot-the-difference', FlagKeys.gameSpotDifference),
+  memoryPairs('memory-pairs', FlagKeys.gameMemoryPairs);
 
   const GameKey(this.wire, this.flag);
 
@@ -20,6 +26,9 @@ enum GameKey {
 
   /// Each game has a switch of its own, off unless the server says on.
   final String flag;
+
+  /// The board the game is played on; null for one that plays a pack of questions.
+  BoardKind? get board => BoardKind.of(wire);
 
   static GameKey? of(String? wire) => values.where((g) => g.wire == wire).firstOrNull;
 
@@ -33,13 +42,15 @@ enum GameKey {
 }
 
 /// One game on the shelf (`GET /games`, contracts 0.43.0). It plays one pack in one mode, and
-/// neither is on any list: both are read by name.
+/// neither is on any list: both are read by name. A board game has a mode and no pack (0.45.0).
 @freezed
 abstract class GameEntry with _$GameEntry {
   const factory GameEntry({
     required String key,
     required GameMode mode,
-    required String quizId,
+
+    /// Null for a game with no quiz.
+    String? quizId,
 
     /// Questions in a round.
     @Default(10) int roundSize,

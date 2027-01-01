@@ -52,6 +52,9 @@ class FeatureFlags {
     FlagKeys.reactions,
     FlagKeys.gameWhereIsIt,
     FlagKeys.gameHiddenPicture,
+    FlagKeys.gameQuickEye,
+    FlagKeys.gameSpotDifference,
+    FlagKeys.gameMemoryPairs,
     FlagKeys.ramadanNights,
   };
 
@@ -122,6 +125,9 @@ abstract final class FlagKeys {
   /// The games of the shelf, one switch each (`GET /games`).
   static const gameWhereIsIt = 'game_where_is_it';
   static const gameHiddenPicture = 'game_hidden_picture';
+  static const gameQuickEye = 'game_quick_eye';
+  static const gameSpotDifference = 'game_spot_difference';
+  static const gameMemoryPairs = 'game_memory_pairs';
 
   /// A month of nightly riddles («فوازير لمّة»).
   static const ramadanNights = 'ramadan_nights';
@@ -161,6 +167,9 @@ abstract final class FlagKeys {
     reactions,
     gameWhereIsIt,
     gameHiddenPicture,
+    gameQuickEye,
+    gameSpotDifference,
+    gameMemoryPairs,
     ramadanNights,
   ];
 }

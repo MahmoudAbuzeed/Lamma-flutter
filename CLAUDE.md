@@ -229,6 +229,14 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   lobby (`GameLobbyHeader`, `GameSteps`). A quiz page or a link to a game's pack shows that screen
   too (`GameKey.ofTags`, the `game:<key>` tag). A new game needs its `GameKey`, its words and hue in
   `game_look.dart` and its `GameDemo`.
+- **Games with no quiz** (`features/boards`, contracts 0.45.0): «العين السريعة», «الفرق فين؟» and
+  «كروت الذاكرة» come in `GET /games` under `boards`, each behind its own fail-closed flag, and are
+  drawn by one widget each for a player alone (`SoloBoardController`, `/boards/plays`) and a room
+  (`LiveBoard`, phases `BOARD_PLAY` / `BOARD_RESULT`, `match:board_move`). `BoardView` holds what the
+  server said and nothing else: who was first, what a closed card hides and where a photo's changes
+  are come from the server only. The two photos of «الفرق فين؟» load covered and open together,
+  zoom together, and nothing (a credit, a button, a badge) may stand over them: it would hide a
+  difference. The scores are the server's, read again from the snapshot after a reconnect.
 - **A pin game waits for the player like a paged quiz** (`PlaySessionState.waitsForPlayer`, not
   `isPaged`, wherever the engine holds an answered question, moves on or sends what is pending). The
   right place comes only from the server (`POST /quizzes/:id/check`, the reveal), is scored by

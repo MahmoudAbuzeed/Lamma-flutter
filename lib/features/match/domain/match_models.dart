@@ -22,6 +22,10 @@ enum MatchPhase {
   aflamPick('AFLAM_PICK'),
   aflamAct('AFLAM_ACT'),
   aflamResult('AFLAM_RESULT'),
+
+  /// A game with no quiz: a board in play, and what came of it.
+  boardPlay('BOARD_PLAY'),
+  boardResult('BOARD_RESULT'),
   podium('PODIUM'),
   ended('ENDED'),
   paused('PAUSED'),
@@ -72,7 +76,7 @@ abstract class MatchStarted with _$MatchStarted {
     required String matchId,
     required Map<String, dynamic> mode,
 
-    /// Empty for a match with no quiz (Aflam sends `quiz: null`).
+    /// Empty for a match with no quiz (Aflam and the board games send `quiz: null`).
     @Default(<String, dynamic>{}) Map<String, dynamic> quiz,
     @Default(<String, dynamic>{}) Map<String, dynamic> rules,
     @Default(<Standing>[]) List<Standing> players,
@@ -390,6 +394,10 @@ abstract class MatchSnapshot with _$MatchSnapshot {
 
     /// An Aflam match: the game as this player may see it.
     Map<String, dynamic>? aflam,
+
+    /// A game with no quiz: the board, and what is left of this player's wait.
+    Map<String, dynamic>? board,
+    @Default(0) int myFreezeMs,
 
     /// A Teams match: the two sides, which of them answered the open question,
     /// and what the caller's own side suggested and locked.

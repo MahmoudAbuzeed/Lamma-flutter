@@ -475,6 +475,18 @@ class RoomController extends _$RoomController {
     return ack.errorOrNull;
   }
 
+  /// Host: starts a game with no quiz. Its length comes from the room's settings.
+  Future<AckErr<Map<String, dynamic>>?> startBoard(String modeRef) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return const AckErr(code: 'NOT_CONNECTED', message: '');
+    final ack = await socket.emitAck('room:start', {'roomId': roomId, 'modeId': modeRef});
+    if (ack is AckOk<Map<String, dynamic>>) {
+      state = state.copyWith(matchId: ack.data['matchId'] as String?, rematchAt: null);
+      return null;
+    }
+    return ack.errorOrNull;
+  }
+
   Future<RoomInvite?> createInvite({String? toUserId}) async {
     try {
       final invite = await ref.read(roomsRepositoryProvider).invite(roomId, toUserId: toUserId);

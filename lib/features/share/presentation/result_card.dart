@@ -15,7 +15,7 @@ sealed class ResultShare {
   final String emoji;
 
   /// One player's own result: it asks who can do better, and not to join a room.
-  bool get isDare => this is SoloShare || this is RiddlesShare;
+  bool get isDare => this is SoloShare || this is RiddlesShare || this is BoardShare;
 
   /// The best few are on the picture; a big room would not be readable.
   static const maxRows = 5;
@@ -73,6 +73,19 @@ final class RiddlesShare extends ResultShare {
   final List<bool> nights;
 }
 
+/// One game with no quiz, played alone: its score, and [line] says how it was got.
+final class BoardShare extends ResultShare {
+  const BoardShare({
+    required super.title,
+    required super.emoji,
+    required this.score,
+    required this.line,
+  });
+
+  final int score;
+  final String line;
+}
+
 /// The picture itself, 4:5 as a chat shows it whole. Drawn at [size] and saved at three
 /// times that.
 class ResultCard extends StatelessWidget {
@@ -125,6 +138,7 @@ class ResultCard extends StatelessWidget {
                   SidesShare() => _Sides(share, pane),
                   SoloShare() => _Solo(share, pane),
                   RiddlesShare() => _Nights(share, pane),
+                  BoardShare() => _Board(share, pane),
                 },
               ),
               Divider(height: 1, thickness: 1, color: pane.onFaint),
@@ -320,6 +334,35 @@ class _Solo extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Board extends StatelessWidget {
+  const _Board(this.share, this.pane);
+
+  final BoardShare share;
+  final PanePalette pane;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      LammaEmoji(share.emoji, size: 84),
+      const SizedBox(height: LammaSpace.md),
+      Text(context.l10n.shareCardScore, style: LammaType.titleMd.copyWith(color: pane.onMuted)),
+      Text(
+        '${share.score}',
+        style: LammaType.numberScore.copyWith(color: pane.on),
+        textDirection: TextDirection.ltr,
+      ),
+      Text(
+        share.line,
+        style: LammaType.titleMd.copyWith(color: pane.glow),
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ],
+  );
 }
 
 class _Nights extends StatelessWidget {

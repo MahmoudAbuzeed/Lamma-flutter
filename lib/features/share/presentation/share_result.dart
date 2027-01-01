@@ -13,6 +13,8 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../aflam/presentation/aflam_match_view.dart' show aflamTeamLabel;
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_look.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/team_play.dart';
 import '../../match/presentation/party/party_format.dart';
@@ -130,10 +132,12 @@ ResultShare shareOfMatch(BuildContext context, WidgetRef ref, LiveMatchState m, 
       ],
     );
   }
+  // A game with no quiz goes by its own name.
+  final game = m.isBoard ? GameKey.of(started?.modeSlug) : null;
   final order = ranked(m.podium?.standings ?? m.standings);
   return RanksShare(
-    title: title,
-    emoji: emoji,
+    title: game?.title(l10n) ?? title,
+    emoji: game?.emoji ?? emoji,
     rows: [
       for (final s in order.take(ResultShare.maxRows))
         (place: placeOf(order, s), name: s.name, score: s.score),
@@ -196,6 +200,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
     SidesShare() => 'sides',
     SoloShare() => 'solo',
     RiddlesShare() => 'riddles',
+    BoardShare() => 'board',
   };
 
   @override

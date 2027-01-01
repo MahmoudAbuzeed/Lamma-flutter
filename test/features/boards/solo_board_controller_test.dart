@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lamma/core/media/picture_cache.dart';
+import 'package:lamma/features/boards/data/boards_repository.dart';
+import 'package:lamma/features/boards/data/solo_board_controller.dart';
+import 'package:lamma/features/boards/domain/board_models.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Boards extends Mock implements BoardsRepository;
+
+class _Pictures extends Mock implements PictureCache;
+
+const _deals = [
+  [
+    ['🐈', '⚽', '🍕'],
+    ['🎈', '🐈', '🍉'],
+  ],
+  [
+    ['🚗', '⚽', '🍋'],
+    ['🎈', '🍋', '🍉'],
+  ],
+  [
+    ['🚗', '🦁', '🍋'],
+    ['🦁', '🎈', '🍉'],
+  ],
+];
+
+void main() {
+  late _Boards repo;
+  late _Pictures pictures;
+
+  setUpAll(() => registerFallbackValue(BoardKind.quickEye));
+
+  setUp(() {
+    repo = _Boards();
+    pictures = _Pictures();
+    when(() => pictures.warm(any())).thenAnswer((_) async {});
+    when(() => repo.finish(any(), taps: any(named: 'taps')))
+        .thenAnswer((_) async => const BoardResult(score: 7, correct: 2, total: 3));
+  });
+
+  /// Runs [body] with the game dealt; time is the test's.
+  Future<void> play(
+    WidgetTester time,
+    BoardKind game,
+    Map<String, dynamic> dealt,
+    Future<void> Function(SoloBoardController play, SoloBoard Function() state) body,
+  ) async {
+    when(() => repo.start(game)).thenAnswer((_) async => {'playId': 'p1', ...dealt});
+    final c = ProviderContainer(
+      overrides: [
+        boardsRepositoryProvider.overrideWithValue(repo),
+        pictureCacheProvider.overrideWithValue(pictures),
+      ],
+    );
+    final provider = soloBoardControllerProvider(game);
+    c.listen(provider, (_, _) {});
+    await time.pump();
+    expect(c.read(provider).stage, SoloStage.ready);
+    await time.pump(SoloBoardController.count);
+    expect(c.read(provider).stage, SoloStage.playing);
+    await body(c.read(provider.notifier), () => c.read(provider));
+    c.dispose();
+  }
+
+  group('Quick Eye', () {
+    const dealt = {'deals': _deals, 'limitMs': 60000, 'freezeMs': 2000, 'best': 9};
+
+    testWidgets('a right tap is a point and, a beat later, the next two cards', (time) async {
+      await play(time, BoardKind.quickEye, dealt, (play, state) async {
+        expect(state().best, 9);
+        expect(play.tapPicture('🐈'), BoardTap.right);
+        expect((state().score, state().board.shared), (1, '🐈'));
+        // The deal is over: a tap in the beat between two is not one.
+        expect(play.tapPicture('⚽'), BoardTap.ignored);
+        await time.pump(SoloBoardController.eyeBeat);
+        expect(state().board.cards, _deals[1]);
+        expect(state().board.shared, isNull);
+      });
+    });
+
+    test('the beat is never shorter than the server lets a tap follow', () {
+      expect(SoloBoardController.eyeBeat.inMilliseconds, greaterThanOrEqualTo(250));
+    });
+
+    testWidgets('a wrong tap waits two seconds, and every tap goes to the server', (time) async {
+      await play(time, BoardKind.quickEye, dealt, (play, state) async {
+        await time.pump(const Duration(seconds: 1));
+        expect(play.tapPicture('⚽'), BoardTap.wrong);
+        expect(play.tapPicture('🐈'), BoardTap.ignored);
+        await time.pump(const Duration(milliseconds: 2100));
+        // The clock the freeze is read on does not move in a test; the next deal would.
+        await time.pump(const Duration(seconds: 60));
+        expect(state().stage, SoloStage.done);
+        final taps =
+            verify(() => repo.finish('p1', taps: captureAny(named: 'taps'))).captured.single
+                as List<EyeTap>;
+        expect(taps.single.symbol, '⚽');
+        expect(state().result?.score, 7);
+      });
+    });
+
+    testWidgets('the last deal ends it before the minute is up', (time) async {
+      await play(time, BoardKind.quickEye, dealt, (play, state) async {
+        for (final s in ['🐈', '🍋', '🦁']) {
+          expect(play.tapPicture(s), BoardTap.right);
+          await time.pump(SoloBoardController.eyeBeat);
+        }
+        expect(state().stage, SoloStage.done);
+      });
+    });
+  });
+
+  group('Spot the difference', () {
+    const dealt = {
+      'limitMs': 90000,
+      'freezeMs': 3000,
+      'total': 5,
+      'photo': {'id': 'fruit', 'width': 960, 'height': 640, 'media': <dynamic>[]},
+    };
+    Map<String, dynamic> right(int i, {bool done = false}) => {
+      'status': 'right',
+      'spot': {'spot': i, 'x': 0.1 * i, 'y': 0.5, 'r': 0.04},
+      'done': done,
+    };
+
+    testWidgets('the server is told when the photos are up, and judges each tap', (time) async {
+      when(() => repo.move('p1', any())).thenAnswer((_) async => {'status': 'ready'});
+      await play(time, BoardKind.differences, dealt, (play, state) async {
+        verify(() => repo.move('p1', {'ready': true})).called(1);
+        for (var i = 0; i < 5; i++) {
+          when(() => repo.move('p1', {'x': 0.5, 'y': 0.5})).thenAnswer((_) async => right(i));
+          BoardTap? got;
+          unawaited(play.tapPhoto(0.5, 0.5).then((t) => got = t));
+          await time.pump();
+          expect(got, BoardTap.right);
+        }
+        expect(state().board.found, hasLength(5));
+        expect(state().stage, SoloStage.done);
+      });
+    });
+
+    testWidgets('a miss freezes, and a tap meanwhile is not sent', (time) async {
+      when(() => repo.move('p1', any())).thenAnswer((_) async => {'status': 'ready'});
+      await play(time, BoardKind.differences, dealt, (play, state) async {
+        when(() => repo.move('p1', {'x': 0.9, 'y': 0.9}))
+            .thenAnswer((_) async => {'status': 'wrong', 'freezeMs': 3000});
+        await play.tapPhoto(0.9, 0.9);
+        await time.pump();
+        expect(state().board.frozenAt(DateTime.now()), isTrue);
+        await play.tapPhoto(0.9, 0.9);
+        await time.pump();
+        verify(() => repo.move('p1', {'x': 0.9, 'y': 0.9})).called(1);
+      });
+    });
+  });
+
+  group('Memory', () {
+    const dealt = {
+      'limitMs': null,
+      'total': 2,
+      'cards': [<String, dynamic>{}, <String, dynamic>{}, <String, dynamic>{}, <String, dynamic>{}],
+    };
+    void answer(int card, String art, {bool? pair, bool done = false}) =>
+        when(() => repo.move('p1', {'card': card})).thenAnswer(
+          (_) async => {
+            'status': 'open',
+            'card': card,
+            'face': {'kind': 'picture', 'art': art},
+            'pair': pair,
+            'done': done,
+          },
+        );
+
+    testWidgets(
+      'two that do not match close by themselves; a pair stays, and the last one ends it',
+      (time) async {
+        await play(time, BoardKind.memory, dealt, (play, state) async {
+          expect(state().endsAt, isNull);
+          answer(0, '🦁');
+          answer(1, '🍕', pair: false);
+          await play.turnCard(0);
+          await time.pump();
+          await play.turnCard(1);
+          await time.pump();
+          expect(state().turns, 1);
+          expect(state().board.open, [0, 1]);
+          await time.pump(SoloBoardController.closeAfter);
+          expect(state().board.open, isEmpty);
+          expect(state().board.table.every((c) => c.face == null), isTrue);
+
+          answer(2, '🦁', pair: true);
+          await play.turnCard(0);
+          await time.pump();
+          await play.turnCard(2);
+          await time.pump();
+          expect(state().score, 1);
+          expect(state().board.table[2].takenBy, SoloBoard.me);
+
+          answer(1, '🍕');
+          answer(3, '🍕', pair: true, done: true);
+          await play.turnCard(1);
+          await time.pump();
+          await play.turnCard(3);
+          await time.pump();
+          expect(state().stage, SoloStage.done);
+          expect(state().turns, 3);
+        });
+      },
+    );
+  });
+
+  testWidgets('a game that cannot be dealt says so, and another try deals it', (time) async {
+    when(() => repo.start(any())).thenThrow(Exception('down'));
+    final c = ProviderContainer(overrides: [boardsRepositoryProvider.overrideWithValue(repo)]);
+    final provider = soloBoardControllerProvider(BoardKind.quickEye);
+    c.listen(provider, (_, _) {});
+    await time.pump();
+    expect(c.read(provider).stage, SoloStage.failed);
+    when(() => repo.start(any())).thenAnswer((_) async => {'playId': 'p2', 'deals': _deals});
+    await c.read(provider.notifier).retry();
+    await time.pump();
+    expect(c.read(provider).stage, SoloStage.ready);
+    c.dispose();
+  });
+}
