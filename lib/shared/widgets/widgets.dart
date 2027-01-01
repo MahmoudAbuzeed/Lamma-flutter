@@ -3,6 +3,7 @@ export 'ascii_digits_formatter.dart';
 export 'category_grid.dart';
 export 'difficulty_picker.dart';
 export 'empty_state.dart';
+export 'fanous.dart';
 export 'feature_card.dart';
 export 'filter_chip_rail.dart';
 export 'flip_button.dart';

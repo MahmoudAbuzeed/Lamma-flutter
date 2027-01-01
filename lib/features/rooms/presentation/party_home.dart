@@ -24,6 +24,8 @@ import '../../party_packs/data/party_packs.dart' show partyFormatsQuery;
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
 import '../../quiz/domain/quiz_card.dart';
+import '../../riddles/data/riddles_repository.dart';
+import '../../riddles/presentation/riddles_card.dart';
 import '../../social/data/social_repository.dart';
 import '../../social/presentation/friends_strip.dart';
 import '../data/pending_invites.dart';
@@ -50,6 +52,7 @@ class PartyHome extends ConsumerStatefulWidget {
       ..invalidate(lobbyRoomsProvider)
       ..invalidate(premiumPicksProvider)
       ..invalidate(gamesProvider)
+      ..invalidate(riddleMonthProvider)
       ..read(socialVersionProvider.notifier).bump();
     if (ref.read(flagProvider(FlagKeys.rooms))) await ref.read(myRoomsProvider.future);
   }
@@ -217,6 +220,11 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             ),
           ),
         if (roomsOn) ...[gap, entry('join', const JoinCodeCard())],
+        // The month's riddles have a table for each pinned room, so they sit by them.
+        if (ref.watch(riddleMonthProvider).value != null) ...[
+          gap,
+          entry('riddles', const RiddlesCard()),
+        ],
         if (pinned.isNotEmpty) ...[
           sectionGap,
           entry('pinned', PinnedRoomsSection(rooms: pinned), gutter: false),

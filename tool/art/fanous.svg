@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384">
+<defs>
+ <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#b9731a"/><stop offset=".3" stop-color="#ffd67a"/><stop offset=".55" stop-color="#f3ac3c"/><stop offset="1" stop-color="#9c5a12"/></linearGradient>
+ <linearGradient id="gd" x1="0" x2="1"><stop offset="0" stop-color="#8f5410"/><stop offset=".35" stop-color="#eeb24a"/><stop offset="1" stop-color="#7c450c"/></linearGradient>
+ <radialGradient id="f" cx=".5" cy=".58" r=".55"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffe27a" stop-opacity=".95"/><stop offset="1" stop-color="#ffc23d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="r" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff7a5c"/><stop offset="1" stop-color="#d21f3c"/></linearGradient>
+ <linearGradient id="b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#55b9f5"/><stop offset="1" stop-color="#1c62c4"/></linearGradient>
+ <linearGradient id="e" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4fd79a"/><stop offset="1" stop-color="#0f8a5f"/></linearGradient>
+ <linearGradient id="y" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffb52e"/></linearGradient>
+</defs>
+<!-- Drawn for Lamma: an Egyptian Ramadan lantern. -->
+<g transform="translate(192 190) scale(1.28 1.04) translate(-192 -189)">
+<circle cx="192" cy="34" r="20" fill="none" stroke="url(#g)" stroke-width="9"/>
+<path d="M181 52h22v16h-22z" fill="url(#gd)"/>
+<!-- dome -->
+<path d="M192 62c34 4 52 32 60 64H132c8-32 26-60 60-64z" fill="url(#g)"/>
+<path d="M192 74c-7 14-12 32-14 52h28c-2-20-7-38-14-52z" fill="url(#r)" opacity=".92"/>
+<path d="M168 84c-12 10-19 25-23 42h21c1-16 2-30 2-42z" fill="url(#b)" opacity=".92"/>
+<path d="M216 84c12 10 19 25 23 42h-21c-1-16-2-30-2-42z" fill="url(#e)" opacity=".92"/>
+<path d="M112 126h160l14 22H98z" fill="url(#g)"/>
+<path d="M98 148h188v7H98z" fill="url(#gd)"/>
+<!-- body: wide at the top, narrow at the foot -->
+<path d="M102 155h180l-30 142H132z" fill="url(#gd)"/>
+<path d="M110 163h36l8 126h-16z" fill="url(#b)"/>
+<path d="M274 163h-36l-8 126h16z" fill="url(#e)"/>
+<path d="M154 163h76l-8 126h-60z" fill="url(#y)"/>
+<path d="M102 155h180l-30 142H132z" fill="url(#f)"/>
+<!-- star window -->
+<path d="M192 186l10 17 19-5-5 19 17 10-17 10 5 19-19-5-10 17-10-17-19 5 5-19-17-10 17-10-5-19 19 5z" fill="url(#r)"/>
+<circle cx="192" cy="227" r="14" fill="#fff3b8"/>
+<path d="M118 169h9l8 108h-5z" fill="#fff" opacity=".35"/>
+<!-- foot -->
+<path d="M120 297h144l10 20H110z" fill="url(#g)"/>
+<path d="M104 317h176v16a10 10 0 0 1-10 10H114a10 10 0 0 1-10-10z" fill="url(#gd)"/>
+<path d="M114 322h156v6H114z" fill="#ffe3a0" opacity=".6"/>
+<path d="M122 343h22v14a7 7 0 0 1-7 7h-8a7 7 0 0 1-7-7zM240 343h22v14a7 7 0 0 1-7 7h-8a7 7 0 0 1-7-7z" fill="url(#gd)"/>
+</g>
+</svg>

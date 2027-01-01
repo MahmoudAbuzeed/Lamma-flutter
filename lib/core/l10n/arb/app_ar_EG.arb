@@ -2228,5 +2228,125 @@
         "type": "int"
       }
     }
+  },
+  "riddlesTitle": "فوازير لمّة",
+  "riddlesCardSoon": "{days, plural, =0{أول فزورة النهارده بالليل} =1{أول فزورة بكرة بالليل} =2{أول فزورة كمان يومين} few{أول فزورة كمان {days} أيام} other{أول فزورة كمان {days} يوم}}",
+  "@riddlesCardSoon": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesCardTonight": "فزورة الليلة {night} مستنياك",
+  "@riddlesCardTonight": {
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesCardDone": "خلصت فزورة الليلة. بكرة واحدة جديدة",
+  "riddlesCardOver": "الليالي خلصت. شوف ترتيبك",
+  "riddlesNight": "الليلة {night}",
+  "@riddlesNight": {
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesNightOf": "الليلة {night} من {total}",
+  "@riddlesNightOf": {
+    "placeholders": {
+      "night": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesOpen": "افتح فزورة الليلة",
+  "riddlesFullPoints": "{points} نقطة لحد ما تفتح الليلة الجاية",
+  "@riddlesFullPoints": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesFirstIn": "أول فزورة بعد",
+  "riddlesNextIn": "الفزورة الجاية بعد",
+  "riddlesSeeAnswer": "شوف الإجابة",
+  "riddlesGot": "جبت {points} نقطة الليلة",
+  "@riddlesGot": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesGotNone": "ما جتش الليلة. بكرة فزورة جديدة",
+  "riddlesOver": "فوازير الشهر خلصت",
+  "riddlesMine": "معاك {points} نقطة، وحليت {solved} من {total}",
+  "@riddlesMine": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "solved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesNights": "الليالي",
+  "riddlesHow": "كل يوم الساعة {time} بتفتح فزورة جديدة. ليلة فاتتك؟ تلعبها بنص النقط.",
+  "@riddlesHow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "riddlesTable": "الترتيب",
+  "riddlesFriends": "صحابي",
+  "riddlesAlone": "ضيف صحابك أو ثبّت قعدة، وشوفوا مين هيحل أكتر",
+  "riddlesAddFriends": "ضيف صحابك",
+  "riddlesLocked": "الليلة دي لسه ما فتحتش",
+  "riddlesLate": "ليلة فاتت، بنص النقط",
+  "riddlesOneTry": "ليك إجابة واحدة بس",
+  "riddlesAskHidden": "إيه اللي في الصورة؟ كل ما تقول أسرع تاخد أكتر",
+  "riddlesAskWhere": "فين المكان ده؟ حط الدبوس على الكورة الأرضية",
+  "riddlesAnswerIs": "الإجابة: {answer}",
+  "@riddlesAnswerIs": {
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "riddlesPoints": "+{points} نقطة",
+  "@riddlesPoints": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "riddlesBack": "كل الليالي",
+  "riddlesStateSolved": "اتحلت",
+  "riddlesStateWrong": "ما جتش",
+  "riddlesStateMissed": "فاتتك، تقدر تلعبها",
+  "riddlesShareSolved": "حليت {solved} فزورة",
+  "@riddlesShareSolved": {
+    "placeholders": {
+      "solved": {
+        "type": "int"
+      }
+    }
   }
 }

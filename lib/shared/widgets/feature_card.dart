@@ -15,11 +15,12 @@ class FeatureCard extends StatelessWidget {
     this.subtitle,
     this.emoji,
     this.icon,
+    this.art,
     this.hue = PaneHue.teal,
     this.onTap,
     this.hero = false,
     this.tile = false,
-  }) : assert(emoji != null || icon != null, 'Give the card an emoji or an icon'),
+  }) : assert(emoji != null || icon != null || art != null, 'Give the card its artwork'),
        assert(!(hero && tile), 'A tile is paper');
 
   final String title;
@@ -28,6 +29,9 @@ class FeatureCard extends StatelessWidget {
   /// Content artwork (⚔️, 🎁). Use [icon] for plain chrome.
   final String? emoji;
   final IconData? icon;
+
+  /// Artwork of our own, drawn at the size it is given; in place of [emoji].
+  final Widget Function(double size)? art;
   final PaneHue hue;
   final VoidCallback? onTap;
 
@@ -75,7 +79,9 @@ class FeatureCard extends StatelessWidget {
         glowAt: AlignmentDirectional.centerStart,
         child: Row(
           children: [
-            if (emoji != null)
+            if (this.art case final draw?)
+              draw(_art)
+            else if (emoji != null)
               LammaEmoji(emoji!, size: _art)
             else
               Icon(icon, size: 36, color: pane.on),
@@ -99,7 +105,9 @@ class FeatureCard extends StatelessWidget {
         color: Color.alphaBlend(pane.top.withValues(alpha: 0.12), c.surface),
         shape: LammaShape.squircle(LammaRadius.inner(LammaRadius.lg, LammaSpace.md)),
       ),
-      child: emoji != null
+      child: this.art != null
+          ? this.art!(40)
+          : emoji != null
           ? LammaEmoji(emoji!, size: 34)
           : Icon(
               icon,

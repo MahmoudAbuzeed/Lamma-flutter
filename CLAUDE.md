@@ -243,6 +243,13 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   server sends it back.
 - **A result leaves the app as a picture** (`features/share`): `ResultCard` carries names and scores
   only, never a profile picture. Every end screen has `ShareMatchButton` or `ShareResultButton`.
+- **«فوازير لمّة» is a month of one riddle a night** (`features/riddles`, flag `ramadan_nights`, off
+  when the server does not name it; contracts 0.44.0). `riddleMonthProvider` is null while there is
+  no season, and every entry hides then; it reads itself again when the next night opens. Nights
+  open by the server's clock: count down to `RiddleMonth.onThisPhone(…)`, never to a server time as
+  it came. A night takes one answer, which is safe to send again; a hidden picture keeps its credit
+  back until then, because the credit can name it. The lantern is `Fanous`, our own drawing
+  (`tool/art/fanous.svg`); 🏮 is a paper lantern and is not drawn for Ramadan.
 - **Content is the launch catalogue; packs are players' own.** Every database (local, CI,
   production) seeds the backend's `content/catalog`; the golden fixtures with placeholder pictures
   arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only

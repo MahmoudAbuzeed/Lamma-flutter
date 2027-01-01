@@ -14,6 +14,9 @@ sealed class ResultShare {
   final String title;
   final String emoji;
 
+  /// One player's own result: it asks who can do better, and not to join a room.
+  bool get isDare => this is SoloShare || this is RiddlesShare;
+
   /// The best few are on the picture; a big room would not be readable.
   static const maxRows = 5;
 }
@@ -55,6 +58,21 @@ final class SoloShare extends ResultShare {
   final List<bool> marks;
 }
 
+/// A month of nightly riddles so far: [nights] is each night in order, solved or not.
+final class RiddlesShare extends ResultShare {
+  const RiddlesShare({
+    required super.title,
+    required super.emoji,
+    required this.points,
+    required this.solved,
+    required this.nights,
+  });
+
+  final int points;
+  final int solved;
+  final List<bool> nights;
+}
+
 /// The picture itself, 4:5 as a chat shows it whole. Drawn at [size] and saved at three
 /// times that.
 class ResultCard extends StatelessWidget {
@@ -86,7 +104,10 @@ class ResultCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  LammaEmoji(share.emoji, size: 28),
+                  if (share is RiddlesShare)
+                    const Fanous(size: 34)
+                  else
+                    LammaEmoji(share.emoji, size: 28),
                   const SizedBox(width: LammaSpace.sm),
                   Flexible(
                     child: Text(
@@ -103,6 +124,7 @@ class ResultCard extends StatelessWidget {
                   RanksShare() => _Ranks(share, pane),
                   SidesShare() => _Sides(share, pane),
                   SoloShare() => _Solo(share, pane),
+                  RiddlesShare() => _Nights(share, pane),
                 },
               ),
               Divider(height: 1, thickness: 1, color: pane.onFaint),
@@ -116,7 +138,7 @@ class ResultCard extends StatelessWidget {
                   const SizedBox(width: LammaSpace.sm),
                   Expanded(
                     child: Text(
-                      share is SoloShare ? l10n.shareCardDare : l10n.shareCardInvite,
+                      share.isDare ? l10n.shareCardDare : l10n.shareCardInvite,
                       style: LammaType.titleMd.copyWith(color: pane.on),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -295,6 +317,49 @@ class _Solo extends StatelessWidget {
             ],
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _Nights extends StatelessWidget {
+  const _Nights(this.share, this.pane);
+
+  final RiddlesShare share;
+  final PanePalette pane;
+
+  static const int _perRow = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          '${share.points}',
+          style: LammaType.numberScore.copyWith(color: pane.on),
+          textDirection: TextDirection.ltr,
+        ),
+        Text(
+          l10n.riddlesShareSolved(share.solved),
+          style: LammaType.titleMd.copyWith(color: pane.glow),
+        ),
+        const SizedBox(height: LammaSpace.md),
+        for (var i = 0; i < share.nights.length; i += _perRow)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final lit in share.nights.skip(i).take(_perRow))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Fanous(size: 30, glow: lit ? 1 : 0.25),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

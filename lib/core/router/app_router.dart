@@ -42,6 +42,8 @@ import '../../features/profile/presentation/me_tab.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/progress/presentation/progress_screens.dart';
 import '../../features/quiz/presentation/quiz_detail_screen.dart';
+import '../../features/riddles/presentation/riddle_night_screen.dart';
+import '../../features/riddles/presentation/riddles_screen.dart';
 import '../../features/rooms/presentation/create_room_screen.dart';
 import '../../features/rooms/presentation/host_party_screen.dart';
 import '../../features/rooms/presentation/quiz_picker_screen.dart';
@@ -59,6 +61,7 @@ import '../../shared/widgets/widgets.dart';
 import '../analytics/screen_view_observer.dart';
 import '../app_mode/app_mode_controller.dart';
 import '../auth/auth_state.dart';
+import '../flags/feature_flags.dart';
 import '../l10n/l10n.dart';
 import '../providers/core_providers.dart';
 import '../theme/theme.dart';
@@ -369,6 +372,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         // A link to a game this build does not have opens Home.
         redirect: (_, s) => GameKey.of(s.pathParameters['key']) == null ? Routes.home : null,
         builder: (_, s) => GameScreen(game: GameKey.of(s.pathParameters['key'])!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.riddles,
+        redirect: (_, _) => ref.read(flagProvider(FlagKeys.ramadanNights)) ? null : Routes.home,
+        builder: (_, _) => const RiddlesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '${Routes.riddles}/:night',
+        redirect: (_, s) =>
+            int.tryParse(s.pathParameters['night'] ?? '') == null ? Routes.riddles : null,
+        builder: (_, s) => RiddleNightScreen(night: int.parse(s.pathParameters['night']!)),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

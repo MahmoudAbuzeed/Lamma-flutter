@@ -177,7 +177,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       final link = await widget.link?.call();
-      final words = widget.share is SoloShare ? l10n.shareCardDare : l10n.shareCardInvite;
+      final words = widget.share.isDare ? l10n.shareCardDare : l10n.shareCardInvite;
       ref.read(analyticsProvider).track('result_share', props: {'kind': _kind});
       await ref.read(pictureSharerProvider)(
         bytes!.buffer.asUint8List(),
@@ -195,6 +195,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
     RanksShare() => 'ranks',
     SidesShare() => 'sides',
     SoloShare() => 'solo',
+    RiddlesShare() => 'riddles',
   };
 
   @override

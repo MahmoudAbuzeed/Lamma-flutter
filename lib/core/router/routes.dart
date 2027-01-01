@@ -61,6 +61,10 @@ abstract final class Routes {
   /// A game's own page ([key] as in `GET /games`): how it is played, then alone or with friends.
   static String game(String key) => '/games/$key';
 
+  /// The month of nightly riddles, and one night of it.
+  static const riddles = '/riddles';
+  static String riddle(int night) => '/riddles/$night';
+
   /// Every premium pack, and what they are to this player.
   static const premium = '/premium';
   static const plans = '/plans';

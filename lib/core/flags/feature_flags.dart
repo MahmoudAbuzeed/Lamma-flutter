@@ -52,6 +52,7 @@ class FeatureFlags {
     FlagKeys.reactions,
     FlagKeys.gameWhereIsIt,
     FlagKeys.gameHiddenPicture,
+    FlagKeys.ramadanNights,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -122,6 +123,9 @@ abstract final class FlagKeys {
   static const gameWhereIsIt = 'game_where_is_it';
   static const gameHiddenPicture = 'game_hidden_picture';
 
+  /// A month of nightly riddles («فوازير لمّة»).
+  static const ramadanNights = 'ramadan_nights';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -157,5 +161,6 @@ abstract final class FlagKeys {
     reactions,
     gameWhereIsIt,
     gameHiddenPicture,
+    ramadanNights,
   ];
 }
