@@ -31,12 +31,15 @@ import 'quick_eye_board.dart';
 
 /// A game with no quiz, played alone: a count, the board, and how it went.
 class SoloBoardScreen extends ConsumerStatefulWidget {
-  const SoloBoardScreen({required this.game, super.key, this.dare});
+  const SoloBoardScreen({required this.game, super.key, this.dare, this.set});
 
   final GameKey game;
 
   /// The code of the dare this round belongs to.
   final String? dare;
+
+  /// The extra set the game is dealt from; null is the game's own.
+  final String? set;
 
   @override
   ConsumerState<SoloBoardScreen> createState() => _SoloBoardScreenState();
@@ -47,8 +50,10 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
 
   BoardKind get _kind => widget.game.board!;
 
-  SoloBoardController get _play =>
-      ref.read(soloBoardControllerProvider(_kind, dareCode: widget.dare).notifier);
+  SoloBoardControllerProvider get _board =>
+      soloBoardControllerProvider(_kind, dareCode: widget.dare, set: widget.set);
+
+  SoloBoardController get _play => ref.read(_board.notifier);
 
   void _feel(BoardTap tap) {
     switch (tap) {
@@ -110,7 +115,7 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
       case SoloStage.playing:
         sfx.play(Sfx.go, volume: 0.5);
       case SoloStage.done:
-        final r = ref.read(soloBoardControllerProvider(_kind, dareCode: widget.dare)).result;
+        final r = ref.read(_board).result;
         final great = r != null && r.score > 0 && (r.record || r.correct == r.total);
         sfx.play(great ? Sfx.podium : Sfx.reveal);
         ref.read(hapticsProvider).heavy();
@@ -138,7 +143,7 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final provider = soloBoardControllerProvider(_kind, dareCode: widget.dare);
+    final provider = _board;
     final s = ref.watch(provider);
     ref.listen(provider.select((s) => s.stage), _onStage);
     final result = s.result;

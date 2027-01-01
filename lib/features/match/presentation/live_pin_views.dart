@@ -55,7 +55,7 @@ class LivePinQuestion extends StatelessWidget {
           Expanded(
             child: GlobeQuizBoard(
               mapAssetId: item.mapAssetId!,
-              regions: const <Region>[],
+              regions: item.regions ?? const <Region>[],
               pointMode: true,
               itemKey: 'pin-${item.itemIdx}',
               initialPin: mine is PointAnswer ? GlobePoint(mine.lat, mine.lng) : null,
@@ -173,7 +173,7 @@ class LivePinReveal extends StatelessWidget {
           Expanded(
             child: GlobeQuizBoard(
               mapAssetId: item.mapAssetId!,
-              regions: const <Region>[],
+              regions: item.regions ?? const <Region>[],
               pointMode: true,
               itemKey: 'pins-${item.itemIdx}',
               enabled: false,

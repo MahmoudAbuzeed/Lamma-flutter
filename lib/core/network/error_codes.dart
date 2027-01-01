@@ -48,6 +48,7 @@ abstract final class ErrorCodes {
   static const roomSizePlan = 'ROOM_SIZE_PLAN';
   static const aiDraftQuota = 'AI_DRAFT_QUOTA';
   static const premiumRequired = 'PREMIUM_REQUIRED';
+  static const occasionKitNeeded = 'OCCASION_KIT_NEEDED';
 
   static const aiUnavailable = 'AI_UNAVAILABLE';
   static const speechUnavailable = 'SPEECH_UNAVAILABLE';

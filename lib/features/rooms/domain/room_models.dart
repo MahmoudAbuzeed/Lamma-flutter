@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay, PlayDifficulty;
 
+import '../../occasions/domain/occasion.dart';
 import 'evening.dart';
 
 part 'room_models.freezed.dart';
@@ -56,6 +57,9 @@ abstract class RoomSettings with _$RoomSettings {
 
     /// A game with no quiz: `SHORT | NORMAL | LONG`.
     String? nextBoardLength,
+
+    /// The extra set a game with no quiz is dealt from; null is the game's own.
+    String? nextGameSet,
 
     /// A private room on the players' home list ("Show on home"); a public room always is.
     @Default(true) bool listed,
@@ -130,6 +134,11 @@ abstract class RoomPlayer with _$RoomPlayer {
     @Default(true) bool connected,
     DateTime? joinedAt,
     int? team,
+
+    /// What they have on, by the decor's key: around their picture, and what everyone sees
+    /// when they win (contracts 0.48.0).
+    String? frame,
+    String? celebration,
   }) = _RoomPlayer;
 
   const RoomPlayer._();
@@ -183,6 +192,12 @@ abstract class RoomState with _$RoomState {
     /// player with none is not in it.
     @Default(<String, int>{}) Map<String, int> teams,
     @Default(<TeamInfo>[]) List<TeamInfo> teamInfo,
+
+    /// What the room is laid on, by the decor's key: its host's.
+    String? table,
+
+    /// Whose day it is, when the pack picked was made for one; only for who is in the room.
+    Occasion? occasion,
 
     /// Players waiting for the host's answer, oldest first; the host's only.
     @Default(<JoinRequest>[]) List<JoinRequest> joinRequests,

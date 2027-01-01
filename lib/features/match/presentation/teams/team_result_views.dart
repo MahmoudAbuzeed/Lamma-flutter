@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../occasions/presentation/occasion_look.dart';
 import '../../../play/domain/answer_payload.dart';
 import '../../../rooms/presentation/team_look.dart';
 import '../../../share/presentation/share_result.dart';
@@ -342,6 +343,7 @@ class TeamWinnerView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
+        RoomOccasionBanner(roomId: roomId),
         GlassPane(
           hue: hue,
           hero: true,

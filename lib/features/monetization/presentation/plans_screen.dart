@@ -45,15 +45,16 @@ class _CurrentPlan extends ConsumerStatefulWidget {
 }
 
 class _CurrentPlanState extends ConsumerState<_CurrentPlan> {
-  static final _appStoreSubscriptions = Uri.parse('https://apps.apple.com/account/subscriptions');
-
   bool _opening = false;
 
   Future<void> _manage() async {
     setState(() => _opening = true);
     try {
       final url = await ref.read(storeClientProvider).manageUrl();
-      await launchUrl(url ?? _appStoreSubscriptions, mode: LaunchMode.externalApplication);
+      await launchUrl(
+        url ?? ref.read(storePlatformProvider).subscriptions,
+        mode: LaunchMode.externalApplication,
+      );
     } finally {
       if (mounted) setState(() => _opening = false);
     }

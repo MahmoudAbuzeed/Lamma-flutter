@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../occasions/presentation/occasion_look.dart';
 import '../../../share/presentation/share_result.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
@@ -44,6 +45,7 @@ class PartyWinnerView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
+        RoomOccasionBanner(roomId: roomId),
         if (face != null)
           _WinnerPane(
             title: iWon ? l10n.youWon : l10n.playerWon(face.name),
@@ -154,7 +156,12 @@ class _WinnerPane extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: ShapeDecoration(color: pane.on, shape: const CircleBorder()),
-                      child: UserAvatar(name: winner.name, imageUrl: winner.avatarUrl, size: _face),
+                      child: UserAvatar(
+                        userId: winner.userId,
+                        name: winner.name,
+                        imageUrl: winner.avatarUrl,
+                        size: _face,
+                      ),
                     ),
                     const PositionedDirectional(top: -6, end: 0, child: LammaEmoji('👑', size: 56)),
                     const PositionedDirectional(

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/theme.dart';
+import '../decor/decor_scope.dart';
+import '../decor/table_top.dart';
 import '../motion/ambient_sparkles.dart';
 
-/// Page background: the night sky with a faint lantern glow at the top.
+/// Page background: the night sky with a faint lantern glow at the top, and on a room's screens
+/// the table its host laid ([DecorScope]).
 class LammaBackground extends StatelessWidget {
   const LammaBackground({required this.child, super.key, this.accent, this.ambient = false});
 
@@ -29,6 +32,8 @@ class LammaBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final glow = topColor(context, accent: accent);
+    final dress = DecorScope.of(context);
+    final page = dress == null ? child : TableTop(decor: dress.table, child: child);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: RadialGradient(
@@ -41,10 +46,10 @@ class LammaBackground extends StatelessWidget {
           ? Stack(
               children: [
                 const Positioned.fill(child: AmbientSparkles()),
-                child,
+                page,
               ],
             )
-          : child,
+          : page,
     );
   }
 }

@@ -286,6 +286,7 @@ class _LiveBoardState extends ConsumerState<LiveBoard> {
                   child: Padding(
                     padding: const EdgeInsets.all(3),
                     child: UserAvatar(
+                      userId: turn,
                       name: _nameOf(turn),
                       imageUrl: m.standingOf(turn)?.avatarUrl,
                       size: 30,
@@ -319,6 +320,7 @@ class _LiveBoardState extends ConsumerState<LiveBoard> {
           leading: mine || got
               ? null
               : UserAvatar(
+                  userId: drawer,
                   name: _nameOf(drawer),
                   imageUrl: m.standingOf(drawer ?? '')?.avatarUrl,
                   size: 30,

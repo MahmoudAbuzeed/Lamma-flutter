@@ -399,7 +399,14 @@
   "proSection": "لكل لمّة",
   "passNote": "دفعة واحدة، من غير تجديد.",
   "getPass": "خد التذكرة",
-  "autoRenewNote": "بيتجدد لوحده لحد ما تلغيه من إعدادات App Store.",
+  "autoRenewNote": "بيتجدد لوحده لحد ما تلغيه من إعدادات {store}.",
+  "@autoRenewNote": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "restorePurchases": "رجّع مشترياتي",
   "purchaseConfirming": "بنأكّد الشراء…",
   "purchaseDelayed": "الدفع وصل. هيتفعّل بعد لحظات.",
@@ -413,7 +420,14 @@
       }
     }
   },
-  "restoreNothing": "مفيش مشتريات نرجّعها على حساب Apple ده.",
+  "restoreNothing": "مفيش مشتريات نرجّعها على حساب {account} ده.",
+  "@restoreNothing": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "storeUnavailable": "مش عارفين نوصل للمتجر دلوقتي.",
   "planUntil": "لحد {date}",
   "@planUntil": {
@@ -439,7 +453,17 @@
       }
     }
   },
-  "deleteAccountStoreNote": "اشتراكك بيتدفع عن طريق Apple وهيفضل يتجدد بعد حذف الحساب. الغيه الأول من إعدادات App Store.",
+  "deleteAccountStoreNote": "اشتراكك بيتدفع عن طريق {account} وهيفضل يتجدد بعد حذف الحساب. الغيه الأول من إعدادات {store}.",
+  "@deleteAccountStoreNote": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "launchPerkRooms": "هدية الافتتاح: من غير حد للاعبين، ببلاش دلوقتي",
   "launchPerkStats": "إحصائيات كل سؤال ببلاش دلوقتي",
   "grid": "الشبكة",
@@ -2716,5 +2740,116 @@
       }
     }
   },
-  "daresNone": "لسه مفيش تحديات"
+  "daresNone": "لسه مفيش تحديات",
+  "decorShop": "محل لمّة",
+  "decorShopLine": "اكسب كوينز من مهام كل يوم، واشتري بيها شكل يعجبك.",
+  "decorEntryLine": "برواز وسفرة واحتفال بالكوينز بتاعتك",
+  "decorFrames": "براويز",
+  "decorTables": "سفر",
+  "decorWins": "احتفالات",
+  "decorFrameHint": "حوالين صورتك في كل روم تدخلها",
+  "decorTableHint": "بتتفرش تحت الروم اللي إنت المضيف فيها",
+  "decorWinHint": "كل اللي في الروم بيشوفه لما تكسب",
+  "decorOn": "لابسه دلوقتي",
+  "decorOwned": "عندك",
+  "decorBuy": "خده بـ {price} كوينز",
+  "@decorBuy": {
+    "placeholders": {
+      "price": {
+        "type": "int"
+      }
+    }
+  },
+  "decorWear": "استخدمه",
+  "decorTakeOff": "شيله",
+  "decorShort": "ناقصك {coins} كوينز. العب مهام النهارده وتكسبهم.",
+  "@decorShort": {
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "decorTry": "شوفه الأول",
+  "gameSets": "نلعب بإيه؟",
+  "gameSetOwn": "الأصلية",
+  "occasionKit": "طقم المناسبة",
+  "occasionEntryLine": "باكدج عن صاحب اليوم، والروم كلها متزيّنة باسمه.",
+  "occasionKitBody": "اكتب أسئلة عن صاحب اليوم في الباكدج، والروم اللي تلعبه بتتزيّن باسمه: اللوبي والنتيجة وصورة النتيجة.",
+  "occasionWhich": "المناسبة إيه؟",
+  "occasionWho": "لمين؟",
+  "occasionNameLabel": "اسم صاحب اليوم",
+  "occasionNameHint": "مثلًا: سارة",
+  "occasionNameNeeded": "اكتب اسم صاحب اليوم الأول.",
+  "occasionPhotoAdd": "حط صورته",
+  "occasionPhotoChange": "غيّر الصورة",
+  "occasionPhotoNote": "الصورة بيشوفها اللي معاك في الروم بس، ومش بتطلع في صورة النتيجة، وبتتمسح مع الباكدج. حط صورة حد موافق.",
+  "occasionDress": "زيّن الباكدج",
+  "occasionUsesKit": "بيستخدم طقم واحد من {count} عندك. التعديل بعد كده ببلاش.",
+  "@occasionUsesKit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "occasionSaved": "الباكدج اتزيّن. اعمل روم بيه واعزمهم.",
+  "occasionNoKit": "الطقم مش متاح لحسابك دلوقتي.",
+  "occasionBuy": "هات الطقم بـ {price}",
+  "@occasionBuy": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "occasionBuyNote": "دفعة واحدة، لباكدج واحد.",
+  "occasionDelayed": "الدفع تم، والطقم في الطريق. افتح الصفحة دي تاني بعد دقيقة.",
+  "occasionPackFirst": "اعمل باكدج الأول، وبعدين زيّنه للمناسبة.",
+  "occasionPickPack": "أنهي باكدج؟",
+  "occasionBirthday": "عيد ميلاد",
+  "occasionWedding": "فرح",
+  "occasionGraduation": "تخرّج",
+  "occasionFarewell": "وداع",
+  "occasionGathering": "لمّة",
+  "occasionBirthdayOf": "عيد ميلاد {name}",
+  "@occasionBirthdayOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "occasionWeddingOf": "فرح {name}",
+  "@occasionWeddingOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "occasionGraduationOf": "تخرّج {name}",
+  "@occasionGraduationOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "occasionFarewellOf": "وداع {name}",
+  "@occasionFarewellOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "occasionGatheringOf": "لمّة {name}",
+  "@occasionGatheringOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

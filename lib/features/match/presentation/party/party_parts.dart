@@ -102,6 +102,7 @@ class PartyRow extends StatelessWidget {
 /// A player's picture; the host wears the crown.
 class PlayerFace extends StatelessWidget {
   const PlayerFace({
+    required this.userId,
     required this.name,
     super.key,
     this.avatarUrl,
@@ -109,6 +110,7 @@ class PlayerFace extends StatelessWidget {
     this.size = 40,
   });
 
+  final String? userId;
   final String name;
   final String? avatarUrl;
   final bool host;
@@ -116,7 +118,7 @@ class PlayerFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = UserAvatar(name: name, imageUrl: avatarUrl, size: size);
+    final avatar = UserAvatar(userId: userId, name: name, imageUrl: avatarUrl, size: size);
     if (!host) return avatar;
     return Semantics(
       label: context.l10n.hostBadge,

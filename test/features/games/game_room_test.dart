@@ -17,10 +17,11 @@ import 'package:lamma/shared/widgets/widgets.dart';
 import '../../helpers/pump_screen.dart';
 
 class _Room extends RoomController {
-  _Room(this.settings, {this.alone = false});
+  _Room(this.settings, {this.alone = false, this.host = true});
 
   final RoomSettings settings;
   final bool alone;
+  final bool host;
   final patches = <Map<String, dynamic>>[];
   final started = <String>[];
 
@@ -30,10 +31,10 @@ class _Room extends RoomController {
     state: RoomState(
       room: Room(id: 'r1', code: '123456', settings: settings),
       players: [
-        const RoomPlayer(userId: 'u1', name: 'Mona', role: 'HOST'),
-        if (!alone) const RoomPlayer(userId: 'u2', name: 'Omar'),
+        RoomPlayer(userId: 'u1', name: 'Mona', role: host ? 'HOST' : 'PLAYER'),
+        if (!alone) RoomPlayer(userId: 'u2', name: 'Omar', role: host ? 'PLAYER' : 'HOST'),
       ],
-      me: const {'role': 'HOST'},
+      me: {'role': host ? 'HOST' : 'PLAYER'},
     ),
   );
 
@@ -65,8 +66,10 @@ void main() {
     Locale locale = en,
     bool reactions = true,
     bool alone = false,
+    bool host = true,
+    List<GameEntry> shelf = const [],
   }) async {
-    final room = _Room(settings, alone: alone);
+    final room = _Room(settings, alone: alone, host: host);
     await pumpScreen(
       tester,
       const RoomLobbyScreen(roomId: 'r1'),
@@ -75,9 +78,11 @@ void main() {
       overrides: [
         roomControllerProvider('r1').overrideWith(() => room),
         callControllerProvider('r1').overrideWith(_Call.new),
-        entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+        entitlementsProvider.overrideWith(
+          (ref) async => const Entitlements(capabilities: {Capability.premiumPacks: true}),
+        ),
         flagProvider(FlagKeys.reactions).overrideWithValue(reactions),
-        gamesProvider.overrideWith((ref) async => const []),
+        gamesProvider.overrideWith((ref) async => shelf),
       ],
     );
     return room;
@@ -112,6 +117,42 @@ void main() {
     await tester.tap(find.widgetWithText(LammaButton, 'Play'));
     await settle(tester);
     expect(room.started, ['quick-eye']);
+  });
+
+  const withSets = [
+    GameEntry(
+      key: 'draw-and-guess',
+      mode: GameMode(id: 'm1', slug: 'draw-and-guess'),
+      sets: [GameSet(key: 'masri', name: 'Masri', solo: false)],
+    ),
+  ];
+
+  testWidgets("the host picks the words of the room's game, and goes back to its own", (
+    tester,
+  ) async {
+    final room = await lobby(
+      tester,
+      const RoomSettings(nextModeId: 'draw-and-guess', nextGameSet: 'masri'),
+      shelf: withSets,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('set-own')));
+    await tester.tap(find.byKey(const ValueKey('set-own')));
+    await settle(tester);
+    expect(room.patches, [
+      {'nextGameSet': null},
+    ]);
+  });
+
+  testWidgets('a guest of the room reads which set it is, with nothing to pick', (tester) async {
+    await lobby(
+      tester,
+      const RoomSettings(nextModeId: 'draw-and-guess', nextGameSet: 'masri'),
+      shelf: withSets,
+      host: false,
+    );
+    await tester.scrollUntilVisible(find.text('Masri'), 200);
+    expect(find.byKey(const ValueKey('set-own')), findsNothing);
+    expect(find.byKey(const ValueKey('set-masri')), findsNothing);
   });
 
   testWidgets('a game on a board needs somebody to play against', (tester) async {

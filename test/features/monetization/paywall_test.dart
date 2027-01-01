@@ -68,7 +68,12 @@ class _Server extends Fake implements SubscriptionRepository {
 
 class _Rooms extends Mock implements RoomsRepository;
 
-List<dynamic> _overrides(FakeStoreClient store, _Server server) => [
+List<dynamic> _overrides(
+  FakeStoreClient store,
+  _Server server, {
+  StorePlatform platform = StorePlatform.ios,
+}) => [
+  storePlatformProvider.overrideWithValue(platform),
   storeClientProvider.overrideWithValue(store),
   subscriptionRepositoryProvider.overrideWithValue(server),
   purchaseConfirmWaitsProvider.overrideWithValue(const [Duration.zero]),
@@ -86,11 +91,15 @@ void main() {
     server = _Server();
   });
 
-  Future<void> pumpPaywall(WidgetTester tester, {Locale locale = en}) => pumpScreen(
+  Future<void> pumpPaywall(
+    WidgetTester tester, {
+    Locale locale = en,
+    StorePlatform platform = StorePlatform.ios,
+  }) => pumpScreen(
     tester,
     _page(const Paywall(source: PaywallSource.settings)),
     locale: locale,
-    overrides: _overrides(store, server),
+    overrides: _overrides(store, server, platform: platform),
   );
 
   group('the paywall', () {
@@ -133,6 +142,18 @@ void main() {
       );
     });
 
+    testWidgets('on Android it names Google Play and the Google account', (tester) async {
+      await pumpPaywall(tester, platform: StorePlatform.android);
+      await tester.tap(find.text('Monthly'));
+      await settle(tester);
+      expect(find.textContaining('in your Google Play settings'), findsOneWidget);
+      await tester.tap(find.text('Restore purchases'));
+      await settle(tester);
+      expect(find.text('Nothing to restore on this Google account.'), findsOneWidget);
+      expect(find.textContaining('Apple'), findsNothing);
+      expect(find.textContaining('App Store'), findsNothing);
+    });
+
     testWidgets('buys the chosen product and says so once the server shows it', (tester) async {
       await pumpPaywall(tester);
       await tester.tap(find.text('Yearly'));
@@ -171,7 +192,7 @@ void main() {
       await tester.tap(find.text('Restore purchases'));
       await settle(tester);
       expect(store.calls, contains('restore'));
-      expect(find.text('Nothing to restore on this Apple ID.'), findsOneWidget);
+      expect(find.text('Nothing to restore on this Apple account.'), findsOneWidget);
     });
 
     testWidgets('with no product from the store it offers nothing to buy, only a restore', (

@@ -307,8 +307,8 @@ void main() {
         _page(
           const Row(
             children: [
-              PlayerFace(name: 'Mona', host: true),
-              PlayerFace(name: 'Omar'),
+              PlayerFace(userId: null, name: 'Mona', host: true),
+              PlayerFace(userId: null, name: 'Omar'),
             ],
           ),
         ),

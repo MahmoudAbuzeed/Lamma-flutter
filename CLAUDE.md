@@ -118,19 +118,21 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   `params.phone`. Flags are `CountryFlag` (regional-indicator text): Fluent 3D has no
   flags, the one exception to the emoji rule below.
 - **Flags**: a missing flag is ON except `subscription`, `payment_revenuecat`, `payment_paymob`,
-  `coins_store`, `gifting`, `ai_packs`, `room_lobby` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
+  `coins_store`, `game_sets`, `occasion_kit`, `gifting`, `ai_packs`, `room_lobby` (OFF unless explicitly true). Flag off → hide the entry point, never show the 403.
   `voice_calls` is computed by the server (false while it has no LiveKit): no call UI then.
 - **The plan is the server's, and the store only takes the payment.** What a player may do comes
   from `entitlementsProvider` (`GET /subscription/me`), read again when the app returns to the front
   and on `subscription:changed`. Nothing unlocks from what a store SDK reports: after a purchase
   `PurchaseController` calls `subscription/sync` and waits for the server to show it (a payment not
-  yet shown is checked again on the next read, `Prefs.purchasePendingSince`). On iOS a pass or Pro is
-  bought only through the App Store: `StoreClient` (`features/monetization/data/`) is the one door,
+  yet shown is checked again on the next read, `Prefs.purchasePendingSince`). A pass, Pro or an occasion
+  kit is bought only through the phone's own store, the App Store or Google Play: `StoreClient` (`features/monetization/data/`) is the one door,
   `revenuecat_store_client.dart` the one file that imports the SDK, and tests override
   `storeClientProvider` with `test/helpers/fake_store_client.dart`. Never open a hosted checkout
-  page from the app, and never show a price of our own: only the store's price text. Every way to
+  page from the app, and never show a price of our own: only the store's price text. Each store has
+  its own product ids (`store.ios`, `store.android` in the catalogue) and its own name in the words:
+  a line that names a store or its account takes it from `storePlatformProvider`. Every way to
   the paywall (`showPaywall`, `offerUpgrade`, the Plans row, `/plans`) is behind `storeOpenProvider`:
-  a build with `REVENUECAT_IOS_KEY` and a server that lists `REVENUECAT` for this account, which it
+  a build with its store's key (`REVENUECAT_IOS_KEY`, `REVENUECAT_ANDROID_KEY`) and a server that lists `REVENUECAT` for this account, which it
   does for nobody while the flags are off (an admin can open it for one account). The SDK is not
   even started otherwise. `Entitlements.launchPerks` are paid perks open to everyone for now: they
   change wording only (`RoomSizeRow(launchPerk:)`, the creator stats line), never access, and no
@@ -244,6 +246,23 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   white paper in every look, so a drawing is the same on every phone. A drawing in a room carries its
   report flag. Alone, a doodle's name is taken as it is typed through the salted keys, the server still
   judges it, and the credit of the Quick, Draw! set (CC BY 4.0) stays by the doodle.
+- **Extra sets of a game** (`GameEntry.sets`, flag `game_sets`, contracts 0.48.0) are the same game with other
+  pictures or words, opened by the plan like a premium pack. A set with a `quizId` is a pack of its own; one
+  without is asked for by key (`POST /boards/:game/plays {set}`, `nextGameSet` in a room). `GameSetPicker` is the
+  one picker, on the game's page and in its lobby. A set may be for a room only (`solo: false`). A place question
+  can carry a reach of its own (`input.tolerance.km`): word and score it with `pinReachKm`, never the mode's alone.
+- **Looks for coins** («محل لمّة», `features/decor`, flag `coins_store`, contracts 0.48.0): a frame, a table and a
+  celebration, bought with coins that are only ever earned; nothing here sells coins, and nothing is random. The
+  server owns the list, the prices and what is worn; this build owns the drawings (`lib/shared/decor`, colours in
+  `decor_art.dart`), by key, and leaves out a key it cannot draw. In a room everything is dressed by one
+  `RoomDressScope`: a `UserAvatar` given its `userId` wears that player's frame and `LammaScaffold` lies on the
+  host's table, so a new room or match screen passes `userId` and never a frame. `WinnerShow` plays the winner's
+  celebration once, as the game ends. They are looks: none of it may cover a question or change a score.
+- **Occasion kit** («طقم المناسبة», `features/occasions`, flag `occasion_kit`, contracts 0.48.0): one of my packs
+  dressed for somebody's day, paid once. A room that plays it carries `RoomState.occasion`, and
+  `RoomOccasionBanner` shows it in the lobby and on every end screen. The picture of whose day it is stays in
+  that room: it never goes on a `ResultCard`, which takes the name and the day only. A kit opens no plan, so a
+  purchase is waited for on `GET /occasions/mine` (`PurchaseController.buyKit`), not on `subscription/sync`.
 - **A night of four games** («سهرة», `evening_views.dart`, flag `room_evening`, contracts 0.47.0): a room with
   `nextModeId: 'evening'` (`eveningModeRef`), a card of its own on Party Home and no mode at all. Its games are
   ordinary matches; `RoomSession.evening` is the server's whole record, replaced by every `room:evening`, and the

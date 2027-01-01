@@ -221,7 +221,7 @@ class _Row extends StatelessWidget {
                 ),
         ),
         const SizedBox(width: LammaSpace.sm),
-        UserAvatar(name: row.name, imageUrl: row.avatarUrl, size: 32),
+        UserAvatar(userId: row.userId, name: row.name, imageUrl: row.avatarUrl, size: 32),
         const SizedBox(width: LammaSpace.sm),
         Expanded(
           child: Text(

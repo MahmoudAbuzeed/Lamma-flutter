@@ -12,6 +12,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../aflam/domain/aflam_models.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
+import '../../occasions/domain/occasion.dart';
 import '../domain/evening.dart';
 import '../domain/room_models.dart';
 import '../domain/room_reaction.dart';
@@ -212,6 +213,7 @@ class RoomController extends _$RoomController {
         _dropRequest(data['requestId'] as String?);
       case 'room:settings_changed':
         _applySettings(data['settings']);
+        _applyOccasion(data);
       case 'room:info_changed':
         _applyInfo(title: data['title'] as String?, ownerUserId: data['ownerUserId'] as String?);
       case 'room:role_changed':
@@ -406,6 +408,18 @@ class RoomController extends _$RoomController {
     final next = RoomSettings.fromJson(Map<String, dynamic>.from(settings));
     state = state.copyWith(
       state: s.copyWith(room: s.room.copyWith(settings: next)),
+    );
+  }
+
+  /// The pack picked may be one made for somebody's day. An older server says nothing.
+  void _applyOccasion(Map<String, dynamic> data) {
+    final s = state.state;
+    if (s == null || !data.containsKey('occasion')) return;
+    final o = data['occasion'];
+    state = state.copyWith(
+      state: s.copyWith(
+        occasion: o is Map ? Occasion.fromJson(Map<String, dynamic>.from(o)) : null,
+      ),
     );
   }
 

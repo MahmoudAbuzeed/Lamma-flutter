@@ -137,7 +137,12 @@ class _ScoreRow extends StatelessWidget {
       children: [
         PlaceMedal(place: place),
         const SizedBox(width: LammaSpace.sm),
-        PlayerFace(name: standing.name, avatarUrl: standing.avatarUrl, host: host),
+        PlayerFace(
+          userId: standing.userId,
+          name: standing.name,
+          avatarUrl: standing.avatarUrl,
+          host: host,
+        ),
         const SizedBox(width: LammaSpace.md),
         Expanded(
           child: Text(

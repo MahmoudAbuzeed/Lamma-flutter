@@ -59,6 +59,9 @@ abstract class GameEntry with _$GameEntry {
     @Default(10) int roundSize,
     @Default(true) bool solo,
     @Default(true) bool room,
+
+    /// The same game with other pictures or words (contracts 0.48.0); none while they are off.
+    @Default(<GameSet>[]) List<GameSet> sets,
   }) = _GameEntry;
 
   const GameEntry._();
@@ -66,6 +69,38 @@ abstract class GameEntry with _$GameEntry {
   factory GameEntry.fromJson(Map<String, dynamic> json) => _$GameEntryFromJson(json);
 
   GameKey? get game => GameKey.of(key);
+
+  List<GameSet> setsFor({required bool inRoom}) => [
+    for (final s in sets)
+      if (inRoom ? s.room : s.solo) s,
+  ];
+
+  /// The set a room is playing, by the pack it picked or the set it asks for.
+  GameSet? setOf({String? quizId, String? setKey}) =>
+      sets.where((s) => s.quizId == null ? s.key == setKey : s.quizId == quizId).firstOrNull;
+}
+
+/// An extra set of a game. One with a [quizId] is a pack of its own; one without is asked for
+/// by its [key].
+@freezed
+abstract class GameSet with _$GameSet {
+  const factory GameSet({
+    required String key,
+    @Default('') String name,
+    String? quizId,
+    @Default(0) int itemCount,
+    @Default(true) bool isPremium,
+    @Default(true) bool solo,
+    @Default(true) bool room,
+  }) = _GameSet;
+
+  const GameSet._();
+
+  factory GameSet.fromJson(Map<String, dynamic> json) => _$GameSetFromJson(json);
+
+  /// What a room's settings say to play this set of [game]; null is the game's own.
+  static Map<String, dynamic> roomPatch(GameEntry game, GameSet? set) =>
+      game.quizId == null ? {'nextGameSet': set?.key} : {'nextQuizId': set?.quizId ?? game.quizId};
 }
 
 @freezed

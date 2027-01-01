@@ -173,7 +173,7 @@ class _VoteOption extends StatelessWidget {
             for (final s in shown)
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: LammaSpace.xs),
-                child: UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 28),
+                child: UserAvatar(userId: s.userId, name: s.name, imageUrl: s.avatarUrl, size: 28),
               ),
             if (more > 0)
               Padding(
@@ -430,6 +430,7 @@ class PartyStakesView extends ConsumerWidget {
                   mine: w.userId == v.me,
                   children: [
                     PlayerFace(
+                      userId: w.userId,
                       name: of(w.userId)?.name ?? '',
                       avatarUrl: of(w.userId)?.avatarUrl,
                       host: w.userId == v.host,

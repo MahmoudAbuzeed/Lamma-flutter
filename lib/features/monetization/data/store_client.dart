@@ -29,7 +29,7 @@ abstract interface class StoreClient {
 
   Future<PurchaseOutcome> buy(String productId);
 
-  /// Asks the store for this Apple ID's purchases again. False when the store
+  /// Asks the store for this account's purchases again. False when the store
   /// could not be asked.
   Future<bool> restore();
 
@@ -63,9 +63,36 @@ class NoStoreClient implements StoreClient {
   Future<Uri?> manageUrl() async => null;
 }
 
+/// The store a phone buys from: the one its build came from sells to it, and no other.
+enum StorePlatform {
+  ios('App Store', 'Apple', 'https://apps.apple.com/account/subscriptions'),
+  android('Google Play', 'Google', 'https://play.google.com/store/account/subscriptions');
+
+  const StorePlatform(this.storeName, this.accountName, this._subscriptions);
+
+  /// What the store and the account it bills are called, in every language.
+  final String storeName;
+  final String accountName;
+  final String _subscriptions;
+
+  /// Where the store lists an account's subscriptions.
+  Uri get subscriptions => Uri.parse(_subscriptions);
+
+  String get publicKey => this == android ? Env.revenueCatAndroidKey : Env.revenueCatIosKey;
+}
+
+@Riverpod(keepAlive: true)
+StorePlatform storePlatform(Ref ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? StorePlatform.android
+    : StorePlatform.ios;
+
 @Riverpod(keepAlive: true)
 StoreClient storeClient(Ref ref) {
-  final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  if (!ios || Env.revenueCatIosKey.isEmpty) return const NoStoreClient();
-  return RevenueCatStoreClient(Env.revenueCatIosKey);
+  final phone =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+  final key = ref.watch(storePlatformProvider).publicKey;
+  if (!phone || key.isEmpty) return const NoStoreClient();
+  return RevenueCatStoreClient(key);
 }

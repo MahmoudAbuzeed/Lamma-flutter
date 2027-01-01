@@ -59,6 +59,8 @@ class FeatureFlags {
     FlagKeys.ramadanNights,
     FlagKeys.roomEvening,
     FlagKeys.scoreDares,
+    FlagKeys.gameSets,
+    FlagKeys.occasionKit,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -106,6 +108,8 @@ abstract final class FlagKeys {
   static const subscription = 'subscription';
   static const paymentRevenuecat = 'payment_revenuecat';
   static const paymentPaymob = 'payment_paymob';
+
+  /// «محل لمّة»: decorations for the coins missions give (contracts 0.48.0).
   static const coinsStore = 'coins_store';
   static const gifting = 'gifting';
   static const aiPacks = 'ai_packs';
@@ -141,6 +145,12 @@ abstract final class FlagKeys {
 
   /// «ابعت تحدّي»: the round just played, kept a day behind a link.
   static const scoreDares = 'score_dares';
+
+  /// Extra sets of the games, premium (contracts 0.48.0).
+  static const gameSets = 'game_sets';
+
+  /// «طقم المناسبة»: a private pack dressed for somebody's day.
+  static const occasionKit = 'occasion_kit';
 
   static const List<String> all = [
     rooms,
@@ -183,6 +193,8 @@ abstract final class FlagKeys {
     gameDrawGuess,
     ramadanNights,
     roomEvening,
+    gameSets,
+    occasionKit,
     scoreDares,
   ];
 }

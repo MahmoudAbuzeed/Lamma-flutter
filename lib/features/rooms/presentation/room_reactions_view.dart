@@ -180,7 +180,7 @@ class _Tray extends ConsumerWidget {
                       label: p.name,
                       picked: at == p.userId,
                       onTap: () => onTo(p.userId),
-                      face: UserAvatar(name: p.name, imageUrl: p.avatarUrl),
+                      face: UserAvatar(userId: p.userId, name: p.name, imageUrl: p.avatarUrl),
                     ),
                 ],
               ),

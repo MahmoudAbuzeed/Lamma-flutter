@@ -29,6 +29,9 @@ abstract final class Env {
   /// the store SDK; the build sells nothing while it is unset.
   static const String revenueCatIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
 
+  /// The same for the Google Play app.
+  static const String revenueCatAndroidKey = String.fromEnvironment('REVENUECAT_ANDROID_KEY');
+
   static bool get isDev => flavor == 'dev';
 
   /// Dev builds only: comma-separated flag keys read as on whatever the server

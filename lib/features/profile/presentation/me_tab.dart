@@ -7,8 +7,10 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../shared/decor/avatar_frame.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../decor/data/decor_repository.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
 import '../../progress/presentation/badge_tile.dart';
@@ -33,6 +35,7 @@ class MeTab extends ConsumerWidget {
     final badgesOn = ref.watch(flagProvider(FlagKeys.badges));
     final leaguesOn = ref.watch(flagProvider(FlagKeys.leagues));
     final playlistsOn = ref.watch(flagProvider(FlagKeys.playlists));
+    final shopOn = ref.watch(flagProvider(FlagKeys.coinsStore));
     final moderator = user?.isSuperAdmin ?? false;
     final incoming = isGuest ? 0 : (ref.watch(friendRequestsProvider).value?.incoming.length ?? 0);
     final p = progress.value;
@@ -65,6 +68,9 @@ class MeTab extends ConsumerWidget {
                 title: unnamed ? l10n.guest : user.displayName,
                 username: user?.username,
                 avatarUrl: user?.avatarUrl,
+                frame: shopOn
+                    ? AvatarFrame.of(ref.watch(decorControllerProvider).value?.wearing.frame)
+                    : null,
                 progress: p,
                 // A guest changes only the name the others see; the rest of a profile needs
                 // an account.
@@ -115,6 +121,7 @@ class MeTab extends ConsumerWidget {
                       label: l10n.coins,
                       value: p?.coins ?? user?.coins ?? 0,
                       color: c.coinText,
+                      onTap: shopOn ? () => context.push(Routes.decor) : null,
                     ),
                   ),
                 ],
@@ -192,6 +199,15 @@ class MeTab extends ConsumerWidget {
             child: RowGroup(
               title: l10n.library,
               children: [
+                if (shopOn)
+                  LammaListRow(
+                    key: const ValueKey('decor-entry'),
+                    icon: LammaIcons.palette,
+                    accent: c.coinText,
+                    title: l10n.decorShop,
+                    subtitle: l10n.decorEntryLine,
+                    onTap: () => context.push(Routes.decor),
+                  ),
                 LammaListRow(
                   icon: LammaIcons.history,
                   title: l10n.history,
@@ -259,6 +275,7 @@ class _IdentityPane extends StatelessWidget {
     required this.title,
     this.username,
     this.avatarUrl,
+    this.frame,
     this.progress,
     this.onEdit,
     this.editLabel,
@@ -269,6 +286,7 @@ class _IdentityPane extends StatelessWidget {
   final String title;
   final String? username;
   final String? avatarUrl;
+  final AvatarFrame? frame;
   final Progress? progress;
   final VoidCallback? onEdit;
 
@@ -282,7 +300,7 @@ class _IdentityPane extends StatelessWidget {
     final l10n = context.l10n;
     final pane = context.pane(_hue);
     final p = progress;
-    final avatar = UserAvatar(name: name, imageUrl: avatarUrl, size: 64);
+    final avatar = UserAvatar(name: name, imageUrl: avatarUrl, size: 64, frame: frame);
     return GlassPane(
       hue: _hue,
       hero: true,

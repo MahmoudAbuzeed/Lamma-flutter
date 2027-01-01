@@ -15,6 +15,7 @@ import '../../features/curation/presentation/curation_screen.dart';
 import '../../features/curation/presentation/pack_review_screens.dart';
 import '../../features/dares/presentation/dare_screen.dart';
 import '../../features/dares/presentation/dares_screen.dart';
+import '../../features/decor/presentation/decor_shop_screen.dart';
 import '../../features/discover/presentation/creator_screen.dart';
 import '../../features/discover/presentation/discover_screens.dart';
 import '../../features/discover/presentation/feed_list_screen.dart';
@@ -29,6 +30,7 @@ import '../../features/modes/presentation/mode_builder_screen.dart';
 import '../../features/monetization/data/subscription_repository.dart';
 import '../../features/monetization/presentation/plans_screen.dart';
 import '../../features/monetization/presentation/premium_section.dart';
+import '../../features/occasions/presentation/occasion_screen.dart';
 import '../../features/onboarding/presentation/app_mode_chooser_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
@@ -401,7 +403,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => SoloBoardScreen(
           game: GameKey.of(s.pathParameters['key'])!,
           dare: s.uri.queryParameters['dare'],
+          set: s.uri.queryParameters['set'],
         ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.decor,
+        redirect: (_, _) => ref.read(flagProvider(FlagKeys.coinsStore)) ? null : Routes.home,
+        builder: (_, _) => const DecorShopScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/party-pack/:id/occasion',
+        redirect: (_, _) => ref.read(flagProvider(FlagKeys.occasionKit)) ? null : Routes.myPacks,
+        builder: (_, s) => OccasionScreen(quizId: s.pathParameters['id']!),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

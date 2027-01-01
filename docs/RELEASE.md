@@ -21,7 +21,7 @@ It exits 1 and lists every problem until:
 
 | Where | What |
 |---|---|
-| `env/prod.json` | `API_URL` (`https://api.<domain>/api`), `APP_LINK_BASE` (the same value the backend runs with), `PRIVACY_URL`, `TERMS_URL`, the Google client ids if Google sign-in ships, and `REVENUECAT_IOS_KEY` (RevenueCat's public App Store key, `appl_…`) once a pass or Pro is sold: without it the build sells nothing |
+| `env/prod.json` | `API_URL` (`https://api.<domain>/api`), `APP_LINK_BASE` (the same value the backend runs with), `PRIVACY_URL`, `TERMS_URL`, the Google client ids if Google sign-in ships, and `REVENUECAT_IOS_KEY` (RevenueCat's public App Store key, `appl_…`) once a pass, Pro or an occasion kit is sold, and `REVENUECAT_ANDROID_KEY` (its Google Play key, `goog_…`) for the same on Android: without its key a build sells nothing |
 | `ios/Flutter/AppLinks.xcconfig` | `APP_LINK_HOST`: the host of `APP_LINK_BASE` |
 | `pubspec.yaml` | `version:` only for a bigger step (1.1.0, 2.0.0): CI picks the next patch itself, and the build number |
 
@@ -129,7 +129,8 @@ The symbols of each iOS build are the run's artifact `symbols-<version>-<build>`
 for an obfuscated Dart stack (`flutter symbolize`) and the dSYMs for a native crash. GitHub
 keeps an artifact 90 days; download the one of a build that goes to the App Store and keep it.
 The Android bundle is the artifact `aab-<version>-<code>` for seven days, for Huawei AppGallery,
-which is still uploaded by hand (see "Android release").
+which is still uploaded by hand (see "Android release"). Once `REVENUECAT_ANDROID_KEY` is set, that
+bundle is for Google Play alone: AppGallery takes one built with the key empty.
 
 Two failures that are not the app's are handled by the pipeline itself. GitHub sometimes has no
 macOS runner to give: the job waits about 15 minutes and is cancelled with no step run, and
@@ -302,7 +303,8 @@ npx -y firebase-tools@latest apps:sdkconfig ANDROID '1:1076695723508:android:d24
 |---|---|
 | Lamma backend and LiveKit | Test login, joining a room, and a voice call against production. LiveKit uses a room token issued by the backend. The backend keeps no package allowlist: room tokens, push and sign-in codes carry no package (checked 2026-12-14). |
 | Hosted checkout | Off in production (`payment_paymob`), and the app has no screen that opens it yet. The checkout returns to `<APP_LINK_BASE>/billing/return`, a backend page that says what happened and holds one button, `lamma://plans`; it names no package. When the app opens a checkout, open `checkoutUrl` in the browser (`LaunchMode.externalApplication`), not a web view, and read `subscription/me` again when the player comes back. Before it is turned on, complete a test checkout and check that it ends on that page. |
-| Apple Sign-In and RevenueCat | These integrations are iOS-only in this app. Their registrations follow the existing iOS bundle ID. |
+| Apple Sign-In | iOS-only in this app. Its registration follows the existing iOS bundle ID. |
+| RevenueCat on Android | The store build reads `REVENUECAT_ANDROID_KEY`, and the backend the product ids of Google Play (`RC_ANDROID_…`, in its `docs/GO_LIVE.md`). Google Play billing does not work in an app installed from AppGallery, and its rules want its own payment: build the AppGallery bundle with `REVENUECAT_ANDROID_KEY` empty, and it sells nothing. |
 | Huawei push on devices without Google Play services | The app skips FCM on those devices. If push is required, enable Huawei Push Kit for the new app and implement HMS token handling in the client and delivery to those tokens on the backend. |
 
 ### Build and verify

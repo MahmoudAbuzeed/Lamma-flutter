@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/analytics/analytics_service.dart';
 import 'package:lamma/core/auth/auth_state.dart';
+import 'package:lamma/core/flags/feature_flags.dart';
 import 'package:lamma/core/network/api_exception.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/storage/prefs.dart';
@@ -9,6 +10,8 @@ import 'package:lamma/features/monetization/data/purchase_controller.dart';
 import 'package:lamma/features/monetization/data/store_client.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
 import 'package:lamma/features/monetization/domain/store_models.dart';
+import 'package:lamma/features/occasions/data/occasions_repository.dart';
+import 'package:lamma/features/occasions/domain/occasion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fake_store_client.dart';
@@ -80,6 +83,7 @@ class _Purchase {
     Entitlements before = _free,
     FakeStoreClient? store,
     bool signedIn = true,
+    _Kits? kits,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await Prefs.load();
@@ -97,6 +101,10 @@ class _Purchase {
         storeClientProvider.overrideWithValue(fakeStore),
         subscriptionRepositoryProvider.overrideWithValue(fakeServer),
         purchaseConfirmWaitsProvider.overrideWithValue(List.filled(7, Duration.zero)),
+        if (kits != null) ...[
+          occasionsRepositoryProvider.overrideWithValue(kits),
+          flagProvider(FlagKeys.occasionKit).overrideWithValue(true),
+        ],
       ],
     );
     addTearDown(container.dispose);
@@ -119,6 +127,17 @@ class _Purchase {
 
   Future<void> buy([String product = 'pro_monthly']) =>
       controller.buy(product, source: PaywallSource.settings);
+}
+
+/// How many kits the server counts at each read; the last one repeats.
+class _Kits extends Fake implements OccasionsRepository {
+  _Kits(this.counts);
+
+  final List<int> counts;
+
+  @override
+  Future<OccasionKits> mine() async =>
+      OccasionKits(available: counts.length > 1 ? counts.removeAt(0) : counts.single);
 }
 
 void main() {
@@ -309,5 +328,30 @@ void main() {
         expect(p.store.calls, ['identify:u1', 'products'], reason: 'signed in before it is asked');
       },
     );
+  });
+
+  group('an occasion kit', () {
+    test('is there once the server counts one more, and opens no plan', () async {
+      final p = await _Purchase.start(server: [_free], kits: _Kits([1, 1, 1, 2]));
+      await p.controller.buyKit('occasion_kit');
+      expect(p.store.calls, ['identify:u1', 'buy:occasion_kit']);
+      expect(p.state.phase, PurchasePhase.done);
+      expect(p.server.calls, isNot(contains('sync')), reason: 'the plan has nothing to do with it');
+      expect((await p.container.read(occasionKitsProvider.future)).available, 2);
+      expect(p.prefs.purchasePendingSince, isNull);
+    });
+
+    test('paid and not counted yet is on its way', () async {
+      final p = await _Purchase.start(server: [_free], kits: _Kits([0]));
+      await p.controller.buyKit('occasion_kit');
+      expect(p.state.phase, PurchasePhase.delayed);
+    });
+
+    test('cancelled in the store leaves nothing behind', () async {
+      final store = FakeStoreClient()..outcome = PurchaseOutcome.cancelled;
+      final p = await _Purchase.start(server: [_free], store: store, kits: _Kits([0]));
+      await p.controller.buyKit('occasion_kit');
+      expect(p.state.phase, PurchasePhase.idle);
+    });
   });
 }

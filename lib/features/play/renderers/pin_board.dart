@@ -35,6 +35,8 @@ class PinBoard extends ConsumerWidget {
     final total = ref.watch(session.select((s) => s.items.length));
     final canAnswer = ref.watch(session.select((s) => s.canAnswer));
     final mapId = ref.watch(session.select((s) => s.doc?.mapAssetId));
+    // A pack about one country names its regions, and the globe opens on them.
+    final regions = ref.watch(session.select((s) => s.doc?.regions));
     if (item == null || mapId == null) return const SizedBox.shrink();
     final answer = ref.answerOf(args, item.id);
     final answered = answer != null;
@@ -64,7 +66,7 @@ class PinBoard extends ConsumerWidget {
                   Expanded(
                     child: GlobeQuizBoard(
                       mapAssetId: mapId,
-                      regions: const <Region>[],
+                      regions: regions ?? const <Region>[],
                       pointMode: true,
                       itemKey: item.id,
                       enabled: canAnswer && !answered,
@@ -82,7 +84,8 @@ class PinBoard extends ConsumerWidget {
             ),
           ),
         ),
-        if (answer != null) _PinPanel(key: ValueKey(item.id), args: args, answer: answer),
+        if (answer != null)
+          _PinPanel(key: ValueKey(item.id), args: args, answer: answer, input: item.input),
       ],
     );
   }
@@ -91,10 +94,11 @@ class PinBoard extends ConsumerWidget {
 /// What a sent pin says back: the place, how far the pin was and the points, once the server
 /// has said where the place is, and the way on.
 class _PinPanel extends ConsumerWidget {
-  const _PinPanel({required this.args, required this.answer, super.key});
+  const _PinPanel({required this.args, required this.answer, required this.input, super.key});
 
   final PlayArgs args;
   final ItemAnswer answer;
+  final ItemInput input;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,7 +108,7 @@ class _PinPanel extends ConsumerWidget {
     final ends = ref.watch(session.select((s) => s.nextEndsPlay));
     final known = answer.reveal?.lat != null;
     final km = pinDistanceKm(answer.payload, answer.reveal);
-    final reach = ref.watch(session.select((s) => s.rules.tolerance.mapReachKm));
+    final reach = pinReachKm(input, ref.watch(session.select((s) => s.rules.tolerance.mapReachKm)));
     // Near enough for points is good news; the rest is said without a red mark.
     final scored = km != null && (reach == null || km < reach);
     final tone = !known
@@ -160,7 +164,7 @@ class _PinPanel extends ConsumerWidget {
                                     child: Text(
                                       km == null || km <= mapOnTheSpotKm
                                           ? pinVerdict(l10n, km)
-                                          : '${pinVerdict(l10n, km)} · ${pinDistanceLine(l10n, km)}',
+                                          : '${pinVerdict(l10n, km, reach: reach)} · ${pinDistanceLine(l10n, km)}',
                                       style: LammaType.titleMd.copyWith(color: tone),
                                     ),
                                   ),

@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../occasions/data/occasions_repository.dart';
 import '../domain/store_models.dart';
 import 'store_client.dart';
 import 'subscription_repository.dart';
@@ -29,7 +30,7 @@ enum PurchasePhase {
 
   failed,
 
-  /// A restore that found nothing for this Apple ID.
+  /// A restore that found nothing for this store account.
   nothingToRestore,
 }
 
@@ -69,13 +70,30 @@ class PurchaseController extends _$PurchaseController {
   @override
   PurchaseState build() => const PurchaseState();
 
-  Future<void> buy(String productId, {required PaywallSource source}) async {
+  Future<void> buy(String productId, {required PaywallSource source}) {
+    final before = ref.read(entitlementsProvider).value ?? const Entitlements();
+    return _buy(productId, source, () => _confirm(before, productId));
+  }
+
+  /// An occasion kit, which opens nothing by itself: it is there once the server counts it.
+  Future<void> buyKit(String productId) async {
+    final int before;
+    try {
+      before = (await ref.read(occasionKitsProvider.future)).available;
+    } catch (_) {
+      if (ref.mounted) state = PurchaseState(phase: PurchasePhase.failed, productId: productId);
+      return;
+    }
+    if (!ref.mounted) return;
+    await _buy(productId, PaywallSource.occasionKit, () => _confirmKit(before, productId));
+  }
+
+  Future<void> _buy(String productId, PaywallSource source, Future<void> Function() confirm) async {
     if (state.busy) return;
     final userId = ref.read(authControllerProvider).user?.id;
     if (userId == null || !ref.read(storeOpenProvider)) return;
     final analytics = ref.read(analyticsProvider);
     final store = ref.read(storeClientProvider);
-    final before = ref.read(entitlementsProvider).value ?? const Entitlements();
     analytics.track('paywall_cta', props: {'product': productId, 'source': source.name});
     state = PurchaseState(phase: PurchasePhase.buying, productId: productId);
     PurchaseOutcome outcome;
@@ -98,11 +116,11 @@ class PurchaseController extends _$PurchaseController {
       case PurchaseOutcome.failed:
         state = PurchaseState(phase: PurchasePhase.failed, productId: productId);
       case PurchaseOutcome.purchased || PurchaseOutcome.alreadyOwned:
-        await _confirm(before, productId);
+        await confirm();
     }
   }
 
-  /// Asks the store for this Apple ID's purchases again, then the server.
+  /// Asks the store for this account's purchases again, then the server.
   Future<void> restore() async {
     if (state.busy) return;
     final userId = ref.read(authControllerProvider).user?.id;
@@ -136,6 +154,28 @@ class PurchaseController extends _$PurchaseController {
         final plan = await (_storeChecks.contains(i) ? repo.sync() : repo.me());
         if (!ref.mounted) return;
         if (_gained(before, plan)) return await _unlocked();
+      } on ApiException {
+        // A dropped connection or a busy server: the next check may get through.
+      }
+    }
+    state = PurchaseState(phase: PurchasePhase.delayed, productId: productId);
+  }
+
+  /// The store tells the server of a kit by itself, within seconds; nothing here can hurry it.
+  Future<void> _confirmKit(int before, String productId) async {
+    state = PurchaseState(phase: PurchasePhase.confirming, productId: productId);
+    final repo = ref.read(occasionsRepositoryProvider);
+    for (final wait in ref.read(purchaseConfirmWaitsProvider)) {
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      if (!ref.mounted) return;
+      try {
+        final kits = await repo.mine();
+        if (!ref.mounted) return;
+        if (kits.available > before) {
+          ref.invalidate(occasionKitsProvider);
+          state = PurchaseState(phase: PurchasePhase.done, productId: productId);
+          return;
+        }
       } on ApiException {
         // A dropped connection or a busy server: the next check may get through.
       }

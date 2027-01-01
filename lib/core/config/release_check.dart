@@ -77,9 +77,14 @@ List<String> releaseProblems(
   }
   // Optional: the build sells nothing without it. A secret key would let
   // anyone who unpacks the app read every customer.
-  final storeKey = env['REVENUECAT_IOS_KEY'];
-  if (storeKey is String && storeKey.startsWith('sk_')) {
-    problems.add('REVENUECAT_IOS_KEY is a secret key: the app takes the public App Store key');
+  for (final (key, store) in const [
+    ('REVENUECAT_IOS_KEY', 'App Store'),
+    ('REVENUECAT_ANDROID_KEY', 'Google Play'),
+  ]) {
+    final value = env[key];
+    if (value is String && value.startsWith('sk_')) {
+      problems.add('$key is a secret key: the app takes the public $store key');
+    }
   }
   final linkBase = env['APP_LINK_BASE'];
   if (iosAppLinkHost != null &&

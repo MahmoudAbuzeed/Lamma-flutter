@@ -399,7 +399,7 @@ class TeamFace extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          UserAvatar(name: name, imageUrl: player?.avatarUrl, size: size),
+          UserAvatar(userId: player?.userId, name: name, imageUrl: player?.avatarUrl, size: size),
           if (captain)
             PositionedDirectional(
               top: -size * 0.16,

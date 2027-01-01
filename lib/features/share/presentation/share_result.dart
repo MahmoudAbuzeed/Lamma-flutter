@@ -18,6 +18,7 @@ import '../../games/presentation/game_look.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/team_play.dart';
 import '../../match/presentation/party/party_format.dart';
+import '../../occasions/presentation/occasion_look.dart';
 import '../../quiz/domain/mode.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/team_look.dart';
@@ -110,6 +111,10 @@ ResultShare shareOfMatch(BuildContext context, WidgetRef ref, LiveMatchState m, 
     name: started?.modeName ?? '',
     rules: started?.rules ?? const {},
   ).emoji;
+  final day = roomId == null ? null : ref.read(roomControllerProvider(roomId)).state?.occasion;
+  final occasion = day == null || day.name.isEmpty
+      ? null
+      : (emoji: day.occasion.emoji, line: day.occasion.line(l10n, day.name));
   if (m.aflam case final game?) {
     return SidesShare(
       title: l10n.aflamTitle,
@@ -125,6 +130,7 @@ ResultShare shareOfMatch(BuildContext context, WidgetRef ref, LiveMatchState m, 
     return SidesShare(
       title: title,
       emoji: emoji,
+      occasion: occasion,
       winner: play.leader,
       sides: [
         for (final team in teamSides)
@@ -138,6 +144,7 @@ ResultShare shareOfMatch(BuildContext context, WidgetRef ref, LiveMatchState m, 
   return RanksShare(
     title: game?.title(l10n) ?? title,
     emoji: game?.emoji ?? emoji,
+    occasion: occasion,
     rows: [
       for (final s in order.take(ResultShare.maxRows))
         (place: placeOf(order, s), name: s.name, score: s.score),

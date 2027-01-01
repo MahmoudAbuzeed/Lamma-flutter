@@ -62,11 +62,14 @@ abstract final class Routes {
   static String game(String key) => '/games/$key';
 
   /// A game with no quiz, played alone.
-  /// [dare] is the code of the dare whose round it is.
-  static String gamePlay(String key, {String? dare}) => Uri(
-    path: '/games/$key/play',
-    queryParameters: dare == null ? null : {'dare': dare},
-  ).toString();
+  /// [dare] is the code of the dare whose round it is, and [set] the extra set it is dealt from.
+  static String gamePlay(String key, {String? dare, String? set}) {
+    final q = {'dare': ?dare, 'set': ?set};
+    return Uri(path: '/games/$key/play', queryParameters: q.isEmpty ? null : q).toString();
+  }
+
+  /// «محل لمّة»: what coins buy.
+  static const decor = '/decor';
 
   /// The dares I sent and answered, and one of them: the link a dare is sent as.
   static const dares = '/dares';
@@ -161,6 +164,9 @@ abstract final class Routes {
   static const myPacks = '/party-packs';
   static const packNew = '/party-pack/new';
   static String partyPack(String id) => '/party-pack/$id';
+
+  /// «طقم المناسبة» on one of my packs.
+  static String occasion(String id) => '/party-pack/$id/occasion';
   static String roomByCode(String code, {String? invite}) =>
       '/r/$code${invite == null ? '' : '?i=$invite'}';
   static String match(String id) => '/match/$id';

@@ -83,3 +83,30 @@ a service or a flag changes.
 > in a room or among their friends: a blocked person drops out of their calls at once, and the two
 > are not put in the same room again. Hosts can mute, take out of the call, or remove a player.
 > Contact: support@lamma.archeticto.com.
+
+## When something paid is switched on
+
+Answer 7 above is true only while every paid switch is off (`subscription`, `payment_revenuecat`,
+`game_sets`, `occasion_kit`). Before one of them is turned on for everyone, send Apple the build
+with the products attached to it, and use this in place of answer 7. Take out what is not on sale.
+
+> **7. In-App Purchase.** The app is free and has no ads. Everything paid is bought with Apple's
+> In-App Purchase, through RevenueCat (Apple's receipt is checked by RevenueCat and by our
+> server):
+>
+> - Lamma Pro, a subscription by the month or the year, and the gathering pass for 3, 7 or 14 days,
+>   which is paid once and does not renew. Both open the same things: premium question packs, extra
+>   sets of pictures and words for some games, and larger rooms. When the host of a room has one,
+>   everyone in that room plays the premium packs with them.
+> - The occasion kit, paid once for one private pack: a room that plays it shows the name and the
+>   picture of the person whose day it is. The picture is seen only by the people in that room and
+>   is deleted with the pack.
+>
+> To see them: Profile, Settings, Plans; the occasion kit is in My packs. "Restore purchases" is on
+> the Plans page. Coins in the app are earned by playing and are not sold; they buy a picture
+> frame, a tablecloth for the host's rooms and a winner's animation. Nothing is random and nothing
+> can be cashed out.
+
+The same day, check the other answers: RevenueCat joins the list of services, and the privacy
+labels in App Store Connect say that purchases are collected and linked to the player. In Play
+Console, the data safety form and "contains in-app purchases" change too.

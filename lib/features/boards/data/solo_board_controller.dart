@@ -111,7 +111,7 @@ class SoloBoardController extends _$SoloBoardController {
   String? get playId => _playId;
 
   @override
-  SoloBoard build(BoardKind game, {String? dareCode}) {
+  SoloBoard build(BoardKind game, {String? dareCode, String? set}) {
     ref.onDispose(_stop);
     Future.microtask(deal);
     return SoloBoard(board: BoardView(kind: game));
@@ -134,7 +134,7 @@ class SoloBoardController extends _$SoloBoardController {
     try {
       final code = dareCode;
       final d = code == null
-          ? await _repo.start(game)
+          ? await _repo.start(game, set: set)
           : await ref.read(daresRepositoryProvider).play(code);
       if (!ref.mounted) return;
       _playId = d['playId'] as String?;

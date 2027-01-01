@@ -82,7 +82,21 @@ void main() {
   });
 
   const long = 'اسم طويل جدا جدا جدا لا ينتهي أبدا مهما حاولت';
+  const day = (emoji: '🎂', line: 'عيد ميلاد عبد الرحمن عبد العزيز الطويل جدا');
   final cards = <String, ResultShare>{
+    'ranks of an occasion': RanksShare(
+      title: long,
+      emoji: '🎉',
+      occasion: day,
+      rows: [for (var i = 1; i <= 5; i++) (place: i, name: long, score: 100000 * i)],
+    ),
+    'sides of an occasion': const SidesShare(
+      title: long,
+      emoji: '🎉',
+      occasion: day,
+      winner: 1,
+      sides: [(name: long, score: 12), (name: long, score: 120)],
+    ),
     'ranks': RanksShare(
       title: long,
       emoji: '🎉',

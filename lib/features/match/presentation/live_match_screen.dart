@@ -20,6 +20,7 @@ import '../../call/presentation/call_widgets.dart';
 import '../../games/domain/game.dart';
 import '../../games/presentation/game_look.dart';
 import '../../games/presentation/game_steps.dart';
+import '../../occasions/presentation/occasion_look.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
 import '../../play/prompts/covered_picture.dart';
@@ -28,6 +29,7 @@ import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/evening_views.dart';
+import '../../rooms/presentation/room_dress.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
 import '../../rooms/presentation/room_reactions_view.dart';
 import '../../share/presentation/share_result.dart';
@@ -40,6 +42,7 @@ import 'match_widgets.dart';
 import 'party/party_format.dart' show matchMediaUrl, matchPreload, placeOf;
 import 'party/party_match_view.dart';
 import 'teams/teams_match_view.dart';
+import 'winner_show.dart';
 
 export 'match_widgets.dart' show HostBubble, showToastShort;
 
@@ -95,7 +98,14 @@ class LiveMatchScreen extends ConsumerWidget {
       ),
     );
     final room = roomId;
-    return room == null ? match : ReactionLayer(roomId: room, child: match);
+    if (room == null) return match;
+    return RoomDressScope(
+      roomId: room,
+      child: ReactionLayer(
+        roomId: room,
+        child: WinnerShow(matchId: matchId, roomId: room, child: match),
+      ),
+    );
   }
 }
 
@@ -412,7 +422,12 @@ class _PlayersStrip extends StatelessWidget {
                               width: 3,
                             ),
                           ),
-                    child: UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 28),
+                    child: UserAvatar(
+                      userId: s.userId,
+                      name: s.name,
+                      imageUrl: s.avatarUrl,
+                      size: 28,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Column(
@@ -733,6 +748,7 @@ class _PhaseBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
           children: [
+            RoomOccasionBanner(roomId: roomId),
             if (sorted.isNotEmpty)
               _Podium(top: sorted.take(3).toList(), myId: myId, xp: m.podium?.xp[myId]),
             if (sorted.isNotEmpty) ...[
@@ -847,6 +863,7 @@ class _EveningPodium extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(LammaSpace.gutter),
       children: [
+        RoomOccasionBanner(roomId: roomId),
         if (over) ...[
           Text(
             evening.winners.length > 1 ? l10n.eveningWinners : l10n.eveningWinner,
@@ -982,7 +999,7 @@ class _VersusIntro extends StatelessWidget {
         borderSide: BorderSide(color: left ? c.saffron : c.coral, width: 2),
         child: Column(
           children: [
-            UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: 64),
+            UserAvatar(userId: s.userId, name: s.name, imageUrl: s.avatarUrl, size: 64),
             const SizedBox(height: LammaSpace.sm),
             Text(
               s.name,
@@ -1077,7 +1094,12 @@ class _Podium extends StatelessWidget {
             children: [
               LammaEmoji(const ['🥇', '🥈', '🥉'][rank], size: first ? 48 : 36),
               const SizedBox(height: LammaSpace.xs),
-              UserAvatar(name: s.name, imageUrl: s.avatarUrl, size: first ? 60 : 48),
+              UserAvatar(
+                userId: s.userId,
+                name: s.name,
+                imageUrl: s.avatarUrl,
+                size: first ? 60 : 48,
+              ),
               const SizedBox(height: LammaSpace.xs),
               Text(
                 s.name,

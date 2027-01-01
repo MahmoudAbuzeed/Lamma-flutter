@@ -330,7 +330,12 @@ class _VerdictRowState extends State<_VerdictRow> {
         mine: widget.mine,
         tint: judged ? (correct ? c.correctSoft : c.wrongSoft) : null,
         children: [
-          PlayerFace(name: standing.name, avatarUrl: standing.avatarUrl, host: widget.host),
+          PlayerFace(
+            userId: standing.userId,
+            name: standing.name,
+            avatarUrl: standing.avatarUrl,
+            host: widget.host,
+          ),
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(

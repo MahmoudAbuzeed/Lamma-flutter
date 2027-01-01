@@ -26,6 +26,9 @@ extension PackCard on QuizCard {
   bool get isPackFormat => format == QuizFormat.classic || format == QuizFormat.multipleChoice;
   bool get published => (publishedVersion ?? 0) > 0 && status != 'DRAFT';
   bool get isPrivate => status == 'PRIVATE';
+
+  /// Only what nobody else can find may be about somebody: a draft or a private pack.
+  bool get canBeDressed => isPrivate || (status ?? 'DRAFT') == 'DRAFT';
 }
 
 /// My packs: my own quizzes a party can play, last edited first. Follows the

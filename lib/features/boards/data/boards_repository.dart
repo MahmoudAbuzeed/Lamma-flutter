@@ -12,8 +12,12 @@ class BoardsRepository {
 
   final ApiClient _api;
 
-  Future<Map<String, dynamic>> start(BoardKind game) =>
-      _api.post('/boards/${game.wire}/plays', parse: asJson);
+  /// [set] is one of the game's extra sets (contracts 0.48.0), for a plan that opens it.
+  Future<Map<String, dynamic>> start(BoardKind game, {String? set}) => _api.post(
+    '/boards/${game.wire}/plays',
+    data: set == null ? null : {'set': set},
+    parse: asJson,
+  );
 
   /// A tap on a photo, a card turned over, or `{ready: true}` once both photos are on screen.
   Future<Map<String, dynamic>> move(String playId, Map<String, dynamic> move) =>

@@ -10,6 +10,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../data/purchase_controller.dart';
+import '../data/store_client.dart';
 import '../data/subscription_repository.dart';
 import '../domain/store_models.dart';
 
@@ -54,6 +55,21 @@ Future<bool> offerUpgrade(
   await showPaywall(context, ref, source: source);
   return true;
 }
+
+/// What is happening to a purchase, in words; null while there is nothing to say.
+String? purchaseStatusLine(
+  L10n l10n,
+  PurchasePhase phase, {
+  String account = '',
+  bool kit = false,
+}) => switch (phase) {
+  PurchasePhase.confirming => l10n.purchaseConfirming,
+  PurchasePhase.delayed => kit ? l10n.occasionDelayed : l10n.purchaseDelayed,
+  PurchasePhase.pending => l10n.purchasePending,
+  PurchasePhase.failed => l10n.purchaseFailed,
+  PurchasePhase.nothingToRestore => l10n.restoreNothing(account),
+  _ => null,
+};
 
 /// One thing the store sells here, with the store's own price text.
 class _Offer {
@@ -143,14 +159,8 @@ class _PaywallState extends ConsumerState<Paywall> {
     final plans = offers.where((o) => !o.pass).toList();
     final selected = offers.where((o) => o.id == _selected).firstOrNull ?? offers.firstOrNull;
     final controller = ref.read(purchaseControllerProvider.notifier);
-    final status = switch (purchase.phase) {
-      PurchasePhase.confirming => l10n.purchaseConfirming,
-      PurchasePhase.delayed => l10n.purchaseDelayed,
-      PurchasePhase.pending => l10n.purchasePending,
-      PurchasePhase.failed => l10n.purchaseFailed,
-      PurchasePhase.nothingToRestore => l10n.restoreNothing,
-      _ => null,
-    };
+    final platform = ref.watch(storePlatformProvider);
+    final status = purchaseStatusLine(l10n, purchase.phase, account: platform.accountName);
     final line =
         MediaQuery.textScalerOf(context).scale(LammaType.bodyMd.fontSize!) *
         LammaType.bodyMd.height!;
@@ -244,7 +254,7 @@ class _PaywallState extends ConsumerState<Paywall> {
           ),
           const SizedBox(height: LammaSpace.sm),
           Text(
-            selected.pass ? l10n.passNote : l10n.autoRenewNote,
+            selected.pass ? l10n.passNote : l10n.autoRenewNote(platform.storeName),
             style: LammaType.labelMd.copyWith(color: c.textMuted),
             textAlign: TextAlign.center,
           ),

@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 
 import '../domain/store_models.dart';
 import 'store_client.dart';
 
-/// The App Store through RevenueCat, which validates each purchase and tells
+/// The App Store or Google Play through RevenueCat, which validates each purchase and tells
 /// the server by webhook. The only file that imports the SDK.
 ///
 /// The SDK is started by the first [identify], never before: a build where the
@@ -47,7 +48,16 @@ class RevenueCatStoreClient implements StoreClient {
   @override
   Future<List<StoreProduct>> products(Set<String> ids) async {
     if (!_started || ids.isEmpty) return const [];
-    final found = await rc.Purchases.getProducts(ids.toList());
+    // Google Play keeps what is bought once apart from what renews, and answers only for the
+    // kind it is asked about; the App Store ignores the kind.
+    final kinds = [
+      rc.ProductCategory.subscription,
+      if (defaultTargetPlatform == TargetPlatform.android) rc.ProductCategory.nonSubscription,
+    ];
+    final found = [
+      for (final kind in kinds)
+        ...await rc.Purchases.getProducts(ids.toList(), productCategory: kind),
+    ];
     for (final p in found) {
       _products[p.identifier] = p;
     }

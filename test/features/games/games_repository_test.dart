@@ -41,4 +41,42 @@ void main() {
     expect(all.single.game, GameKey.hiddenPicture);
     expect(all.single.game?.board, isNull);
   });
+
+  test('an extra set is a pack of its own, or is asked for by its key', () async {
+    final all = await shelf({
+      'games': [
+        {
+          ...game('where-is-it', quizId: 'q1'),
+          'sets': [
+            {'key': 'egypt', 'name': 'Around Egypt', 'quizId': 'q9', 'itemCount': 42},
+          ],
+        },
+      ],
+      'boards': [
+        {
+          ...game('draw-and-guess'),
+          'sets': [
+            {'key': 'masri', 'name': 'Masri', 'itemCount': 80, 'solo': false},
+          ],
+        },
+        game('quick-eye'),
+      ],
+    });
+    final draw = all.first;
+    final where = all.last;
+    expect(all[1].sets, isEmpty);
+
+    // Words to draw are for a room: there is nothing of them to play alone.
+    expect(draw.setsFor(inRoom: true).single.key, 'masri');
+    expect(draw.setsFor(inRoom: false), isEmpty);
+    expect(draw.setOf(setKey: 'masri')?.name, 'Masri');
+    expect(draw.setOf(quizId: 'q9'), isNull);
+    expect(GameSet.roomPatch(draw, draw.sets.single), {'nextGameSet': 'masri'});
+    expect(GameSet.roomPatch(draw, null), {'nextGameSet': null});
+
+    expect(where.setOf(quizId: 'q9')?.key, 'egypt');
+    expect(where.setOf(quizId: 'q1'), isNull, reason: 'the game as it is');
+    expect(GameSet.roomPatch(where, where.sets.single), {'nextQuizId': 'q9'});
+    expect(GameSet.roomPatch(where, null), {'nextQuizId': 'q1'});
+  });
 }

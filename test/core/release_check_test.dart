@@ -13,6 +13,7 @@ const _live = <String, Object?>{
   'PRIVACY_URL': 'https://lamma.game/privacy',
   'TERMS_URL': 'https://lamma.game/terms',
   'REVENUECAT_IOS_KEY': '',
+  'REVENUECAT_ANDROID_KEY': '',
   'FORCE_FLAGS': '',
 };
 
@@ -48,6 +49,7 @@ void main() {
     'no terms': {'TERMS_URL': null},
     'terms that are not a link': {'TERMS_URL': 'terms'},
     'a secret store key': {'REVENUECAT_IOS_KEY': 'sk_live_abc'},
+    'a secret Google Play key': {'REVENUECAT_ANDROID_KEY': 'sk_live_abc'},
   };
   for (final MapEntry(key: label, value: changes) in refused.entries) {
     test('refuses $label', () {

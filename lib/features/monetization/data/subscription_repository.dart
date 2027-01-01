@@ -107,16 +107,17 @@ class Plan {
     this.annualProductId,
   });
 
-  factory Plan.fromJson(Map<String, dynamic> json) {
-    final ios = _iosProducts(json);
+  /// [store] is whose product ids to take: `ios` or `android`.
+  factory Plan.fromJson(Map<String, dynamic> json, {String store = 'ios'}) {
+    final ids = _productsIn(store, json);
     return Plan(
       slug: json['slug'] as String,
       name: json['name']?.toString() ?? json['slug'] as String,
       description: json['description']?.toString() ?? '',
       price: (json['price'] as num?) ?? 0,
       features: (json['features'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
-      monthlyProductId: ios['monthly'] as String?,
-      annualProductId: ios['annual'] as String?,
+      monthlyProductId: ids['monthly'] as String?,
+      annualProductId: ids['annual'] as String?,
     );
   }
 
@@ -129,22 +130,23 @@ class Plan {
   final num price;
   final List<String> features;
 
-  /// The App Store products the plan is sold as, when they are configured.
+  /// The store's products the plan is sold as, when they are configured.
   final String? monthlyProductId;
   final String? annualProductId;
 
   bool get isFree => price == 0;
 }
 
-/// A pass in the catalogue: Pro for a few days, paid once.
+/// A pass in the catalogue: everything Pro opens, for a few days, paid once. Its holder hosts
+/// and the whole room plays with it.
 class PassOffer {
   const PassOffer({required this.slug, required this.name, required this.days, this.productId});
 
-  factory PassOffer.fromJson(Map<String, dynamic> json) => PassOffer(
+  factory PassOffer.fromJson(Map<String, dynamic> json, {String store = 'ios'}) => PassOffer(
     slug: json['slug'] as String,
     name: json['name']?.toString() ?? json['slug'] as String,
     days: (json['days'] as num?)?.toInt() ?? 0,
-    productId: _iosProducts(json)['oneTime'] as String?,
+    productId: _productsIn(store, json)['oneTime'] as String?,
   );
 
   final String slug;
@@ -153,24 +155,43 @@ class PassOffer {
   final String? productId;
 }
 
-Map<String, dynamic> _iosProducts(Map<String, dynamic> json) =>
-    ((json['store'] as Map<String, dynamic>?)?['ios'] as Map<String, dynamic>?) ?? const {};
+/// «طقم المناسبة» in the catalogue: one private pack dressed for somebody's day, paid once.
+class KitOffer {
+  const KitOffer({required this.slug, this.productId});
 
-/// What can be bought: the plans and the passes.
+  factory KitOffer.fromJson(Map<String, dynamic> json, {String store = 'ios'}) => KitOffer(
+    slug: json['slug'] as String,
+    productId: _productsIn(store, json)['oneTime'] as String?,
+  );
+
+  final String slug;
+  final String? productId;
+}
+
+Map<String, dynamic> _productsIn(String store, Map<String, dynamic> json) =>
+    ((json['store'] as Map<String, dynamic>?)?[store] as Map<String, dynamic>?) ?? const {};
+
+/// What can be bought: the plans, the passes and the occasion kit.
 class Catalogue {
-  const Catalogue({this.plans = const [], this.passes = const []});
+  const Catalogue({this.plans = const [], this.passes = const [], this.kits = const []});
 
-  factory Catalogue.fromJson(Map<String, dynamic> json) => Catalogue(
+  factory Catalogue.fromJson(Map<String, dynamic> json, {String store = 'ios'}) => Catalogue(
     plans: (json['plans'] as List<dynamic>? ?? const [])
-        .map((e) => Plan.fromJson(e as Map<String, dynamic>))
+        .map((e) => Plan.fromJson(e as Map<String, dynamic>, store: store))
         .toList(),
     passes: (json['dayPasses'] as List<dynamic>? ?? const [])
-        .map((e) => PassOffer.fromJson(e as Map<String, dynamic>))
+        .map((e) => PassOffer.fromJson(e as Map<String, dynamic>, store: store))
+        .toList(),
+    kits: (json['kits'] as List<dynamic>? ?? const [])
+        .map((e) => KitOffer.fromJson(e as Map<String, dynamic>, store: store))
         .toList(),
   );
 
   final List<Plan> plans;
   final List<PassOffer> passes;
+
+  /// Empty while the occasion kit is switched off.
+  final List<KitOffer> kits;
 
   /// The plan the paywall puts forward: the first one that is not free.
   Plan? get paidPlan => plans.where((p) => !p.isFree).firstOrNull;
@@ -179,13 +200,17 @@ class Catalogue {
   Set<String> get productIds => {
     for (final p in plans) ...[?p.monthlyProductId, ?p.annualProductId],
     for (final p in passes) ?p.productId,
+    for (final k in kits) ?k.productId,
   };
 }
 
 class SubscriptionRepository {
-  SubscriptionRepository(this._api);
+  SubscriptionRepository(this._api, {this.store = 'ios'});
 
   final ApiClient _api;
+
+  /// Whose product ids the catalogue is read for (`ios`, `android`).
+  final String store;
 
   Future<Entitlements> me() =>
       _api.get('/subscription/me', parse: (j) => Entitlements.fromJson(asJson(j)));
@@ -196,15 +221,17 @@ class SubscriptionRepository {
       _api.post('/subscription/sync', parse: (j) => Entitlements.fromJson(asJson(j)));
 
   Future<Catalogue> catalogue() =>
-      _api.get('/subscription/plans', parse: (j) => Catalogue.fromJson(asJson(j)));
+      _api.get('/subscription/plans', parse: (j) => Catalogue.fromJson(asJson(j), store: store));
 
   /// Store subscriptions answer `MANAGE_IN_STORE`; a pass ends at its period end.
   Future<Map<String, dynamic>> cancel() => _api.post('/subscription/cancel', parse: asJson);
 }
 
 @Riverpod(keepAlive: true)
-SubscriptionRepository subscriptionRepository(Ref ref) =>
-    SubscriptionRepository(ref.watch(apiClientProvider));
+SubscriptionRepository subscriptionRepository(Ref ref) => SubscriptionRepository(
+  ref.watch(apiClientProvider),
+  store: ref.watch(storePlatformProvider).name,
+);
 
 /// How long a payment the server has not confirmed keeps being checked.
 const purchaseRecheckFor = Duration(days: 2);

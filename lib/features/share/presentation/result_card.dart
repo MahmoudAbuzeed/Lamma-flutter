@@ -4,26 +4,37 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme.dart';
 import '../../../gen/assets.gen.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../occasions/presentation/occasion_look.dart' show BuntingPainter;
 
 /// What a result picture says. Names and scores only: no profile picture ever goes on one,
 /// since it leaves the app.
 sealed class ResultShare {
-  const ResultShare({required this.title, required this.emoji});
+  const ResultShare({required this.title, required this.emoji, this.occasion});
 
   /// The game or the quiz that was played.
   final String title;
   final String emoji;
 
+  /// Whose day the game was played for, in words; their picture never goes on this one.
+  final ({String emoji, String line})? occasion;
+
   /// One player's own result: it asks who can do better, and not to join a room.
   bool get isDare => this is SoloShare || this is RiddlesShare || this is BoardShare;
 
   /// The best few are on the picture; a big room would not be readable.
+  /// An occasion's card gives a line to whose day it was.
+  int get rowsShown => occasion == null ? maxRows : maxRows - 1;
   static const maxRows = 5;
 }
 
 /// A game everyone played for themselves: the best first.
 final class RanksShare extends ResultShare {
-  const RanksShare({required super.title, required super.emoji, required this.rows});
+  const RanksShare({
+    required super.title,
+    required super.emoji,
+    required this.rows,
+    super.occasion,
+  });
 
   final List<({int place, String name, int score})> rows;
 }
@@ -35,6 +46,7 @@ final class SidesShare extends ResultShare {
     required super.emoji,
     required this.sides,
     required this.winner,
+    super.occasion,
   });
 
   final List<({String name, int score})> sides;
@@ -94,19 +106,19 @@ class ResultCard extends StatelessWidget {
   final ResultShare share;
 
   static const Size size = Size(320, 400);
-  static const PaneHue _hue = PaneHue.teal;
-
   @override
   Widget build(BuildContext context) {
-    final pane = context.pane(_hue);
-    final l10n = context.l10n;
     final share = this.share;
+    final occasion = share.occasion;
+    final hue = occasion == null ? PaneHue.teal : PaneHue.rose;
+    final pane = context.pane(hue);
+    final l10n = context.l10n;
     return SizedBox.fromSize(
       size: size,
       // The picture is the same whatever text size the phone is set to.
       child: MediaQuery.withNoTextScaling(
         child: GlassPane(
-          hue: _hue,
+          hue: hue,
           hero: true,
           shadow: false,
           radius: 0,
@@ -114,6 +126,28 @@ class ResultCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
           child: Column(
             children: [
+              if (occasion != null) ...[
+                const SizedBox(
+                  height: 28,
+                  width: double.infinity,
+                  child: CustomPaint(painter: BuntingPainter()),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    LammaEmoji(occasion.emoji, size: 24),
+                    const SizedBox(width: LammaSpace.sm),
+                    Flexible(
+                      child: Text(
+                        occasion.line,
+                        style: LammaType.displaySm.copyWith(color: pane.glow),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -183,7 +217,8 @@ class _Ranks extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const LammaEmoji('👑', size: 48),
+        // The occasion's own line takes the crown's place.
+        if (share.occasion == null) const LammaEmoji('👑', size: 48),
         Text(context.l10n.shareCardWinner, style: LammaType.labelLg.copyWith(color: pane.onMuted)),
         Text(
           winners.join('، '),
@@ -192,7 +227,7 @@ class _Ranks extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: LammaSpace.sm),
-        for (final r in share.rows.take(ResultShare.maxRows))
+        for (final r in share.rows.take(share.rowsShown))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
@@ -242,8 +277,11 @@ class _Sides extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        LammaEmoji(winner == null ? '🤝' : '🏆', size: 72),
-        const SizedBox(height: LammaSpace.sm),
+        // The occasion's own line takes its place.
+        if (share.occasion == null) ...[
+          LammaEmoji(winner == null ? '🤝' : '🏆', size: 72),
+          const SizedBox(height: LammaSpace.sm),
+        ],
         Text(
           winner == null ? context.l10n.teamDraw : context.l10n.shareCardWinner,
           style: LammaType.titleMd.copyWith(color: pane.onMuted),

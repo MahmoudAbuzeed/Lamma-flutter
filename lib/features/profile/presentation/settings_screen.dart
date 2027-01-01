@@ -17,6 +17,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../monetization/data/store_client.dart';
 import '../../monetization/data/subscription_repository.dart';
 
 /// Settings, grouped: account, preferences, play, about; session actions last.
@@ -312,7 +313,10 @@ class SettingsScreen extends ConsumerWidget {
             if (storeSubscription) ...[
               const SizedBox(height: LammaSpace.md),
               Text(
-                l10n.deleteAccountStoreNote,
+                l10n.deleteAccountStoreNote(
+                  ref.read(storePlatformProvider).accountName,
+                  ref.read(storePlatformProvider).storeName,
+                ),
                 style: LammaType.bodyMd.copyWith(color: ctx.colors.wrong),
               ),
             ],

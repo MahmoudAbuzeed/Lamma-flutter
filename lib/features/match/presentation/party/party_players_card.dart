@@ -116,7 +116,7 @@ class PlayerAnswerRow extends ConsumerWidget {
       child: PartyRow(
         mine: v.mine,
         children: [
-          PlayerFace(name: v.name, avatarUrl: v.avatar, host: v.host),
+          PlayerFace(userId: userId, name: v.name, avatarUrl: v.avatar, host: v.host),
           const SizedBox(width: LammaSpace.md),
           Expanded(
             child: Column(

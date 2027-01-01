@@ -348,7 +348,12 @@ class _Member extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            UserAvatar(name: player.name, imageUrl: player.avatarUrl, size: 28),
+            UserAvatar(
+              userId: player.userId,
+              name: player.name,
+              imageUrl: player.avatarUrl,
+              size: 28,
+            ),
             const SizedBox(width: LammaSpace.sm),
             Flexible(
               child: Text(

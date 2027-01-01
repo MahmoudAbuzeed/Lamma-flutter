@@ -17,6 +17,7 @@ import '../data/games_repository.dart';
 import '../domain/game.dart';
 import 'game_demo.dart';
 import 'game_look.dart';
+import 'game_sets.dart';
 import 'game_steps.dart';
 
 /// A game's own page: what it is, how it is played in three steps, and the two ways in, alone
@@ -33,16 +34,24 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   bool _making = false;
 
+  /// The extra set picked, by key; null is the game's own.
+  String? _setKey;
+
   static const double _shortBelow = 700;
 
   void _playAlone(GameEntry entry) {
-    final quizId = entry.quizId;
+    final set = _setOf(entry);
+    final quizId = set?.quizId ?? entry.quizId;
     unawaited(
       context.push(
-        quizId == null ? Routes.gamePlay(widget.game.wire) : Routes.play(quizId, entry.mode.slug),
+        quizId == null
+            ? Routes.gamePlay(widget.game.wire, set: set?.key)
+            : Routes.play(quizId, entry.mode.slug),
       ),
     );
   }
+
+  GameSet? _setOf(GameEntry entry) => entry.sets.where((s) => s.key == _setKey).firstOrNull;
 
   /// A room made to play this game: its lobby says how it is played and has the code to
   /// share, and the host starts it from there.
@@ -55,7 +64,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           .read(roomsRepositoryProvider)
           .create(
             lang: ref.read(localeControllerProvider).wire,
-            settings: {'nextQuizId': ?entry.quizId, 'nextModeId': entry.mode.slug},
+            settings: {
+              'nextQuizId': ?entry.quizId,
+              'nextModeId': entry.mode.slug,
+              if (_setOf(entry) case final set?) ...GameSet.roomPatch(entry, set),
+            },
           );
       ref
         ..invalidate(myRoomsProvider)
@@ -128,14 +141,24 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               ],
             ),
           ),
+          if (entry.sets.isNotEmpty) ...[
+            const SizedBox(height: LammaSpace.lg),
+            GameSetPicker(
+              sets: entry.sets,
+              selected: _setOf(entry),
+              onChanged: (s) => setState(() => _setKey = s?.key),
+            ),
+          ],
           const SizedBox(height: LammaSpace.lg),
           GameSteps(game: game, roundSize: entry.roundSize),
         ],
       );
     }
 
-    final alone = entry?.solo ?? false;
-    final friends = (entry?.room ?? false) && roomsOn;
+    // Words somebody draws for the others are not a round to play alone.
+    final set = entry == null ? null : _setOf(entry);
+    final alone = (entry?.solo ?? false) && (set?.solo ?? true);
+    final friends = (entry?.room ?? false) && (set?.room ?? true) && roomsOn;
     Widget aloneButton({required bool lead}) => LammaButton(
       key: const ValueKey('game-alone'),
       label: l10n.playSolo,

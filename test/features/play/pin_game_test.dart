@@ -125,6 +125,23 @@ QuizDetail _detail() => QuizDetail(
 );
 
 void main() {
+  test("a place inside one country is judged by its own reach, not the globe's", () async {
+    final l10n = await L10n.delegate.load(en);
+    const egypt = ItemInput(kind: InputKind.pointMap, tolerance: ToleranceSpec(km: 400));
+    const world = ItemInput(kind: InputKind.pointMap);
+    expect(pinReachKm(world, 3000), 3000);
+    expect(pinReachKm(egypt, 3000), 400);
+    expect(pinReachKm(egypt, 300), 300, reason: "the mode's reach is the furthest there is");
+    expect(pinReachKm(world, null), isNull);
+
+    expect(pinVerdict(l10n, 200), l10n.pinVeryClose);
+    expect(pinVerdict(l10n, 200, reach: 400), l10n.pinFar);
+    expect(pinVerdict(l10n, 45, reach: 400), l10n.pinVeryClose);
+    expect(pinVerdict(l10n, 500, reach: 400), l10n.pinVeryFar);
+    expect(pinVerdict(l10n, 900), l10n.pinNotFar);
+    expect(pinVerdict(l10n, null, reach: 400), l10n.timeUp);
+  });
+
   setUpAll(() {
     registerFallbackValue(_Request());
     registerFallbackValue(const PointAnswer(0, 0));
