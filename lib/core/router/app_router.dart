@@ -13,6 +13,8 @@ import '../../features/boards/presentation/solo_board_screen.dart';
 import '../../features/community/presentation/favorites_screen.dart';
 import '../../features/curation/presentation/curation_screen.dart';
 import '../../features/curation/presentation/pack_review_screens.dart';
+import '../../features/dares/presentation/dare_screen.dart';
+import '../../features/dares/presentation/dares_screen.dart';
 import '../../features/discover/presentation/creator_screen.dart';
 import '../../features/discover/presentation/discover_screens.dart';
 import '../../features/discover/presentation/feed_list_screen.dart';
@@ -186,6 +188,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               packId: s.uri.queryParameters['pack'],
               difficulty: s.uri.queryParameters['difficulty'],
               answers: s.uri.queryParameters['answers'],
+              dare: s.uri.queryParameters['dare'],
             ),
           ),
           GoRoute(
@@ -197,6 +200,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               packId: s.uri.queryParameters['pack'],
               difficulty: s.uri.queryParameters['difficulty'],
               answers: s.uri.queryParameters['answers'],
+              dare: s.uri.queryParameters['dare'],
             ),
           ),
         ],
@@ -216,6 +220,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/r/:code',
         builder: (_, s) =>
             RoomJoinScreen(code: s.pathParameters['code']!, inviteCode: s.uri.queryParameters['i']),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: Routes.dares,
+        builder: (_, _) => const DaresScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/d/:code',
+        builder: (_, s) => DareScreen(code: s.pathParameters['code']!),
       ),
       GoRoute(
         path: '/f/:code',
@@ -384,7 +398,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               ? Routes.game(game.wire)
               : null;
         },
-        builder: (_, s) => SoloBoardScreen(game: GameKey.of(s.pathParameters['key'])!),
+        builder: (_, s) => SoloBoardScreen(
+          game: GameKey.of(s.pathParameters['key'])!,
+          dare: s.uri.queryParameters['dare'],
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

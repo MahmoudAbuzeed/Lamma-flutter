@@ -10,6 +10,8 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../dares/data/dares_repository.dart';
+import '../../dares/presentation/dare_widgets.dart';
 import '../../discover/data/discover_repository.dart';
 import '../../games/data/games_repository.dart';
 import '../../games/presentation/games_shelf.dart';
@@ -40,6 +42,7 @@ class SoloHome extends ConsumerWidget {
       ..invalidate(topicsPreviewProvider)
       ..invalidate(gamesProvider)
       ..invalidate(riddleMonthProvider)
+      ..invalidate(myDaresProvider)
       ..invalidate(premiumPreviewProvider);
     await ref.read(discoverFeedProvider.future);
   }
@@ -60,6 +63,7 @@ class SoloHome extends ConsumerWidget {
     final hasPremium = ref.watch(premiumPreviewProvider).value?.isNotEmpty ?? false;
     final hasGames = ref.watch(gamesProvider).value?.any((g) => g.solo) ?? false;
     final hasRiddles = ref.watch(riddleMonthProvider).value != null;
+    final hasDares = ref.watch(myDaresProvider).value?.isNotEmpty ?? false;
     final isGuest = user?.isGuest ?? true;
     ref.listen(discoverFeedProvider, (_, next) {
       if (next.hasError && !next.isLoading) showError(context, next.error!);
@@ -130,6 +134,7 @@ class SoloHome extends ConsumerWidget {
           _Padded(top: LammaSpace.md, child: entry(const SignInBanner(compact: true))),
         // One a night, so it stands beside today's dose while its month lasts.
         if (hasRiddles) _Padded(top: LammaSpace.md, child: entry(const RiddlesCard())),
+        if (hasDares) _Padded(top: LammaSpace.md, child: entry(const DaresCard())),
         // The games say at a glance what they are, so they come before anything to browse.
         if (hasGames) _Section(child: entry(const SoloGamesSection())),
         // High up, so it leads the page once today's dose is played and has shrunk to a row.

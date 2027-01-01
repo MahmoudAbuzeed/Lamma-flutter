@@ -6,12 +6,15 @@ import 'package:lamma/core/media/picture_cache.dart';
 import 'package:lamma/features/boards/data/boards_repository.dart';
 import 'package:lamma/features/boards/data/solo_board_controller.dart';
 import 'package:lamma/features/boards/domain/board_models.dart';
+import 'package:lamma/features/dares/data/dares_repository.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show hashKey, normalize;
 import 'package:mocktail/mocktail.dart';
 
 class _Boards extends Mock implements BoardsRepository;
 
 class _Pictures extends Mock implements PictureCache;
+
+class _Dares extends Mock implements DaresRepository;
 
 const _deals = [
   [
@@ -330,6 +333,34 @@ void main() {
         expect(state().board.round, 1);
       });
     });
+  });
+
+  testWidgets('the round of a dare is the one it was made on, and ends like any other', (
+    time,
+  ) async {
+    final dares = _Dares();
+    when(() => dares.play('ABCD2345')).thenAnswer(
+      (_) async => {'playId': 'p9', 'deals': _deals, 'limitMs': 60000, 'freezeMs': 2000},
+    );
+    final c = ProviderContainer(
+      overrides: [
+        boardsRepositoryProvider.overrideWithValue(repo),
+        pictureCacheProvider.overrideWithValue(pictures),
+        daresRepositoryProvider.overrideWithValue(dares),
+      ],
+    );
+    final provider = soloBoardControllerProvider(BoardKind.quickEye, dareCode: 'ABCD2345');
+    c.listen(provider, (_, _) {});
+    await time.pump();
+    await time.pump(SoloBoardController.count);
+    expect(c.read(provider).board.cards, _deals.first);
+    expect(c.read(provider.notifier).playId, 'p9');
+    c.read(provider.notifier).tapPicture('🐈');
+    await time.pump(const Duration(seconds: 61));
+    await time.pump();
+    verify(() => repo.finish('p9', taps: any(named: 'taps'))).called(1);
+    verifyNever(() => repo.start(any()));
+    c.dispose();
   });
 
   testWidgets('a game that cannot be dealt says so, and another try deals it', (time) async {

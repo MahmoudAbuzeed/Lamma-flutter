@@ -12,6 +12,7 @@ import '../../../shared/audio/sfx_service.dart';
 import '../../aflam/domain/aflam_models.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
+import '../domain/evening.dart';
 import '../domain/room_models.dart';
 import '../domain/room_reaction.dart';
 import 'pending_invites.dart';
@@ -48,6 +49,7 @@ abstract class RoomSession with _$RoomSession {
 
   bool get iAmHost => state?.iAmHost ?? false;
   bool get inMatch => matchId != null;
+  Evening? get evening => state?.evening;
 }
 
 /// One social room: joins over the socket, mirrors `room:*` events, and
@@ -236,6 +238,14 @@ class RoomController extends _$RoomController {
           rematchQuizId: data['quizId'] as String?,
           rematchModeId: data['modeId'] as String?,
           matchId: null,
+        );
+      case 'room:evening':
+        if (s == null) return;
+        final evening = data['evening'];
+        state = state.copyWith(
+          state: s.copyWith(
+            evening: evening is Map ? Evening.fromJson(Map<String, dynamic>.from(evening)) : null,
+          ),
         );
       case 'room:rematch_cancelled':
         state = state.copyWith(rematchAt: null);
@@ -486,6 +496,15 @@ class RoomController extends _$RoomController {
     }
     return ack.errorOrNull;
   }
+
+  /// Host, between two games of a night: the next one now.
+  Future<AckErr<Map<String, dynamic>>?> nextOfEvening() => _evening('next');
+
+  /// Host: the night ends with the table as it stands.
+  Future<AckErr<Map<String, dynamic>>?> stopEvening() => _evening('stop');
+
+  Future<AckErr<Map<String, dynamic>>?> _evening(String action) =>
+      _hostEmit('room:evening', {'action': action});
 
   Future<RoomInvite?> createInvite({String? toUserId}) async {
     try {

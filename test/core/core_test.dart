@@ -132,6 +132,8 @@ void main() {
       expect(DeepLinks.pathFor(Uri.parse('lamma://quiz/abc')), '/quiz/abc');
       expect(DeepLinks.pathFor(Uri.parse('lamma://r/ABC123?i=INV')), '/r/ABC123?i=INV');
       expect(DeepLinks.pathFor(Uri.parse('https://app.example.com/f/CODE')), '/f/CODE');
+      expect(DeepLinks.pathFor(Uri.parse('https://app.example.com/d/ABCD2345')), '/d/ABCD2345');
+      expect(DeepLinks.pathFor(Uri.parse('lamma://d/ABCD2345')), '/d/ABCD2345');
       expect(DeepLinks.pathFor(Uri.parse('https://app.example.com/')), '/home');
       expect(DeepLinks.pathFor(Uri.parse('https://elsewhere.com/x')), isNull);
     });

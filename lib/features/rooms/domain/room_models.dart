@@ -1,6 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show AnswerWay, PlayDifficulty;
 
+import 'evening.dart';
+
 part 'room_models.freezed.dart';
 part 'room_models.g.dart';
 
@@ -172,6 +174,9 @@ abstract class RoomState with _$RoomState {
 
     /// The auto-rematch countdown in progress when the snapshot was taken.
     ScheduledRematch? scheduledRematch,
+
+    /// The night of four games the room is in, or null.
+    Evening? evening,
     Map<String, dynamic>? me,
 
     /// The side each player took for a game played in two teams (0 or 1); a

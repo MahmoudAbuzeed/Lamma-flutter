@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/cache_for.dart';
+import '../../dares/data/dares_repository.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/bank.dart';
@@ -93,6 +94,7 @@ class PlaySession extends _$PlaySession {
   /// next round only once it lands. Without a connection the cached round is played, which
   /// the server scores without counting its questions twice.
   Future<QuizDetail> _detailToPlay(DifficultyLevel level) async {
+    if (args.dare case final code?) return await ref.read(daresRepositoryProvider).round(code);
     final provider = quizDetailProvider(args.quizId);
     final cached = await ref.read(provider.future);
     if (!cached.card.isBank || cached.locked || cached.topicFinished) return cached;
@@ -821,6 +823,7 @@ class PlaySession extends _$PlaySession {
       packId: args.packId,
       cardSeed: s.bingo?.cardSeed,
       difficulty: s.difficulty?.wire,
+      dare: args.dare,
       answers: answers,
     );
   }
@@ -838,6 +841,7 @@ class PlaySession extends _$PlaySession {
       state = state.copyWith(status: PlayStatus.submitted, result: result);
       ref.read(progressVersionProvider.notifier).bump();
       ref.invalidate(quizDetailProvider(args.quizId));
+      if (args.dare case final code?) ref.invalidate(dareProvider(code));
     } on ApiNetworkError catch (e) {
       // Never reached the server: keep it and send it once back online.
       final userId = ref.read(authControllerProvider).user?.id;

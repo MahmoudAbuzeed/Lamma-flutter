@@ -244,6 +244,17 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   white paper in every look, so a drawing is the same on every phone. A drawing in a room carries its
   report flag. Alone, a doodle's name is taken as it is typed through the salted keys, the server still
   judges it, and the credit of the Quick, Draw! set (CC BY 4.0) stays by the doodle.
+- **A night of four games** («سهرة», `evening_views.dart`, flag `room_evening`, contracts 0.47.0): a room with
+  `nextModeId: 'evening'` (`eveningModeRef`), a card of its own on Party Home and no mode at all. Its games are
+  ordinary matches; `RoomSession.evening` is the server's whole record, replaced by every `room:evening`, and the
+  app never adds up the table. Any screen that ends a match asks `evening.holds(matchId)` first: inside a night
+  there is no rematch, `EveningBar` carries the host's buttons, and the countdown shows `GameSteps`, because
+  nobody in the room chose that game.
+- **Dares** («ابعت تحدّي», `features/dares`, flag `score_dares`, contracts 0.47.0). A result offers one only while the
+  server says `canDare` (`SendRound`, else the picture alone). `/d/<code>` is the link and the page. Its round is
+  played by the ordinary screens with the code along (`PlayArgs.dare`, `SoloBoardController.build(dareCode:)`):
+  the questions come from `GET /dares/:code/round`, never from the quiz, and there is no Play again. Who won is
+  the server's (`DareOutcome`), never worked out from two scores.
 - **A pin game waits for the player like a paged quiz** (`PlaySessionState.waitsForPlayer`, not
   `isPaged`, wherever the engine holds an answered question, moves on or sends what is pending). The
   right place comes only from the server (`POST /quizzes/:id/check`, the reveal), is scored by

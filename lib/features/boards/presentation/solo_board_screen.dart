@@ -13,6 +13,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../dares/presentation/dare_widgets.dart';
 import '../../games/domain/game.dart';
 import '../../games/presentation/game_look.dart';
 import '../../play/hud/play_hud.dart';
@@ -20,7 +21,6 @@ import '../../play/inputs/discrete_inputs.dart' show playFeedback;
 import '../../play/presentation/results_screen.dart' show showBadgeUnlock;
 import '../../progress/data/progress_repository.dart';
 import '../../share/presentation/result_card.dart';
-import '../../share/presentation/share_result.dart';
 import '../data/solo_board_controller.dart';
 import '../domain/board_models.dart';
 import 'board_parts.dart';
@@ -31,9 +31,12 @@ import 'quick_eye_board.dart';
 
 /// A game with no quiz, played alone: a count, the board, and how it went.
 class SoloBoardScreen extends ConsumerStatefulWidget {
-  const SoloBoardScreen({required this.game, super.key});
+  const SoloBoardScreen({required this.game, super.key, this.dare});
 
   final GameKey game;
+
+  /// The code of the dare this round belongs to.
+  final String? dare;
 
   @override
   ConsumerState<SoloBoardScreen> createState() => _SoloBoardScreenState();
@@ -44,7 +47,8 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
 
   BoardKind get _kind => widget.game.board!;
 
-  SoloBoardController get _play => ref.read(soloBoardControllerProvider(_kind).notifier);
+  SoloBoardController get _play =>
+      ref.read(soloBoardControllerProvider(_kind, dareCode: widget.dare).notifier);
 
   void _feel(BoardTap tap) {
     switch (tap) {
@@ -106,7 +110,7 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
       case SoloStage.playing:
         sfx.play(Sfx.go, volume: 0.5);
       case SoloStage.done:
-        final r = ref.read(soloBoardControllerProvider(_kind)).result;
+        final r = ref.read(soloBoardControllerProvider(_kind, dareCode: widget.dare)).result;
         final great = r != null && r.score > 0 && (r.record || r.correct == r.total);
         sfx.play(great ? Sfx.podium : Sfx.reveal);
         ref.read(hapticsProvider).heavy();
@@ -134,7 +138,7 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final provider = soloBoardControllerProvider(_kind);
+    final provider = soloBoardControllerProvider(_kind, dareCode: widget.dare);
     final s = ref.watch(provider);
     ref.listen(provider.select((s) => s.stage), _onStage);
     final result = s.result;
@@ -176,6 +180,8 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
               game: widget.game,
               s: s,
               result: result!,
+              playId: _play.playId,
+              dare: widget.dare,
             ),
           },
         ),
@@ -190,15 +196,17 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
           ),
         ]),
         SoloStage.done => _Bottom([
-          LammaButton(
-            key: const ValueKey('board-again'),
-            label: l10n.playAgain,
-            icon: const Icon(LammaIcons.replay),
-            onPressed: _again,
-          ),
+          // A dare is played once.
+          if (widget.dare == null)
+            LammaButton(
+              key: const ValueKey('board-again'),
+              label: l10n.playAgain,
+              icon: const Icon(LammaIcons.replay),
+              onPressed: _again,
+            ),
           LammaButton(
             label: l10n.done,
-            kind: LammaButtonKind.secondary,
+            kind: widget.dare == null ? LammaButtonKind.secondary : LammaButtonKind.primary,
             onPressed: () => context.canPop() ? context.pop() : context.go(Routes.home),
           ),
         ]),
@@ -436,11 +444,20 @@ class _Playing extends StatelessWidget {
 }
 
 class _Result extends ConsumerWidget {
-  const _Result({required this.game, required this.s, required this.result, super.key});
+  const _Result({
+    required this.game,
+    required this.s,
+    required this.result,
+    required this.playId,
+    super.key,
+    this.dare,
+  });
 
   final GameKey game;
   final SoloBoard s;
   final BoardResult result;
+  final String? playId;
+  final String? dare;
 
   /// What happened, in the game's own count.
   String _how(L10n l10n) => switch (game.board!) {
@@ -520,17 +537,19 @@ class _Result extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: LammaSpace.md),
-        ShareResultButton(
-          onPressed: () => unawaited(
-            showShareResult(
-              context,
-              share: BoardShare(
-                title: game.title(l10n),
-                emoji: game.emoji,
-                score: result.score,
-                line: _how(l10n),
-              ),
-            ),
+        if (dare case final code?) ...[
+          DareOutcomeCard(code: code),
+          const SizedBox(height: LammaSpace.md),
+        ],
+        SendRound(
+          playId: playId,
+          board: true,
+          canDare: result.canDare,
+          share: () => BoardShare(
+            title: game.title(l10n),
+            emoji: game.emoji,
+            score: result.score,
+            line: _how(l10n),
           ),
         ),
         // Where the ones that were missed had been.

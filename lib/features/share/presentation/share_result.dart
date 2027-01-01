@@ -82,19 +82,19 @@ class ShareMatchButton extends ConsumerWidget {
           share: share,
           // The way into the room, for who was not there; the picture goes without it if the
           // server does not give one.
-          link: room == null
-              ? null
-              : () async {
-                  final have = ref.read(roomControllerProvider(room)).invite;
-                  final fresh = have?.expiresAt?.isAfter(DateTime.now()) ?? true;
-                  if (have != null && fresh) return have.link;
-                  return (await ref.read(roomControllerProvider(room).notifier).createInvite())
-                      ?.link;
-                },
+          link: room == null ? null : () => roomInviteLink(ref, room),
         ),
       );
     },
   );
+}
+
+/// The link into [roomId]: the one already made while it is good, else a new one.
+Future<String?> roomInviteLink(WidgetRef ref, String roomId) async {
+  final have = ref.read(roomControllerProvider(roomId)).invite;
+  final fresh = have?.expiresAt?.isAfter(DateTime.now()) ?? true;
+  if (have != null && fresh) return have.link;
+  return (await ref.read(roomControllerProvider(roomId).notifier).createInvite())?.link;
 }
 
 /// What the picture of [m] says: the sides of a game of two, else the players by score.
@@ -145,22 +145,27 @@ ResultShare shareOfMatch(BuildContext context, WidgetRef ref, LiveMatchState m, 
   );
 }
 
-/// The picture as it will be sent, with the one button that sends it.
+/// The picture as it will be sent, with the one button that sends it. [words] go with the link
+/// in place of the picture's own, and [send] is on the button.
 Future<void> showShareResult(
   BuildContext context, {
   required ResultShare share,
   Future<String?> Function()? link,
+  String? words,
+  String? send,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _ShareSheet(share: share, link: link),
+  builder: (_) => _ShareSheet(share: share, link: link, words: words, send: send),
 );
 
 class _ShareSheet extends ConsumerStatefulWidget {
-  const _ShareSheet({required this.share, required this.link});
+  const _ShareSheet({required this.share, required this.link, this.words, this.send});
 
   final ResultShare share;
   final Future<String?> Function()? link;
+  final String? words;
+  final String? send;
 
   @override
   ConsumerState<_ShareSheet> createState() => _ShareSheetState();
@@ -181,7 +186,8 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       final link = await widget.link?.call();
-      final words = widget.share.isDare ? l10n.shareCardDare : l10n.shareCardInvite;
+      final words =
+          widget.words ?? (widget.share.isDare ? l10n.shareCardDare : l10n.shareCardInvite);
       ref.read(analyticsProvider).track('result_share', props: {'kind': _kind});
       await ref.read(pictureSharerProvider)(
         bytes!.buffer.asUint8List(),
@@ -224,7 +230,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
             ),
             const SizedBox(height: LammaSpace.lg),
             LammaButton(
-              label: context.l10n.shareResult,
+              label: widget.send ?? context.l10n.shareResult,
               icon: const Icon(LammaIcons.share),
               onPressed: _busy ? null : _send,
             ),

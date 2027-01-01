@@ -19,6 +19,7 @@ import '../../boards/presentation/live_board.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../games/domain/game.dart';
 import '../../games/presentation/game_look.dart';
+import '../../games/presentation/game_steps.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
 import '../../play/prompts/covered_picture.dart';
@@ -26,6 +27,7 @@ import '../../play/prompts/prompt_view.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../rooms/data/room_controller.dart';
+import '../../rooms/presentation/evening_views.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
 import '../../rooms/presentation/room_reactions_view.dart';
 import '../../share/presentation/share_result.dart';
@@ -120,16 +122,20 @@ class _ClassicMatch extends ConsumerWidget {
     final isOver = m.phaseKind.isOver;
     final onBoard = m.phaseKind == MatchPhase.boardPlay || m.phaseKind == MatchPhase.boardResult;
     final room = roomId;
-    // A game on a board is played again and again: the way to the next one stays in reach.
-    final boardOver =
+    final atPodium = m.phaseKind == MatchPhase.podium || m.phaseKind == MatchPhase.ended;
+    // One of the games of a night: what follows it is the night's to say.
+    final inEvening =
         room != null &&
-        m.isBoard &&
-        (m.phaseKind == MatchPhase.podium || m.phaseKind == MatchPhase.ended);
+        ref.watch(roomControllerProvider(room).select((r) => r.evening?.holds(matchId) ?? false));
+    // A game on a board is played again and again: the way to the next one stays in reach.
+    final boardOver = room != null && m.isBoard && atPodium;
     return PopScope(
       canPop: isOver,
       child: LammaScaffold(
         accent: showdown ? c.coral : c.saffron,
-        bottom: boardOver
+        bottom: inEvening && atPodium
+            ? EveningBar(roomId: room, onBack: () => context.pop())
+            : boardOver
             ? MatchOverBar(
                 isHost: ref.watch(roomControllerProvider(room).select((r) => r.iAmHost)),
                 onPlayAgain: () => context.pop(MatchExit.again),
@@ -201,6 +207,7 @@ class _ClassicMatch extends ConsumerWidget {
                           myId: myId,
                           showdown: showdown,
                           roomId: roomId,
+                          inEvening: inEvening,
                           deadline: deadline,
                           onAnswer: (payload) async {
                             final status = await notifier.answer(payload);
@@ -452,10 +459,14 @@ class _PhaseBody extends ConsumerWidget {
     required this.onLeave,
     super.key,
     this.roomId,
+    this.inEvening = false,
   });
 
   final String matchId;
   final String? roomId;
+
+  /// One of the four games of a night.
+  final bool inEvening;
   final LiveMatchState m;
   final String myId;
   final bool showdown;
@@ -478,14 +489,24 @@ class _PhaseBody extends ConsumerWidget {
         if (showdown && m.standings.length == 2) {
           return _VersusIntro(standings: m.standings, myId: myId, deadline: deadline);
         }
+        final game = GameKey.of(m.started?.modeSlug ?? m.board?.kind.wire);
+        // Nobody chose this game or read its page: it says how it is played while it counts down.
+        if (inEvening && game != null) {
+          return ListView(
+            padding: const EdgeInsets.all(LammaSpace.gutter),
+            children: [
+              _Countdown(deadline: deadline, title: game.title(l10n), mascot: 72),
+              const SizedBox(height: LammaSpace.lg),
+              GameSteps(game: game, room: true, roundSize: m.itemCount, sayLength: false),
+            ],
+          );
+        }
         return Column(
           children: [
             Expanded(
               child: _Countdown(
                 deadline: deadline,
-                title: m.isBoard
-                    ? GameKey.of(m.started?.modeSlug ?? m.board!.kind.wire)?.title(l10n) ?? ''
-                    : m.started?.quizTitle ?? '',
+                title: m.isBoard ? game?.title(l10n) ?? '' : m.started?.quizTitle ?? '',
               ),
             ),
             if (DifficultyLevel.tryParse(m.difficulty) case final DifficultyLevel level)
@@ -708,6 +729,7 @@ class _PhaseBody extends ConsumerWidget {
         final sorted = List<Standing>.of(m.podium?.standings ?? m.standings)
           ..sort((a, b) => b.score.compareTo(a.score));
         final awards = m.podium?.awards ?? const <MatchAward>[];
+        if (inEvening) return _EveningPodium(roomId: roomId!, myId: myId, m: m, game: sorted);
         return ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
           children: [
@@ -795,6 +817,54 @@ class _PhaseBody extends ConsumerWidget {
   }
 }
 
+/// The end of one game of a night: who won it, then the night's own table. Once the night is
+/// over its winner takes the steps, and the last game's places are in the table.
+class _EveningPodium extends ConsumerWidget {
+  const _EveningPodium({
+    required this.roomId,
+    required this.myId,
+    required this.m,
+    required this.game,
+  });
+
+  final String roomId;
+  final String myId;
+  final LiveMatchState m;
+  final List<Standing> game;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final l10n = context.l10n;
+    final evening = ref.watch(roomControllerProvider(roomId).select((r) => r.evening));
+    final over = (evening?.isOver ?? false) && evening!.winners.isNotEmpty;
+    final top = over
+        ? [
+            for (final r in evening.table.take(3))
+              Standing(userId: r.userId, name: r.name, avatarUrl: r.avatarUrl, score: r.points),
+          ]
+        : game.take(3).toList();
+    return ListView(
+      padding: const EdgeInsets.all(LammaSpace.gutter),
+      children: [
+        if (over) ...[
+          Text(
+            evening.winners.length > 1 ? l10n.eveningWinners : l10n.eveningWinner,
+            style: LammaType.displaySm.copyWith(color: c.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: LammaSpace.sm),
+        ],
+        if (top.isNotEmpty)
+          _Podium(key: ValueKey('steps-$over'), top: top, myId: myId, xp: m.podium?.xp[myId]),
+        if (over) ...[const SizedBox(height: LammaSpace.md), ShareEveningButton(roomId: roomId)],
+        const SizedBox(height: LammaSpace.md),
+        EveningCard(roomId: roomId),
+      ],
+    );
+  }
+}
+
 class _StandingsList extends StatelessWidget {
   const _StandingsList({
     required this.standings,
@@ -864,10 +934,11 @@ class _StandingsList extends StatelessWidget {
 }
 
 class _Countdown extends StatelessWidget {
-  const _Countdown({required this.deadline, required this.title});
+  const _Countdown({required this.deadline, required this.title, this.mascot = 110});
 
   final DateTime? deadline;
   final String title;
+  final double mascot;
 
   @override
   Widget build(BuildContext context) {
@@ -876,7 +947,7 @@ class _Countdown extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Mascot(size: 110, mood: MascotMood.celebrate),
+          Mascot(size: mascot, mood: MascotMood.celebrate),
           const SizedBox(height: LammaSpace.md),
           Text(
             title,
@@ -979,7 +1050,7 @@ class _ArtButton extends StatelessWidget {
 /// The closing pane: up to three winners on their steps, a medal over each, and what the
 /// viewer earned.
 class _Podium extends StatelessWidget {
-  const _Podium({required this.top, required this.myId, this.xp});
+  const _Podium({required this.top, required this.myId, super.key, this.xp});
 
   /// Best first; one to three players.
   final List<Standing> top;

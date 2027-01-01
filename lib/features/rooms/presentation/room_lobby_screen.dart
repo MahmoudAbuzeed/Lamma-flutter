@@ -39,7 +39,9 @@ import '../../quiz/domain/quiz_card.dart';
 import '../../stickers/presentation/sticker_invite_sheet.dart';
 import '../data/room_controller.dart';
 import '../data/rooms_repository.dart';
+import '../domain/evening.dart';
 import '../domain/room_models.dart';
+import 'evening_views.dart';
 import 'game_setup.dart';
 import 'invite_friends_sheet.dart';
 import 'join_requests_sheet.dart';
@@ -197,11 +199,13 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final room = state?.room;
     final modeRef = room?.settings.nextModeId;
     final aflam = modeRef == aflamModeRef;
+    final evening = modeRef == eveningModeRef;
     // A game of the shelf: its pack and its mode are one thing, so nothing is picked here.
     final game = GameKey.of(modeRef);
     final teams =
         modeRef != null &&
         !aflam &&
+        !evening &&
         game?.board == null &&
         (ref.watch(modeByRefProvider(modeRef)).value?.isTeams ?? false);
     final lobbyOn = ref.watch(flagProvider(FlagKeys.roomLobby));
@@ -267,8 +271,15 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
               : ListView(
                   padding: const EdgeInsets.all(LammaSpace.gutter),
                   children: [
+                    // A night that is over stays until the host picks something else.
+                    if (session.evening case final night? when evening || !night.isOver) ...[
+                      EveningCard(roomId: widget.roomId),
+                      const SizedBox(height: LammaSpace.lg),
+                    ],
                     if (aflam)
                       const AflamLobbyHeader()
+                    else if (evening)
+                      EveningLobbyHeader(onChange: session.iAmHost ? _pickQuiz : null)
                     else if (game != null)
                       GameLobbyHeader(game: game, onChange: session.iAmHost ? _pickQuiz : null)
                     else
@@ -416,7 +427,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                           onChanged: (l) => _patch({'nextBoardLength': l.wire}),
                         ),
                       ],
-                      if (game != null) ...[
+                      if (evening) ...[
+                        const SizedBox(height: LammaSpace.lg),
+                        const EveningSteps(),
+                      ] else if (game != null) ...[
                         const SizedBox(height: LammaSpace.lg),
                         GameSteps(
                           game: game,
@@ -441,6 +455,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                 ),
           bottom: state == null || room == null || session.status == RoomStatus.joining
               ? null
+              // Between two games of a night the host goes on with it or ends it.
+              : session.iAmHost && (session.evening?.awaitsNext ?? false)
+              ? EveningBar(roomId: widget.roomId)
               : SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -518,6 +535,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final party =
         !aflam &&
         modeRef != null &&
+        modeRef != eveningModeRef &&
         (modeRef == 'party' || (ref.read(modeByRefProvider(modeRef)).value?.isParty ?? false));
     // A rematch can start while the last game's winner is still on screen:
     // that screen goes, so leaving the new game lands in the lobby.
@@ -623,13 +641,11 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         );
   }
 
-  /// A game with no quiz: its length is the room's, set above.
-  Future<void> _startBoard(GameKey game) async {
+  /// A game with no quiz, or a night of them: its length is the room's, set above.
+  Future<void> _startBoard(String game) async {
     setState(() => _starting = true);
-    final err = await _room.startBoard(game.wire);
-    ref
-        .read(analyticsProvider)
-        .track('game_start', props: {'roomId': widget.roomId, 'game': game.wire});
+    final err = await _room.startBoard(game);
+    ref.read(analyticsProvider).track('game_start', props: {'roomId': widget.roomId, 'game': game});
     if (!mounted) return;
     setState(() => _starting = false);
     if (err != null) showToast(context, err.message.isEmpty ? err.code : err.message);
@@ -641,9 +657,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       await _startAflam(s);
       return;
     }
-    final board = GameKey.of(s?.nextModeId);
-    if (board?.board != null) {
-      await _startBoard(board!);
+    if (s?.nextModeId case final ref?
+        when ref == eveningModeRef || GameKey.of(ref)?.board != null) {
+      await _startBoard(ref);
       return;
     }
     if (s?.nextQuizId == null || s?.nextModeId == null) return;
@@ -1248,8 +1264,9 @@ class _StartButton extends ConsumerWidget {
     final c = context.colors;
     final l10n = context.l10n;
     final modeRef = settings.nextModeId;
-    // A game on a board has no quiz to pick.
-    final board = GameKey.of(modeRef)?.board != null;
+    final evening = modeRef == eveningModeRef;
+    // A game on a board has no quiz to pick, and neither has a night of games.
+    final board = evening || GameKey.of(modeRef)?.board != null;
     final picked = board || (settings.nextQuizId != null && modeRef != null);
     final party =
         modeRef != null &&
@@ -1262,7 +1279,11 @@ class _StartButton extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LammaButton(
-          label: party ? l10n.startParty : l10n.play,
+          label: party
+              ? l10n.startParty
+              : evening
+              ? l10n.eveningStart
+              : l10n.play,
           icon: const Icon(LammaIcons.play),
           loading: starting,
           onPressed: picked && enough && teamsReady && !starting ? onStart : null,

@@ -52,6 +52,7 @@ class PlayScreen extends ConsumerStatefulWidget {
     this.packId,
     this.difficulty,
     this.answers,
+    this.dare,
   });
 
   final String quizId;
@@ -65,6 +66,9 @@ class PlayScreen extends ConsumerStatefulWidget {
   /// `choices | typing`, picked before the start for the whole play.
   final String? answers;
 
+  /// The code of the dare this round belongs to.
+  final String? dare;
+
   @override
   ConsumerState<PlayScreen> createState() => _PlayScreenState();
 }
@@ -77,6 +81,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     packId: widget.packId,
     difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
     answerWay: AnswerWay.fromWire(widget.answers),
+    dare: widget.dare,
   );
   final _scorePill = GlobalKey(debugLabel: 'scorePill');
   bool _started = false;
@@ -162,6 +167,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
           packId: widget.packId,
           difficulty: widget.difficulty,
           answers: widget.answers,
+          dare: widget.dare,
         ),
       );
     }

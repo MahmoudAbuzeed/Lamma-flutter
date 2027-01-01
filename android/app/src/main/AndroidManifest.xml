@@ -46,6 +46,7 @@
                 <data android:host="${appLinkHost}"/>
                 <data android:pathPrefix="/r/"/>
                 <data android:pathPrefix="/f/"/>
+                <data android:pathPrefix="/d/"/>
             </intent-filter>
             <!-- lamma://… links mirror the app paths (see core/router/deep_links.dart). -->
             <intent-filter>

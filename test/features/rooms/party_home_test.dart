@@ -59,6 +59,7 @@ void main() {
     WidgetTester tester, {
     bool aflam = true,
     bool calls = true,
+    bool evening = false,
     List<QuizCard> premium = const [],
     bool open = true,
     List<RoomSummary> mine = const [],
@@ -85,6 +86,7 @@ void main() {
       friendRequestsProvider.overrideWith((ref) async => requestsFixture),
       flagProvider(FlagKeys.aflam).overrideWithValue(aflam),
       flagProvider(FlagKeys.voiceCalls).overrideWithValue(calls),
+      flagProvider(FlagKeys.roomEvening).overrideWithValue(evening),
       flagProvider(FlagKeys.videoRooms).overrideWithValue(true),
     ],
   );
@@ -337,6 +339,27 @@ void main() {
               as Map<String, dynamic>;
       expect(settings, {'nextModeId': 'aflam', 'videoEnabled': true});
       expect(nav.single, '/room/room9');
+    });
+
+    testWidgets('a game night is one tap too, and picks nothing', (tester) async {
+      final nav = await pumpHome(tester, evening: true);
+      await tester.tap(find.byKey(const ValueKey('evening-entry')));
+      await settle(tester);
+      final settings = verify(
+        () => rooms.create(
+          title: any(named: 'title'),
+          lang: any(named: 'lang'),
+          visibility: any(named: 'visibility'),
+          settings: captureAny(named: 'settings'),
+        ),
+      ).captured.single;
+      expect(settings, {'nextModeId': 'evening'});
+      expect(nav.single, '/room/room9');
+    });
+
+    testWidgets('no game night while its switch is off', (tester) async {
+      await pumpHome(tester);
+      expect(find.byKey(const ValueKey('evening-entry')), findsNothing);
     });
 
     testWidgets('no card while Aflam or calls are off', (tester) async {

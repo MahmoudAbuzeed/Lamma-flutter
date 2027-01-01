@@ -23,6 +23,7 @@ class PlayRequest {
     this.packId,
     this.cardSeed,
     this.difficulty,
+    this.dare,
   });
 
   final int version;
@@ -39,6 +40,9 @@ class PlayRequest {
 
   /// The resolved level (`EASY | MEDIUM | HARD`); absent means MEDIUM.
   final String? difficulty;
+
+  /// The code of the dare this play answers.
+  final String? dare;
   final List<PlayAnswer> answers;
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +56,7 @@ class PlayRequest {
     if (packId != null) 'packId': packId,
     if (cardSeed != null) 'cardSeed': cardSeed,
     if (difficulty != null) 'difficulty': difficulty,
+    if (dare != null) 'dare': dare,
     'answers': answers.map((a) => a.toJson()).toList(),
   };
 }
@@ -190,6 +195,9 @@ abstract class PlayResult with _$PlayResult {
 
     /// A topic's play: where the player stands once this round is counted.
     BankState? bank,
+
+    /// This round can be sent to a friend to beat.
+    @Default(false) bool canDare,
   }) = _PlayResult;
 
   const PlayResult._();

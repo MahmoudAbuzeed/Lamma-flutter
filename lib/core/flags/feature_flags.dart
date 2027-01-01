@@ -57,6 +57,8 @@ class FeatureFlags {
     FlagKeys.gameMemoryPairs,
     FlagKeys.gameDrawGuess,
     FlagKeys.ramadanNights,
+    FlagKeys.roomEvening,
+    FlagKeys.scoreDares,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -134,6 +136,12 @@ abstract final class FlagKeys {
   /// A month of nightly riddles («فوازير لمّة»).
   static const ramadanNights = 'ramadan_nights';
 
+  /// «سهرة»: four short games in a row from one tap (contracts 0.47.0).
+  static const roomEvening = 'room_evening';
+
+  /// «ابعت تحدّي»: the round just played, kept a day behind a link.
+  static const scoreDares = 'score_dares';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -174,5 +182,7 @@ abstract final class FlagKeys {
     gameMemoryPairs,
     gameDrawGuess,
     ramadanNights,
+    roomEvening,
+    scoreDares,
   ];
 }

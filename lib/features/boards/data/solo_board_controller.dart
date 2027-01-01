@@ -5,6 +5,7 @@ import 'package:lamma_contracts/lamma_contracts.dart' show hashKey, normalize;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/media/picture_cache.dart';
+import '../../dares/data/dares_repository.dart';
 import '../../progress/data/progress_repository.dart';
 import '../domain/board_models.dart';
 import 'boards_repository.dart';
@@ -106,8 +107,11 @@ class SoloBoardController extends _$SoloBoardController {
 
   BoardsRepository get _repo => ref.read(boardsRepositoryProvider);
 
+  /// The server's name for the game on screen, to dare others with its round.
+  String? get playId => _playId;
+
   @override
-  SoloBoard build(BoardKind game) {
+  SoloBoard build(BoardKind game, {String? dareCode}) {
     ref.onDispose(_stop);
     Future.microtask(deal);
     return SoloBoard(board: BoardView(kind: game));
@@ -128,7 +132,10 @@ class SoloBoardController extends _$SoloBoardController {
     _busy = false;
     state = SoloBoard(board: BoardView(kind: game));
     try {
-      final d = await _repo.start(game);
+      final code = dareCode;
+      final d = code == null
+          ? await _repo.start(game)
+          : await ref.read(daresRepositoryProvider).play(code);
       if (!ref.mounted) return;
       _playId = d['playId'] as String?;
       _freezeMs = (d['freezeMs'] as num?)?.toInt() ?? _freezeMs;
@@ -431,6 +438,7 @@ class SoloBoardController extends _$SoloBoardController {
         ),
       );
       ref.invalidate(progressProvider);
+      if (dareCode case final code?) ref.invalidate(dareProvider(code));
     } catch (e) {
       if (ref.mounted && id == _playId) {
         state = state.copyWith(stage: SoloStage.failed, error: e);

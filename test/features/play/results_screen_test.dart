@@ -1,7 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/theme/lamma_icons.dart';
+import 'package:lamma/features/dares/data/dares_repository.dart';
+import 'package:lamma/features/dares/domain/dare.dart';
+import 'package:lamma/features/dares/presentation/dare_widgets.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
 import 'package:lamma/features/play/engine/play_session.dart';
@@ -108,15 +113,18 @@ Future<NavLog> _pump(
   bool revealing = false,
   Daily? daily,
   ValueListenable<Progress>? progress,
+  Dare? dare,
 }) async {
   final nav = await pumpScreen(
     tester,
-    ResultsScreen(quizId: state.detail!.id, modeRef: 'classic'),
+    ResultsScreen(quizId: state.detail!.id, modeRef: 'classic', dare: dare?.code),
     locale: locale,
     motion: motion,
     overrides: [
-      playSessionProvider(PlayArgs(quizId: state.detail!.id, modeRef: 'classic'))
+      playSessionProvider(PlayArgs(quizId: state.detail!.id, modeRef: 'classic', dare: dare?.code))
           .overrideWith(() => revealing ? _RevealingSession(state) : _Session(state)),
+      flagProvider(FlagKeys.scoreDares).overrideWithValue(true),
+      if (dare != null) dareProvider(dare.code).overrideWith((ref) async => dare),
       soundEnabledProvider.overrideWith(_SoundOff.new),
       badgeUnlockQueueProvider.overrideWith(() => _Queue(badges)),
       dailyProvider.overrideWith((ref) async => daily ?? dailyFixture),
@@ -145,6 +153,37 @@ PlaySessionState _topicRound({required BankState after}) {
 }
 
 void main() {
+  testWidgets('a round the server takes as a dare can be sent as one', (tester) async {
+    final s = _played();
+    await _pump(tester, s);
+    expect(find.byType(SendDareCard), findsNothing);
+    expect(find.byType(ShareResultButton), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, s.copyWith(result: s.result!.copyWith(canDare: true)));
+    expect(find.byType(SendDareCard), findsOneWidget);
+    expect(find.byType(ShareResultButton), findsNothing);
+    expectNoEmojiText(tester);
+  });
+
+  testWidgets('the round of a dare ends on both scores, and is not played again', (tester) async {
+    await _pump(
+      tester,
+      _played(),
+      dare: Dare(
+        code: 'ABCD2345',
+        link: 'https://l/d/ABCD2345',
+        from: const DarePlayer(id: 'u2', name: 'Omar'),
+        expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        score: 940,
+        myAnswer: const DareAnswer(score: 750),
+      ),
+    );
+    expect(find.byType(DareSides), findsOneWidget);
+    expect(find.text('Omar is still ahead'), findsOneWidget);
+    expect(find.text('Play again'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one pane holds the stars, the score and what the play earned', (tester) async {
     await _pump(tester, _played());
     expect(tester.takeException(), isNull);

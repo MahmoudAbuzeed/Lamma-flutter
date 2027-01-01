@@ -24,6 +24,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
   final packId = data['packId'] as String?;
   final roomId = data['roomId'] as String?;
   final userId = data['userId'] as String?;
+  final code = data['code'] as String?;
   return switch (kind) {
     'invite' ||
     'room_opened_by_friend' ||
@@ -32,6 +33,7 @@ String? notifyPath(String kind, Map<String, dynamic> data) {
     'friend_request' || 'friend_accepted' || 'friend_joined_app' => Routes.friends,
     'pack_ready' || 'pack_failed' when packId != null => Routes.pack(packId),
     'quiz_approved' || 'quiz_declined' => Routes.myPacks,
+    'dare_beaten' || 'dare_kept' || 'dare_tied' when code != null => Routes.dare(code),
     'join_request' || 'join_request_approved' when roomId != null => Routes.room(roomId),
     'head_to_head_reset_request' ||
     'head_to_head_reset_done' when userId != null => Routes.headToHeadWith(userId),
@@ -51,6 +53,9 @@ String _emojiFor(String kind) => switch (kind) {
   'join_request_approved' => '🎉',
   'head_to_head_reset_request' => '🔔',
   'head_to_head_reset_done' => '🤝',
+  'dare_beaten' => '🏁',
+  'dare_kept' => '🏆',
+  'dare_tied' => '🤝',
   _ => '🏮',
 };
 

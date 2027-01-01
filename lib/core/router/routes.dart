@@ -62,7 +62,15 @@ abstract final class Routes {
   static String game(String key) => '/games/$key';
 
   /// A game with no quiz, played alone.
-  static String gamePlay(String key) => '/games/$key/play';
+  /// [dare] is the code of the dare whose round it is.
+  static String gamePlay(String key, {String? dare}) => Uri(
+    path: '/games/$key/play',
+    queryParameters: dare == null ? null : {'dare': dare},
+  ).toString();
+
+  /// The dares I sent and answered, and one of them: the link a dare is sent as.
+  static const dares = '/dares';
+  static String dare(String code) => '/d/$code';
 
   /// The month of nightly riddles, and one night of it.
   static const riddles = '/riddles';
@@ -85,6 +93,7 @@ abstract final class Routes {
     String? packId,
     String? difficulty,
     String? answers,
+    String? dare,
   }) => Uri(
     path: '/quiz/$id/play',
     queryParameters: {
@@ -93,6 +102,7 @@ abstract final class Routes {
       'pack': ?packId,
       'difficulty': ?difficulty,
       'answers': ?answers,
+      'dare': ?dare,
     },
   ).toString();
 
@@ -103,6 +113,7 @@ abstract final class Routes {
     String? packId,
     String? difficulty,
     String? answers,
+    String? dare,
   }) => Uri(
     path: '/quiz/$id/results',
     queryParameters: {
@@ -111,6 +122,7 @@ abstract final class Routes {
       'pack': ?packId,
       'difficulty': ?difficulty,
       'answers': ?answers,
+      'dare': ?dare,
     },
   ).toString();
 

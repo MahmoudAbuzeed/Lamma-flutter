@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma/core/network/api_exception.dart';
+import 'package:lamma/features/dares/data/dares_repository.dart';
 import 'package:lamma/features/play/data/play_outbox.dart';
 import 'package:lamma/features/play/domain/answer_payload.dart';
 import 'package:lamma/features/play/domain/play_models.dart';
@@ -20,6 +21,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../helpers/fixtures.dart';
 
 class _FakeQuizRepository extends Mock implements QuizRepository;
+
+class _FakeDares extends Mock implements DaresRepository;
 
 class _FakeProgressVersion extends ProgressVersion {
   @override
@@ -49,6 +52,7 @@ ProviderContainer containerFor(
   QuizRepository? fakeRepo,
   RevealHoldPolicy hold = RevealHoldPolicy.none,
   PlayOutbox? outbox,
+  DaresRepository? dares,
 }) {
   registerFallbackValue(_FakeRequest());
   final repo = fakeRepo ?? _FakeQuizRepository();
@@ -63,6 +67,7 @@ ProviderContainer containerFor(
       // No hold unless asked: the engine takes today's synchronous path.
       revealHoldPolicyProvider.overrideWithValue(hold),
       playOutboxProvider.overrideWith(() => outbox ?? _CountingOutbox(() {})),
+      if (dares != null) daresRepositoryProvider.overrideWithValue(dares),
     ],
   );
   addTearDown(c.dispose);
@@ -552,6 +557,32 @@ void main() {
       c.invalidate(playSessionProvider(args));
       final second = await ready(c, args);
       expect(second.detail!.bank!.drawId, 'd1');
+    });
+
+    test('a dare plays the round it was made on, and its play names it', () async {
+      final repo = _FakeQuizRepository();
+      final dares = _FakeDares();
+      final own = round('d1');
+      // The questions of a dare come with no round of the player's own.
+      final sent = QuizDetail(card: own.card, doc: own.doc, modes: own.modes);
+      when(() => dares.round('ABCD2345')).thenAnswer((_) async => sent);
+      final c = containerFor(own, fakeRepo: repo, dares: dares);
+      final args = PlayArgs(quizId: own.id, modeRef: 'classic', dare: 'ABCD2345');
+      await playOnce(c, args);
+      verify(() => dares.round('ABCD2345')).called(1);
+      final sentPlay = verify(() => repo.submitPlay(any(), captureAny())).captured.single;
+      expect((sentPlay as PlayRequest).toJson(), containsPair('dare', 'ABCD2345'));
+      // The player's own round of the topic is still theirs to play.
+      expect(c.read(playedDrawsProvider), isEmpty);
+    });
+
+    test('an ordinary play names no dare', () async {
+      final repo = _FakeQuizRepository();
+      final detail = fixtureDetail('mcq-1');
+      final c = containerFor(detail, fakeRepo: repo);
+      await playOnce(c, PlayArgs(quizId: detail.id, modeRef: 'classic'));
+      final play = verify(() => repo.submitPlay(any(), captureAny())).captured.single;
+      expect((play as PlayRequest).toJson(), isNot(contains('dare')));
     });
 
     test('an ordinary quiz never asks again', () async {

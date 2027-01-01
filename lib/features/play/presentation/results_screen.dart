@@ -15,6 +15,7 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../dares/presentation/dare_widgets.dart';
 import '../../games/domain/game.dart';
 import '../../games/presentation/game_look.dart';
 import '../../progress/data/progress_repository.dart';
@@ -23,7 +24,6 @@ import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
 import '../../share/presentation/result_card.dart';
-import '../../share/presentation/share_result.dart';
 import '../../topics/presentation/topic_progress.dart';
 import '../data/play_outbox.dart';
 import '../domain/play_models.dart';
@@ -42,6 +42,7 @@ class ResultsScreen extends ConsumerStatefulWidget {
     this.packId,
     this.difficulty,
     this.answers,
+    this.dare,
   });
 
   final String quizId;
@@ -50,6 +51,9 @@ class ResultsScreen extends ConsumerStatefulWidget {
   final String? packId;
   final String? difficulty;
   final String? answers;
+
+  /// The code of the dare this round belongs to.
+  final String? dare;
 
   @override
   ConsumerState<ResultsScreen> createState() => _ResultsScreenState();
@@ -63,6 +67,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     packId: widget.packId,
     difficulty: PlayDifficulty.tryParse(widget.difficulty) ?? PlayDifficulty.medium,
     answerWay: AnswerWay.fromWire(widget.answers),
+    dare: widget.dare,
   );
   bool _celebrated = false;
 
@@ -158,7 +163,17 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   ),
                   if (result != null) ...[
                     const SizedBox(height: LammaSpace.md),
-                    ShareResultButton(onPressed: () => _share(s, result, game)),
+                    if (widget.dare case final code?) ...[
+                      DareOutcomeCard(code: code),
+                      const SizedBox(height: LammaSpace.md),
+                    ],
+                    SendRound(
+                      playId: result.playId,
+                      board: false,
+                      canDare: result.canDare,
+                      share: () => _picture(s, result, game),
+                      link: () async => '${Env.appLinkBase}/quiz/${widget.quizId}',
+                    ),
                   ],
                   // A game goes on for as long as the player likes: it has no end to get to.
                   if (bank != null && game == null) ...[
@@ -326,8 +341,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               ),
               child: Row(
                 children: [
-                  // A finished topic has no round left to deal.
-                  if (!topicDone) ...[
+                  // A finished topic has no round left to deal, and a dare is played once.
+                  if (!topicDone && widget.dare == null) ...[
                     Expanded(
                       child: LammaButton(
                         label: isTopic ? l10n.nextRound : l10n.playAgain,
@@ -370,23 +385,14 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     );
   }
 
-  void _share(PlaySessionState s, PlayResult r, GameKey? game) {
-    final link = '${Env.appLinkBase}/quiz/${widget.quizId}';
-    unawaited(
-      showShareResult(
-        context,
-        share: SoloShare(
-          title: game?.title(context.l10n) ?? s.detail?.card.title ?? '',
-          emoji: game?.emoji ?? s.mode?.emoji ?? '⭐',
-          score: r.score,
-          correct: r.correct,
-          total: r.total,
-          marks: [for (final item in s.items) r.forItem(item.id)?.isCorrect ?? false],
-        ),
-        link: () async => link,
-      ),
-    );
-  }
+  SoloShare _picture(PlaySessionState s, PlayResult r, GameKey? game) => SoloShare(
+    title: game?.title(context.l10n) ?? s.detail?.card.title ?? '',
+    emoji: game?.emoji ?? s.mode?.emoji ?? '⭐',
+    score: r.score,
+    correct: r.correct,
+    total: r.total,
+    marks: [for (final item in s.items) r.forItem(item.id)?.isCorrect ?? false],
+  );
 
   /// A place on the globe is reviewed by its name and how far the pin was from it.
   Widget _pinRow(BuildContext context, PlaySessionState s, int index, QuizItem item) {

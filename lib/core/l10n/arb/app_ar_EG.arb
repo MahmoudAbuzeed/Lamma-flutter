@@ -2605,5 +2605,116 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eveningTitle": "سهرة",
+  "eveningLine": "4 ألعاب قصيرة ورا بعض بضغطة واحدة، وكسبان واحد في الآخر.",
+  "eveningStep1": "بندوس مرة واحدة، و4 ألعاب مختلفة بتشتغل ورا بعض.",
+  "eveningStep2": "في كل لعبة الأول بياخد 5 نقط، والتاني 3، والتالت 2، واللي بعدهم نقطة.",
+  "eveningStep3": "اللي يجمّع نقط أكتر في الأربعة يكسب السهرة.",
+  "eveningLasts": "حوالي ربع ساعة",
+  "eveningStart": "ابدأ السهرة",
+  "eveningTable": "جدول السهرة",
+  "eveningGameOf": "اللعبة {n} من {total}",
+  "@eveningGameOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "eveningNext": "الجاية: {game}",
+  "@eveningNext": {
+    "placeholders": {
+      "game": {
+        "type": "String"
+      }
+    }
+  },
+  "eveningStartsIn": "هتبدأ لوحدها بعد",
+  "eveningNow": "ابدأها دلوقتي",
+  "eveningStop": "كفاية كده",
+  "eveningStopConfirm": "نقفل السهرة هنا؟ الجدول هيفضل زي ما هو.",
+  "eveningWaitPlayers": "محتاجين لاعبين اتنين على الأقل عشان نكمّل.",
+  "eveningWaitHost": "الهوست هيبدأ اللعبة الجاية.",
+  "eveningWinner": "كسبان السهرة",
+  "eveningWinners": "كسبانين السهرة",
+  "eveningOver": "السهرة خلصت",
+  "eveningAgain": "سهرة تانية",
+  "eveningPoints": "{n, plural, =0{من غير نقط} =1{نقطة} =2{نقطتين} few{{n} نقط} other{{n} نقطة}}",
+  "@eveningPoints": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "eveningSkipped": "اتلغت",
+  "you": "إنت",
+  "daresTitle": "تحدياتك",
+  "dareTitle": "تحدّي",
+  "dareAsk": "مين يقدر يعدّيك؟",
+  "dareAskLine": "ابعت الجولة دي لصاحبك. هيلعب نفس اللي لعبته، وتشوفوا مين جاب أكتر. اللينك شغال 24 ساعة.",
+  "dareSend": "ابعت تحدّي",
+  "dareWords": "تقدر تعدّيني؟ العب نفس الجولة في لمّة، معاك 24 ساعة:",
+  "dareFrom": "{name} بيتحداك",
+  "@dareFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dareYours": "التحدّي بتاعك",
+  "dareRight": "{correct} صح من {total}",
+  "@dareRight": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "darePlay": "العب نفس الجولة",
+  "dareLeft": "فاضل",
+  "dareOver": "التحدّي ده خلص وقته.",
+  "dareNeedsUpdate": "اللعبة دي محتاجة آخر نسخة من لمّة.",
+  "dareStep1": "هتلعب نفس الأسئلة بالظبط",
+  "dareStep2": "مرة واحدة بس، فركّز",
+  "dareStep3": "في الآخر تشوفوا انتو الاتنين مين جاب أكتر",
+  "dareWon": "كسبت {name}",
+  "@dareWon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dareLost": "{name} لسه الأحسن",
+  "@dareLost": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dareTied": "تعادل",
+  "dareWho": "مين لعب",
+  "dareNobody": "لسه محدش لعب. ابعت اللينك لصاحبك.",
+  "dareNobodyYet": "لسه محدش لعب",
+  "dareNobodyEver": "محدش لعب",
+  "dareOwnRound": "العب جولة ليك",
+  "daresAnswered": "{n, plural, =1{واحد لعب} =2{اتنين لعبوا} few{{n} لعبوا} other{{n} لعبوا}}",
+  "@daresAnswered": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "daresNone": "لسه مفيش تحديات"
 }

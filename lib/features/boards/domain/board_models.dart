@@ -393,6 +393,9 @@ abstract class BoardResult with _$BoardResult {
     int? misses,
     @Default(<DiffSpot>[]) List<DiffSpot> spots,
     @Default(<int>[]) List<int> found,
+
+    /// This round can be sent to a friend to beat.
+    @Default(false) bool canDare,
   }) = _BoardResult;
 
   factory BoardResult.fromJson(Map<String, dynamic> json) => _$BoardResultFromJson(json);

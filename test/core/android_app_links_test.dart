@@ -26,6 +26,7 @@ void main() {
     expect(manifest, contains(r'<data android:host="${appLinkHost}"/>'));
     expect(manifest, contains('<data android:pathPrefix="/r/"/>'));
     expect(manifest, contains('<data android:pathPrefix="/f/"/>'));
+    expect(manifest, contains('<data android:pathPrefix="/d/"/>'));
     final host = RegExp(r'manifestPlaceholders\["appLinkHost"\] = "([^"]+)"')
         .firstMatch(gradle)
         ?.group(1);

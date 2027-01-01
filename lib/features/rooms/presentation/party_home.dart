@@ -30,7 +30,9 @@ import '../../social/data/social_repository.dart';
 import '../../social/presentation/friends_strip.dart';
 import '../data/pending_invites.dart';
 import '../data/rooms_repository.dart';
+import '../domain/evening.dart';
 import '../domain/room_models.dart';
+import 'evening_views.dart';
 import 'join_code_card.dart';
 import 'lobby_rooms_section.dart';
 import 'party_hero.dart';
@@ -78,30 +80,33 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
     unawaited(context.push(Routes.hostParty(quizId: card.id)));
   }
 
-  bool _startingAflam = false;
+  bool _opening = false;
 
   /// Aflam is a pack of its own: a room made to play it, with no quiz to pick, opened
   /// on its lobby (sides, target, camera check). Video is on, so it keeps the default
   /// player cap.
-  Future<void> _hostAflam() async {
-    if (_startingAflam) return;
+  Future<void> _hostAflam() =>
+      _openRoom({'nextModeId': aflamModeRef, 'videoEnabled': true}, 'aflam_create');
+
+  /// A night of four games has nothing to pick either.
+  Future<void> _hostEvening() => _openRoom({'nextModeId': eveningModeRef}, 'evening_create');
+
+  Future<void> _openRoom(Map<String, dynamic> settings, String event) async {
+    if (_opening) return;
     if (!await ensureGuestName(context, ref) || !mounted) return;
-    setState(() => _startingAflam = true);
+    setState(() => _opening = true);
     try {
       final state = await ref
           .read(roomsRepositoryProvider)
-          .create(
-            lang: ref.read(localeControllerProvider).wire,
-            settings: {'nextModeId': aflamModeRef, 'videoEnabled': true},
-          );
+          .create(lang: ref.read(localeControllerProvider).wire, settings: settings);
       ref
         ..invalidate(myRoomsProvider)
-        ..read(analyticsProvider).track('aflam_create');
+        ..read(analyticsProvider).track(event);
       if (mounted) unawaited(context.push(Routes.room(state.room.id)));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
-      if (mounted) setState(() => _startingAflam = false);
+      if (mounted) setState(() => _opening = false);
     }
   }
 
@@ -156,6 +161,19 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
       for (final r in mine)
         if (!r.isPinned && !_isLive(r)) r,
     ];
+    // First of the games: it plays four of them from one tap.
+    final Widget Function(bool tile)? evening =
+        roomsOn && ref.watch(flagProvider(FlagKeys.roomEvening))
+        ? (tile) => FeatureCard(
+            key: const ValueKey('evening-entry'),
+            emoji: eveningEmoji,
+            hue: PaneHue.teal,
+            title: l10n.eveningTitle,
+            subtitle: l10n.eveningLine,
+            tile: tile,
+            onTap: _opening ? null : _hostEvening,
+          )
+        : null;
     final Widget Function(bool tile)? aflam = aflamOn
         ? (tile) => FeatureCard(
             key: const ValueKey('aflam-entry'),
@@ -164,7 +182,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             title: l10n.aflamTitle,
             subtitle: l10n.aflamTagline,
             tile: tile,
-            onTap: _startingAflam ? null : _hostAflam,
+            onTap: _opening ? null : _hostAflam,
           )
         : null;
     final Widget Function(bool tile)? showdown = showdownOn
@@ -185,6 +203,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
           ]
         : const <GameKey>[];
     final games = [
+      ?evening,
       for (final g in shelf) (bool tile) => GameCard(game: g, tile: tile),
       ?aflam,
       ?showdown,

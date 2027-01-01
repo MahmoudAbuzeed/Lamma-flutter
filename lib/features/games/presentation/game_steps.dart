@@ -30,15 +30,32 @@ class GameSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l10n = context.l10n;
-    final steps = game.steps(l10n, room: room);
+    return StepsCard(
+      title: l10n.howToPlay,
+      steps: game.steps(l10n, room: room),
+      lasts: sayLength ? game.lasts(l10n, roundSize: roundSize, room: room, length: length) : null,
+    );
+  }
+}
+
+/// A title, a picture and a line for each step, and how long it all takes.
+class StepsCard extends StatelessWidget {
+  const StepsCard({required this.title, required this.steps, super.key, this.lasts});
+
+  final String title;
+  final List<({String emoji, String text})> steps;
+  final String? lasts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
     return GlowCard(
       padding: const EdgeInsets.all(LammaSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.howToPlay, style: LammaType.titleLg.copyWith(color: c.textPrimary)),
+          Text(title, style: LammaType.titleLg.copyWith(color: c.textPrimary)),
           for (final step in steps)
             Padding(
               padding: const EdgeInsets.only(top: LammaSpace.md),
@@ -52,7 +69,7 @@ class GameSteps extends StatelessWidget {
                 ],
               ),
             ),
-          if (sayLength) ...[
+          if (lasts != null) ...[
             const SizedBox(height: LammaSpace.md),
             Divider(height: 1, thickness: 1, color: c.hairline),
             const SizedBox(height: LammaSpace.md),
@@ -61,10 +78,7 @@ class GameSteps extends StatelessWidget {
                 Icon(LammaIcons.timer, size: LammaIconSize.sm, color: c.textSecondary),
                 const SizedBox(width: LammaSpace.sm),
                 Expanded(
-                  child: Text(
-                    game.lasts(l10n, roundSize: roundSize, room: room, length: length),
-                    style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                  ),
+                  child: Text(lasts!, style: LammaType.bodyMd.copyWith(color: c.textSecondary)),
                 ),
               ],
             ),

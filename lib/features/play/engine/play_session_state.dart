@@ -21,6 +21,10 @@ abstract class PlayArgs with _$PlayArgs {
 
     /// Picked before the play starts, for every question of it.
     @Default(AnswerWay.choices) AnswerWay answerWay,
+
+    /// The dare whose round this is: the server hands out its questions, and this play
+    /// answers it.
+    String? dare,
   }) = _PlayArgs;
 
   const PlayArgs._();
