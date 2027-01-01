@@ -2160,5 +2160,73 @@
         "type": "String"
       }
     }
+  },
+  "pictureGames": "ألعاب بالصور",
+  "gameWhereIsIt": "فين ده؟",
+  "gameWhereIsItLine": "صورة مكان، وانت تحط الدبوس على الكورة الأرضية",
+  "gameWhereIsItStep1": "شوف صورة المكان، ودوس عليها لو عايز تكبّرها",
+  "gameWhereIsItStep2": "لفّ الكورة الأرضية وحط الدبوس على المكان اللي في بالك",
+  "gameWhereIsItStep3": "كل ما دبوسك يقرّب من المكان الصح، نقطك تزيد",
+  "gameWhereIsItStepRoom": "دبابيس الكل بتبان مع بعض، والأقرب ياخد أكتر",
+  "gameHiddenPicture": "الصورة المستخبية",
+  "gameHiddenPictureLine": "صورة متغطية بتبان حتة حتة، قول دي إيه",
+  "gameHiddenPictureStep1": "الصورة متغطية، وكل شوية حتة منها بتبان",
+  "gameHiddenPictureStep2": "اختار دي إيه من أربع إجابات، ومعاك محاولة واحدة",
+  "gameHiddenPictureStep3": "كل ما تجاوب أسرع نقطك تزيد، والإجابة الغلط بصفر",
+  "gameHiddenPictureStepRoom": "الكل شايف نفس الحتت في نفس اللحظة",
+  "gameRound": "الجولة {n} صور، و{seconds} ثانية لكل صورة",
+  "@gameRound": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "gameOff": "اللعبة دي مش متاحة دلوقتي",
+  "pinKmAway": "على بعد {km} كم",
+  "@pinKmAway": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "pinOnTheSpot": "في المكان بالظبط!",
+  "pinVeryClose": "قريب أوي!",
+  "pinNotFar": "مش بعيد",
+  "pinFar": "بعيد شوية",
+  "pinVeryFar": "بعيد خالص",
+  "pinMissing": "من غير دبوس",
+  "pinSent": "دبوسك اتحط، مستنيين الباقي",
+  "enlargePicture": "كبّر الصورة",
+  "pictureCovered": "صورة متغطية بتبان حتة حتة",
+  "reactOpen": "ارمي حاجة",
+  "reactAtWhom": "على مين؟",
+  "reactEveryone": "الكل",
+  "reactTomato": "طماطم",
+  "reactHeart": "قلب",
+  "reactLaugh": "ضحكة",
+  "reactZaghrouta": "زغروطة",
+  "reactAtYou": "عليك",
+  "reactSetting": "رمي الطماطم والقلوب",
+  "reactSettingHint": "اللاعيبة يرموا على بعض وهما بيلعبوا",
+  "shareResult": "شارك النتيجة",
+  "shareCardWinner": "الكسبان",
+  "shareCardScore": "نتيجتي",
+  "shareCardDare": "تقدر تغلبني؟",
+  "shareCardInvite": "العبوا معانا على لمّة",
+  "shareCardRight": "{correct} من {total} صح",
+  "@shareCardRight": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -10,6 +10,9 @@ import 'package:lamma/features/play/presentation/results_screen.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/progress/domain/progress.dart';
 import 'package:lamma/features/quiz/domain/bank.dart';
+import 'package:lamma/features/quiz/domain/quiz_detail.dart';
+import 'package:lamma/features/share/presentation/share_result.dart';
+import 'package:lamma/features/topics/presentation/topic_progress.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
@@ -160,6 +163,21 @@ void main() {
     expect(onPane(find.text('#12')), findsOneWidget);
     expect(find.text('Level up!'), findsNothing);
     expectNoEmojiText(tester);
+  });
+
+  testWidgets('a game ends on its name with no topic to finish, and can be shared', (tester) async {
+    final s = _topicRound(after: const BankState(total: 150, drawCount: 10));
+    final game = s.copyWith(
+      detail: QuizDetail(
+        card: s.detail!.card.copyWith(tags: const ['game:hidden-picture']),
+        doc: s.detail!.doc,
+        modes: s.detail!.modes,
+      ),
+    );
+    await _pump(tester, game);
+    expect(find.byType(TopicProgressCard), findsNothing);
+    expect(find.byType(ShareResultButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a wrong answer at a penalty reads -250 and shows the right one', (tester) async {

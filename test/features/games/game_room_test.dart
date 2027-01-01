@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamma/core/flags/feature_flags.dart';
+import 'package:lamma/core/providers/core_providers.dart';
+import 'package:lamma/core/socket/ack.dart';
+import 'package:lamma/features/call/data/call_controller.dart';
+import 'package:lamma/features/games/data/games_repository.dart';
+import 'package:lamma/features/games/domain/game.dart';
+import 'package:lamma/features/games/presentation/game_steps.dart';
+import 'package:lamma/features/monetization/data/subscription_repository.dart';
+import 'package:lamma/features/rooms/data/room_controller.dart';
+import 'package:lamma/features/rooms/domain/room_models.dart';
+import 'package:lamma/features/rooms/presentation/room_lobby_screen.dart';
+import 'package:lamma/shared/motion/motion.dart';
+import 'package:lamma/shared/widgets/widgets.dart';
+
+import '../../helpers/pump_screen.dart';
+
+class _Room extends RoomController {
+  _Room(this.settings);
+
+  final RoomSettings settings;
+  final patches = <Map<String, dynamic>>[];
+
+  @override
+  RoomSession build(String roomId) => RoomSession(
+    status: RoomStatus.joined,
+    state: RoomState(
+      room: Room(id: 'r1', code: '123456', settings: settings),
+      players: const [
+        RoomPlayer(userId: 'u1', name: 'Mona', role: 'HOST'),
+        RoomPlayer(userId: 'u2', name: 'Omar'),
+      ],
+      me: const {'role': 'HOST'},
+    ),
+  );
+
+  @override
+  Future<bool> join({String? code, String? inviteCode}) async => true;
+
+  @override
+  Future<AckErr<Map<String, dynamic>>?> updateSettings(Map<String, dynamic> patch) async {
+    patches.add(patch);
+    return null;
+  }
+}
+
+class _Call extends CallController {
+  @override
+  CallState build(String roomId) => const CallState();
+}
+
+void main() {
+  Future<_Room> lobby(
+    WidgetTester tester,
+    RoomSettings settings, {
+    Locale locale = en,
+    bool reactions = true,
+  }) async {
+    final room = _Room(settings);
+    await pumpScreen(
+      tester,
+      const RoomLobbyScreen(roomId: 'r1'),
+      locale: locale,
+      motion: MotionScale.off,
+      overrides: [
+        roomControllerProvider('r1').overrideWith(() => room),
+        callControllerProvider('r1').overrideWith(_Call.new),
+        entitlementsProvider.overrideWith((ref) async => const Entitlements()),
+        flagProvider(FlagKeys.reactions).overrideWithValue(reactions),
+        gamesProvider.overrideWith((ref) async => const []),
+      ],
+    );
+    return room;
+  }
+
+  for (final game in GameKey.values) {
+    for (final locale in [en, arEG]) {
+      testWidgets('a room made for ${game.wire} says what it is and how to play it ($locale)', (
+        tester,
+      ) async {
+        await lobby(
+          tester,
+          RoomSettings(nextQuizId: game.wire, nextModeId: game.wire),
+          locale: locale,
+        );
+        expect(tester.widget<GameLobbyHeader>(find.byType(GameLobbyHeader)).game, game);
+        await tester.scrollUntilVisible(find.byType(GameSteps), 200);
+        expect(tester.widget<GameSteps>(find.byType(GameSteps)).room, isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('a room with a quiz in it shows no game', (tester) async {
+    await lobby(tester, const RoomSettings(nextModeId: 'classic'));
+    expect(find.byType(GameLobbyHeader), findsNothing);
+    expect(find.byType(GameSteps), findsNothing);
+  });
+
+  testWidgets('the host can stop the throwing for the whole room', (tester) async {
+    final room = await lobby(tester, const RoomSettings(nextModeId: 'classic'));
+    await tester.tap(find.byTooltip('Room settings'));
+    await settle(tester);
+    final row = find.widgetWithText(LammaSwitchRow, 'Throwing tomatoes and hearts');
+    await tester.ensureVisible(row);
+    expect(tester.widget<LammaSwitchRow>(row).value, isTrue);
+    await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(room.patches.single, containsPair('reactions', false));
+  });
+
+  testWidgets('no such setting while throwing is switched off everywhere', (tester) async {
+    await lobby(tester, const RoomSettings(nextModeId: 'classic'), reactions: false);
+    await tester.tap(find.byTooltip('Room settings'));
+    await settle(tester);
+    expect(find.text('Throwing tomatoes and hearts'), findsNothing);
+  });
+}

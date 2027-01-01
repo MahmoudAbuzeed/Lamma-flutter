@@ -24,6 +24,8 @@ ModeWords modeWordsOf(L10n l10n, Mode mode, ModeRules rules, {bool live = false}
     'trivia-bingo' => l10n.modeWhatTriviaBingo,
     'party' => l10n.modeWhatParty,
     'teams' => l10n.modeWhatTeams,
+    'where-is-it' => l10n.gameWhereIsItLine,
+    'hidden-picture' => l10n.gameHiddenPictureLine,
     _ => own != null && own.isNotEmpty ? own : l10n.modeWhatClassic,
   };
   final time = mode.isParty

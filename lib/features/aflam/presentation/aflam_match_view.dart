@@ -20,6 +20,7 @@ import '../../match/presentation/party/party_parts.dart' show SecondsLeft;
 import '../../play/hud/play_hud.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
+import '../../rooms/presentation/room_reactions_view.dart';
 import '../../rooms/presentation/team_look.dart';
 import '../domain/aflam_models.dart';
 import 'aflam_act_view.dart';
@@ -260,7 +261,7 @@ class _AflamMatchViewState extends ConsumerState<AflamMatchView> {
             ),
             child: SafeArea(
               top: false,
-              child: RepaintBoundary(child: CallBar(roomId: room)),
+              child: RepaintBoundary(child: RoomBar(roomId: room)),
             ),
           ),
       ],

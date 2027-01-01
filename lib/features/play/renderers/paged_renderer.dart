@@ -21,6 +21,7 @@ import '../inputs/handwriting_input.dart';
 import '../inputs/typed_answer_field.dart';
 import '../inputs/voice_input.dart';
 import '../presentation/review_answer_text.dart';
+import '../prompts/covered_picture.dart';
 import '../prompts/prompt_view.dart';
 import 'common.dart';
 import 'question_deck.dart';
@@ -420,6 +421,10 @@ class _Card extends ConsumerWidget {
     final typedText = answer?.typed ?? answer?.payload.toJson()['text'] as String?;
     // Only the card on top holds the field; one leaving shows what was answered.
     final current = ref.watch(provider.select((s) => s.currentItem?.id == item.id));
+    // «الصورة المستخبية»: the picture is covered and uncovers itself as the clock runs.
+    final covered =
+        item.prompt.kind == PromptKind.image &&
+        ref.watch(provider.select((s) => s.rules.coversPicture && s.perItemTimeMs != null));
     final hint = hintsAllowed && item.hint != null
         ? HintPill(
             hint: item.hint!,
@@ -435,7 +440,18 @@ class _Card extends ConsumerWidget {
       icon: card?.icon,
       hue: card?.hue,
       difficulty: item.difficulty,
-      prompt: promptMedia != null && item.prompt.kind == PromptKind.text
+      prompt: covered
+          ? CoveredPicture(
+              url: mediaUrl,
+              seed: item.id,
+              shownAt: ref.watch(provider.select((s) => s.itemShownAt)),
+              total: Duration(
+                milliseconds: ref.watch(provider.select((s) => s.perItemTimeMs ?? 0)),
+              ),
+              uncovered: answer != null,
+              credit: ref.mediaCredit(args, promptMedia),
+            )
+          : promptMedia != null && item.prompt.kind == PromptKind.text
           ? PromptView(
               prompt: item.prompt.copyWith(kind: PromptKind.image, mediaId: promptMedia),
               mediaUrl: mediaUrl,

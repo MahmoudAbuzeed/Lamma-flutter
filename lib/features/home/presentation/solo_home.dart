@@ -11,6 +11,8 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/section_rail.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../discover/data/discover_repository.dart';
+import '../../games/data/games_repository.dart';
+import '../../games/presentation/games_shelf.dart';
 import '../../monetization/presentation/premium_section.dart';
 import '../../play/domain/play_models.dart';
 import '../../progress/data/progress_repository.dart';
@@ -34,6 +36,7 @@ class SoloHome extends ConsumerWidget {
       ..invalidate(dailyProvider)
       ..invalidate(playHistoryProvider)
       ..invalidate(topicsPreviewProvider)
+      ..invalidate(gamesProvider)
       ..invalidate(premiumPreviewProvider);
     await ref.read(discoverFeedProvider.future);
   }
@@ -52,6 +55,7 @@ class SoloHome extends ConsumerWidget {
     // Hidden until the catalogue has topics in this language.
     final hasTopics = ref.watch(topicsPreviewProvider).value?.isNotEmpty ?? false;
     final hasPremium = ref.watch(premiumPreviewProvider).value?.isNotEmpty ?? false;
+    final hasGames = ref.watch(gamesProvider).value?.any((g) => g.solo) ?? false;
     final isGuest = user?.isGuest ?? true;
     ref.listen(discoverFeedProvider, (_, next) {
       if (next.hasError && !next.isLoading) showError(context, next.error!);
@@ -120,10 +124,12 @@ class SoloHome extends ConsumerWidget {
           ),
         if (isGuest && user != null)
           _Padded(top: LammaSpace.md, child: entry(const SignInBanner(compact: true))),
-        // Second, so it leads the page once today's dose is played and has shrunk to a row.
+        // The games say at a glance what they are, so they come before anything to browse.
+        if (hasGames) _Section(child: entry(const SoloGamesSection())),
+        // High up, so it leads the page once today's dose is played and has shrunk to a row.
         if (hasPremium)
           SliverPadding(
-            padding: EdgeInsets.only(top: dailyOn ? LammaSpace.xl : 0),
+            padding: EdgeInsets.only(top: dailyOn || hasGames ? LammaSpace.xl : 0),
             sliver: SliverToBoxAdapter(child: entry(const PremiumRail(), edgeToEdge: true)),
           ),
         if (dailyOn && missions.isNotEmpty)

@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
+import '../../../share/presentation/share_result.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
 import '../match_widgets.dart';
@@ -14,9 +15,10 @@ import 'party_scores_view.dart';
 /// PODIUM and after: who won, on the lit pane, then the final scores with
 /// what the last question moved. Everyone level on the top score has won.
 class PartyWinnerView extends ConsumerWidget {
-  const PartyWinnerView({required this.matchId, super.key});
+  const PartyWinnerView({required this.matchId, super.key, this.roomId});
 
   final String matchId;
+  final String? roomId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,6 +67,8 @@ class PartyWinnerView extends ConsumerWidget {
             ),
           ),
         ],
+        const SizedBox(height: LammaSpace.md),
+        ShareMatchButton(matchId: matchId, roomId: roomId),
         const SizedBox(height: LammaSpace.md),
         PartyScoresCard(matchId: matchId),
         if (awards.isNotEmpty) ...[

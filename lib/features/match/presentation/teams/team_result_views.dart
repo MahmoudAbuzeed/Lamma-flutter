@@ -7,6 +7,7 @@ import '../../../../shared/motion/motion.dart';
 import '../../../../shared/widgets/widgets.dart';
 import '../../../play/domain/answer_payload.dart';
 import '../../../rooms/presentation/team_look.dart';
+import '../../../share/presentation/share_result.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
 import '../../domain/team_play.dart';
@@ -312,9 +313,10 @@ class TeamTable extends ConsumerWidget {
 
 /// PODIUM and after: the side that won or the draw, both scores, the awards.
 class TeamWinnerView extends ConsumerWidget {
-  const TeamWinnerView({required this.matchId, super.key});
+  const TeamWinnerView({required this.matchId, super.key, this.roomId});
 
   final String matchId;
+  final String? roomId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -395,6 +397,8 @@ class TeamWinnerView extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: LammaSpace.lg),
+        ShareMatchButton(matchId: matchId, roomId: roomId),
         if (v.awards.isNotEmpty) ...[
           const SizedBox(height: LammaSpace.lg),
           GlowCard(

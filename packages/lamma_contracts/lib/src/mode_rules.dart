@@ -212,19 +212,28 @@ class BingoRule {
 }
 
 class ToleranceRule {
-  const ToleranceRule({required this.sliderPct, required this.mapKm});
+  const ToleranceRule({required this.sliderPct, required this.mapKm, this.mapReachKm});
 
   final double sliderPct;
   final double mapKm;
+
+  /// A dropped pin scores by how near it is, down to nothing at this distance
+  /// (`closenessFromPin`, contracts 0.43.0); null scores it by [mapKm].
+  final double? mapReachKm;
 
   ToleranceRule merge(Map<String, dynamic>? json) => json == null
       ? this
       : ToleranceRule(
           sliderPct: _doubleFrom(json['sliderPct'], sliderPct),
           mapKm: _doubleFrom(json['mapKm'], mapKm),
+          mapReachKm: (json['mapReachKm'] as num?)?.toDouble() ?? mapReachKm,
         );
 
-  Map<String, dynamic> toJson() => {'sliderPct': sliderPct, 'mapKm': mapKm};
+  Map<String, dynamic> toJson() => {
+    'sliderPct': sliderPct,
+    'mapKm': mapKm,
+    'mapReachKm': ?mapReachKm,
+  };
 }
 
 class PartyFinaleRule {
@@ -364,6 +373,7 @@ class ModeRules {
     required this.tolerance,
     this.party = defaultParty,
     this.answerWay = AnswerWay.choices,
+    this.coversPicture = false,
   });
 
   /// Merges a partial rules object over the defaults (`mergeRules`).
@@ -423,6 +433,10 @@ class ModeRules {
   /// Set by the host for one match; a mode never carries it, so missing is choices.
   final AnswerWay answerWay;
 
+  /// `pictureCover: tiles` (contracts 0.43.0): the question's picture starts covered and its
+  /// tiles lift evenly over the question's time.
+  final bool coversPicture;
+
   /// Two teams answer together and a captain locks for each (the server's `isTeamPlay`).
   bool get isTeamPlay => team.enabled && team.captain;
 
@@ -455,6 +469,9 @@ class ModeRules {
       tolerance: tolerance.merge(json['tolerance'] as Map<String, dynamic>?),
       party: party.merge(json['party'] as Map<String, dynamic>?),
       answerWay: json.containsKey('answerWay') ? AnswerWay.fromWire(json['answerWay']) : answerWay,
+      coversPicture: json.containsKey('pictureCover')
+          ? json['pictureCover'] == 'tiles'
+          : coversPicture,
     );
   }
 
@@ -477,6 +494,7 @@ class ModeRules {
     'tolerance': tolerance.toJson(),
     'party': party.toJson(),
     if (answerWay != AnswerWay.choices) 'answerWay': answerWay.name,
+    if (coversPicture) 'pictureCover': 'tiles',
   };
 
   /// Mirror of the server's `validateRuleCombination`; error strings are the

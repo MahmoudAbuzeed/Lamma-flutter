@@ -207,6 +207,34 @@ void main() {
     expect(closenessFromDistance(100, 5), 0);
   });
 
+  test('a pin scores by how near it is, and nothing past its reach', () {
+    expect(closenessFromPin(0, 3000), 1);
+    expect(closenessFromPin(mapOnTheSpotKm, 3000), 1);
+    expect(closenessFromPin(3000, 3000), 0);
+    expect(closenessFromPin(9000, 3000), 0);
+    // ((3000 - km) / (3000 - 25))^2, as the server has it.
+    expect(closenessFromPin(1512.5, 3000), closeTo(0.25, 1e-9));
+    var last = 1.0;
+    for (final km in [100, 400, 900, 1600, 2400, 2900]) {
+      final now = closenessFromPin(km.toDouble(), 3000);
+      expect(now, lessThan(last));
+      last = now;
+    }
+  });
+
+  test('the rules of the two photo games round-trip', () {
+    final pin = ModeRules.fromJson(const {
+      'tolerance': {'mapReachKm': 3000},
+    });
+    expect(pin.tolerance.mapReachKm, 3000);
+    expect(ModeRules.fromJson(pin.toJson()).tolerance.mapReachKm, 3000);
+    final hidden = ModeRules.fromJson(const {'pictureCover': 'tiles'});
+    expect(hidden.coversPicture, isTrue);
+    expect(ModeRules.fromJson(hidden.toJson()).coversPicture, isTrue);
+    // A cover this build does not know shows the picture.
+    expect(ModeRules.fromJson(const {'pictureCover': 'fog'}).coversPicture, isFalse);
+  });
+
   test('scores a whole play with streak carry and extras excluded from totals', () {
     final play = scorePlay(const [
       PlayScoreItem(itemId: 'a', isCorrect: true, latencyMs: 0, difficulty: Difficulty.easy),

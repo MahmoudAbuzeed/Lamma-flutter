@@ -6,6 +6,8 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/quiz_style.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_look.dart';
 import '../../quiz/domain/mode.dart';
 import '../../quiz/domain/quiz_card.dart';
 import '../../quiz/presentation/format_label.dart';
@@ -55,9 +57,12 @@ class ModeIntroCard extends StatelessWidget {
         : [
             // The first tag is always the timer; it reads as the clock will run.
             _timerTag(l10n, effective.timer.kind, clockSeconds ?? effective.timer.seconds),
-            ...ruleTagsFor(effective).skip(1).take(2),
+            if (GameKey.of(mode?.slug) == null) ...ruleTagsFor(effective).skip(1).take(2),
           ];
-    final level = difficulty;
+    // A game is its pack and its mode in one, at a level of its own: one name, no rules in
+    // pictures (its page has just said how it is played).
+    final game = GameKey.of(mode?.slug);
+    final level = game == null ? difficulty : null;
     final count = countdown;
     final mood = count == null
         ? MascotMood.thinking
@@ -77,49 +82,51 @@ class ModeIntroCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Hero(
-                      tag: 'cover-${card.id}',
-                      child: SizedBox.square(
-                        dimension: _cover,
-                        child: QuizCover(
-                          card: card,
-                          radius: LammaRadius.inner(LammaRadius.xl, _pad),
-                          lattice: false,
+                if (game == null) ...[
+                  Row(
+                    children: [
+                      Hero(
+                        tag: 'cover-${card.id}',
+                        child: SizedBox.square(
+                          dimension: _cover,
+                          child: QuizCover(
+                            card: card,
+                            radius: LammaRadius.inner(LammaRadius.xl, _pad),
+                            lattice: false,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: LammaSpace.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            card.category?.localized(arabic) ?? card.format.label(l10n),
-                            style: LammaType.labelMd.copyWith(color: pane.onMuted),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: Text(
-                              card.title,
-                              textDirection: AppLocale.directionFor(card.lang),
-                              style: LammaType.titleMd.copyWith(color: pane.on),
-                              maxLines: 2,
+                      const SizedBox(width: LammaSpace.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              card.category?.localized(arabic) ?? card.format.label(l10n),
+                              style: LammaType.labelMd.copyWith(color: pane.onMuted),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                card.title,
+                                textDirection: AppLocale.directionFor(card.lang),
+                                style: LammaType.titleMd.copyWith(color: pane.on),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: LammaSpace.lg),
-                Divider(height: 1, thickness: 1, color: pane.onFaint),
-                const SizedBox(height: LammaSpace.lg),
+                    ],
+                  ),
+                  const SizedBox(height: LammaSpace.lg),
+                  Divider(height: 1, thickness: 1, color: pane.onFaint),
+                  const SizedBox(height: LammaSpace.lg),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -128,7 +135,7 @@ class ModeIntroCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            mode?.name ?? l10n.getReady,
+                            game?.title(l10n) ?? mode?.name ?? l10n.getReady,
                             style: LammaType.displaySm.copyWith(color: pane.on),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

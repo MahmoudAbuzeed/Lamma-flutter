@@ -153,6 +153,12 @@ abstract class PlaySessionState with _$PlaySessionState {
     };
   }
 
+  /// «فين ده؟»: every question is a place to put a pin on.
+  bool get isPinGame => items.isNotEmpty && items.every((i) => i.input.kind == InputKind.pointMap);
+
+  /// An answered question stays on screen until the player moves on.
+  bool get waitsForPlayer => isPaged || isPinGame;
+
   /// The item on screen while it is still open, as the only typed candidate of a paged quiz.
   List<String> get currentOpenIds {
     final cur = currentItem;

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,54 @@ class GlobePoint {
   int get hashCode => Object.hash(lat, lng);
 }
 
+/// The shortest way between two places over the sphere, as [steps] + 1 points.
+List<GlobePoint> greatCircle(GlobePoint a, GlobePoint b, {int steps = 48}) {
+  const deg = math.pi / 180;
+  (double, double, double) unit(GlobePoint p) => (
+    math.cos(p.lat * deg) * math.cos(p.lng * deg),
+    math.cos(p.lat * deg) * math.sin(p.lng * deg),
+    math.sin(p.lat * deg),
+  );
+  final (ax, ay, az) = unit(a);
+  final (bx, by, bz) = unit(b);
+  final angle = math.acos((ax * bx + ay * by + az * bz).clamp(-1.0, 1.0));
+  final sine = math.sin(angle);
+  // The same place, or its very opposite, where every way is as short.
+  if (sine < 1e-6) return [a, b];
+  return [
+    for (var i = 0; i <= steps; i++)
+      if ((math.sin((1 - i / steps) * angle) / sine, math.sin(i / steps * angle) / sine) case (
+        final u,
+        final v,
+      ))
+        GlobePoint(
+          math.asin((u * az + v * bz).clamp(-1.0, 1.0)) / deg,
+          math.atan2(u * ay + v * by, u * ax + v * bx) / deg,
+        ),
+  ];
+}
+
+/// A pin someone dropped, shown with the others once answers are in.
+@immutable
+class GlobePin {
+  const GlobePin(this.at, this.label, {this.mine = false});
+
+  final GlobePoint at;
+
+  /// A character or two in the head of the pin: its place in the list beside the globe.
+  final String label;
+
+  /// The viewer's own pin, drawn over the rest in its own colour.
+  final bool mine;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlobePin && other.at == at && other.label == label && other.mine == mine;
+
+  @override
+  int get hashCode => Object.hash(at, label, mine);
+}
+
 /// What the quiz layer wants highlighted on top of the base map.
 @immutable
 class GlobeMarks {
@@ -32,6 +81,7 @@ class GlobeMarks {
     this.selectedId,
     this.pin,
     this.revealPoint,
+    this.pins = const [],
   });
 
   /// Regions the player may pick. Hit-tested only: they look like the rest of the map until
@@ -43,11 +93,17 @@ class GlobeMarks {
   final Map<String, bool?> answered;
   final String? selectedId;
   final GlobePoint? pin;
+
+  /// The right place. A line joins it to [pin] and to each of [pins].
   final GlobePoint? revealPoint;
+
+  /// Everyone's pins, for a room's reveal.
+  final List<GlobePin> pins;
 
   @override
   bool operator ==(Object other) =>
       other is GlobeMarks &&
+      listEquals(other.pins, pins) &&
       setEquals(other.tappable, tappable) &&
       mapEquals(other.answered, answered) &&
       other.selectedId == selectedId &&
@@ -55,7 +111,8 @@ class GlobeMarks {
       other.revealPoint == revealPoint;
 
   @override
-  int get hashCode => Object.hash(tappable.length, answered.length, selectedId, pin, revealPoint);
+  int get hashCode =>
+      Object.hash(tappable.length, answered.length, selectedId, pin, revealPoint, pins.length);
 }
 
 /// The shader-drawn sphere: a compiled program and the equirectangular texture.
@@ -102,6 +159,9 @@ class GlobeStyle {
     required this.graticule,
     required this.pin,
     required this.pinRing,
+    required this.peerPin,
+    required this.onPeerPin,
+    required this.link,
     required this.reveal,
     required this.textureTint,
     required this.textureTintAmount,
@@ -127,6 +187,9 @@ class GlobeStyle {
       graticule: c.outline.withValues(alpha: c.outline.a * 0.5),
       pin: c.coral,
       pinRing: c.surface,
+      peerPin: c.surface,
+      onPeerPin: c.textPrimary,
+      link: c.textPrimary.withValues(alpha: 0.55),
       reveal: c.correct,
       textureTint: c.canvas,
       textureTintAmount: dark ? 0.45 : 0.25,
@@ -147,6 +210,11 @@ class GlobeStyle {
   final Color graticule;
   final Color pin;
   final Color pinRing;
+
+  /// Another player's pin, what is written on it, and the line from a pin to the right place.
+  final Color peerPin;
+  final Color onPeerPin;
+  final Color link;
   final Color reveal;
   final Color textureTint;
   final double textureTintAmount;
@@ -166,6 +234,9 @@ class GlobeStyle {
     graticule,
     pin,
     pinRing,
+    peerPin,
+    onPeerPin,
+    link,
     reveal,
     textureTint,
     textureTintAmount,
@@ -326,9 +397,74 @@ class GlobePainter extends CustomPainter {
     canvas.restore();
     if (!full) canvas.drawCircle(c, r, _stroke(style.limb, 1.5));
 
-    _dot(canvas, p, marks.revealPoint, style.reveal, style.pinRing, 7);
-    _dot(canvas, p, marks.pin, style.pin, style.pinRing, 6);
+    final right = marks.revealPoint;
+    if (right != null) {
+      for (final q in marks.pins) {
+        _link(canvas, p, q.at, right, q.mine ? 2.5 : 1.25);
+      }
+      if (marks.pin case final own?) _link(canvas, p, own, right, 2.5);
+    }
+    _dot(canvas, p, right, style.reveal, style.pinRing, 8);
+    for (final q in marks.pins) {
+      if (!q.mine) _pin(canvas, p, q.at, style.peerPin, style.onPeerPin, q.label);
+    }
+    for (final q in marks.pins) {
+      if (q.mine) _pin(canvas, p, q.at, style.pin, style.pinRing, q.label);
+    }
+    if (marks.pin case final own?) _pin(canvas, p, own, style.pin, style.pinRing, null);
     debugLastVertexCount = vertices;
+  }
+
+  /// The shortest way over the sphere between two points, as far as it is on this side.
+  void _link(Canvas canvas, GlobeProjection p, GlobePoint a, GlobePoint b, double width) {
+    final path = Path();
+    var pen = false;
+    for (final at in greatCircle(a, b)) {
+      final (pos, depth) = p.projectLatLng(at.lat, at.lng);
+      if (depth <= 0) {
+        pen = false;
+      } else if (pen) {
+        path.lineTo(pos.dx, pos.dy);
+      } else {
+        path.moveTo(pos.dx, pos.dy);
+        pen = true;
+      }
+    }
+    canvas.drawPath(path, _stroke(style.link, width));
+  }
+
+  static const double _pinHead = 11;
+  static const double _pinRise = 24;
+
+  /// A map pin standing on [at]: its tip is the place, its head carries [label] or a dot.
+  void _pin(Canvas canvas, GlobeProjection p, GlobePoint at, Color fill, Color on, String? label) {
+    final (tip, depth) = p.projectLatLng(at.lat, at.lng);
+    if (depth <= 0) return;
+    final head = tip.translate(0, -_pinRise);
+    final body = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..quadraticBezierTo(head.dx - _pinHead, head.dy + _pinHead, head.dx - _pinHead, head.dy)
+      ..arcToPoint(head.translate(_pinHead, 0), radius: const Radius.circular(_pinHead))
+      ..quadraticBezierTo(head.dx + _pinHead, head.dy + _pinHead, tip.dx, tip.dy)
+      ..close();
+    canvas
+      ..drawPath(body, _stroke(style.pinRing, 4))
+      ..drawPath(body, Paint()..color = fill)
+      ..drawPath(body, _stroke(style.landStroke, 1));
+    if (label == null) {
+      canvas.drawCircle(head, 4, Paint()..color = on);
+      return;
+    }
+    final text = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: LammaType.labelSm.copyWith(color: on, height: 1, fontWeight: FontWeight.w700),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text
+      ..paint(canvas, head.translate(-text.width / 2, -text.height / 2))
+      ..dispose();
   }
 
   void _dot(Canvas canvas, GlobeProjection p, GlobePoint? at, Color fill, Color ring, double r) {

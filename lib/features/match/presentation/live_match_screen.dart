@@ -16,13 +16,18 @@ import '../../aflam/presentation/aflam_match_view.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../play/domain/answer_payload.dart';
 import '../../play/hud/play_hud.dart';
+import '../../play/prompts/covered_picture.dart';
 import '../../play/prompts/prompt_view.dart';
 import '../../quiz/domain/quiz_document.dart';
+import '../../quiz/domain/quiz_enums.dart';
 import '../../rooms/data/room_controller.dart';
 import '../../rooms/presentation/room_player_sheet.dart';
+import '../../rooms/presentation/room_reactions_view.dart';
+import '../../share/presentation/share_result.dart';
 import '../data/match_controller.dart';
 import '../domain/match_models.dart';
 import 'live_answer_input.dart';
+import 'live_pin_views.dart';
 import 'match_focus_reporter.dart';
 import 'match_widgets.dart';
 import 'party/party_format.dart' show matchMediaUrl, matchPreload;
@@ -69,7 +74,7 @@ class LiveMatchScreen extends ConsumerWidget {
         context.pop(MatchExit.endedByHost);
       }
     });
-    return MatchFocusReporter(
+    final match = MatchFocusReporter(
       matchId: matchId,
       child: MatchSoundtrack(
         matchId: matchId,
@@ -82,6 +87,8 @@ class LiveMatchScreen extends ConsumerWidget {
             : _ClassicMatch(matchId: matchId, roomId: roomId, showdown: showdown),
       ),
     );
+    final room = roomId;
+    return room == null ? match : ReactionLayer(roomId: room, child: match);
   }
 }
 
@@ -160,6 +167,7 @@ class _ClassicMatch extends ConsumerWidget {
                           m: m,
                           myId: myId,
                           showdown: showdown,
+                          roomId: roomId,
                           deadline: deadline,
                           onAnswer: (payload) async {
                             final status = await notifier.answer(payload);
@@ -189,7 +197,7 @@ class _ClassicMatch extends ConsumerWidget {
                   if (roomId != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.md),
-                      child: RepaintBoundary(child: CallBar(roomId: roomId!)),
+                      child: RepaintBoundary(child: RoomBar(roomId: roomId!)),
                     ),
                   if (m.spectating && !isOver)
                     Padding(
@@ -375,9 +383,11 @@ class _PhaseBody extends ConsumerWidget {
     required this.onWager,
     required this.onLeave,
     super.key,
+    this.roomId,
   });
 
   final String matchId;
+  final String? roomId;
   final LiveMatchState m;
   final String myId;
   final bool showdown;
@@ -386,6 +396,10 @@ class _PhaseBody extends ConsumerWidget {
   final VoidCallback onBuzz;
   final Future<bool> Function(int) onWager;
   final VoidCallback onLeave;
+
+  /// «الصورة المستخبية»: the picture lifts its cover while the question runs.
+  bool get _covered =>
+      m.rules?['pictureCover'] == 'tiles' && m.item?.item.prompt.kind == PromptKind.image;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -424,11 +438,22 @@ class _PhaseBody extends ConsumerWidget {
               if (m.item != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: LammaSpace.xl),
-                  child: PromptView(
-                    prompt: m.item!.item.prompt,
-                    mediaUrl: matchMediaUrl(m.item, m.item!.item.prompt.mediaId),
-                    mediaCredit: matchPreload(m.item, m.item!.item.prompt.mediaId)?.attribution,
-                  ),
+                  child: _covered
+                      // Before the clock starts every tile is down.
+                      ? CoveredPicture(
+                          url: matchMediaUrl(m.item, m.item!.item.prompt.mediaId),
+                          seed: m.item!.item.id,
+                          shownAt: null,
+                          total: Duration.zero,
+                        )
+                      : PromptView(
+                          prompt: m.item!.item.prompt,
+                          mediaUrl: matchMediaUrl(m.item, m.item!.item.prompt.mediaId),
+                          mediaCredit: matchPreload(
+                            m.item,
+                            m.item!.item.prompt.mediaId,
+                          )?.attribution,
+                        ),
                 ),
               if (_ruleOn(m.rules, 'wager') && m.wager == null) ...[
                 const SizedBox(height: LammaSpace.lg),
@@ -444,15 +469,32 @@ class _PhaseBody extends ConsumerWidget {
         final locked = m.phaseKind == MatchPhase.locked;
         final buzzer = _ruleOn(m.rules, 'buzzer');
         final canAct = m.canAnswer && !locked && (!buzzer || m.buzzWinnerId == myId);
+        if (isPinItem(item)) {
+          return LivePinQuestion(
+            item: item,
+            m: m,
+            canAct: canAct,
+            onAnswer: onAnswer,
+            onPending: ref.read(matchControllerProvider(matchId).notifier).setPending,
+          );
+        }
         return ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
           children: [
             PopIn(
-              child: PromptView(
-                prompt: item.item.prompt,
-                mediaUrl: matchMediaUrl(item, item.item.prompt.mediaId),
-                mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
-              ),
+              child: _covered
+                  // It stays covered for a player who has answered: the others may see it.
+                  ? CoveredPicture(
+                      url: matchMediaUrl(item, item.item.prompt.mediaId),
+                      seed: item.item.id,
+                      shownAt: deadline?.subtract(Duration(milliseconds: m.itemTimeMs)),
+                      total: Duration(milliseconds: m.itemTimeMs),
+                    )
+                  : PromptView(
+                      prompt: item.item.prompt,
+                      mediaUrl: matchMediaUrl(item, item.item.prompt.mediaId),
+                      mediaCredit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
+                    ),
             ),
             const SizedBox(height: LammaSpace.lg),
             if (buzzer && m.buzzWinnerId == null && !m.spectating)
@@ -494,6 +536,7 @@ class _PhaseBody extends ConsumerWidget {
       case MatchPhase.reveal:
         final r = m.reveal;
         final item = m.item;
+        if (item != null && isPinItem(item)) return LivePinReveal(item: item, m: m, myId: myId);
         final mine = r?.forUser(myId);
         final revealText =
             r?.correct?.text ??
@@ -506,7 +549,16 @@ class _PhaseBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(LammaSpace.gutter),
           children: [
-            if (item != null)
+            if (item != null && _covered)
+              CoveredPicture(
+                url: matchMediaUrl(item, item.item.prompt.mediaId),
+                seed: item.item.id,
+                shownAt: null,
+                total: Duration.zero,
+                uncovered: true,
+                credit: matchPreload(item, item.item.prompt.mediaId)?.attribution,
+              )
+            else if (item != null)
               PromptView(
                 prompt: item.item.prompt,
                 compact: true,
@@ -588,6 +640,10 @@ class _PhaseBody extends ConsumerWidget {
           children: [
             if (sorted.isNotEmpty)
               _Podium(top: sorted.take(3).toList(), myId: myId, xp: m.podium?.xp[myId]),
+            if (sorted.isNotEmpty) ...[
+              const SizedBox(height: LammaSpace.md),
+              ShareMatchButton(matchId: matchId, roomId: roomId),
+            ],
             if (sorted.length > 3) ...[
               const SizedBox(height: LammaSpace.md),
               _StandingsList(standings: sorted, myId: myId, shrink: true, from: 3),

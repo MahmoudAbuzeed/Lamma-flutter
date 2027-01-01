@@ -13,6 +13,7 @@ import '../../aflam/domain/aflam_models.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../domain/room_models.dart';
+import '../domain/room_reaction.dart';
 import 'pending_invites.dart';
 import 'rooms_repository.dart';
 
@@ -376,6 +377,17 @@ class RoomController extends _$RoomController {
     final ack = await socket.emitAck('room:settings', {'roomId': roomId, 'patch': patch});
     if (ack is AckOk<Map<String, dynamic>>) _applySettings(ack.data['settings']);
     return ack.errorOrNull;
+  }
+
+  /// Throws something at [toUserId], or at the whole room. It is shown when the server sends it
+  /// back to everyone; one that is refused (too many at once, the host turned it off) is just
+  /// not shown.
+  Future<void> react(ReactionKind kind, {String? toUserId}) async {
+    await ref.read(gameSocketProvider)?.emitAck('room:react', {
+      'roomId': roomId,
+      'kind': kind.name,
+      'toUserId': ?toUserId,
+    });
   }
 
   void _applySettings(Object? settings) {

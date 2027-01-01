@@ -145,7 +145,7 @@ class PlaySession extends _$PlaySession {
     );
   }
 
-  /// A paged quiz's next button, on an answered question still held up: moves the play on,
+  /// The next button of a quiz that waits, on an answered question still held up: moves the play on,
   /// to the next question or to its end. A paged quiz goes in order, so an open question
   /// is answered (or passed) first and nothing here jumps past it.
   void nextItem() {
@@ -410,11 +410,11 @@ class PlaySession extends _$PlaySession {
       lastAnsweredId: itemId,
     );
     _rescore();
-    // The server settles what the keys cannot, and a paged quiz shows the fact with the
+    // The server settles what the keys cannot, and a quiz that waits shows the fact with the
     // verdict, which only the server has.
-    if (correct == null || state.isPaged) unawaited(_serverCheck(itemId, payload));
+    if (correct == null || state.waitsForPlayer) unawaited(_serverCheck(itemId, payload));
     final policy = ref.read(revealHoldPolicyProvider);
-    final waits = policy.waits && state.isPaged;
+    final waits = policy.waits && state.waitsForPlayer;
     if (stop != StopReason.none) {
       if (waits) {
         _enterReveal(null, () => _finish(stop), ends: stop);
@@ -533,7 +533,7 @@ class PlaySession extends _$PlaySession {
   void _advance() {
     if (!state.isRunning) return;
     final items = state.items;
-    if (state.rules.order == OrderKind.forced || state.isPaged) {
+    if (state.rules.order == OrderKind.forced || state.waitsForPlayer) {
       final next = items.indexWhere((i) => !state.isAnswered(i.id), state.currentIndex);
       final idx = next >= 0 ? next : items.indexWhere((i) => !state.isAnswered(i.id));
       if (idx >= 0 && idx != state.currentIndex) itemShown(idx);
@@ -706,7 +706,7 @@ class PlaySession extends _$PlaySession {
       final cur = state.currentItem;
       if (cur != null && !state.isAnswered(cur.id)) {
         final open = state.openItemIds;
-        if (open.isEmpty || state.rules.order != OrderKind.forced && !state.isPaged) {
+        if (open.isEmpty || state.rules.order != OrderKind.forced && !state.waitsForPlayer) {
           _finish(StopReason.timeUp);
           return;
         }
@@ -719,7 +719,7 @@ class PlaySession extends _$PlaySession {
     }
     // One clock for the quiz: the question on screen takes what was typed or set, then
     // the play ends.
-    if (state.isPaged && _sendPending()) {
+    if (state.waitsForPlayer && _sendPending()) {
       if (!state.isRunning) return;
       if (state.isRevealing) _cancelReveal();
     }

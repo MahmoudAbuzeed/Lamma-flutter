@@ -572,6 +572,61 @@ def s_podium():
     return reverb(x, 0.25, tail=0.6), -1
 
 
+# Thrown in a room: short, silly, and quieter than a right answer.
+
+
+def s_splat():
+    # A tomato lands: a wet slap, then the drip off it.
+    x = silence(0.02)
+    add(x, whoosh(0.12, 500, 2600, vel=0.35), 0)
+    add(x, ramp_out(filt(noise(0.13, 31), "lp", 2600, 0.9, f1=300), 0.05), 0.12, 1.0)
+    add(x, thump(190, 62, 0.14), 0.12, 0.9)
+    add(x, pop(520, 240, 0.5), 0.24)
+    add(x, pop(700, 330, 0.3), 0.33)
+    return x, -4
+
+
+def s_heart():
+    # Two soft beats going up, as a heart does when it is given.
+    x = kalimba("E5", 0.3, decay=0.14, vel=0.9)
+    add(x, kalimba("B5", 0.4, decay=0.22), 0.12, 0.9)
+    add(x, pop(500, 1300, 0.4), 0.1)
+    return reverb(x, 0.14, tail=0.14), -5
+
+
+def s_laugh():
+    # Ha-ha-ha on a kazoo, each one a step lower.
+    x = silence(0.02)
+    for i, (f0, f1) in enumerate(((620, 500), (560, 450), (500, 400), (440, 330))):
+        add(x, kazoo(f0, f1, 0.05 + 0.015 * i, vel=0.9), 0.11 * i, 1.0 - 0.12 * i)
+    return x, -5
+
+
+def s_zaghrouta():
+    """The ululation: one high note broken by the tongue a dozen times a second, which
+    climbs, holds, and is thrown up at the end."""
+    dur = 1.15
+    n = int(dur * SR)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        climb = min(1.0, t / 0.25)
+        f = 980 + 260 * climb
+        if t > 0.95:
+            f *= 1 + 1.1 * (t - 0.95) / 0.2
+        # The tongue: the pitch leaps between two notes and the sound closes between them.
+        beat = math.sin(TWO_PI * 13.5 * t)
+        f *= 1.0 + 0.13 * (1 if beat > 0 else 0)
+        phase += TWO_PI * f / SR
+        voice = math.sin(phase) + 0.45 * math.sin(2 * phase) + 0.22 * math.sin(3 * phase)
+        gate = 0.35 + 0.65 * abs(beat) ** 0.5
+        env = min(1.0, t / 0.03) * min(1.0, (dur - t) / 0.08)
+        out[i] = voice * gate * env
+    x = filt(out, "bp", 2100, 0.6)
+    return reverb(x, 0.2, tail=0.25), -7
+
+
 SOUNDS = {
     "tap": (s_tap, "wav"),
     "tick": (s_tick, "wav"),
@@ -593,6 +648,10 @@ SOUNDS = {
     "coin": (s_coin, "wav"),
     "eliminated": (s_eliminated, "wav"),
     "notify": (s_notify, "wav"),
+    "splat": (s_splat, "wav"),
+    "heart": (s_heart, "wav"),
+    "laugh": (s_laugh, "wav"),
+    "zaghrouta": (s_zaghrouta, "wav"),
     "badge": (s_badge, "m4a"),
     "promote": (s_promote, "m4a"),
     "bingo": (s_bingo, "m4a"),

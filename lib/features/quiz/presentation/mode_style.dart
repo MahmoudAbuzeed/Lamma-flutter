@@ -36,6 +36,8 @@ ModeStyle modeStyleOf(BuildContext context, Mode mode) {
     'showdown' => (c.flameEnd, l10n.modeHookShowdown),
     'trivia-bingo' => (c.lilac, l10n.modeHookTriviaBingo),
     'teams' => (c.lagoon, l10n.modeHookTeams),
+    'where-is-it' => (c.lagoon, l10n.gameWhereIsItLine),
+    'hidden-picture' => (c.lilac, l10n.gameHiddenPictureLine),
     _ => (_derivedAccent(c, r), null),
   };
   final description = mode.description;

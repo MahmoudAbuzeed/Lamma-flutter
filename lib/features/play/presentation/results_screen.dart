@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:lamma_contracts/lamma_contracts.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/providers/core_providers.dart';
@@ -14,16 +15,21 @@ import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_look.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/quiz_document.dart';
 import '../../quiz/domain/quiz_enums.dart';
+import '../../share/presentation/result_card.dart';
+import '../../share/presentation/share_result.dart';
 import '../../topics/presentation/topic_progress.dart';
 import '../data/play_outbox.dart';
 import '../domain/play_models.dart';
 import '../engine/play_session.dart';
 import '../engine/play_session_state.dart';
+import '../renderers/pin_words.dart';
 import 'play_screen.dart';
 import 'review_answer_text.dart';
 
@@ -127,6 +133,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         ? null
         : delta!.levelReached(latest: ref.watch(progressProvider).value?.level);
     final isTopic = s.detail?.card.isBank ?? false;
+    final game = GameKey.ofTags(s.detail?.card.tags ?? const []);
     // Where the topic stands once this round is counted; absent until the play has landed.
     final bank = result?.bank;
     final topicDone = bank?.finished ?? false;
@@ -149,7 +156,12 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     levelGained: levelGained,
                     onStar: (_) => ref.read(sfxServiceProvider).play(Sfx.correctShort, volume: 0.7),
                   ),
-                  if (bank != null) ...[
+                  if (result != null) ...[
+                    const SizedBox(height: LammaSpace.md),
+                    ShareResultButton(onPressed: () => _share(s, result, game)),
+                  ],
+                  // A game goes on for as long as the player likes: it has no end to get to.
+                  if (bank != null && game == null) ...[
                     const SizedBox(height: LammaSpace.md),
                     StaggerIn(
                       index: 2,
@@ -265,38 +277,42 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                   for (final (i, item) in _reviewOrder(s))
                     StaggerIn(
                       index: 3 + i,
-                      child: _ReviewRow(
-                        index: i,
-                        prompt: item.prompt.text ?? '',
-                        // Ten "whose flag is this?" rows read the same; the picture tells them apart.
-                        pictureUrl: s.detail
-                            ?.preloadFor(
-                              item.prompt.kind == PromptKind.image
-                                  ? item.prompt.mediaId
-                                  : item.mediaId,
-                            )
-                            ?.thumbPicture,
-                        answerText: ReviewAnswerText(
-                          item: item,
-                          doc: s.doc,
-                          trueLabel: l10n.answerTrue,
-                          falseLabel: l10n.answerFalse,
-                          position: l10n.orderPosition,
-                        ),
-                        answer: s.answers[item.id],
-                        server: result?.forItem(item.id),
-                        // The mode may keep answers hidden at the end.
-                        onReveal: s.rules.revealAtEnd && s.answers[item.id] == null
-                            ? () => ref.read(playSessionProvider(args).notifier).revealOf(item.id)
-                            : null,
-                        onDispute:
-                            item.input.kind.isText &&
-                                s.answers[item.id] != null &&
-                                result != null &&
-                                (result.forItem(item.id)?.isCorrect == false)
-                            ? () => _dispute(item.id, s)
-                            : null,
-                      ),
+                      child: s.isPinGame
+                          ? _pinRow(context, s, i, item)
+                          : _ReviewRow(
+                              index: i,
+                              prompt: item.prompt.text ?? '',
+                              // Ten "whose flag is this?" rows read the same; the picture tells them apart.
+                              pictureUrl: s.detail
+                                  ?.preloadFor(
+                                    item.prompt.kind == PromptKind.image
+                                        ? item.prompt.mediaId
+                                        : item.mediaId,
+                                  )
+                                  ?.thumbPicture,
+                              answerText: ReviewAnswerText(
+                                item: item,
+                                doc: s.doc,
+                                trueLabel: l10n.answerTrue,
+                                falseLabel: l10n.answerFalse,
+                                position: l10n.orderPosition,
+                              ),
+                              answer: s.answers[item.id],
+                              server: result?.forItem(item.id),
+                              // The mode may keep answers hidden at the end.
+                              onReveal: s.rules.revealAtEnd && s.answers[item.id] == null
+                                  ? () => ref
+                                        .read(playSessionProvider(args).notifier)
+                                        .revealOf(item.id)
+                                  : null,
+                              onDispute:
+                                  item.input.kind.isText &&
+                                      s.answers[item.id] != null &&
+                                      result != null &&
+                                      (result.forItem(item.id)?.isCorrect == false)
+                                  ? () => _dispute(item.id, s)
+                                  : null,
+                            ),
                     ),
                 ],
               ),
@@ -351,6 +367,49 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  void _share(PlaySessionState s, PlayResult r, GameKey? game) {
+    final link = '${Env.appLinkBase}/quiz/${widget.quizId}';
+    unawaited(
+      showShareResult(
+        context,
+        share: SoloShare(
+          title: game?.title(context.l10n) ?? s.detail?.card.title ?? '',
+          emoji: game?.emoji ?? s.mode?.emoji ?? '⭐',
+          score: r.score,
+          correct: r.correct,
+          total: r.total,
+          marks: [for (final item in s.items) r.forItem(item.id)?.isCorrect ?? false],
+        ),
+        link: () async => link,
+      ),
+    );
+  }
+
+  /// A place on the globe is reviewed by its name and how far the pin was from it.
+  Widget _pinRow(BuildContext context, PlaySessionState s, int index, QuizItem item) {
+    final l10n = context.l10n;
+    final answer = s.answers[item.id];
+    final server = s.result?.forItem(item.id);
+    final place = server?.explanation ?? answer?.explanation ?? '';
+    return _ReviewRow(
+      index: index,
+      prompt: place,
+      pictureUrl: s.detail?.preloadFor(item.prompt.mediaId)?.thumbPicture,
+      answerText: ReviewAnswerText(
+        item: item,
+        doc: s.doc,
+        trueLabel: l10n.answerTrue,
+        falseLabel: l10n.answerFalse,
+        position: l10n.orderPosition,
+      ),
+      answer: answer,
+      server: server,
+      note: answer == null
+          ? null
+          : pinDistanceLine(l10n, pinDistanceKm(answer.payload, server?.reveal ?? answer.reveal)),
     );
   }
 
@@ -798,6 +857,7 @@ class _ReviewRow extends StatelessWidget {
     this.pictureUrl,
     this.onDispute,
     this.onReveal,
+    this.note,
   });
 
   static const double _thumb = 44;
@@ -811,6 +871,9 @@ class _ReviewRow extends StatelessWidget {
   final ItemAnswer? answer;
   final PerItemResult? server;
   final VoidCallback? onDispute;
+
+  /// Said under [prompt] in place of the answers and the fact, right or wrong.
+  final String? note;
 
   /// Fetches the right answer of a question left open.
   final Future<Reveal?> Function()? onReveal;
@@ -861,13 +924,15 @@ class _ReviewRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    if (correct != true && revealText != null)
+                    if (note case final line?)
+                      Text(line, style: LammaType.labelMd.copyWith(color: c.textSecondary)),
+                    if (note == null && correct != true && revealText != null)
                       _AnswerLine(
                         icon: LammaIcons.target,
                         text: revealText,
                         style: LammaType.labelLg.copyWith(color: c.correct),
                       ),
-                    if (correct == false && yours != null)
+                    if (note == null && correct == false && yours != null)
                       _AnswerLine(
                         icon: LammaIcons.edit,
                         text: yours,
@@ -881,7 +946,9 @@ class _ReviewRow extends StatelessWidget {
                       ),
                     if (skipped && revealText == null && onReveal != null)
                       _RevealOnTap(fetch: onReveal!, answerText: answerText),
-                    if (server?.explanation != null && server!.explanation!.isNotEmpty)
+                    if (note == null &&
+                        server?.explanation != null &&
+                        server!.explanation!.isNotEmpty)
                       Text(
                         server!.explanation!,
                         style: LammaType.bodySm.copyWith(color: c.textSecondary),

@@ -15,6 +15,8 @@ import '../../features/curation/presentation/pack_review_screens.dart';
 import '../../features/discover/presentation/creator_screen.dart';
 import '../../features/discover/presentation/discover_screens.dart';
 import '../../features/discover/presentation/feed_list_screen.dart';
+import '../../features/games/domain/game.dart';
+import '../../features/games/presentation/game_screen.dart';
 import '../../features/home/presentation/home_tab.dart';
 import '../../features/home/presentation/main_shell.dart';
 import '../../features/match/presentation/live_match_screen.dart';
@@ -360,6 +362,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         // A link to it lands Home while the store is closed to the account.
         redirect: (_, _) => ref.read(storeOpenProvider) ? null : Routes.home,
         builder: (_, _) => const PlansScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/games/:key',
+        // A link to a game this build does not have opens Home.
+        redirect: (_, s) => GameKey.of(s.pathParameters['key']) == null ? Routes.home : null,
+        builder: (_, s) => GameScreen(game: GameKey.of(s.pathParameters['key'])!),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

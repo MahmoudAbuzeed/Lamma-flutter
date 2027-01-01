@@ -73,6 +73,17 @@ double closenessFromDistance(double distance, double tolerance) {
   return 1 - (distance - tolerance) / (limit - tolerance);
 }
 
+/// A pin this near is on the spot: a thumb on a globe is no finer.
+const mapOnTheSpotKm = 25.0;
+
+/// How near a dropped pin is, 0..1: it falls all the way to [reachKm], fastest near the
+/// place, so of two pins the nearer one always earns more.
+double closenessFromPin(double km, double reachKm) {
+  if (km <= mapOnTheSpotKm) return 1;
+  if (km >= reachKm) return 0;
+  return math.pow((reachKm - km) / (reachKm - mapOnTheSpotKm), 2).toDouble();
+}
+
 /// Jeopardy-style bet: never above the current score, but always at least
 /// `min`, so a player at (or below) zero can still climb back.
 int clampWager(num points, WagerRule cfg, int score) {

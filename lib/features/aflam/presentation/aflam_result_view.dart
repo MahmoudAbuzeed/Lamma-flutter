@@ -8,6 +8,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
 import '../../rooms/presentation/team_look.dart';
+import '../../share/presentation/share_result.dart';
 import '../domain/aflam_models.dart';
 import 'aflam_format.dart';
 import 'aflam_match_view.dart';
@@ -246,6 +247,8 @@ class AflamWinnerView extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: LammaSpace.lg),
+        ShareMatchButton(matchId: matchId, roomId: roomId),
         if (v.awards.isNotEmpty) ...[
           const SizedBox(height: LammaSpace.lg),
           GlowCard(

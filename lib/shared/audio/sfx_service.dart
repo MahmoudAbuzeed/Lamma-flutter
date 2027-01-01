@@ -26,6 +26,12 @@ enum Sfx {
   eliminated('eliminated.wav'),
   notify('notify.wav'),
 
+  /// Thrown in a room by one player at another.
+  splat('splat.wav'),
+  heart('heart.wav'),
+  laugh('laugh.wav'),
+  zaghrouta('zaghrouta.wav'),
+
   /// Someone else in the room came on the voice or video call.
   callJoin('call_join.wav'),
   badge('badge.m4a'),

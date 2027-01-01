@@ -19,6 +19,8 @@ import '../../../shared/widgets/quiz_card_tile.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_screen.dart';
 import '../../monetization/presentation/premium_gate.dart';
 import '../../party_packs/data/party_packs.dart' show playsInParty;
 import '../../play/data/answer_way_controller.dart';
@@ -81,17 +83,21 @@ class _QuizDetailScreenState extends ConsumerState<QuizDetailScreen> {
         appBar: const LammaAppBar(),
         body: Center(child: Text(describeError(context, e))),
       ),
-      data: (d) => _Body(
-        detail: d,
-        modeRef:
-            _modeRef ??
-            (widget.initialModeRef == null ? null : d.modeByRef(widget.initialModeRef!)?.ref) ??
-            d.defaultMode?.ref,
-        picked: _modeRef != null,
-        onMode: (m) => setState(() => _modeRef = m.ref),
-        playContext: widget.playContext,
-        packId: widget.packId,
-      ),
+      data: (d) => switch (GameKey.ofTags(d.card.tags)) {
+        // A game's pack has no page of its own: a play of it in the history opens the game.
+        final GameKey game => GameScreen(game: game),
+        null => _Body(
+          detail: d,
+          modeRef:
+              _modeRef ??
+              (widget.initialModeRef == null ? null : d.modeByRef(widget.initialModeRef!)?.ref) ??
+              d.defaultMode?.ref,
+          picked: _modeRef != null,
+          onMode: (m) => setState(() => _modeRef = m.ref),
+          playContext: widget.playContext,
+          packId: widget.packId,
+        ),
+      },
     );
   }
 }

@@ -50,6 +50,8 @@ abstract class Mode with _$Mode {
     final r = parsed;
     if (slug == 'live-5') return '5️⃣';
     if (slug == 'showdown') return '⚔️';
+    if (slug == 'where-is-it') return '🌍';
+    if (slug == 'hidden-picture') return '🧩';
     if (slug == 'party' || r.party.enabled) return '🎉';
     if (r.bingo.enabled) return '🎱';
     if (r.buzzer.enabled) return '🔔';

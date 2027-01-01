@@ -137,6 +137,42 @@ class GlobeRegion {
 class GlobeBounds {
   const GlobeBounds({required this.lat, required this.lng, required this.radiusDeg});
 
+  /// The smallest view that holds every one of [points] (latitude, longitude), never closer
+  /// than [minRadiusDeg], so a place keeps the land around it.
+  factory GlobeBounds.around(Iterable<(double, double)> points, {double minRadiusDeg = 5}) {
+    var x = 0.0;
+    var y = 0.0;
+    var z = 0.0;
+    final units = [
+      for (final (lat, lng) in points)
+        (
+          math.cos(lat * _deg) * math.cos(lng * _deg),
+          math.cos(lat * _deg) * math.sin(lng * _deg),
+          math.sin(lat * _deg),
+        ),
+    ];
+    for (final (ux, uy, uz) in units) {
+      x += ux;
+      y += uy;
+      z += uz;
+    }
+    final n = math.sqrt(x * x + y * y + z * z);
+    if (n < 1e-9) return const GlobeBounds(lat: 0, lng: 0, radiusDeg: 90);
+    x /= n;
+    y /= n;
+    z /= n;
+    var radius = 0.0;
+    for (final (ux, uy, uz) in units) {
+      radius = math.max(radius, math.acos((x * ux + y * uy + z * uz).clamp(-1.0, 1.0)) / _deg);
+    }
+    return GlobeBounds(
+      lat: math.asin(z) / _deg,
+      lng: math.atan2(y, x) / _deg,
+      // A little room, for the pin that stands on the edge.
+      radiusDeg: math.max(radius * 1.25, minRadiusDeg),
+    );
+  }
+
   final double lat;
   final double lng;
   final double radiusDeg;

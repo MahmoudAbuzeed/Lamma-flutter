@@ -23,6 +23,9 @@ import '../../call/data/call_controller.dart';
 import '../../call/presentation/call_widgets.dart';
 import '../../community/data/community_repository.dart';
 import '../../community/presentation/community_widgets.dart';
+import '../../games/data/games_repository.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/game_steps.dart';
 import '../../home/presentation/widgets/home_widgets.dart';
 import '../../match/domain/match_models.dart';
 import '../../monetization/data/subscription_repository.dart';
@@ -41,6 +44,7 @@ import 'join_requests_sheet.dart';
 import 'party_options.dart';
 import 'pinned_rooms.dart';
 import 'room_player_sheet.dart';
+import 'room_reactions_view.dart';
 import 'room_size_picker.dart';
 import 'team_sides.dart';
 
@@ -191,6 +195,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
     final room = state?.room;
     final modeRef = room?.settings.nextModeId;
     final aflam = modeRef == aflamModeRef;
+    // A game of the shelf: its pack and its mode are one thing, so nothing is picked here.
+    final game = GameKey.of(modeRef);
     final teams =
         modeRef != null &&
         !aflam &&
@@ -201,243 +207,264 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leaveRoom();
       },
-      child: LammaScaffold(
-        accent: c.coral,
-        ambient: true,
-        appBar: LammaAppBar(
-          title: (room?.title?.isNotEmpty ?? false) ? room!.title : l10n.tabLive,
-          actions: [
-            if (session.iAmHost && room != null && !room.isPublic && lobbyOn)
-              JoinRequestsButton(roomId: widget.roomId),
-            if (session.iAmHost && room != null) ...[
-              IconButton(
-                tooltip: l10n.roomSettings,
-                onPressed: () => _settingsSheet(context, room),
-                icon: const Icon(LammaIcons.tune),
-              ),
+      child: ReactionLayer(
+        roomId: widget.roomId,
+        child: LammaScaffold(
+          accent: c.coral,
+          ambient: true,
+          appBar: LammaAppBar(
+            title: (room?.title?.isNotEmpty ?? false) ? room!.title : l10n.tabLive,
+            actions: [
+              if (session.iAmHost && room != null && !room.isPublic && lobbyOn)
+                JoinRequestsButton(roomId: widget.roomId),
+              if (session.iAmHost && room != null) ...[
+                IconButton(
+                  tooltip: l10n.roomSettings,
+                  onPressed: () => _settingsSheet(context, room),
+                  icon: const Icon(LammaIcons.tune),
+                ),
+              ],
+              if (room != null)
+                _RoomMenu(
+                  isHost: session.iAmHost,
+                  pinned: room.isPinned,
+                  isOwner: room.ownerUserId == myId,
+                  callOff: callOff,
+                  onPick: (pick) => unawaited(_onMenu(pick, room)),
+                ),
             ],
-            if (room != null)
-              _RoomMenu(
-                isHost: session.iAmHost,
-                pinned: room.isPinned,
-                isOwner: room.ownerUserId == myId,
-                callOff: callOff,
-                onPick: (pick) => unawaited(_onMenu(pick, room)),
-              ),
-          ],
-        ),
-        body: session.status == RoomStatus.joining || state == null || room == null
-            ? Center(
-                child: session.status == RoomStatus.error
-                    ? Padding(
-                        padding: const EdgeInsets.all(LammaSpace.xl),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Mascot(size: 110, mood: MascotMood.sad),
-                            const SizedBox(height: LammaSpace.md),
-                            Text(
-                              _joinError(context, session),
-                              style: LammaType.bodyLg.copyWith(color: c.textPrimary),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: LammaSpace.lg),
-                            LammaButton(
-                              label: l10n.retry,
-                              icon: const Icon(LammaIcons.refresh),
-                              expand: false,
-                              onPressed: _rejoin,
-                            ),
-                          ],
-                        ),
-                      )
-                    : const Mascot(size: 120, mood: MascotMood.thinking),
-              )
-            : ListView(
-                padding: const EdgeInsets.all(LammaSpace.gutter),
-                children: [
-                  if (aflam)
-                    const AflamLobbyHeader()
-                  else
-                    _PickedQuiz(
-                      settings: room.settings,
-                      isHost: session.iAmHost,
-                      onPickQuiz: _pickQuiz,
-                      onPatch: _patch,
-                      setupOpen: _setupOpen,
-                      onOpenSetup: () => setState(() => _setupOpen = true),
-                    ),
-                  const SizedBox(height: LammaSpace.lg),
-                  StaggerIn(
-                    index: 0,
-                    child: _CodeCard(
-                      roomId: widget.roomId,
-                      code: room.code,
-                      isPublic: room.isPublic,
-                    ),
-                  ),
-                  const SizedBox(height: LammaSpace.md),
-                  if (room.isPinned || session.iAmHost) ...[
-                    PinnedRoomCard(roomId: widget.roomId),
-                    const SizedBox(height: LammaSpace.md),
-                  ],
-                  CallBar(roomId: widget.roomId),
-                  VideoStrip(roomId: widget.roomId, onParticipantTap: _openPlayer),
-                  const SizedBox(height: LammaSpace.md),
-                  if (session.rematchAt != null) ...[
-                    GlowCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: LammaSpace.lg,
-                        vertical: LammaSpace.md,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(LammaIcons.replay, size: LammaIconSize.md, color: c.saffronText),
-                          const SizedBox(width: LammaSpace.sm),
-                          Countdown(
-                            until: session.rematchAt!.toUtc(),
-                            style: LammaType.statLg.copyWith(color: c.saffronText),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: LammaSpace.md),
-                  ],
-                  GlowCard(
-                    padding: const EdgeInsets.symmetric(vertical: LammaSpace.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg),
-                          child: Row(
+          ),
+          body: session.status == RoomStatus.joining || state == null || room == null
+              ? Center(
+                  child: session.status == RoomStatus.error
+                      ? Padding(
+                          padding: const EdgeInsets.all(LammaSpace.xl),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.waitingForPlayers,
-                                  style: LammaType.titleLg.copyWith(color: c.textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (state.spectators.isNotEmpty) ...[
-                                Icon(LammaIcons.eye, size: LammaIconSize.sm, color: c.textMuted),
-                                const SizedBox(width: LammaSpace.xs),
-                                Text(
-                                  '${state.spectators.length}',
-                                  style: LammaType.statMd.copyWith(color: c.textMuted),
-                                  textDirection: TextDirection.ltr,
-                                ),
-                                const SizedBox(width: LammaSpace.md),
-                              ],
-                              Icon(
-                                LammaIcons.users,
-                                size: LammaIconSize.sm,
-                                color: c.textSecondary,
-                              ),
-                              const SizedBox(width: LammaSpace.xs),
+                              const Mascot(size: 110, mood: MascotMood.sad),
+                              const SizedBox(height: LammaSpace.md),
                               Text(
-                                room.settings.maxPlayers == null
-                                    ? '${state.players.length}'
-                                    : '${state.players.length} / ${room.settings.maxPlayers}',
-                                style: LammaType.statMd.copyWith(color: c.textSecondary),
-                                textDirection: TextDirection.ltr,
+                                _joinError(context, session),
+                                style: LammaType.bodyLg.copyWith(color: c.textPrimary),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: LammaSpace.lg),
+                              LammaButton(
+                                label: l10n.retry,
+                                icon: const Icon(LammaIcons.refresh),
+                                expand: false,
+                                onPressed: _rejoin,
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: LammaSpace.sm),
-                        for (final (i, p) in state.players.take(_rows).indexed)
-                          StaggerIn(
-                            index: i,
-                            child: _PlayerRow(
-                              roomId: widget.roomId,
-                              player: p,
-                              isMe: p.userId == myId,
-                              onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
-                            ),
-                          ),
-                        if (state.players.length > _rows)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              LammaSpace.lg,
-                              LammaSpace.md,
-                              LammaSpace.lg,
-                              0,
-                            ),
-                            child: Wrap(
-                              spacing: LammaSpace.sm,
-                              runSpacing: LammaSpace.md,
-                              children: [
-                                for (final p in state.players.skip(_rows))
-                                  _PlayerAvatar(
-                                    roomId: widget.roomId,
-                                    player: p,
-                                    isMe: p.userId == myId,
-                                    onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
+                        )
+                      : const Mascot(size: 120, mood: MascotMood.thinking),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(LammaSpace.gutter),
+                  children: [
+                    if (aflam)
+                      const AflamLobbyHeader()
+                    else if (game != null)
+                      GameLobbyHeader(game: game, onChange: session.iAmHost ? _pickQuiz : null)
+                    else
+                      _PickedQuiz(
+                        settings: room.settings,
+                        isHost: session.iAmHost,
+                        onPickQuiz: _pickQuiz,
+                        onPatch: _patch,
+                        setupOpen: _setupOpen,
+                        onOpenSetup: () => setState(() => _setupOpen = true),
+                      ),
+                    const SizedBox(height: LammaSpace.lg),
+                    StaggerIn(
+                      index: 0,
+                      child: _CodeCard(
+                        roomId: widget.roomId,
+                        code: room.code,
+                        isPublic: room.isPublic,
+                      ),
                     ),
-                  ),
-                  if (aflam)
-                    AflamLobbyPanel(
-                      roomId: widget.roomId,
-                      state: state,
-                      myId: myId,
-                      onPatch: _patch,
-                    )
-                  else ...[
-                    if (teams) ...[
-                      const SizedBox(height: LammaSpace.lg),
-                      TeamSides(roomId: widget.roomId, state: state, myId: myId, captains: true),
+                    const SizedBox(height: LammaSpace.md),
+                    if (room.isPinned || session.iAmHost) ...[
+                      PinnedRoomCard(roomId: widget.roomId),
+                      const SizedBox(height: LammaSpace.md),
                     ],
-                    // The host reads it where they pick the mode, while that is open.
-                    if (!(session.iAmHost && _setupOpen)) _HowToPlay(settings: room.settings),
-                  ],
-                ],
-              ),
-        bottom: state == null || room == null || session.status == RoomStatus.joining
-            ? null
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    LammaSpace.gutter,
-                    LammaSpace.sm,
-                    LammaSpace.gutter,
-                    LammaSpace.sm,
-                  ),
-                  child: session.iAmHost
-                      ? (aflam
-                            ? _AflamStartButton(
-                                blocker: aflamBlocker(state),
-                                starting: _starting,
-                                onStart: _start,
-                              )
-                            : _StartButton(
-                                settings: room.settings,
-                                others: state.players.where((p) => p.userId != myId).length,
-                                teamsReady: !teams || state.teamsCanStart,
-                                starting: _starting,
-                                onStart: _start,
-                              ))
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    RoomBar(roomId: widget.roomId),
+                    VideoStrip(roomId: widget.roomId, onParticipantTap: _openPlayer),
+                    const SizedBox(height: LammaSpace.md),
+                    if (session.rematchAt != null) ...[
+                      GlowCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: LammaSpace.lg,
+                          vertical: LammaSpace.md,
+                        ),
+                        child: Row(
                           children: [
-                            const Mascot(size: 40, mood: MascotMood.idle),
+                            Icon(LammaIcons.replay, size: LammaIconSize.md, color: c.saffronText),
                             const SizedBox(width: LammaSpace.sm),
-                            Flexible(
-                              child: Text(
-                                l10n.waitingForHost,
-                                style: LammaType.bodyMd.copyWith(color: c.textSecondary),
-                              ),
+                            Countdown(
+                              until: session.rematchAt!.toUtc(),
+                              style: LammaType.statLg.copyWith(color: c.saffronText),
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: LammaSpace.md),
+                    ],
+                    GlowCard(
+                      padding: const EdgeInsets.symmetric(vertical: LammaSpace.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: LammaSpace.lg),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.waitingForPlayers,
+                                    style: LammaType.titleLg.copyWith(color: c.textPrimary),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (state.spectators.isNotEmpty) ...[
+                                  Icon(LammaIcons.eye, size: LammaIconSize.sm, color: c.textMuted),
+                                  const SizedBox(width: LammaSpace.xs),
+                                  Text(
+                                    '${state.spectators.length}',
+                                    style: LammaType.statMd.copyWith(color: c.textMuted),
+                                    textDirection: TextDirection.ltr,
+                                  ),
+                                  const SizedBox(width: LammaSpace.md),
+                                ],
+                                Icon(
+                                  LammaIcons.users,
+                                  size: LammaIconSize.sm,
+                                  color: c.textSecondary,
+                                ),
+                                const SizedBox(width: LammaSpace.xs),
+                                Text(
+                                  room.settings.maxPlayers == null
+                                      ? '${state.players.length}'
+                                      : '${state.players.length} / ${room.settings.maxPlayers}',
+                                  style: LammaType.statMd.copyWith(color: c.textSecondary),
+                                  textDirection: TextDirection.ltr,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: LammaSpace.sm),
+                          for (final (i, p) in state.players.take(_rows).indexed)
+                            StaggerIn(
+                              index: i,
+                              child: _PlayerRow(
+                                roomId: widget.roomId,
+                                player: p,
+                                isMe: p.userId == myId,
+                                onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
+                              ),
+                            ),
+                          if (state.players.length > _rows)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                LammaSpace.lg,
+                                LammaSpace.md,
+                                LammaSpace.lg,
+                                0,
+                              ),
+                              child: Wrap(
+                                spacing: LammaSpace.sm,
+                                runSpacing: LammaSpace.md,
+                                children: [
+                                  for (final p in state.players.skip(_rows))
+                                    _PlayerAvatar(
+                                      roomId: widget.roomId,
+                                      player: p,
+                                      isMe: p.userId == myId,
+                                      onOpen: p.userId != myId ? () => _openPlayer(p.userId) : null,
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (aflam)
+                      AflamLobbyPanel(
+                        roomId: widget.roomId,
+                        state: state,
+                        myId: myId,
+                        onPatch: _patch,
+                      )
+                    else ...[
+                      if (teams) ...[
+                        const SizedBox(height: LammaSpace.lg),
+                        TeamSides(roomId: widget.roomId, state: state, myId: myId, captains: true),
+                      ],
+                      if (game != null) ...[
+                        const SizedBox(height: LammaSpace.lg),
+                        GameSteps(
+                          game: game,
+                          room: true,
+                          roundSize:
+                              ref
+                                  .watch(gamesProvider)
+                                  .value
+                                  ?.where((g) => g.game == game)
+                                  .firstOrNull
+                                  ?.roundSize ??
+                              10,
+                        ),
+                      ]
+                      // The host reads it where they pick the mode, while that is open.
+                      else if (!(session.iAmHost && _setupOpen))
+                        _HowToPlay(settings: room.settings),
+                    ],
+                  ],
                 ),
-              ),
+          bottom: state == null || room == null || session.status == RoomStatus.joining
+              ? null
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      LammaSpace.gutter,
+                      LammaSpace.sm,
+                      LammaSpace.gutter,
+                      LammaSpace.sm,
+                    ),
+                    child: session.iAmHost
+                        ? (aflam
+                              ? _AflamStartButton(
+                                  blocker: aflamBlocker(state),
+                                  starting: _starting,
+                                  onStart: _start,
+                                )
+                              : _StartButton(
+                                  settings: room.settings,
+                                  others: state.players.where((p) => p.userId != myId).length,
+                                  teamsReady: !teams || state.teamsCanStart,
+                                  starting: _starting,
+                                  onStart: _start,
+                                ))
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Mascot(size: 40, mood: MascotMood.idle),
+                              const SizedBox(width: LammaSpace.sm),
+                              Flexible(
+                                child: Text(
+                                  l10n.waitingForHost,
+                                  style: LammaType.bodyMd.copyWith(color: c.textSecondary),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+        ),
       ),
     );
   }
@@ -597,7 +624,8 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         (ref.read(modeByRefProvider(s.nextModeId!)).value?.isParty ?? false);
     if (party && !s.tableParty) await _room.updateSettings(tablePartySettings());
     // A room made before its mode had the host's seconds: what the lobby shows is played.
-    if (!party && s.nextItemSeconds == null) {
+    // A game of the shelf keeps its own time.
+    if (!party && s.nextItemSeconds == null && GameKey.of(s.nextModeId) == null) {
       final mode = ref.read(modeByRefProvider(s.nextModeId!)).value;
       if (mode != null && mode.timesQuestions) {
         await _room.updateSettings({'nextItemSeconds': ItemSecondsOption.initial});
@@ -700,7 +728,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         builder: (ctx, setSheet) {
           final l10n = ctx.l10n;
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(LammaSpace.gutter),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -754,6 +782,14 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         value: s.autoRematch,
                         onChanged: (v) => setSheet(() => s = s.copyWith(autoRematch: v)),
                       ),
+                      if (ref.read(flagProvider(FlagKeys.reactions)))
+                        LammaSwitchRow(
+                          icon: LammaIcons.confetti,
+                          title: l10n.reactSetting,
+                          subtitle: l10n.reactSettingHint,
+                          value: s.reactions,
+                          onChanged: (v) => setSheet(() => s = s.copyWith(reactions: v)),
+                        ),
                       if (listable)
                         LammaSwitchRow(
                           icon: LammaIcons.home,
@@ -774,6 +810,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         if (!room.isPublic && s.maxPlayers != null) 'videoEnabled': s.videoEnabled,
                         'allowLateJoin': s.allowLateJoin,
                         'autoRematch': s.autoRematch,
+                        if (ref.read(flagProvider(FlagKeys.reactions))) 'reactions': s.reactions,
                         if (listable) 'listed': s.listed,
                       });
                       if (ctx.mounted) {

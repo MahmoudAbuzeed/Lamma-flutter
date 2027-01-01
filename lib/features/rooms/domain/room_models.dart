@@ -54,6 +54,9 @@ abstract class RoomSettings with _$RoomSettings {
 
     /// A private room on the players' home list ("Show on home"); a public room always is.
     @Default(true) bool listed,
+
+    /// Whether the players may throw things at each other (tomatoes, hearts).
+    @Default(true) bool reactions,
   }) = _RoomSettings;
 
   const RoomSettings._();

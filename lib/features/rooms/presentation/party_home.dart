@@ -13,6 +13,9 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../aflam/domain/aflam_models.dart' show aflamModeRef;
 import '../../discover/data/discover_repository.dart';
+import '../../games/data/games_repository.dart';
+import '../../games/domain/game.dart';
+import '../../games/presentation/games_shelf.dart';
 import '../../home/presentation/widgets/home_entrance.dart';
 import '../../home/presentation/widgets/missions_card.dart';
 import '../../monetization/presentation/premium_gate.dart';
@@ -46,6 +49,7 @@ class PartyHome extends ConsumerStatefulWidget {
       ..invalidate(publicRoomsProvider)
       ..invalidate(lobbyRoomsProvider)
       ..invalidate(premiumPicksProvider)
+      ..invalidate(gamesProvider)
       ..read(socialVersionProvider.notifier).bump();
     if (ref.read(flagProvider(FlagKeys.rooms))) await ref.read(myRoomsProvider.future);
   }
@@ -58,9 +62,6 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
   /// A room in a match: it is waiting for its player at the top of the page.
   /// A pinned room others are playing in without them keeps its place among the pinned ones.
   static bool _isLive(RoomSummary room) => room.status == 'IN_MATCH' && room.seated;
-
-  /// Above this text size two game tiles side by side have no room for their words.
-  static const double _tilesUpToScale = 1.3;
 
   /// Hosting starts with the quiz: pick one, then set the party up around it.
   Future<void> _hostParty() async {
@@ -173,11 +174,18 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             onTap: () => context.push(Routes.showdown),
           )
         : null;
-    final games = [?aflam, ?showdown];
-    final sideBySide =
-        games.length == 2 &&
-        MediaQuery.textScalerOf(context).scale(1) <= _tilesUpToScale &&
-        MediaQuery.sizeOf(context).width >= 340;
+    // The games of the shelf first, the newest thing to play together.
+    final shelf = roomsOn
+        ? [
+            for (final e in ref.watch(gamesProvider).value ?? const <GameEntry>[])
+              if (e.room) ?e.game,
+          ]
+        : const <GameKey>[];
+    final games = [
+      for (final g in shelf) (bool tile) => GameCard(game: g, tile: tile),
+      ?aflam,
+      ?showdown,
+    ];
 
     // Sections are dealt in the order they are listed. Each keeps its state by name when
     // another arrives above it (an invitation while a code is being typed).
@@ -220,25 +228,7 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             entry('games-title', SectionHeader(title: l10n.moreGames), gutter: false),
             const SizedBox(height: LammaSpace.sm),
           ],
-          if (sideBySide)
-            entry(
-              'games',
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: games[0](true)),
-                    const SizedBox(width: LammaSpace.md),
-                    Expanded(child: games[1](true)),
-                  ],
-                ),
-              ),
-            )
-          else
-            for (final (i, game) in games.indexed) ...[
-              if (i > 0) gap,
-              entry('game-$i', game(false)),
-            ],
+          entry('games', GameGrid(cards: games)),
         ],
         if (hostPartyOn)
           entry(

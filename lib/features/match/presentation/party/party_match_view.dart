@@ -11,6 +11,7 @@ import '../../../call/presentation/call_widgets.dart';
 import '../../../play/prompts/prompt_view.dart';
 import '../../../quiz/data/quiz_repository.dart';
 import '../../../rooms/presentation/room_player_sheet.dart';
+import '../../../rooms/presentation/room_reactions_view.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
 import '../match_widgets.dart';
@@ -109,7 +110,7 @@ class PartyMatchView extends ConsumerWidget {
       PartyStage.vote => PartyVoteView(matchId: matchId),
       PartyStage.stake => PartyStakeView(matchId: matchId),
       PartyStage.stakes => PartyStakesView(matchId: matchId),
-      PartyStage.winner => PartyWinnerView(matchId: matchId),
+      PartyStage.winner => PartyWinnerView(matchId: matchId, roomId: roomId),
       PartyStage.paused => const Center(child: LammaEmoji('⏸', size: 52)),
       PartyStage.aborted => Center(
         child: LammaButton(label: l10n.ok, expand: false, onPressed: () => context.pop()),
@@ -151,7 +152,7 @@ class PartyMatchView extends ConsumerWidget {
                   if (room != null && !tight)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
-                      child: RepaintBoundary(child: CallBar(roomId: room)),
+                      child: RepaintBoundary(child: RoomBar(roomId: room)),
                     ),
                   AnimatedSize(
                     duration: context.motion.structure ? Motion.base : Duration.zero,

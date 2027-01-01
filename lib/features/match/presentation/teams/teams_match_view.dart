@@ -13,6 +13,7 @@ import '../../../call/data/call_controller.dart';
 import '../../../call/presentation/call_widgets.dart';
 import '../../../play/hud/play_hud.dart';
 import '../../../rooms/presentation/room_player_sheet.dart';
+import '../../../rooms/presentation/room_reactions_view.dart';
 import '../../../rooms/presentation/team_look.dart';
 import '../../data/match_controller.dart';
 import '../../domain/match_models.dart';
@@ -131,7 +132,7 @@ class _TeamsMatchViewState extends ConsumerState<TeamsMatchView> {
     final answering = v.phase == MatchPhase.question || v.phase == MatchPhase.locked;
     final showWinner = v.phase == MatchPhase.podium || (v.over && v.podium);
     final Widget stage = switch (v.phase) {
-      _ when showWinner => TeamWinnerView(matchId: widget.matchId),
+      _ when showWinner => TeamWinnerView(matchId: widget.matchId, roomId: room),
       MatchPhase.starting => _Starting(matchId: widget.matchId),
       MatchPhase.roundIntro => _Intro(matchId: widget.matchId, direction: direction),
       MatchPhase.question ||
@@ -223,7 +224,7 @@ class _TeamsMatchViewState extends ConsumerState<TeamsMatchView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (!tight) _PrivateVoice(matchId: widget.matchId, roomId: room),
-                            RepaintBoundary(child: CallBar(roomId: room)),
+                            RepaintBoundary(child: RoomBar(roomId: room)),
                           ],
                         ),
                       ),

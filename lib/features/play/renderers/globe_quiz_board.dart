@@ -56,8 +56,12 @@ class GlobeQuizBoard extends ConsumerStatefulWidget {
     this.pointMode = false,
     this.itemKey,
     this.revealPoint,
+    this.pins = const [],
+    this.initialPin,
     this.onRegionTap,
     this.onConfirmPoint,
+    this.onPinMoved,
+    this.showDock = true,
     this.tapMode = kGlobeTapMode,
     this.cameraKey,
   });
@@ -74,9 +78,23 @@ class GlobeQuizBoard extends ConsumerStatefulWidget {
 
   /// Changes with the prompt; resets the pin and the selection.
   final String? itemKey;
+
+  /// The right place, once it is known: the globe turns to show it with every pin.
   final GlobePoint? revealPoint;
+
+  /// Everyone's pins, for a room's reveal.
+  final List<GlobePin> pins;
+
+  /// The pin the board opens with (one already sent, seen again after a reconnect).
+  final GlobePoint? initialPin;
   final ValueChanged<String>? onRegionTap;
   final void Function(double lat, double lng)? onConfirmPoint;
+
+  /// The pin was dropped or moved, and not confirmed yet.
+  final void Function(double lat, double lng)? onPinMoved;
+
+  /// The line under the globe, with its button.
+  final bool showDock;
   final WidgetBuilder fallback;
   final GlobeTapMode tapMode;
 
@@ -95,7 +113,8 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
   String? _memoryKey;
   String? _framedFor;
   String? _selectedId;
-  GlobePoint? _pin;
+  late GlobePoint? _pin = widget.initialPin;
+  GlobeCamera? _opening;
   String? _flash;
   Timer? _flashTimer;
   bool _tracked = false;
@@ -121,8 +140,34 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
     if (old.itemKey != widget.itemKey) {
       _pin = null;
       _selectedId = null;
+      // The next place can be anywhere: back to the whole world.
+      if (widget.pointMode && _opening != null) _fly(_opening!);
     }
+    if (widget.revealPoint != null && old.revealPoint != widget.revealPoint) _showReveal();
   }
+
+  /// Turns the globe until the right place and every pin are in view.
+  void _showReveal() {
+    final right = widget.revealPoint;
+    if (right == null) return;
+    _fly(
+      GlobeCamera.framing(
+        GlobeBounds.around([
+          (right.lat, right.lng),
+          if (_pin case final own?) (own.lat, own.lng),
+          for (final p in widget.pins) (p.at.lat, p.at.lng),
+        ]),
+        fill: 0.7,
+      ),
+    );
+  }
+
+  void _fly(GlobeCamera to) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _controller.flyTo(to, animate: context.motion.structure);
+  });
+
+  /// How far in a pin can be placed: 25 km is a fingertip there.
+  static const double _pinZoom = 24;
 
   @override
   void dispose() {
@@ -187,7 +232,8 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
           GlobeData.boundsOf([for (final id in svgIds) resolve(id)!]) ??
           const GlobeBounds(lat: 20, lng: 20, radiusDeg: 90);
       final opening = GlobeCamera.framing(bounds);
-      _controller.maxZoom = GlobeCamera.zoomLimitFor(opening.zoom);
+      _opening = opening;
+      _controller.maxZoom = widget.pointMode ? _pinZoom : GlobeCamera.zoomLimitFor(opening.zoom);
       final cameraKey = widget.cameraKey;
       final memoryKey = cameraKey == null ? null : '$cameraKey|$frameKey';
       _memoryKey = memoryKey;
@@ -201,6 +247,8 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
           if (mounted) _controller.flyTo(opening, animate: animate);
         });
       }
+      // Built for a reveal (a live match makes a new board for it).
+      if (widget.revealPoint != null) _showReveal();
     }
 
     final program = ref.watch(globeShaderProvider).value;
@@ -240,6 +288,7 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
       selectedId: _selectedId,
       pin: _pin,
       revealPoint: widget.revealPoint,
+      pins: widget.pins,
     );
 
     void onRegionTap(String svgId) {
@@ -257,6 +306,7 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
     void onPointTap(double lat, double lng) {
       if (!widget.enabled) return;
       setState(() => _pin = GlobePoint(lat, lng));
+      widget.onPinMoved?.call(lat, lng);
     }
 
     VoidCallback? confirm;
@@ -304,34 +354,35 @@ class _GlobeQuizBoardState extends ConsumerState<GlobeQuizBoard> {
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 4, LammaSpace.gutter, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  child: Text(
-                    dockText,
-                    key: ValueKey(dockText),
-                    style: LammaType.labelLg.copyWith(color: c.textSecondary),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+        if (widget.showDock)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(LammaSpace.gutter, 4, LammaSpace.gutter, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: Motion.fast,
+                    child: Text(
+                      dockText,
+                      key: ValueKey(dockText),
+                      style: LammaType.labelLg.copyWith(color: c.textSecondary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-              ),
-              if (showConfirm) ...[
-                const SizedBox(width: LammaSpace.sm),
-                LammaButton(
-                  label: l10n.confirmAnswer,
-                  size: LammaButtonSize.md,
-                  expand: false,
-                  onPressed: confirm,
-                ),
+                if (showConfirm) ...[
+                  const SizedBox(width: LammaSpace.sm),
+                  LammaButton(
+                    label: l10n.confirmAnswer,
+                    size: LammaButtonSize.md,
+                    expand: false,
+                    onPressed: confirm,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
       ],
     );
   }

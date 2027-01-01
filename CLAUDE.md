@@ -220,6 +220,29 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   side does not hear the other side while it picks (`hush`). The server takes the actor's
   microphone for the turn; `CallState.micAllowed` is false then and `CallController` opens it
   again only if the player had it on (`_micWanted`).
+- **Games are a shelf of their own** (`features/games`, contracts 0.43.0). A game («فين ده؟»,
+  «الصورة المستخبية») is one pack in one mode, read from `GET /games` and never on `GET /modes` or a
+  quiz list: no mode picker, level or quiz picker for it anywhere. `GameKey` names the ones this
+  build can play (an unknown key is skipped), each behind its own flag, off unless the server says on.
+  Both sides of Home show `GameCard`s; every one opens `GameScreen` (`/games/:key`), which says how
+  it is played in three steps before anything starts, and a room made for it says the same in its
+  lobby (`GameLobbyHeader`, `GameSteps`). A quiz page or a link to a game's pack shows that screen
+  too (`GameKey.ofTags`, the `game:<key>` tag). A new game needs its `GameKey`, its words and hue in
+  `game_look.dart` and its `GameDemo`.
+- **A pin game waits for the player like a paged quiz** (`PlaySessionState.waitsForPlayer`, not
+  `isPaged`, wherever the engine holds an answered question, moves on or sends what is pending). The
+  right place comes only from the server (`POST /quizzes/:id/check`, the reveal), is scored by
+  distance (`tolerance.mapReachKm`, `closenessFromPin`), and is said in kilometres (`pin_words.dart`).
+  `CoveredPicture` lifts its tiles by the question's own clock in an order hashed from the question's
+  id, so a whole room sees the same ones; its credit waits for the whole picture, since it can name
+  the answer.
+- **Throwing things in a room** (`room:react` → `room:reaction`, flag `reactions` and the host's
+  `settings.reactions`): `RoomBar` is the one row every room screen keeps (the call's buttons and
+  `ReactButton`), and `ReactionLayer` wraps the lobby and the match. What is thrown lands in the
+  header, never on the question, takes no touch, and is not kept: the sender sees their own when the
+  server sends it back.
+- **A result leaves the app as a picture** (`features/share`): `ResultCard` carries names and scores
+  only, never a profile picture. Every end screen has `ShareMatchButton` or `ShareResultButton`.
 - **Content is the launch catalogue; packs are players' own.** Every database (local, CI,
   production) seeds the backend's `content/catalog`; the golden fixtures with placeholder pictures
   arrive only with `npm run db:seed:fixtures` (the app's live tests need them). A party plays only

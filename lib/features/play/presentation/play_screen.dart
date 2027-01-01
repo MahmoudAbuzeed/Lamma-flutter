@@ -394,6 +394,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         playSessionProvider(args).select((s) => s.detail?.card.format ?? QuizFormat.unknown),
       );
       final paged = ref.watch(playSessionProvider(args).select((s) => s.isPaged));
+      final pins = ref.watch(playSessionProvider(args).select((s) => s.isPinGame));
       final lang = ref.watch(
         playSessionProvider(args).select((s) => s.detail?.card.lang ?? 'ar-EG'),
       );
@@ -404,15 +405,15 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       body = KeyedSubtree(
         key: const ValueKey('play'),
         child: SafeArea(
-          // A paged quiz carries its answer panel down to the edge of the screen.
-          bottom: !paged,
+          // A quiz that waits carries its answer panel down to the edge of the screen.
+          bottom: !paged && !pins,
           child: Column(
             children: [
               _Hud(args: args, onClose: giveUpAllowed ? _confirmGiveUp : null),
               Expanded(
                 child: Directionality(
                   textDirection: AppLocale.directionFor(lang),
-                  child: FormatRenderer(format: format, paged: paged, args: args),
+                  child: FormatRenderer(format: format, paged: paged, pins: pins, args: args),
                 ),
               ),
               if (needsTyped) _TypedDock(args: args),

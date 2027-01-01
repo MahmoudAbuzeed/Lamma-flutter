@@ -49,6 +49,9 @@ class FeatureFlags {
     FlagKeys.aflam,
     FlagKeys.roomLobby,
     FlagKeys.teamPlay,
+    FlagKeys.reactions,
+    FlagKeys.gameWhereIsIt,
+    FlagKeys.gameHiddenPicture,
   };
 
   bool isOn(String key) => raw[key] ?? !defaultOff.contains(key);
@@ -112,6 +115,13 @@ abstract final class FlagKeys {
   /// Two teams answering together (the mode `teams`); a server that does not name it has none.
   static const teamPlay = 'team_play';
 
+  /// Throwing a tomato or a heart at a player in a room (contracts 0.43).
+  static const reactions = 'reactions';
+
+  /// The games of the shelf, one switch each (`GET /games`).
+  static const gameWhereIsIt = 'game_where_is_it';
+  static const gameHiddenPicture = 'game_hidden_picture';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -144,5 +154,8 @@ abstract final class FlagKeys {
     aflam,
     roomLobby,
     teamPlay,
+    reactions,
+    gameWhereIsIt,
+    gameHiddenPicture,
   ];
 }
