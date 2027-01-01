@@ -15,6 +15,7 @@ extension GameLook on GameKey {
     GameKey.quickEye => l10n.gameQuickEye,
     GameKey.spotTheDifference => l10n.gameSpotDifference,
     GameKey.memoryPairs => l10n.gameMemoryPairs,
+    GameKey.drawAndGuess => l10n.gameDrawGuess,
   };
 
   String line(L10n l10n) => switch (this) {
@@ -23,6 +24,7 @@ extension GameLook on GameKey {
     GameKey.quickEye => l10n.gameQuickEyeLine,
     GameKey.spotTheDifference => l10n.gameSpotDifferenceLine,
     GameKey.memoryPairs => l10n.gameMemoryPairsLine,
+    GameKey.drawAndGuess => l10n.gameDrawGuessLine,
   };
 
   String get emoji => switch (this) {
@@ -31,6 +33,7 @@ extension GameLook on GameKey {
     GameKey.quickEye => '👀',
     GameKey.spotTheDifference => '🔍',
     GameKey.memoryPairs => '🧠',
+    GameKey.drawAndGuess => '🎨',
   };
 
   PaneHue get hue => switch (this) {
@@ -39,6 +42,7 @@ extension GameLook on GameKey {
     GameKey.quickEye => PaneHue.rose,
     GameKey.spotTheDifference => PaneHue.ember,
     GameKey.memoryPairs => PaneHue.indigo,
+    GameKey.drawAndGuess => PaneHue.emerald,
   };
 
   /// How long a game goes on: [roundSize] questions on the mode's own clock, or for a board
@@ -55,6 +59,7 @@ extension GameLook on GameKey {
     GameKey.quickEye => l10n.boardSoloEye,
     GameKey.spotTheDifference => l10n.boardSoloDiff,
     GameKey.memoryPairs => l10n.boardSoloMemory,
+    GameKey.drawAndGuess => l10n.boardSoloDraw,
   };
 
   /// [room] adds what is different when others play too.
@@ -96,6 +101,17 @@ extension GameLook on GameKey {
       else
         (emoji: '🧠', text: l10n.gameMemoryPairsStep3),
     ],
+    GameKey.drawAndGuess when room => [
+      (emoji: '✏️', text: l10n.gameDrawGuessStepRoom1),
+      (emoji: '💬', text: l10n.gameDrawGuessStepRoom2),
+      (emoji: '🎯', text: l10n.gameDrawGuessStepRoom3),
+      (emoji: '🎨', text: l10n.gameDrawGuessStepRoom4),
+    ],
+    GameKey.drawAndGuess => [
+      (emoji: '✏️', text: l10n.gameDrawGuessStep1),
+      (emoji: '💬', text: l10n.gameDrawGuessStep2),
+      (emoji: '⚡', text: l10n.gameDrawGuessStep3),
+    ],
   };
 }
 
@@ -111,6 +127,7 @@ extension BoardLengthLook on BoardLength {
     BoardKind.quickEye => l10n.boardRoomEye(targetOf(BoardKind.quickEye)),
     BoardKind.differences => l10n.boardRoomDiff(targetOf(BoardKind.differences)),
     BoardKind.memory => l10n.boardRoomMemory(targetOf(BoardKind.memory)),
+    BoardKind.draw => l10n.boardRoomDraw(targetOf(BoardKind.draw)),
     null => '',
   };
 }

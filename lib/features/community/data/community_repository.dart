@@ -31,6 +31,9 @@ typedef RatingResult = ({int stars, double? average, int count});
 /// What a report is about (`POST /reports { targetType }`).
 enum ReportTarget { quiz, comment, user, room, mode }
 
+/// A drawing made in a room: the match, and the turn it was drawn in.
+typedef ReportedDrawing = ({String matchId, int round});
+
 /// Reasons the server accepts for a report.
 const reportReasons = [
   'wrong_answer',
@@ -93,6 +96,9 @@ class CommunityRepository {
     required String targetId,
     required String reason,
     String? details,
+
+    /// The drawing of theirs the report is about: the server keeps it with the report.
+    ReportedDrawing? drawing,
   }) => _api.post(
     '/reports',
     data: {
@@ -100,6 +106,7 @@ class CommunityRepository {
       'targetId': targetId,
       'reason': reason,
       if (details != null && details.isNotEmpty) 'details': details,
+      if (drawing != null) 'drawing': {'matchId': drawing.matchId, 'round': drawing.round},
     },
     parse: (_) {},
   );

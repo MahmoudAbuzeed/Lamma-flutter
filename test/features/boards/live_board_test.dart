@@ -5,6 +5,7 @@ import 'package:lamma/core/media/picture_cache.dart';
 import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/socket/ack.dart';
 import 'package:lamma/features/boards/presentation/differences_board.dart';
+import 'package:lamma/features/boards/presentation/ink_canvas.dart';
 import 'package:lamma/features/boards/presentation/live_board.dart';
 import 'package:lamma/features/boards/presentation/memory_board.dart';
 import 'package:lamma/features/boards/presentation/quick_eye_board.dart';
@@ -276,6 +277,120 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('memory-4')), warnIfMissed: false);
       await settle(tester);
       expect(moves(), isEmpty);
+    });
+  });
+
+  group('Draw and guess', () {
+    Map<String, dynamic> turn({String drawer = 'u2', Map<String, int> guessed = const {}}) => {
+      'drawer': drawer,
+      'turns': 6,
+      'letters': [3],
+      'guessed': guessed,
+    };
+    void word(String text, {bool canChange = false}) => socket.push('match:draw_word', {
+      'matchId': 'm1',
+      'seq': ++seq,
+      'round': 0,
+      'word': text,
+      'canChange': canChange,
+    });
+    const line = {
+      'id': 1,
+      'c': 0,
+      'w': 1,
+      'p': [100, 100, 500, 500],
+    };
+
+    testWidgets('a guess is sent, and one that is close stays to be fixed', (tester) async {
+      await open(tester, 'draw-and-guess', target: 4);
+      phase('BOARD_PLAY', turn());
+      await settle(tester);
+      expect(find.textContaining('Omar'), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('3 letters')), findsOneWidget);
+      socket.acks['match:board_move'] = (_) => const AckOk({'ok': true, 'status': 'close'});
+      await tester.enterText(find.byType(TextField), 'caat');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      expect(moves().single, {'matchId': 'm1', 'round': 0, 'text': 'caat'});
+      expect(find.text('So close!'), findsWidgets);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'caat');
+
+      socket.acks['match:board_move'] = (_) => const AckOk({'ok': true, 'status': 'right'});
+      await tester.enterText(find.byType(TextField), 'cat');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      move({
+        'userId': 'u1',
+        'kind': 'guessed',
+        'points': 3,
+        'scores': {'u1': 3, 'u2': 1, 'u3': 0},
+      });
+      word('Cat');
+      await settle(tester);
+      // Whoever has it types no more, and reads what it was.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('You got it! Cat'), findsOneWidget);
+    });
+
+    testWidgets('what the others draw and guess is on screen, and can be reported', (tester) async {
+      await open(tester, 'draw-and-guess', target: 4);
+      phase('BOARD_PLAY', turn());
+      await settle(tester);
+      expect(find.byTooltip('Report this drawing'), findsNothing);
+      socket.push('match:drawn', {
+        'matchId': 'm1',
+        'seq': ++seq,
+        'round': 0,
+        'lines': [line],
+      });
+      move({'userId': 'u3', 'kind': 'guess', 'text': 'dog'});
+      await settle(tester);
+      expect(tester.widget<InkPaper>(find.byType(InkPaper)).sheet.lines, hasLength(1));
+      expect(find.textContaining('dog', findRichText: true), findsOneWidget);
+      await tester.tap(find.byTooltip('Report this drawing'));
+      await settle(tester);
+      expect(find.text('Report'), findsWidgets);
+    });
+
+    testWidgets('the player who draws sees the word and sends the lines', (tester) async {
+      await open(tester, 'draw-and-guess', target: 4);
+      phase('BOARD_PLAY', turn(drawer: 'u1'));
+      word('Cat', canChange: true);
+      await settle(tester);
+      expect(find.text('Draw: Cat'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      socket.acks['match:draw_turn'] = (_) => const AckOk({'ok': true, 'status': 'ok'});
+      await tester.tap(find.byKey(const ValueKey('draw-change')));
+      await settle(tester);
+      expect(socket.payloadsOf('match:draw_turn').single, {
+        'matchId': 'm1',
+        'round': 0,
+        'action': 'change',
+      });
+      word('Dog');
+      await settle(tester);
+      expect(find.byKey(const ValueKey('draw-change')), findsNothing);
+
+      socket.acks['match:draw'] = (_) => const AckOk({'ok': true, 'status': 'ok'});
+      final pad = tester.getRect(find.byType(InkPad));
+      final finger = await tester.startGesture(pad.topLeft + const Offset(20, 20));
+      await finger.moveBy(const Offset(40, 40));
+      await finger.moveBy(const Offset(40, 0));
+      await finger.up();
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      final ops = socket.payloadsOf('match:draw').toList();
+      expect(ops, isNotEmpty);
+      expect(ops.first['round'], 0);
+      final points = [
+        for (final op in ops)
+          for (final l in op['lines'] as List<dynamic>) ...(l as Map)['p'] as List<dynamic>,
+      ];
+      expect(points, hasLength(6));
+      await tester.tap(find.byTooltip('Undo a line'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(socket.payloadsOf('match:draw').last['undo'], isTrue);
+      expect(tester.widget<InkPad>(find.byType(InkPad)).sheet.isEmpty, isTrue);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

@@ -23,6 +23,7 @@ void main() {
     expect([for (final l in BoardLength.values) l.targetOf(BoardKind.quickEye)], [5, 10, 15]);
     expect([for (final l in BoardLength.values) l.targetOf(BoardKind.differences)], [2, 3, 5]);
     expect([for (final l in BoardLength.values) l.targetOf(BoardKind.memory)], [6, 8, 10]);
+    expect([for (final l in BoardLength.values) l.targetOf(BoardKind.draw)], [4, 8, 12]);
     expect(BoardLength.fromWire(null), BoardLength.normal);
     expect(BoardLength.fromWire('LONG'), BoardLength.long);
   });
@@ -142,6 +143,97 @@ void main() {
       expect(two.settleOpen(takenBy: 'me').table[3].takenBy, 'me');
       expect(two.settleOpen(takenBy: 'me').table[3].face, face);
       expect(two.withOpen(9, face), two);
+    });
+  });
+
+  group('Draw and guess', () {
+    const line = {
+      'id': 1,
+      'c': 1,
+      'w': 1,
+      'p': [10, 10, 20, 20],
+    };
+    Map<String, dynamic> phase({int round = 0, String drawer = 'a'}) => {
+      'game': 'draw-and-guess',
+      'round': round,
+      'scores': {'a': 0, 'b': 0},
+      'drawer': drawer,
+      'turns': 6,
+      'letters': [3, 4],
+      'guessed': <String, dynamic>{},
+    };
+    final opened = const BoardView(kind: BoardKind.draw).onPhase(phase(), ended: false);
+
+    test('the sheet grows by what is drawn, and a wipe empties it', () {
+      var b = opened.onDrawn({
+        'round': 0,
+        'lines': [line],
+      });
+      b = b.onDrawn({
+        'round': 0,
+        'lines': [
+          {
+            ...line,
+            'p': [30, 30],
+          },
+          {...line, 'id': 2},
+        ],
+      });
+      expect(b.ink.lines.map((l) => l.points.length), [6, 4]);
+      expect(b.onDrawn({'round': 0, 'undo': true}).ink.lines, hasLength(1));
+      expect(b.onDrawn({'round': 0, 'clear': true}).ink.isEmpty, isTrue);
+      // What belongs to another turn never lands on this one.
+      expect(b.onDrawn({'round': 1, 'clear': true}), b);
+    });
+
+    test('the end of a turn keeps the drawing and its guesses; the next one starts clean', () {
+      final b = opened
+          .onDrawn({
+            'round': 0,
+            'lines': [line],
+          })
+          .onWord({'round': 0, 'word': 'قطة', 'canChange': true})
+          .onMove({'round': 0, 'userId': 'b', 'kind': 'guess', 'text': 'كلب'})
+          .onMove({
+            'round': 0,
+            'userId': 'b',
+            'kind': 'guessed',
+            'points': 3,
+            'scores': {'a': 1, 'b': 3},
+          });
+      expect(b.word, 'قطة');
+      expect(b.guesses.single, (userId: 'b', text: 'كلب'));
+      expect(b.guessed, {'b': 3});
+      expect(b.scores, {'a': 1, 'b': 3});
+      final end = b.onPhase({
+        ...phase(),
+        'word': 'قطة',
+        'guessed': {'b': 3},
+      }, ended: true);
+      expect(end.ink.lines, hasLength(1));
+      expect(end.guesses, hasLength(1));
+      final next = end.onPhase(phase(round: 1, drawer: 'b'), ended: false);
+      expect(next.ink.isEmpty, isTrue);
+      expect(next.word, isNull);
+      expect(next.canChange, isFalse);
+      expect(next.guesses, isEmpty);
+      expect(next.guessed, isEmpty);
+    });
+
+    test('a phone that comes back gets the drawing as it is', () {
+      final b = opened
+          .onDrawn({
+            'round': 0,
+            'lines': [
+              line,
+              {...line, 'id': 2},
+            ],
+          })
+          .onPhase({
+            ...phase(),
+            'lines': [line],
+          }, ended: false);
+      expect(b.ink.lines, hasLength(1));
     });
   });
 }

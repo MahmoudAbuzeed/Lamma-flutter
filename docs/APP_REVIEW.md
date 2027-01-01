@@ -78,7 +78,8 @@ a service or a flag changes.
 > purchase screen.
 >
 > **User-generated content.** Players can report a quiz, a comment, a player's profile, a player
-> in a room and a room; reports reach our moderation queue. Players can block anyone they meet
+> in a room, a room, and a drawing made in a room's drawing game (the flag on the drawing; a copy
+> of it goes with the report); reports reach our moderation queue. Players can block anyone they meet
 > in a room or among their friends: a blocked person drops out of their calls at once, and the two
 > are not put in the same room again. Hosts can mute, take out of the call, or remove a player.
 > Contact: support@lamma.archeticto.com.

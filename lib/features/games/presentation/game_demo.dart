@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/motion/motion.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../boards/presentation/ink_canvas.dart';
 import '../domain/game.dart';
 
 /// What a game looks like when it is played, as a small moving picture: a pin dropping on the
@@ -58,6 +59,7 @@ class _GameDemoState extends State<GameDemo> with SingleTickerProviderStateMixin
             GameKey.quickEye => _EyeDemo(_ctrl),
             GameKey.spotTheDifference => _DiffDemo(_ctrl),
             GameKey.memoryPairs => _MemoryDemo(_ctrl),
+            GameKey.drawAndGuess => _DrawDemo(_ctrl),
           },
         ),
       ),
@@ -357,5 +359,63 @@ class _MemoryDemo extends StatelessWidget {
     alignment: Alignment.center,
     transform: Matrix4.diagonal3Values(math.max(0.02, (1 - 2 * t).abs()), 1, 1),
     child: t < 0.5 ? closed : open,
+  );
+}
+
+/// A sun draws itself on the paper, and is recognised.
+class _DrawDemo extends StatelessWidget {
+  const _DrawDemo(this.at);
+
+  final Animation<double> at;
+
+  static final _sun = <List<int>>[
+    [
+      for (var i = 0; i <= 16; i++) ...[
+        (50 + 20 * math.cos(i * math.pi / 8)).round(),
+        (50 + 20 * math.sin(i * math.pi / 8)).round(),
+      ],
+    ],
+    for (var i = 0; i < 8; i++)
+      [
+        for (final r in const [29, 42]) ...[
+          (50 + r * math.cos(i * math.pi / 4)).round(),
+          (50 + r * math.sin(i * math.pi / 4)).round(),
+        ],
+      ],
+  ];
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox.square(
+        dimension: 124,
+        child: DoodlePaper(
+          lines: _sun,
+          side: 100,
+          stroke: 3,
+          shown: CurvedAnimation(parent: at, curve: const Interval(0.05, 0.5)),
+        ),
+      ),
+      const SizedBox(width: LammaSpace.lg),
+      AnimatedBuilder(
+        animation: at,
+        builder: (context, child) {
+          final on = Motion.back.transform(((at.value - 0.38) / 0.1).clamp(0.0, 1.0));
+          final off = ((at.value - 0.92) / 0.08).clamp(0.0, 1.0);
+          return Opacity(
+            opacity: (on.clamp(0.0, 1.0) * (1 - off)).clamp(0.0, 1.0),
+            child: Transform.scale(scale: 0.4 + 0.6 * on, child: child),
+          );
+        },
+        child: const Stack(
+          alignment: Alignment.center,
+          children: [
+            LammaEmoji('💬', size: 92),
+            Padding(padding: EdgeInsets.only(bottom: 12), child: LammaEmoji('☀️', size: 40)),
+          ],
+        ),
+      ),
+    ],
   );
 }

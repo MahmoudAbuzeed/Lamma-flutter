@@ -6,6 +6,7 @@ import 'package:lamma/core/media/picture_cache.dart';
 import 'package:lamma/features/boards/data/boards_repository.dart';
 import 'package:lamma/features/boards/data/solo_board_controller.dart';
 import 'package:lamma/features/boards/domain/board_models.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show hashKey, normalize;
 import 'package:mocktail/mocktail.dart';
 
 class _Boards extends Mock implements BoardsRepository;
@@ -31,7 +32,10 @@ void main() {
   late _Boards repo;
   late _Pictures pictures;
 
-  setUpAll(() => registerFallbackValue(BoardKind.quickEye));
+  setUpAll(() {
+    registerFallbackValue(BoardKind.quickEye);
+    registerFallbackValue(<String, dynamic>{});
+  });
 
   setUp(() {
     repo = _Boards();
@@ -210,6 +214,122 @@ void main() {
         });
       },
     );
+  });
+
+  group('Draw and guess', () {
+    const salt = 's1';
+    Map<String, dynamic> dealt() => {
+      'limitMs': null,
+      'itemMs': 25000,
+      'total': 2,
+      'side': 255,
+      'credit': 'Quick, Draw! by Google, CC BY 4.0',
+      'salt': salt,
+      'doodles': [
+        for (final name in const ['قطة', 'سمكة'])
+          {
+            'lines': [
+              [0, 0, 100, 100],
+            ],
+            'letters': {
+              'ar': [name.length],
+              'en': [3],
+            },
+            'keys': [hashKey(normalize(name), salt)],
+          },
+      ],
+    };
+    void answer(Map<String, dynamic> d) =>
+        when(() => repo.move(any(), any())).thenAnswer((_) async => d);
+    List<dynamic> sent() => verify(() => repo.move('p1', captureAny())).captured;
+
+    testWidgets('a name is taken as it is typed, and the next doodle comes by itself', (
+      time,
+    ) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        answer({
+          'status': 'right',
+          'points': 90,
+          'word': {'ar': 'قطة', 'en': 'Cat'},
+          'done': false,
+        });
+        expect(await play.typeDoodle('قط'), BoardTap.ignored);
+        verifyNever(() => repo.move(any(), any()));
+        expect(await play.typeDoodle('قطه'), BoardTap.right);
+        expect(sent().single, containsPair('item', 0));
+        expect(state().score, 90);
+        expect(state().named, isTrue);
+        expect(state().word?.ar, 'قطة');
+        // Nothing more is sent for a doodle that is named.
+        expect(await play.typeDoodle('قطة'), BoardTap.ignored);
+        await time.pump(SoloBoardController.nameShown);
+        expect(state().board.round, 1);
+        expect(state().named, isFalse);
+        expect(state().word, isNull);
+      });
+    });
+
+    testWidgets('a wrong name costs nothing but time', (time) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        answer({'status': 'wrong'});
+        expect(await play.sendDoodle('كلب'), BoardTap.wrong);
+        answer({'status': 'close'});
+        expect(await play.sendDoodle('قطر'), BoardTap.close);
+        expect(state().board.round, 0);
+        expect(state().named, isFalse);
+        expect(state().endsAt, isNotNull);
+      });
+    });
+
+    testWidgets('time up and giving up both show the name, and the last one ends it', (time) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        answer({
+          'status': 'passed',
+          'points': 0,
+          'word': {'ar': 'قطة', 'en': 'Cat'},
+          'done': false,
+        });
+        await time.pump(const Duration(seconds: 25));
+        expect(sent().single, containsPair('pass', true));
+        expect(state().word?.en, 'Cat');
+        expect(state().gained, 0);
+        await time.pump(SoloBoardController.nameShown);
+        unawaited(play.passDoodle());
+        await time.pump();
+        await time.pump(SoloBoardController.nameShown);
+        await time.pump();
+        expect(state().stage, SoloStage.done);
+      });
+    });
+
+    testWidgets('a name that could not be sent can be sent again, and its time goes on', (
+      time,
+    ) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        when(() => repo.move(any(), any())).thenThrow(StateError('offline'));
+        await expectLater(play.sendDoodle('قطة'), throwsStateError);
+        expect(state().named, isFalse);
+        answer({
+          'status': 'right',
+          'points': 60,
+          'word': {'ar': 'قطة', 'en': 'Cat'},
+          'done': false,
+        });
+        expect(await play.sendDoodle('قطة'), BoardTap.right);
+        expect(state().score, 60);
+      });
+    });
+
+    testWidgets('a game goes on when the server cannot be asked at all', (time) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        when(() => repo.move(any(), any())).thenThrow(StateError('offline'));
+        await play.passDoodle();
+        expect(state().named, isTrue);
+        expect(state().word, isNull);
+        await time.pump(SoloBoardController.nameShown);
+        expect(state().board.round, 1);
+      });
+    });
   });
 
   testWidgets('a game that cannot be dealt says so, and another try deals it', (time) async {

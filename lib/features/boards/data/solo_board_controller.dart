@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show hashKey, normalize;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/media/picture_cache.dart';
@@ -28,7 +29,9 @@ enum SoloStage {
 }
 
 /// What a tap came to, for the sound and the touch that go with it.
-enum BoardTap { right, wrong, open, ignored }
+///
+/// [close] is a guess a letter or two away from the word.
+enum BoardTap { right, wrong, close, open, ignored }
 
 @freezed
 abstract class SoloBoard with _$SoloBoard {
@@ -45,6 +48,17 @@ abstract class SoloBoard with _$SoloBoard {
 
     /// Memory: times two cards were turned over.
     @Default(0) int turns,
+
+    /// Draw and guess: the doodles to name (`board.round` is the one on screen), and how one
+    /// ended: its word, and the points it gave (none for one that was not named).
+    @Default(<Doodle>[]) List<Doodle> doodles,
+    String? credit,
+    @Default(255) int doodleSide,
+    DrawWord? word,
+    int? gained,
+
+    /// The doodle on screen is named, or given up: the next one is on its way.
+    @Default(false) bool named,
     BoardResult? result,
     Object? error,
   }) = _SoloBoard;
@@ -55,11 +69,14 @@ abstract class SoloBoard with _$SoloBoard {
   static const me = 'me';
 
   int get score => board.scoreOf(me);
+
+  Doodle? get doodle => doodles.elementAtOrNull(board.round);
 }
 
 /// One game with no quiz, played alone. The server deals and judges; only Quick Eye is judged
 /// here as it is played (which picture two cards share is there to be seen), and its taps are
-/// scored again by the server at the end.
+/// scored again by the server at the end. A doodle's name is known here by its hashes, so it is
+/// taken as it is typed; the server still says what it is and what it gives.
 @riverpod
 class SoloBoardController extends _$SoloBoardController {
   /// A right tap shows the picture on both cards for this long before the next two.
@@ -72,11 +89,17 @@ class SoloBoardController extends _$SoloBoardController {
   static const count = Duration(seconds: 3);
   static const pictureWait = Duration(seconds: 12);
 
+  /// A doodle's name stays on screen for this long before the next one.
+  static const nameShown = Duration(milliseconds: 1900);
+
   String? _playId;
   List<List<List<String>>> _deals = const [];
   final _taps = <EyeTap>[];
   DateTime? _startedAt;
   int _freezeMs = 2000;
+  int _itemMs = 25000;
+  String _salt = '';
+  late DateTime _itemAt;
   Timer? _clock;
   Timer? _beat;
   bool _busy = false;
@@ -118,6 +141,8 @@ class SoloBoardController extends _$SoloBoardController {
         'round': 0,
         if (_deals.isNotEmpty) 'cards': _deals.first,
       }, ended: false);
+      _itemMs = (d['itemMs'] as num?)?.toInt() ?? _itemMs;
+      _salt = d['salt'] as String? ?? '';
       if (board.photo case final photo?) {
         await ref
             .read(pictureCacheProvider)
@@ -129,7 +154,13 @@ class SoloBoardController extends _$SoloBoardController {
         board: board,
         stage: SoloStage.ready,
         best: (d['best'] as num?)?.toInt(),
-        limitMs: (d['limitMs'] as num?)?.toInt(),
+        limitMs: (d['limitMs'] as num?)?.toInt() ?? (game == BoardKind.draw ? _itemMs : null),
+        doodles: [
+          for (final x in d['doodles'] as List<dynamic>? ?? const [])
+            Doodle.fromJson(Map<String, dynamic>.from(x as Map)),
+        ],
+        doodleSide: (d['side'] as num?)?.toInt() ?? 255,
+        credit: d['credit'] as String?,
       );
       _clock = Timer(count, _begin);
     } catch (e) {
@@ -141,6 +172,10 @@ class SoloBoardController extends _$SoloBoardController {
     if (!ref.mounted || state.stage != SoloStage.ready) return;
     final now = DateTime.now();
     _startedAt = now;
+    if (game == BoardKind.draw) {
+      _showDoodle(0);
+      return;
+    }
     final limit = state.limitMs;
     state = state.copyWith(
       stage: SoloStage.playing,
@@ -272,6 +307,105 @@ class SoloBoardController extends _$SoloBoardController {
     if (ref.mounted && state.board.open.length >= 2) {
       state = state.copyWith(board: state.board.settleOpen());
     }
+  }
+
+  // ─── Draw and guess ───────────────────────────────────────────────
+
+  void _showDoodle(int i) {
+    if (i >= state.doodles.length) {
+      unawaited(finish());
+      return;
+    }
+    final now = DateTime.now();
+    _itemAt = now;
+    _busy = false;
+    state = state.copyWith(
+      stage: SoloStage.playing,
+      board: state.board.copyWith(round: i),
+      endsAt: now.add(Duration(milliseconds: _itemMs)),
+      word: null,
+      gained: null,
+      named: false,
+    );
+    _clock?.cancel();
+    _clock = Timer(Duration(milliseconds: _itemMs), () => unawaited(passDoodle()));
+  }
+
+  bool _isName(String text) {
+    final typed = normalize(text);
+    return typed.isNotEmpty && (state.doodle?.keys.contains(hashKey(typed, _salt)) ?? false);
+  }
+
+  /// The text as it is typed: a right name is taken at once, anything else is only waited on.
+  Future<BoardTap> typeDoodle(String text) =>
+      _playing && !state.named && _isName(text) ? sendDoodle(text) : Future.value(BoardTap.ignored);
+
+  /// A name the player sent. Throws when the server could not be asked.
+  Future<BoardTap> sendDoodle(String text) async {
+    if (!_playing || state.named || _busy || text.trim().isEmpty) return BoardTap.ignored;
+    final right = _isName(text);
+    final d = await _name({'text': text.trim()}, settled: right);
+    return switch (d?['status']) {
+      'right' => BoardTap.right,
+      'close' => BoardTap.close,
+      'wrong' => BoardTap.wrong,
+      _ => BoardTap.ignored,
+    };
+  }
+
+  /// The player does not know it, or its time is up: its name is shown.
+  Future<void> passDoodle() async {
+    if (!_playing || state.named || _busy) return;
+    try {
+      await _name({'pass': true}, settled: true);
+    } catch (_) {
+      // Nothing came back: the doodle is left without its name, and the game goes on.
+      if (ref.mounted) _settleDoodle(null, 0);
+    }
+  }
+
+  /// [settled]: the doodle is over whatever the server answers, so its clock stops now.
+  Future<Map<String, dynamic>?> _name(Map<String, dynamic> move, {required bool settled}) async {
+    final id = _playId!;
+    final item = state.board.round;
+    final ms = DateTime.now().difference(_itemAt).inMilliseconds;
+    _busy = true;
+    if (settled) _clock?.cancel();
+    try {
+      final d = await _repo.move(id, {'item': item, 'ms': ms, ...move});
+      if (!ref.mounted || id != _playId || item != state.board.round) return null;
+      if (d['word'] != null) {
+        _settleDoodle(drawWordOf(d['word']), (d['points'] as num?)?.toInt() ?? 0);
+      }
+      return d;
+    } catch (_) {
+      if (ref.mounted && id == _playId && settled && !state.named && move['pass'] == null) {
+        // Its time goes on where it was, and the name can be sent again.
+        _clock = Timer(
+          Duration(milliseconds: (_itemMs - ms).clamp(3000, _itemMs)),
+          () => unawaited(passDoodle()),
+        );
+      }
+      rethrow;
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _settleDoodle(DrawWord? word, int points) {
+    _clock?.cancel();
+    final item = state.board.round;
+    state = state.copyWith(
+      word: word,
+      gained: points,
+      named: true,
+      endsAt: null,
+      board: state.board.copyWith(scores: {SoloBoard.me: state.score + points}),
+    );
+    _beat?.cancel();
+    _beat = Timer(nameShown, () {
+      if (ref.mounted && _playing && state.board.round == item) _showDoodle(item + 1);
+    });
   }
 
   // ─── The end ──────────────────────────────────────────────────────

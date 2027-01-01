@@ -16,6 +16,8 @@ import pathlib
 import re
 import subprocess
 import sys
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "lib/core/theme/lamma_icons.dart"
@@ -53,7 +55,7 @@ ICONS = [
     ("swap", "arrowsLeftRight", BOLD), ("shuffle", "shuffle", BOLD), ("dragHandle", "dotsSix", BOLD),
     ("dot", "circle", FILL), ("radioOff", "circle", BOLD), ("radioOn", "radioButton", FILL),
     ("hash", "hash", BOLD), ("bug", "bug", BOLD), ("translate", "translate", BOLD),
-    ("palette", "palette", BOLD), ("vibrate", "vibrate", BOLD), ("volume", "speakerHigh", BOLD),
+    ("palette", "palette", BOLD), ("eraser", "eraser", BOLD), ("vibrate", "vibrate", BOLD), ("volume", "speakerHigh", BOLD),
     ("motionOff", "pauseCircle", BOLD), ("pulse", "pulse", BOLD), ("leaf", "leaf", BOLD),
     ("apple", "appleLogo", FILL), ("whatsapp", "whatsappLogo", FILL), ("warning", "warning", FILL),
     # play
@@ -88,7 +90,7 @@ ICONS = [
 def code_points() -> dict[str, str]:
     config = json.loads((ROOT / ".dart_tool/package_config.json").read_text(encoding="utf-8"))
     package = next(p for p in config["packages"] if p["name"] == "phosphor_flutter")
-    root = pathlib.Path(package["rootUri"].removeprefix("file://"))
+    root = pathlib.Path(url2pathname(urlparse(package["rootUri"]).path))
     source = (root / "lib/src/phosphor_icons_bold.dart").read_text(encoding="utf-8")
     return dict(re.findall(r"static const (\w+) = PhosphorFlatIconData\((0x[0-9a-f]+),", source))
 

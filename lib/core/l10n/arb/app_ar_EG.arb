@@ -2507,5 +2507,103 @@
         "type": "int"
       }
     }
+  },
+  "gameDrawGuess": "ارسم وخمّن",
+  "gameDrawGuessLine": "الرسمة بتترسم قدامك. هي إيه؟",
+  "gameDrawGuessStep1": "رسمة بتترسم قدامك خط ورا خط",
+  "gameDrawGuessStep2": "اكتب هي إيه. لو صح بتتحسب من غير ما تبعتها",
+  "gameDrawGuessStep3": "كل ما تعرفها أسرع، نقطك أكتر",
+  "gameDrawGuessStepRoom1": "كل دور، واحد بييجي له كلمة سر ويرسمها",
+  "gameDrawGuessStepRoom2": "الباقي يكتبوا هي إيه",
+  "gameDrawGuessStepRoom3": "أول واحد يعرفها 3 نقط، والتاني 2، والباقي نقطة",
+  "gameDrawGuessStepRoom4": "واللي رسم ياخد نقطة على كل واحد عرفها، لحد 3",
+  "boardSoloDraw": "10 رسومات، و25 ثانية لكل رسمة",
+  "boardRoomDraw": "{n, plural, few{{n} رسومات أو أكتر، وكل واحد بيرسم زي التاني} other{{n} رسمة أو أكتر، وكل واحد بيرسم زي التاني}}",
+  "@boardRoomDraw": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "drawYourWord": "ارسم: {word}",
+  "@drawYourWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "drawTurnOf": "دور {name} في الرسم. هي إيه؟",
+  "@drawTurnOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "drawWhat": "هي إيه؟",
+  "drawItWas": "كانت: {word}",
+  "@drawItWas": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "drawGotIt": "عرفتها! {word}",
+  "@drawGotIt": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "drawNobody": "محدش عرفها",
+  "drawGuessHint": "اكتب هي إيه",
+  "drawClose": "قربت جدًا!",
+  "drawPass": "معرفش",
+  "drawAnotherWord": "كلمة تانية",
+  "drawSkip": "عدّي الدور",
+  "drawUndo": "ارجع خط",
+  "drawClear": "امسح الكل",
+  "drawRubber": "أستيكة",
+  "drawPen": "قلم {n}",
+  "@drawPen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "drawWidth": "تخانة الخط {n}",
+  "@drawWidth": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "drawFull": "الورقة اتملت. امسحها وارسم من جديد",
+  "drawLetters": "{n, plural, =2{كلمة من حرفين} few{كلمة من {n} حروف} other{كلمة من {n} حرف}}",
+  "@drawLetters": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "drawPaper": "الرسمة",
+  "drawReport": "بلّغ عن الرسمة",
+  "drawNamedOf": "عرفت {n} من {total}",
+  "@drawNamedOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

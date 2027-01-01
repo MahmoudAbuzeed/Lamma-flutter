@@ -26,6 +26,21 @@ abstract final class LammaBrand {
   static const Color cream = Color(0xFFFFF6E5);
 }
 
+/// The pens of «ارسم وخمّن», by the number the server knows them by. They are ink on white
+/// paper in every look, so a drawing is the same on every phone; the last one is the rubber.
+abstract final class LammaInk {
+  static const List<Color> pens = [
+    Color(0xFF1B1B1B),
+    Color(0xFFD8345F),
+    Color(0xFFE8821E),
+    Color(0xFFF2C230),
+    Color(0xFF2C9A4B),
+    Color(0xFF2A6FDB),
+    Color(0xFF8A5A34),
+    Color(0xFFFFFFFF),
+  ];
+}
+
 /// The Sign in with Google button's colours, fixed by Google's branding rules
 /// in every look: white in the light theme, near-black in the dark one.
 abstract final class GoogleBrand {

@@ -55,6 +55,7 @@ class FeatureFlags {
     FlagKeys.gameQuickEye,
     FlagKeys.gameSpotDifference,
     FlagKeys.gameMemoryPairs,
+    FlagKeys.gameDrawGuess,
     FlagKeys.ramadanNights,
   };
 
@@ -128,6 +129,7 @@ abstract final class FlagKeys {
   static const gameQuickEye = 'game_quick_eye';
   static const gameSpotDifference = 'game_spot_difference';
   static const gameMemoryPairs = 'game_memory_pairs';
+  static const gameDrawGuess = 'game_draw_guess';
 
   /// A month of nightly riddles («فوازير لمّة»).
   static const ramadanNights = 'ramadan_nights';
@@ -170,6 +172,7 @@ abstract final class FlagKeys {
     gameQuickEye,
     gameSpotDifference,
     gameMemoryPairs,
+    gameDrawGuess,
     ramadanNights,
   ];
 }

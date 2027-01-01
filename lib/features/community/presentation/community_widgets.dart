@@ -179,21 +179,23 @@ Future<bool> showReportSheet(
   BuildContext context, {
   required ReportTarget target,
   required String targetId,
+  ReportedDrawing? drawing,
 }) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _ReportSheet(target: target, targetId: targetId),
+    builder: (_) => _ReportSheet(target: target, targetId: targetId, drawing: drawing),
   );
   if ((sent ?? false) && context.mounted) showToast(context, context.l10n.reportSent);
   return sent ?? false;
 }
 
 class _ReportSheet extends ConsumerStatefulWidget {
-  const _ReportSheet({required this.target, required this.targetId});
+  const _ReportSheet({required this.target, required this.targetId, this.drawing});
 
   final ReportTarget target;
   final String targetId;
+  final ReportedDrawing? drawing;
 
   @override
   ConsumerState<_ReportSheet> createState() => _ReportSheetState();
@@ -203,6 +205,8 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
   final _details = TextEditingController();
   String? _reason;
   bool _sending = false;
+
+  static const _drawingReasons = ['offensive', 'harassment', 'other'];
 
   @override
   void dispose() {
@@ -235,6 +239,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
             targetId: widget.targetId,
             reason: reason,
             details: _details.text.trim(),
+            drawing: widget.drawing,
           );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -267,7 +272,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
               spacing: LammaSpace.sm,
               runSpacing: LammaSpace.sm,
               children: [
-                for (final r in reportReasons)
+                for (final r in widget.drawing == null ? reportReasons : _drawingReasons)
                   ChoiceChip(
                     label: Text(_label(context, r)),
                     selected: _reason == r,

@@ -237,6 +237,13 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   are come from the server only. The two photos of «الفرق فين؟» load covered and open together,
   zoom together, and nothing (a credit, a button, a badge) may stand over them: it would hide a
   difference. The scores are the server's, read again from the snapshot after a reconnect.
+- **Draw and guess** (`draw_board.dart`, contracts 0.46.0) is the one board that is also drawn on. The
+  word is on screen only from `match:draw_word` or the result, never worked out from anything else. The
+  player who draws keeps a sheet of their own (`DrawerDesk`), ahead of the server's, and `InkSender`
+  sends it one op at a time in order; everyone else draws `BoardView.ink`. Ink is `LammaInk.pens` on
+  white paper in every look, so a drawing is the same on every phone. A drawing in a room carries its
+  report flag. Alone, a doodle's name is taken as it is typed through the salted keys, the server still
+  judges it, and the credit of the Quick, Draw! set (CC BY 4.0) stays by the doodle.
 - **A pin game waits for the player like a paged quiz** (`PlaySessionState.waitsForPlayer`, not
   `isPaged`, wherever the engine holds an answered question, moves on or sends what is pending). The
   right place comes only from the server (`POST /quizzes/:id/check`, the reveal), is scored by

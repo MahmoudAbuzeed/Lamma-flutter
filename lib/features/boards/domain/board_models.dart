@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../quiz/domain/quiz_detail.dart';
+import 'ink.dart';
 
 part 'board_models.freezed.dart';
 part 'board_models.g.dart';
@@ -14,7 +15,10 @@ enum BoardKind {
   differences('spot-the-difference'),
 
   /// «كروت الذاكرة»: closed cards, each picture with its riddle.
-  memory('memory-pairs');
+  memory('memory-pairs'),
+
+  /// «ارسم وخمّن»: one draws a secret word, the others type what it is (contracts 0.46.0).
+  draw('draw-and-guess');
 
   const BoardKind(this.wire);
 
@@ -37,11 +41,13 @@ enum BoardLength {
   static BoardLength fromWire(String? wire) =>
       values.firstWhere((l) => l.wire == wire, orElse: () => normal);
 
-  /// Points that win, photos, or pairs on the table: the server's own table.
+  /// Points that win, photos, pairs on the table, or the fewest drawings of a game: the
+  /// server's own table.
   int targetOf(BoardKind kind) => switch (kind) {
     BoardKind.quickEye => const [5, 10, 15],
     BoardKind.differences => const [2, 3, 5],
     BoardKind.memory => const [6, 8, 10],
+    BoardKind.draw => const [4, 8, 12],
   }[index];
 }
 
@@ -123,6 +129,41 @@ abstract class MemoryCard with _$MemoryCard {
   factory MemoryCard.fromJson(Map<String, dynamic> json) => _$MemoryCardFromJson(json);
 }
 
+/// A guess at a drawing that was not it.
+typedef DrawGuess = ({String userId, String text});
+
+/// A word as people call it, in both languages.
+typedef DrawWord = ({String ar, String en});
+
+DrawWord? drawWordOf(Object? raw) =>
+    raw is Map ? (ar: raw['ar'] as String? ?? '', en: raw['en'] as String? ?? '') : null;
+
+/// A doodle of a game played alone: it draws itself, and its name is known here only by the
+/// salted hashes of what it may be called.
+class Doodle {
+  const Doodle({required this.lines, required this.letters, required this.keys});
+
+  factory Doodle.fromJson(Map<String, dynamic> j) => Doodle(
+    lines: [
+      for (final l in j['lines'] as List<dynamic>? ?? const [])
+        [for (final v in l as List<dynamic>) (v as num).toInt()],
+    ],
+    letters: {
+      for (final e in (j['letters'] as Map? ?? const {}).entries) '${e.key}': _ints(e.value),
+    },
+    keys: {...(j['keys'] as List<dynamic>? ?? const []).cast<String>()},
+  );
+
+  final List<List<int>> lines;
+
+  /// How long each part of its name is, by language.
+  final Map<String, List<int>> letters;
+  final Set<String> keys;
+}
+
+List<int> _ints(Object? raw) =>
+    raw is List<dynamic> ? [for (final v in raw) (v as num).toInt()] : const [];
+
 /// The board as this player may see it: in a room from the phases and moves of the match,
 /// alone from the answers of the server. Nothing is worked out here but what the screen
 /// already shows.
@@ -159,6 +200,20 @@ abstract class BoardView with _$BoardView {
     String? turn,
     bool? pair,
 
+    /// Draw and guess: who draws, how many drawings the game has, and how long each part of
+    /// the word is. The word itself is known to its player, to who guessed it, and to all
+    /// at the end.
+    String? drawer,
+    @Default(1) int turns,
+    @Default(<int>[]) List<int> letters,
+    String? word,
+    @Default(false) bool canChange,
+    @Default(InkSheet()) InkSheet ink,
+
+    /// The last guesses that were not it, and who had it, with what it gave them.
+    @Default(<DrawGuess>[]) List<DrawGuess> guesses,
+    @Default(<String, int>{}) Map<String, int> guessed,
+
     /// The board's outcome is on screen.
     @Default(false) bool ended,
 
@@ -193,6 +248,8 @@ abstract class BoardView with _$BoardView {
     final round = (raw['round'] as num?)?.toInt() ?? this.round;
     final cards = raw['cards'] as List<dynamic>? ?? const [];
     final memory = kind == BoardKind.memory;
+    final same = round == this.round;
+    final lines = raw['lines'];
     final table = memory ? [for (final c in cards) MemoryCard.fromJson(_map(c))] : this.table;
     return copyWith(
       round: round,
@@ -216,6 +273,19 @@ abstract class BoardView with _$BoardView {
             if (c.face != null && c.takenBy == null) i,
       ],
       missedBy: null,
+      drawer: raw['drawer'] as String?,
+      turns: (raw['turns'] as num?)?.toInt() ?? turns,
+      letters: raw['letters'] is List ? _ints(raw['letters']) : const [],
+      word: raw['word'] as String? ?? (same ? word : null),
+      canChange: raw['canChange'] as bool? ?? (same && canChange),
+      // Only a snapshot brings the drawing; a phase leaves the one on screen.
+      ink: lines is List
+          ? const InkSheet().after({'lines': lines})
+          : same
+          ? ink
+          : const InkSheet(),
+      guesses: same ? guesses : const [],
+      guessed: _scores(raw['guessed']) ?? const {},
     );
   }
 
@@ -237,9 +307,33 @@ abstract class BoardView with _$BoardView {
         return card == null || face is! Map
             ? this
             : withOpen(card, MemoryFace.fromJson(_map(face)));
+      case 'guess':
+        final text = d['text'] as String? ?? '';
+        final all = [...guesses, (userId: userId ?? '', text: text)];
+        return copyWith(
+          guesses: all.length > guessesKept ? all.sublist(all.length - guessesKept) : all,
+        );
+      case 'guessed':
+        return copyWith(
+          guessed: {...guessed, ?userId: (d['points'] as num?)?.toInt() ?? 0},
+          scores: _scores(d['scores']) ?? scores,
+        );
+      case 'changed':
+        return copyWith(letters: _ints(d['letters']), ink: const InkSheet());
     }
     return this;
   }
+
+  static const int guessesKept = 20;
+
+  /// `match:drawn`: more of the drawing, a line taken back, or a clean sheet.
+  BoardView onDrawn(Map<String, dynamic> d) =>
+      (d['round'] as num?)?.toInt() != round ? this : copyWith(ink: ink.after(d));
+
+  /// `match:draw_word`: the word, to the player who draws it or has just guessed it.
+  BoardView onWord(Map<String, dynamic> d) => (d['round'] as num?)?.toInt() != round
+      ? this
+      : copyWith(word: d['word'] as String?, canChange: d['canChange'] as bool? ?? false);
 
   BoardView withFound(DiffSpot s) =>
       found.any((f) => f.spot == s.spot) ? this : copyWith(found: [...found, s]);

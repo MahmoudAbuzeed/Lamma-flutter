@@ -8,12 +8,16 @@ import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/audio/sfx_service.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../community/data/community_repository.dart' show ReportTarget;
+import '../../community/presentation/community_widgets.dart' show showReportSheet;
 import '../../match/data/match_controller.dart';
 import '../../match/domain/match_models.dart';
+import '../../match/presentation/match_widgets.dart' show showToastShort;
 import '../../play/inputs/discrete_inputs.dart' show playFeedback;
 import '../domain/board_models.dart';
 import 'board_parts.dart';
 import 'differences_board.dart';
+import 'draw_board.dart';
 import 'memory_board.dart';
 import 'quick_eye_board.dart';
 
@@ -110,6 +114,40 @@ class _LiveBoardState extends ConsumerState<LiveBoard> {
     await _move({'card': card});
   }
 
+  Future<String> _guess(String text) async {
+    final status = await _move({'text': text});
+    if (mounted && status == 'wrong') playFeedback(ref, false);
+    return status;
+  }
+
+  bool _told = false;
+
+  /// One op of this player's drawing, for the sender that keeps them in order.
+  Future<bool?> _ink(int round, Map<String, dynamic> op) async {
+    final status = await ref
+        .read(matchControllerProvider(widget.matchId).notifier)
+        .drawInk(round, op);
+    switch (status) {
+      case 'ok':
+        _told = false;
+        return true;
+      case null:
+        return false;
+      case 'full':
+        // The line is lost, and the player can still wipe the sheet.
+        if (mounted && !_told) showToastShort(context, context.l10n.drawFull);
+        _told = true;
+        return true;
+      default:
+        return null;
+    }
+  }
+
+  Future<void> _drawTurn(String action) async {
+    ref.read(hapticsProvider).tap();
+    await ref.read(matchControllerProvider(widget.matchId).notifier).drawTurn(action);
+  }
+
   /// What the others do is heard too, more quietly than one's own.
   void _hear(BoardView? was, BoardView? now) {
     if (was == null || now == null) return;
@@ -143,6 +181,18 @@ class _LiveBoardState extends ConsumerState<LiveBoard> {
           }
         } else if (now.open.length > was.open.length) {
           ref.read(sfxServiceProvider).play(Sfx.tap, volume: 0.6);
+        }
+      case BoardKind.draw:
+        final got = now.round == was.round
+            ? now.guessed.keys.where((id) => !was.guessed.containsKey(id)).toList()
+            : const <String>[];
+        if (got.isNotEmpty) {
+          mineOrTheirs(got.contains(widget.myId) ? widget.myId : got.first);
+        } else if (now.ended && !was.ended && now.guessed.isEmpty) {
+          ref.read(sfxServiceProvider).play(Sfx.timerEnd, volume: 0.5);
+        } else if (now.round != was.round && now.drawer == widget.myId) {
+          ref.read(sfxServiceProvider).play(Sfx.go, volume: 0.6);
+          ref.read(hapticsProvider).heavy();
         }
     }
   }
@@ -249,6 +299,48 @@ class _LiveBoardState extends ConsumerState<LiveBoard> {
           pair: board.ended ? board.pair : null,
           colorOf: colorOf,
           onTap: plays && mine ? _turn : null,
+        );
+      case BoardKind.draw:
+        final drawer = board.drawer;
+        final mine = drawer == myId;
+        final word = board.word ?? '';
+        final got = board.guessed.containsKey(myId);
+        line = BoardLine(
+          text: board.ended
+              ? board.guessed.isEmpty
+                    ? l10n.drawNobody
+                    : l10n.drawItWas(word)
+              : mine
+              ? l10n.drawYourWord(word)
+              : got
+              ? l10n.drawGotIt(word)
+              : l10n.drawTurnOf(_nameOf(drawer)),
+          strong: mine || got,
+          leading: mine || got
+              ? null
+              : UserAvatar(
+                  name: _nameOf(drawer),
+                  imageUrl: m.standingOf(drawer ?? '')?.avatarUrl,
+                  size: 30,
+                ),
+        );
+        stage = DrawBoard(
+          board: board,
+          myId: myId,
+          plays: plays,
+          isHost: m.isHost,
+          nameOf: _nameOf,
+          onGuess: _guess,
+          onInk: (op) => _ink(board.round, op),
+          onTurn: _drawTurn,
+          onReport: drawer == null
+              ? null
+              : () => showReportSheet(
+                  context,
+                  target: ReportTarget.user,
+                  targetId: drawer,
+                  drawing: (matchId: widget.matchId, round: board.round),
+                ),
         );
     }
     return ColoredBox(

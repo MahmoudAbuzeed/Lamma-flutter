@@ -52,6 +52,24 @@ Map<String, dynamic> _dealt(GameKey game) => switch (game) {
     'limitMs': 60000,
     'total': 5,
   },
+  GameKey.drawAndGuess => {
+    'itemMs': 25000,
+    'side': 255,
+    'salt': 's',
+    'credit': 'Quick, Draw! by Google, CC BY 4.0',
+    'doodles': [
+      {
+        'lines': [
+          [10, 10, 200, 200],
+        ],
+        'letters': {
+          'ar': [3],
+          'en': [3],
+        },
+        'keys': <String>[],
+      },
+    ],
+  },
   _ => {
     'cards': [for (var i = 0; i < 16; i++) <String, dynamic>{}],
     'total': 8,

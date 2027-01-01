@@ -158,7 +158,10 @@ class _ClassicMatch extends ConsumerWidget {
                       myId: myId,
                       eliminated: m.eliminated,
                       // Who found what is told by colour on these two boards.
-                      seats: onBoard && m.board?.kind != BoardKind.quickEye
+                      seats:
+                          onBoard &&
+                              (m.board?.kind == BoardKind.differences ||
+                                  m.board?.kind == BoardKind.memory)
                           ? boardSeats(m.standings)
                           : const [],
                     ),
@@ -278,6 +281,7 @@ class _PhaseBar extends StatelessWidget {
       null => ((m.phase.itemIdx + 1).clamp(0, m.itemCount), m.itemCount),
       BoardKind.quickEye => (board!.scores.values.fold(0, (a, b) => a > b ? a : b), board.target),
       BoardKind.differences => ((board!.round + 1).clamp(0, board.photos), board.photos),
+      BoardKind.draw => ((board!.round + 1).clamp(0, board.turns), board.turns),
       BoardKind.memory => (
         board!.table.where((c) => c.takenBy != null).length ~/ 2,
         board.table.isEmpty ? board.target : board.table.length ~/ 2,

@@ -17,7 +17,10 @@ enum GameKey {
   /// «العين السريعة», «الفرق فين؟» and «كروت الذاكرة»: played on a board, with no quiz.
   quickEye('quick-eye', FlagKeys.gameQuickEye),
   spotTheDifference('spot-the-difference', FlagKeys.gameSpotDifference),
-  memoryPairs('memory-pairs', FlagKeys.gameMemoryPairs);
+  memoryPairs('memory-pairs', FlagKeys.gameMemoryPairs),
+
+  /// «ارسم وخمّن»: a player draws a word and the others guess it; alone, doodles to name.
+  drawAndGuess('draw-and-guess', FlagKeys.gameDrawGuess);
 
   const GameKey(this.wire, this.flag);
 

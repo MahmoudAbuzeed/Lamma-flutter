@@ -520,6 +520,10 @@ class MatchController extends _$MatchController {
       case 'match:board_move':
         state = state.copyWith(board: state.board?.onMove(d));
         _scoreBoard();
+      case 'match:drawn':
+        state = state.copyWith(board: state.board?.onDrawn(d));
+      case 'match:draw_word':
+        state = state.copyWith(board: state.board?.onWord(d));
         if (d['kind'] == 'miss' && d['userId'] == _me) _freeze(d['freezeMs']);
       case 'match:item':
         final item = MatchItem.fromJson(d);
@@ -1243,7 +1247,7 @@ class MatchController extends _$MatchController {
       (await _aflamEmit('match:aflam_override', {'guessed': guessed}))['status'] as String? ?? 'ok';
 
   /// A move on the board of a game with no quiz: the picture tapped (`symbol`), the place on
-  /// the photo (`x`, `y`), or the card turned over (`card`). What it came to, or the error code.
+  /// the photo (`x`, `y`), the card turned over (`card`), or a guess at the drawing (`text`). What it came to, or the error code.
   Future<String> boardMove(Map<String, dynamic> move) async {
     final socket = ref.read(gameSocketProvider);
     final round = state.board?.round ?? -1;
@@ -1261,6 +1265,35 @@ class MatchController extends _$MatchController {
       case AckErr(:final code):
         return code;
     }
+  }
+
+  /// One op of the drawing this player makes ([InkSender]): `ok`, `full` when the sheet holds
+  /// no more until it is wiped, `late` or `not_your_turn`, or null when it never got there.
+  Future<String?> drawInk(int round, Map<String, dynamic> op) async {
+    final socket = ref.read(gameSocketProvider);
+    if (socket == null) return null;
+    final ack = await socket.emitAck('match:draw', {'matchId': matchId, 'round': round, ...op});
+    return switch (ack) {
+      AckOk(:final data) => data['status'] as String? ?? 'late',
+      AckErr(:final code) => code == 'BAD_REQUEST' ? 'late' : null,
+    };
+  }
+
+  /// The player who draws asks for another word (`change`), or they or the host end the turn
+  /// (`skip`).
+  Future<String> drawTurn(String action) async {
+    final socket = ref.read(gameSocketProvider);
+    final round = state.board?.round ?? -1;
+    if (socket == null || round < 0) return 'NOT_CONNECTED';
+    final ack = await socket.emitAck('match:draw_turn', {
+      'matchId': matchId,
+      'round': round,
+      'action': action,
+    });
+    return switch (ack) {
+      AckOk(:final data) => data['status'] as String? ?? 'late',
+      AckErr(:final code) => code,
+    };
   }
 
   /// Tells the server this player can see the question: once its pictures are on the device, or

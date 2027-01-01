@@ -25,6 +25,7 @@ import '../data/solo_board_controller.dart';
 import '../domain/board_models.dart';
 import 'board_parts.dart';
 import 'differences_board.dart';
+import 'draw_board.dart';
 import 'memory_board.dart';
 import 'quick_eye_board.dart';
 
@@ -57,6 +58,8 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
       case BoardTap.open:
         ref.read(sfxServiceProvider).play(Sfx.tap, volume: 0.6);
         ref.read(hapticsProvider).tap();
+      // The field says it is close.
+      case BoardTap.close:
       case BoardTap.ignored:
         break;
     }
@@ -75,6 +78,19 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
       if (mounted) _feel(tap);
     } catch (e) {
       if (mounted) showError(context, e);
+    }
+  }
+
+  /// A name for the doodle on screen: what the server made of it, or null when it was not
+  /// asked.
+  Future<BoardTap?> _name(Future<BoardTap> sent) async {
+    try {
+      final tap = await sent;
+      if (mounted) _feel(tap);
+      return tap;
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return null;
     }
   }
 
@@ -142,6 +158,9 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
               onPicture: _tapPicture,
               onPhoto: (x, y) => unawaited(_ask(_play.tapPhoto(x, y))),
               onCard: (i) => unawaited(_ask(_play.turnCard(i))),
+              onType: (text) => unawaited(_name(_play.typeDoodle(text))),
+              onName: (text) => _name(_play.sendDoodle(text)),
+              onPass: () => unawaited(_play.passDoodle()),
             ),
             SoloStage.failed => Center(
               key: const ValueKey('failed'),
@@ -289,6 +308,9 @@ class _Playing extends StatelessWidget {
     required this.onPicture,
     required this.onPhoto,
     required this.onCard,
+    required this.onType,
+    required this.onName,
+    required this.onPass,
     super.key,
   });
 
@@ -297,6 +319,9 @@ class _Playing extends StatelessWidget {
   final ValueChanged<String> onPicture;
   final void Function(double x, double y) onPhoto;
   final ValueChanged<int> onCard;
+  final ValueChanged<String> onType;
+  final Future<BoardTap?> Function(String text) onName;
+  final VoidCallback onPass;
 
   @override
   Widget build(BuildContext context) {
@@ -307,6 +332,8 @@ class _Playing extends StatelessWidget {
     final Widget stage;
     final Widget side;
     final String line;
+    var strong = false;
+    final inHeader = board.kind == BoardKind.draw;
     switch (board.kind) {
       case BoardKind.quickEye:
         line = l10n.quickEyeFind;
@@ -350,6 +377,31 @@ class _Playing extends StatelessWidget {
           ],
         );
         stage = MemoryBoard(table: board.table, open: board.open, pair: board.pair, onTap: onCard);
+      case BoardKind.draw:
+        final word = Localizations.localeOf(context).languageCode == 'en' ? s.word?.en : s.word?.ar;
+        strong = (s.gained ?? 0) > 0;
+        line = word == null
+            ? l10n.drawWhat
+            : strong
+            ? l10n.drawGotIt(word)
+            : l10n.drawItWas(word);
+        side = Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CountUp(
+              value: score,
+              style: LammaType.statLg.copyWith(color: c.textPrimary),
+              duration: Motion.snappy,
+            ),
+            Text(
+              '${board.round + 1} / ${s.doodles.length}',
+              style: LammaType.labelMd.copyWith(color: c.textSecondary),
+              textDirection: TextDirection.ltr,
+            ),
+          ],
+        );
+        stage = DoodleStage(s: s, onType: onType, onSend: onName, onPass: onPass);
     }
     return Column(
       children: [
@@ -357,7 +409,7 @@ class _Playing extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: LammaSpace.gutter),
           child: Row(
             children: [
-              if (s.endsAt != null)
+              if (s.limitMs != null)
                 TimerRing(
                   deadline: s.endsAt,
                   totalMs: s.limitMs ?? 0,
@@ -365,12 +417,15 @@ class _Playing extends StatelessWidget {
                   onExpired: () {},
                   size: 50,
                 ),
-              const Spacer(),
+              // A drawing needs all the height there is: its line goes up here.
+              Expanded(
+                child: inHeader ? BoardLine(text: line, strong: strong) : const SizedBox.shrink(),
+              ),
               side,
             ],
           ),
         ),
-        BoardLine(text: line),
+        if (!inHeader) BoardLine(text: line, strong: strong),
         Expanded(
           child: FreezeVeil(until: board.frozenUntil, child: stage),
         ),
@@ -393,6 +448,7 @@ class _Result extends ConsumerWidget {
       '${l10n.boardRight(result.correct)} · ${l10n.boardWrong(result.total - result.correct)}',
     BoardKind.differences => l10n.diffFoundOf(result.correct, result.total),
     BoardKind.memory => l10n.memoryTurns(result.turns ?? s.turns),
+    BoardKind.draw => l10n.drawNamedOf(result.correct, result.total),
   };
 
   @override
@@ -484,6 +540,10 @@ class _Result extends ConsumerWidget {
             height: (MediaQuery.sizeOf(context).width / photo.aspect * 2 + 40).clamp(0, 660),
             child: DifferencesBoard(photo: photo, found: s.board.found, spots: result.spots),
           ),
+        ],
+        if (s.credit != null) ...[
+          const SizedBox(height: LammaSpace.md),
+          Center(child: MediaCredit(credit: s.credit)),
         ],
         if (isGuest) ...[
           const SizedBox(height: LammaSpace.md),

@@ -229,6 +229,11 @@ abstract final class LammaIcons {
     fontFamily: 'PhosphorBold',
     fontPackage: _package,
   );
+  static const IconData eraser = IconData(
+    0xe21e,
+    fontFamily: 'PhosphorBold',
+    fontPackage: _package,
+  );
   static const IconData vibrate = IconData(
     0xe4d8,
     fontFamily: 'PhosphorBold',
