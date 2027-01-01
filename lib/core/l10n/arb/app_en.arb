@@ -2238,5 +2238,34 @@
   "occasionWeddingOf": "{name}'s wedding",
   "occasionGraduationOf": "{name}'s graduation",
   "occasionFarewellOf": "{name}'s farewell",
-  "occasionGatheringOf": "{name}'s gathering"
+  "occasionGatheringOf": "{name}'s gathering",
+  "nearbyShareTitle": "Show this room to people nearby",
+  "nearbyShareBody": "Your phone sends the room code over Bluetooth, so friends beside you can join without typing it.",
+  "nearbyShareOn": "People beside you with Lamma open will see it. Keep Lamma open on your screen.",
+  "nearbyShareWaiting": "It is hidden for now: there is no place for a new player.",
+  "nearbyShareBlocked": "Lamma is not allowed to use Bluetooth. Tap to allow it in Settings.",
+  "nearbyShareBluetoothOff": "Bluetooth is off. Turn it on so people nearby can see the room.",
+  "nearbyShareFailed": "Your phone could not send the room. Share the code instead.",
+  "nearbyRooms": "Rooms near you",
+  "nearbyRoomsHint": "Sitting with friends? Join without a code.",
+  "nearbyRoomsFound": "{count, plural, =1{There is a room near you} other{There are {count} rooms near you}}",
+  "@nearbyRoomsFound": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptOne": "There is a room near you. Join it?",
+  "nearbyPromptMany": "{count, plural, =1{There is a room near you. Join it?} other{There are {count} rooms near you. Join one?}}",
+  "@nearbyPromptMany": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptSee": "See them",
+  "nearbyAskBody": "Lamma uses Bluetooth to find a room made by someone beside you. It does not tell us where you are.",
+  "nearbyAskLocationBody": "Lamma uses Bluetooth to find a room made by someone beside you. Your version of Android counts that as “Location”, so it will ask you about it. Lamma does not read where you are.",
+  "nearbyAskYes": "Look near me",
+  "nearbyFindBlocked": "Lamma is not allowed to look near you. Allow it in your phone’s settings, or join with the code as usual.",
+  "nearbyFindBluetoothOff": "Bluetooth is off. Turn it on to find rooms near you, or join with the code as usual.",
+  "nearbyFindLocationOff": "Location is off on your phone, and your version of Android does not look over Bluetooth without it. Turn it on, or join with the code as usual.",
+  "nearbyTurnOnBluetooth": "Turn on Bluetooth",
+  "nearbySearching": "Looking for rooms near you…",
+  "nearbySearchingHint": "Whoever made the room has to be close to you, with Lamma open on their screen.",
+  "nearbyFindSwitch": "Look for rooms near me"
 }

@@ -1,0 +1,2 @@
+/* What iOS says when Lamma first asks for Bluetooth, on a phone in English. */
+NSBluetoothAlwaysUsageDescription = "Lamma uses Bluetooth so friends next to you can find your room and join it without a code, and so you can find theirs. It is not used to work out where you are.";

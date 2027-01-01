@@ -11,6 +11,7 @@ class LammaListRow extends StatelessWidget {
     required this.title,
     super.key,
     this.subtitle,
+    this.subtitleLines = 2,
     this.trailing,
     this.onTap,
     this.accent,
@@ -21,6 +22,9 @@ class LammaListRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// More than two only for words the player has to read whole.
+  final int subtitleLines;
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color? accent;
@@ -66,7 +70,7 @@ class LammaListRow extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: LammaType.labelMd.copyWith(color: c.textSecondary),
-                        maxLines: 2,
+                        maxLines: subtitleLines,
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
@@ -98,11 +102,15 @@ class LammaSwitchRow extends StatelessWidget {
     required this.onChanged,
     super.key,
     this.subtitle,
+    this.subtitleLines = 2,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// More than two only for words the player has to read whole.
+  final int subtitleLines;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -113,6 +121,7 @@ class LammaSwitchRow extends StatelessWidget {
         icon: icon,
         title: title,
         subtitle: subtitle,
+        subtitleLines: subtitleLines,
         onTap: () => onChanged(!value),
         trailing: Switch(value: value, onChanged: onChanged),
       ),

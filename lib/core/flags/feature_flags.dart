@@ -152,6 +152,10 @@ abstract final class FlagKeys {
   /// «طقم المناسبة»: a private pack dressed for somebody's day.
   static const occasionKit = 'occasion_kit';
 
+  /// Rooms found over Bluetooth. The server does not name it, so it is on; a flag by this name
+  /// would switch it off everywhere.
+  static const nearbyRooms = 'nearby_rooms';
+
   static const List<String> all = [
     rooms,
     videoRooms,
@@ -196,5 +200,6 @@ abstract final class FlagKeys {
     gameSets,
     occasionKit,
     scoreDares,
+    nearbyRooms,
   ];
 }

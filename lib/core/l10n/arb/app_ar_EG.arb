@@ -2851,5 +2851,34 @@
         "type": "String"
       }
     }
-  }
+  },
+  "nearbyShareTitle": "خلّي الروم يبان للي جنبك",
+  "nearbyShareBody": "موبايلك هيبعت كود الروم بالبلوتوث، فاللي جنبك يدخل من غير ما يكتبه.",
+  "nearbyShareOn": "اللي جنبك وفاتح لمّة هيشوف الروم. سيب لمّة مفتوحة قدامك.",
+  "nearbyShareWaiting": "الروم مش باين دلوقتي، عشان مفيش مكان للاعب جديد.",
+  "nearbyShareBlocked": "لمّة مش مسموح لها بالبلوتوث. دوس عشان تسمح بيه من الإعدادات.",
+  "nearbyShareBluetoothOff": "البلوتوث مقفول. شغّله عشان اللي جنبك يشوفوا الروم.",
+  "nearbyShareFailed": "موبايلك معرفش يبعت الروم. ابعت لهم الكود بدل كده.",
+  "nearbyRooms": "رومات جنبك",
+  "nearbyRoomsHint": "قاعد مع صحابك؟ ادخل الروم من غير كود.",
+  "nearbyRoomsFound": "{count, plural, =1{فيه روم جنبك} =2{فيه رومين جنبك} few{فيه {count} رومات جنبك} other{فيه {count} روم جنبك}}",
+  "@nearbyRoomsFound": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptOne": "فيه روم جنبك، تدخل؟",
+  "nearbyPromptMany": "{count, plural, =2{فيه رومين جنبك، تدخل؟} few{فيه {count} رومات جنبك، تدخل؟} other{فيه {count} روم جنبك، تدخل؟}}",
+  "@nearbyPromptMany": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptSee": "شوفهم",
+  "nearbyAskBody": "لمّة بتستخدم البلوتوث عشان تلاقي روم عامله حد قاعد جنبك. مش بنعرف بيه مكانك.",
+  "nearbyAskLocationBody": "لمّة بتستخدم البلوتوث عشان تلاقي روم عامله حد قاعد جنبك. الأندرويد عندك بيعتبر ده إذن «الموقع»، فهيسألك عنه، ولمّة مش بتقرا مكانك.",
+  "nearbyAskYes": "دوّر جنبي",
+  "nearbyFindBlocked": "لمّة مش مسموح لها تدوّر جنبك. اسمح لها من إعدادات الموبايل، أو ادخل بالكود عادي.",
+  "nearbyFindBluetoothOff": "البلوتوث مقفول. شغّله عشان نلاقي الرومات اللي جنبك، أو ادخل بالكود عادي.",
+  "nearbyFindLocationOff": "الموقع مقفول في موبايلك، والأندرويد عندك مش بيدوّر بالبلوتوث من غيره. شغّله، أو ادخل بالكود عادي.",
+  "nearbyTurnOnBluetooth": "شغّل البلوتوث",
+  "nearbySearching": "بندوّر على رومات جنبك…",
+  "nearbySearchingHint": "اللي عمل الروم لازم يكون قريب منك ولمّة مفتوحة قدامه.",
+  "nearbyFindSwitch": "دوّر على رومات جنبي"
 }

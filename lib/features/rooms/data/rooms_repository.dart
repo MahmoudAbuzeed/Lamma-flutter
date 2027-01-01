@@ -5,30 +5,38 @@ import '../../../core/network/paged.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/cache_for.dart';
 import '../../match/domain/match_models.dart';
+import '../../nearby/data/nearby_memory.dart';
 import '../domain/room_models.dart';
 
 part 'rooms_repository.g.dart';
 
 class RoomsRepository {
-  RoomsRepository(this._api);
+  RoomsRepository(this._api, {this.onCreated});
 
   final ApiClient _api;
+
+  /// Told the id of every room made here: only this phone may put it on the air (nearby rooms).
+  final void Function(String roomId)? onCreated;
 
   Future<RoomState> create({
     String? title,
     String? lang,
     String? visibility,
     Map<String, dynamic>? settings,
-  }) => _api.post(
-    '/rooms',
-    data: {
-      if (title != null && title.isNotEmpty) 'title': title,
-      'lang': ?lang,
-      'visibility': ?visibility,
-      'settings': ?settings,
-    },
-    parse: (j) => RoomState.fromJson(asJson(j)),
-  );
+  }) async {
+    final state = await _api.post(
+      '/rooms',
+      data: {
+        if (title != null && title.isNotEmpty) 'title': title,
+        'lang': ?lang,
+        'visibility': ?visibility,
+        'settings': ?settings,
+      },
+      parse: (j) => RoomState.fromJson(asJson(j)),
+    );
+    onCreated?.call(state.room.id);
+    return state;
+  }
 
   Future<List<RoomSummary>> mine() => _api.get(
     '/rooms/mine',
@@ -121,7 +129,10 @@ class RoomsRepository {
 }
 
 @Riverpod(keepAlive: true)
-RoomsRepository roomsRepository(Ref ref) => RoomsRepository(ref.watch(apiClientProvider));
+RoomsRepository roomsRepository(Ref ref) => RoomsRepository(
+  ref.watch(apiClientProvider),
+  onCreated: (roomId) => ref.read(createdRoomsProvider.notifier).add(roomId),
+);
 
 @riverpod
 Future<List<RoomSummary>> myRooms(Ref ref) {

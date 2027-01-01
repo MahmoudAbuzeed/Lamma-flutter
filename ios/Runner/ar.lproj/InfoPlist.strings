@@ -1,0 +1,2 @@
+/* What iOS says when Lamma first asks for Bluetooth, on a phone in Arabic. */
+NSBluetoothAlwaysUsageDescription = "لمّة تستخدم البلوتوث عشان صحابك اللي جنبك يلاقوا الروم ويدخلوه من غير كود، وعشان تلاقي إنت الروم اللي جنبك. مش بتستخدمه لمعرفة مكانك.";

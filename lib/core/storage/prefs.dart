@@ -32,6 +32,9 @@ class Prefs {
   static const _lastPhoneCountry = 'last_phone_country';
   static const _typeChoices = 'type_choices';
   static const _stickerPackSent = 'sticker_pack_sent';
+  static const _nearbyWanted = 'nearby_wanted_';
+  static const _createdRooms = 'created_rooms';
+  static const _settledRooms = 'settled_rooms';
 
   bool get onboardingDone => _prefs.getBool(_onboardingDone) ?? false;
 
@@ -65,6 +68,19 @@ class Prefs {
   /// it has one.
   String? get stickerPackSent => _prefs.getString(_stickerPackSent);
   Future<void> setStickerPackSent(String v) => _prefs.setString(_stickerPackSent, v);
+
+  /// The player's switch for putting their room on the air (`share`) or hearing others' (`find`).
+  bool nearbyWanted(String use) => _prefs.getBool('$_nearbyWanted$use') ?? true;
+  Future<void> setNearbyWanted(String use, {required bool on}) =>
+      _prefs.setBool('$_nearbyWanted$use', on);
+
+  /// Ids of the rooms made on this phone, newest first.
+  List<String> get createdRooms => _prefs.getStringList(_createdRooms) ?? const [];
+  Future<void> setCreatedRooms(List<String> v) => _prefs.setStringList(_createdRooms, v);
+
+  /// Nearby rooms not to bring up again, each `id|since` (epoch ms).
+  List<String> get settledRooms => _prefs.getStringList(_settledRooms) ?? const [];
+  Future<void> setSettledRooms(List<String> v) => _prefs.setStringList(_settledRooms, v);
 
   bool get sound => _prefs.getBool(_sound) ?? true;
   Future<void> setSound(bool v) => _prefs.setBool(_sound, v);

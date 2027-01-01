@@ -23,6 +23,9 @@ import Vision
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LammaWhatsAppStickers") {
       WhatsAppStickersChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LammaNearby") {
+      NearbyRadio.register(with: registrar)
+    }
   }
 }
 

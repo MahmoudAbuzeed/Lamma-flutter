@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val stickers by lazy { WhatsAppStickers(this) }
+    private var nearby: NearbyRadio? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -23,6 +24,18 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.lamma/whatsapp_stickers")
             .setMethodCallHandler(stickers)
+        nearby = NearbyRadio(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        nearby?.dispose()
+        nearby = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, answers: IntArray) {
+        if (nearby?.onRequestPermissionsResult(code) == true) return
+        super.onRequestPermissionsResult(code, permissions, answers)
     }
 
     @Deprecated("The plugins FlutterActivity serves still answer here.")

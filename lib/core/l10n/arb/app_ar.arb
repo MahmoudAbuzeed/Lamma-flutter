@@ -2214,5 +2214,34 @@
   "occasionWeddingOf": "زفاف {name}",
   "occasionGraduationOf": "تخرّج {name}",
   "occasionFarewellOf": "وداع {name}",
-  "occasionGatheringOf": "لمّة {name}"
+  "occasionGatheringOf": "لمّة {name}",
+  "nearbyShareTitle": "أظهر الغرفة لمن بجانبك",
+  "nearbyShareBody": "يرسل هاتفك رمز الغرفة عبر البلوتوث، فيدخل من بجانبك دون كتابته.",
+  "nearbyShareOn": "من بجانبك ولمّة مفتوحة لديه سيرى الغرفة. أبقِ لمّة مفتوحة أمامك.",
+  "nearbyShareWaiting": "الغرفة غير ظاهرة الآن، فلا مكان للاعب جديد.",
+  "nearbyShareBlocked": "لا يُسمح للمّة بالبلوتوث. اضغط للسماح به من الإعدادات.",
+  "nearbyShareBluetoothOff": "البلوتوث مغلق. شغّله ليرى من بجانبك الغرفة.",
+  "nearbyShareFailed": "تعذّر على هاتفك إرسال الغرفة. أرسل الرمز بدلًا من ذلك.",
+  "nearbyRooms": "غرف بجانبك",
+  "nearbyRoomsHint": "تجلس مع أصدقائك؟ ادخل الغرفة دون رمز.",
+  "nearbyRoomsFound": "{count, plural, =1{توجد غرفة بجانبك} =2{توجد غرفتان بجانبك} few{توجد {count} غرف بجانبك} other{توجد {count} غرفة بجانبك}}",
+  "@nearbyRoomsFound": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptOne": "توجد غرفة بجانبك، هل تدخل؟",
+  "nearbyPromptMany": "{count, plural, =2{توجد غرفتان بجانبك، هل تدخل؟} few{توجد {count} غرف بجانبك، هل تدخل؟} other{توجد {count} غرفة بجانبك، هل تدخل؟}}",
+  "@nearbyPromptMany": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "nearbyPromptSee": "اعرضها",
+  "nearbyAskBody": "تستخدم لمّة البلوتوث لإيجاد غرفة أنشأها من يجلس بجانبك. لا نعرف به موقعك.",
+  "nearbyAskLocationBody": "تستخدم لمّة البلوتوث لإيجاد غرفة أنشأها من يجلس بجانبك. إصدار أندرويد لديك يعدّ ذلك إذن «الموقع»، فسيسألك عنه، ولمّة لا تقرأ موقعك.",
+  "nearbyAskYes": "ابحث بجانبي",
+  "nearbyFindBlocked": "لا يُسمح للمّة بالبحث بجانبك. اسمح لها من إعدادات الهاتف، أو ادخل بالرمز كالمعتاد.",
+  "nearbyFindBluetoothOff": "البلوتوث مغلق. شغّله لنجد الغرف التي بجانبك، أو ادخل بالرمز كالمعتاد.",
+  "nearbyFindLocationOff": "الموقع مغلق في هاتفك، وإصدار أندرويد لديك لا يبحث بالبلوتوث من دونه. شغّله، أو ادخل بالرمز كالمعتاد.",
+  "nearbyTurnOnBluetooth": "شغّل البلوتوث",
+  "nearbySearching": "نبحث عن غرف بجانبك…",
+  "nearbySearchingHint": "يجب أن يكون من أنشأ الغرفة قريبًا منك ولمّة مفتوحة أمامه.",
+  "nearbyFindSwitch": "ابحث عن غرف بجانبي"
 }

@@ -211,6 +211,17 @@ abstract class RoomState with _$RoomState {
   bool get iAmHost => myRole == 'HOST';
   bool get iAmSpectator => myRole == 'SPECTATOR';
 
+  /// Whether one more person would come in to play: a full room, and a game that takes nobody
+  /// late, seat a newcomer among the watchers.
+  bool get takesPlayers => takesPlayersWhile(playing: room.inMatch);
+
+  /// The same for a phone in the room, which hears of a game before the room's status says so.
+  bool takesPlayersWhile({required bool playing}) {
+    if (room.status == 'CLOSED' || (playing && !room.settings.allowLateJoin)) return false;
+    final seats = room.settings.maxPlayers;
+    return seats == null || players.length < seats;
+  }
+
   RoomPlayer? player(String userId) {
     for (final p in [...players, ...spectators]) {
       if (p.userId == userId) return p;

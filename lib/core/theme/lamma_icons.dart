@@ -351,6 +351,11 @@ abstract final class LammaIcons {
   static const IconData globe = IconData(0xe28c, fontFamily: 'PhosphorBold', fontPackage: _package);
   static const IconData map = IconData(0xe31a, fontFamily: 'PhosphorBold', fontPackage: _package);
   static const IconData live = IconData(0xe0f2, fontFamily: 'PhosphorBold', fontPackage: _package);
+  static const IconData bluetooth = IconData(
+    0xe0da,
+    fontFamily: 'PhosphorBold',
+    fontPackage: _package,
+  );
   static const IconData keyboard = IconData(
     0xe2d8,
     fontFamily: 'PhosphorBold',

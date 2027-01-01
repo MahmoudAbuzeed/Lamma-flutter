@@ -20,6 +20,8 @@ import '../../home/presentation/widgets/home_entrance.dart';
 import '../../home/presentation/widgets/missions_card.dart';
 import '../../monetization/presentation/premium_gate.dart';
 import '../../monetization/presentation/premium_section.dart';
+import '../../nearby/data/nearby_access.dart';
+import '../../nearby/presentation/nearby_rooms_sheet.dart';
 import '../../party_packs/data/party_packs.dart' show partyFormatsQuery;
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress.dart';
@@ -239,6 +241,10 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
             ),
           ),
         if (roomsOn) ...[gap, entry('join', const JoinCodeCard())],
+        if (ref.watch(nearbyRoomsAvailableProvider)) ...[
+          gap,
+          entry('nearby', const NearbyRoomsEntry()),
+        ],
         // The month's riddles have a table for each pinned room, so they sit by them.
         if (ref.watch(riddleMonthProvider).value != null) ...[
           gap,

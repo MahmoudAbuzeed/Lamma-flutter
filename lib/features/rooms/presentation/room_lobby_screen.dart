@@ -35,6 +35,9 @@ import '../../monetization/data/subscription_repository.dart';
 import '../../monetization/presentation/paywall.dart';
 import '../../monetization/presentation/premium_gate.dart';
 import '../../monetization/presentation/premium_mark.dart';
+import '../../nearby/data/nearby_memory.dart';
+import '../../nearby/data/nearby_share.dart';
+import '../../nearby/presentation/nearby_share_card.dart';
 import '../../occasions/presentation/occasion_look.dart';
 import '../../quiz/data/quiz_repository.dart';
 import '../../quiz/domain/mode.dart';
@@ -146,6 +149,9 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
   @override
   void initState() {
     super.initState();
+    // Listened to here and not only watched in the page: under a match the page is paused, and a
+    // room that fills up or closes then has to come off the air.
+    ref.listenManual(nearbyShareProvider(widget.roomId), (_, _) {});
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // The others see this name in the lobby, the game and the call.
       if (!await ensureGuestName(context, ref)) {
@@ -179,6 +185,10 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
         if (next != null && next != prev && mounted) unawaited(_openMatch(next));
       })
       ..listen(roomControllerProvider(widget.roomId).select((s) => s.status), (_, status) {
+        // A room I have been in is not brought up again as one found nearby.
+        if (status == RoomStatus.joined) {
+          ref.read(settledRoomsProvider.notifier).add([widget.roomId]);
+        }
         if ((status == RoomStatus.kicked || status == RoomStatus.closed) && mounted && !_left) {
           _left = true;
           _exitLobby();
@@ -308,6 +318,7 @@ class _RoomLobbyScreenState extends ConsumerState<RoomLobbyScreen> {
                         ),
                       ),
                       const SizedBox(height: LammaSpace.md),
+                      NearbyShareCard(roomId: widget.roomId),
                       if (room.isPinned || session.iAmHost) ...[
                         PinnedRoomCard(roomId: widget.roomId),
                         const SizedBox(height: LammaSpace.md),

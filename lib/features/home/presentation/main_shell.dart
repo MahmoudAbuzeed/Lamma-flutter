@@ -10,6 +10,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../nearby/presentation/nearby_prompt.dart';
 import '../../rooms/data/pending_invites.dart';
 import '../../social/data/social_repository.dart';
 
@@ -93,13 +94,20 @@ class _MainShellState extends ConsumerState<MainShell> {
         ),
       ),
     ];
+    // Read here: the Scaffold takes the keyboard out of what its body sees.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final current = tabs.indexWhere((t) => t.$1 == shell.currentIndex).clamp(0, tabs.length - 1);
     return LammaBackground(
       ambient: true,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        body: StatusBarScrim(child: BottomBarScrim(child: shell)),
+        body: StatusBarScrim(
+          child: _NearbyOver(
+            typing: typing,
+            child: BottomBarScrim(child: shell),
+          ),
+        ),
         bottomNavigationBar: LammaNavBar(
           items: [for (final (_, item) in tabs) item],
           selectedIndex: current,
@@ -110,6 +118,31 @@ class _MainShellState extends ConsumerState<MainShell> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// The tabs with the card of a nearby room above the bar. It waits while the player types.
+class _NearbyOver extends StatelessWidget {
+  const _NearbyOver({required this.typing, required this.child});
+
+  final bool typing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (!typing)
+          Positioned(
+            left: LammaSpace.gutter,
+            right: LammaSpace.gutter,
+            bottom: MediaQuery.paddingOf(context).bottom + LammaSpace.sm,
+            child: const NearbyPrompt(),
+          ),
+      ],
     );
   }
 }

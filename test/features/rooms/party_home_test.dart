@@ -7,6 +7,8 @@ import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/core/router/routes.dart';
 import 'package:lamma/features/discover/data/discover_repository.dart';
 import 'package:lamma/features/monetization/data/subscription_repository.dart';
+import 'package:lamma/features/nearby/data/nearby_radio.dart';
+import 'package:lamma/features/nearby/presentation/nearby_rooms_sheet.dart';
 import 'package:lamma/features/party_packs/data/party_packs.dart';
 import 'package:lamma/features/progress/data/progress_repository.dart';
 import 'package:lamma/features/quiz/domain/quiz_card.dart';
@@ -21,6 +23,7 @@ import 'package:lamma/features/social/data/social_repository.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_nearby_radio.dart';
 import '../../helpers/pump_screen.dart';
 import '../../helpers/ui_fixtures.dart';
 
@@ -65,6 +68,7 @@ void main() {
     List<RoomSummary> mine = const [],
     List<PendingInvite> invites = const [],
     double textScale = 1,
+    FakeNearbyRadio? bluetooth,
   }) => pumpScreen(
     tester,
     MediaQuery.withClampedTextScaling(
@@ -74,6 +78,7 @@ void main() {
     ),
     overrides: [
       roomsRepositoryProvider.overrideWithValue(rooms),
+      if (bluetooth != null) nearbyRadioProvider.overrideWithValue(bluetooth),
       premiumPicksProvider(formats: partyFormatsQuery).overrideWith((ref) async => premium),
       entitlementsProvider.overrideWith(
         (ref) async => Entitlements(capabilities: {Capability.premiumPacks: open}),
@@ -371,5 +376,20 @@ void main() {
       await pumpHome(tester, calls: false);
       expect(find.byKey(const ValueKey('aflam-entry')), findsNothing);
     });
+  });
+
+  testWidgets('rooms nearby sit under the code field, on a phone that can look for them', (
+    tester,
+  ) async {
+    await pumpHome(tester, bluetooth: FakeNearbyRadio(find: NearbyAccess.ask));
+    expect(find.text('Rooms near you'), findsOneWidget);
+    await tester.tap(find.text('Rooms near you'));
+    await settle(tester);
+    expect(find.byType(NearbyRoomsSheet), findsOneWidget);
+  });
+
+  testWidgets('a phone with no Bluetooth is not offered rooms nearby', (tester) async {
+    await pumpHome(tester);
+    expect(find.byType(NearbyRoomsEntry), findsNothing);
   });
 }

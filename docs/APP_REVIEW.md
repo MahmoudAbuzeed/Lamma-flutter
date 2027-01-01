@@ -33,6 +33,11 @@ a service or a flag changes.
 9. Settings → **Delete account** → type the confirmation phrase → the account is deleted and the
    app returns to the welcome screen.
 
+From the first build with nearby rooms, film this before step 9, with both phones in the picture:
+the demo account creates a room and turns on **Show this room to people nearby** under the code
+(the Bluetooth question comes up); on the second phone, party side → **Rooms near you** → **Look
+near me** → allow → the room shows → **Join**.
+
 ## The reply
 
 > **1. Screen recording.** Attached (or: <link>). It starts at launch and shows guest play,
@@ -52,6 +57,15 @@ a service or a flag changes.
 > a guest from the room's code or from the public rooms list. Report and block are on another
 > player's row in the room (tap it) and on their video tile; the blocked list is in Settings →
 > Blocked people; account deletion is in Settings → Delete account.
+>
+> **Bluetooth.** Used for one thing: friends sitting together join a room without typing its code.
+> The phone that made the room broadcasts the room's six-digit code, and a friend's phone that is
+> looking shows the room with a Join button. The app asks for Bluetooth only when the player turns
+> on "Show this room to people nearby" in a room, or taps "Look near me" in "Rooms near you" on the
+> party side of Home. The broadcast holds the code and nothing about the person or the phone, it
+> works only while the app is on screen (no background mode on iPhone), and it is never used for
+> location or tracking. Without the permission everything works the same: the code is typed. It
+> takes two phones to see; a simulator has no Bluetooth.
 >
 > **4. External services.**
 > - Lamma's own backend (api.lamma.archeticto.com): accounts, quizzes, rooms, scores.
@@ -110,3 +124,22 @@ with the products attached to it, and use this in place of answer 7. Take out wh
 The same day, check the other answers: RevenueCat joins the list of services, and the privacy
 labels in App Store Connect say that purchases are collected and linked to the player. In Play
 Console, the data safety form and "contains in-app purchases" change too.
+
+## Nearby rooms and the store forms
+
+Nearby rooms collect no new kind of data: the code heard is looked up on our server exactly as a
+typed code is.
+
+- **App Store Connect, privacy labels:** no change.
+- **Play Console, data safety:** no change, and "location" stays not collected. The app declares
+  `ACCESS_FINE_LOCATION` for Android 11 and older only (`maxSdkVersion` 30), because those versions
+  let no app scan for Bluetooth without it; `BLUETOOTH_SCAN` is declared `neverForLocation`. If
+  Play asks why the permission is there, that is the answer.
+- **Privacy page** (in the backend, `src/app-link/app-link.legal.ts`): it says nothing of Bluetooth
+  yet. Proposed for "Voice, camera and pictures":
+  - English: "If you allow Bluetooth, the phone of whoever made a room broadcasts the room's code to
+    phones nearby, and your phone can listen for such codes so you can join without typing one. The
+    broadcast holds only the room's code, and we do not use Bluetooth to know where you are."
+  - Arabic: «لو سمحت بالبلوتوث، موبايل اللي عمل الروم بيبعت كود الروم للموبايلات اللي جنبه، وموبايلك
+    يقدر يسمع الأكواد دي عشان تدخل من غير ما تكتب كود. اللي بيتبعت هو كود الروم بس، ومش بنستخدم
+    البلوتوث عشان نعرف مكانك.»

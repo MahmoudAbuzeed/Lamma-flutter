@@ -59,6 +59,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>لمّة تستخدم البلوتوث عشان صحابك اللي جنبك يلاقوا الروم ويدخلوه من غير كود، وعشان تلاقي إنت الروم اللي جنبك. مش بتستخدمه لمعرفة مكانك.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لمّة تستخدم الكاميرا في غرف الفيديو ولتصوير صورة بروفايلك.</string>
 	<key>NSLocalNetworkUsageDescription</key>

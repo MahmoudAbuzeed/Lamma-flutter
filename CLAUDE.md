@@ -207,6 +207,22 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   mine back or declines theirs; `social:head_to_head_reset` carries the pair as I now see it.
   In a game with teams `score` is not a player's own points, so a game row shows them only
   when neither side has a team.
+- **A nearby room is a code heard over Bluetooth** (`features/nearby`, flag `nearby_rooms`, on when
+  the server does not name it). The phone that made a room (`CreatedRooms`) broadcasts its code
+  while its player hosts it, its lobby is mounted and one more player could come in
+  (`RoomState.takesPlayers`); a phone with a tab on screen listens, and `NearbyPrompt` offers what
+  it found. The code travels as the last six digits of a service UUID (`NearbyCode`): an iPhone can
+  broadcast nothing else that an Android phone can read, so never change `NearbyCode.prefix` or
+  move the code to a name or to manufacturer data. What is heard is untrusted: only six digits
+  pass, `GET /rooms/code/:code` says whether the room is open before it is shown, and «ادخل» opens
+  `Routes.roomByCode`, the same way in as a typed code. Nothing asks for Bluetooth but a button
+  (`NearbyPermission.request`). An iPhone is on the air only while Lamma is on screen, and there is
+  no background mode: in the background iOS hides the broadcast from Android. Under a page Riverpod
+  pauses what a widget watches: the prompt relies on that to stop looking (`ref.watch`, never
+  `ref.listen`), and the lobby listens to `nearbyShareProvider` with `listenManual` so a room that
+  closes under a match still goes off the air. The native halves are `NearbyRadio.kt` and
+  `NearbyRadio.swift` behind `NearbyRadio` (Dart); tests override `nearbyRadioProvider` with
+  `test/helpers/fake_nearby_radio.dart`.
 - **Aflam is a game with no quiz** (`features/aflam`, flag `aflam`, off when the server does not
   name it; contracts 0.33.0). `GET /modes?format=` never lists it, and it is a pack of its own, not a mode of a
   quiz: Party Home shows it as a tile under «ألعاب تانية», beside Showdown (`aflam-entry`,
