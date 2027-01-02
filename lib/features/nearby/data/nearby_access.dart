@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/flags/feature_flags.dart';
@@ -15,8 +16,11 @@ part 'nearby_access.g.dart';
 class NearbyPermission extends _$NearbyPermission {
   @override
   Future<NearbyAccess> build(NearbyUse use) async {
-    final on =
-        ref.watch(flagProvider(FlagKeys.rooms)) && ref.watch(flagProvider(FlagKeys.nearbyRooms));
+    final on = ref.watch(
+      featureFlagsControllerProvider.select(
+        (flags) => flags.isOn(FlagKeys.rooms) && flags.isOn(FlagKeys.nearbyRooms),
+      ),
+    );
     if (!on) return NearbyAccess.unsupported;
     final radio = ref.watch(nearbyRadioProvider);
     final access = await radio.access(use);

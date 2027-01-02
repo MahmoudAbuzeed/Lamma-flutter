@@ -68,8 +68,9 @@ void main() {
         prefsProvider.overrideWithValue(store),
         gameSocketProvider.overrideWithValue(socket),
         nearbyRadioProvider.overrideWithValue(radio),
-        flagProvider(FlagKeys.rooms).overrideWithValue(true),
-        flagProvider(FlagKeys.nearbyRooms).overrideWithValue(flag),
+        featureFlagsControllerProvider.overrideWithBuild(
+          (_, _) => FeatureFlags({FlagKeys.rooms: true, FlagKeys.nearbyRooms: flag}),
+        ),
         authControllerProvider.overrideWith(() => FixedAuth(memberAuth())),
       ],
     );
