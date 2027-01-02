@@ -444,7 +444,7 @@ void main() {
     await time.pump();
     await time.pump(SoloBoardController.count);
     expect(c.read(provider).board.cards, _deals.first);
-    expect(c.read(provider.notifier).playId, 'p9');
+    expect(c.read(provider).playId, 'p9');
     c.read(provider.notifier).tapPicture('🐈');
     await time.pump(const Duration(seconds: 61));
     await time.pump();

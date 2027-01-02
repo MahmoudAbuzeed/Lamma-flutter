@@ -125,10 +125,8 @@ class _PartyHomeState extends ConsumerState<PartyHome> {
         ref.watch(flagProvider(FlagKeys.aflam)) &&
         ref.watch(flagProvider(FlagKeys.voiceCalls)) &&
         ref.watch(flagProvider(FlagKeys.videoRooms));
-    ref.watch(pendingInvitesProvider);
-    final invites = roomsOn
-        ? ref.read(pendingInvitesProvider.notifier).fresh
-        : const <PendingInvite>[];
+    final pending = ref.watch(pendingInvitesProvider);
+    final invites = roomsOn ? pending.fresh : const <PendingInvite>[];
     final publicOn = ref.watch(flagProvider(FlagKeys.publicRooms));
     // With the home list on, it takes the public rooms' place and adds listed private ones;
     // rooms the player is in already show under their own rooms.

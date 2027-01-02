@@ -47,8 +47,6 @@ class PlaySession extends _$PlaySession {
 
   QuizRepository get _repo => ref.read(quizRepositoryProvider);
 
-  AnswerChecker? get checker => _checker;
-
   Future<void> _load() async {
     try {
       final level = args.difficulty.resolve(math.Random());

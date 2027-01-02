@@ -5,13 +5,14 @@ import 'package:lamma/core/providers/core_providers.dart';
 import 'package:lamma/features/call/data/call_controller.dart';
 import 'package:lamma/features/call/presentation/call_widgets.dart';
 
+import '../../helpers/call_count.dart';
 import '../../helpers/pump_screen.dart';
 
 class _Call extends CallController {
   _Call(this.initial);
 
   final CallState initial;
-  int toggledMic = 0;
+  final toggledMic = CallCount();
 
   @override
   CallState build(String roomId) => initial;
@@ -22,7 +23,7 @@ class _Call extends CallController {
   void set(CallState next) => state = next;
 
   @override
-  Future<void> toggleMic() async => toggledMic++;
+  Future<void> toggleMic() async => toggledMic.add();
 
   @override
   Future<void> disconnect() async {}
@@ -97,14 +98,14 @@ void main() {
     expect(find.text('O'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Mic'));
-    expect(call.toggledMic, 1);
+    expect(call.toggledMic.value, 1);
 
     // An audio-only room has no camera switch; a spectator's mic is not theirs to open.
     call.set(_inCall.copyWith(videoAllowed: false, canPublish: false, micOn: false));
     await tester.pump();
     expect(find.byTooltip('Camera'), findsNothing);
     await tester.tap(find.byTooltip('Mic'));
-    expect(call.toggledMic, 1);
+    expect(call.toggledMic.value, 1);
   });
 
   testWidgets('a reconnecting call keeps its controls and shows it is working', (tester) async {

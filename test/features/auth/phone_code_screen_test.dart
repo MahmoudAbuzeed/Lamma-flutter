@@ -104,20 +104,20 @@ void main() {
 
   testWidgets('a new account is asked for a name before the app moves on', (tester) async {
     final (_, auth) = await _pump(tester);
-    auth.phoneIsNew = true;
+    auth.script.phoneIsNew = true;
     await tester.enterText(find.byType(EditableText), '123456');
     await settle(tester);
     expect(find.text("What's your name?"), findsOne);
     await tester.enterText(find.byType(TextFormField), '  Mona  ');
     await tester.tap(find.widgetWithText(LammaButton, 'OK'));
     await settle(tester);
-    expect(auth.askedName, 'Mona');
+    expect(auth.script.askedName, 'Mona');
     expect(auth.state, isA<SignedIn>());
   });
 
   testWidgets('a wrong code is said, the cells empty, and the next try goes out', (tester) async {
     final (_, auth) = await _pump(tester);
-    auth.fail = const ApiHttpError(
+    auth.script.fail = const ApiHttpError(
       ErrorEnvelope(statusCode: 400, code: 'OTP_INVALID', message: 'That code is not right.'),
     );
     await _enter(tester, '111111');
@@ -141,7 +141,7 @@ void main() {
 
   testWidgets('a refused resend counts down from the seconds the server named', (tester) async {
     final (_, auth) = await _pump(tester, wait: 0);
-    auth.fail = const ApiHttpError(
+    auth.script.fail = const ApiHttpError(
       ErrorEnvelope(
         statusCode: 429,
         code: 'PHONE_CODE_COOLDOWN',

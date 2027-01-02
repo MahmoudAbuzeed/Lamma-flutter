@@ -100,14 +100,16 @@ void main() {
   });
 
   test('stale invitations are not shown', () {
-    final n = container.read(pendingInvitesProvider.notifier)
-      ..add(
-        PendingInvite(
-          roomCode: 'OLD1',
-          kind: 'invite',
-          receivedAt: DateTime.now().subtract(const Duration(hours: 1)),
-        ),
-      );
-    expect(n.fresh, isEmpty);
+    container
+        .read(pendingInvitesProvider.notifier)
+        .add(
+          PendingInvite(
+            roomCode: 'OLD1',
+            kind: 'invite',
+            receivedAt: DateTime.now().subtract(const Duration(hours: 1)),
+          ),
+        );
+    expect(read(), hasLength(1));
+    expect(read().fresh, isEmpty);
   });
 }

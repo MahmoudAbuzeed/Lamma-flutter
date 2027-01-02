@@ -124,7 +124,7 @@ void main() {
 
   testWidgets('closing the Google sheet keeps the question open, with no error', (tester) async {
     final (_, auth, results) = await _pump(tester);
-    auth.socialSucceeds = false;
+    auth.script.socialSucceeds = false;
     await _open(tester);
     await tester.tap(_circle(SignInMethod.google));
     await settle(tester);
@@ -135,7 +135,7 @@ void main() {
 
   testWidgets('a failed sign-in is said inside the sheet, where it can be read', (tester) async {
     final (_, auth, results) = await _pump(tester);
-    auth.fail = const ApiNetworkError();
+    auth.script.fail = const ApiNetworkError();
     await _open(tester);
     await tester.tap(_circle(SignInMethod.apple));
     await settle(tester);

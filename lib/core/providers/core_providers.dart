@@ -107,7 +107,10 @@ class PushDevices extends _$PushDevices {
     ref
       ..onDispose(sub.cancel)
       ..listen(authControllerProvider.select((s) => s.user?.id), (_, _) => unawaited(_sync()))
-      ..listen(flagProvider(FlagKeys.push), (_, _) => unawaited(_sync()));
+      ..listen(
+        featureFlagsControllerProvider.select((f) => f.isOn(FlagKeys.push)),
+        (_, _) => unawaited(_sync()),
+      );
     Future.microtask(_sync);
   }
 
@@ -116,7 +119,8 @@ class PushDevices extends _$PushDevices {
     final userId = ref.read(authControllerProvider).user?.id;
     // Nobody is signed in: whoever signs in next is registered, the same account included.
     if (userId == null) _sent = null;
-    if (token == null || userId == null || !ref.read(flagProvider(FlagKeys.push))) return;
+    final pushOn = ref.read(featureFlagsControllerProvider).isOn(FlagKeys.push);
+    if (token == null || userId == null || !pushOn) return;
     final key = '$userId|$token';
     if (_sent == key) return;
     try {

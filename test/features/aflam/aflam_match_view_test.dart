@@ -11,6 +11,7 @@ import 'package:lamma/features/match/domain/match_models.dart';
 import 'package:lamma/features/rooms/data/room_controller.dart';
 import 'package:lamma/shared/audio/sfx_service.dart';
 
+import '../../helpers/call_count.dart';
 import '../../helpers/pump_screen.dart';
 
 const _rules = <String, dynamic>{
@@ -97,6 +98,13 @@ LiveMatchState _state(
   );
 }
 
+/// What the fake server answers, set by a test.
+class _Replies {
+  String pick = 'picked';
+  String? pickReason;
+  String guess = 'wrong';
+}
+
 /// A match the test owns, which records what the player sends.
 class _Match extends MatchController {
   _Match(this.initial);
@@ -105,12 +113,10 @@ class _Match extends MatchController {
   final picks = <({String? titleId, String? title, String? kind, String? origin})>[];
   final guesses = <String>[];
   final overrides = <bool>[];
-  int corrects = 0;
-  int passes = 0;
-  int suggests = 0;
-  String pickStatus = 'picked';
-  String? pickReason;
-  String guessStatus = 'wrong';
+  final corrects = CallCount();
+  final passes = CallCount();
+  final suggests = CallCount();
+  final replies = _Replies();
 
   @override
   LiveMatchState build(String matchId) => initial;
@@ -125,7 +131,7 @@ class _Match extends MatchController {
 
   @override
   Future<String> aflamSuggest() async {
-    suggests++;
+    suggests.add();
     return 'ok';
   }
 
@@ -137,24 +143,24 @@ class _Match extends MatchController {
     String? origin,
   }) async {
     picks.add((titleId: titleId, title: title, kind: kind, origin: origin));
-    return (status: pickStatus, reason: pickReason);
+    return (status: replies.pick, reason: replies.pickReason);
   }
 
   @override
   Future<({String status, String? reason})> aflamGuess(String text) async {
     guesses.add(text);
-    return (status: guessStatus, reason: null);
+    return (status: replies.guess, reason: null);
   }
 
   @override
   Future<String> aflamCorrect({String? userId}) async {
-    corrects++;
+    corrects.add();
     return 'ok';
   }
 
   @override
   Future<String> aflamPass() async {
-    passes++;
+    passes.add();
     return 'ok';
   }
 
@@ -173,8 +179,8 @@ class _Call extends CallController {
   final hushed = <Set<String>>[];
   final spotlights = <String?>[];
   final stage = <bool>[];
-  int cameras = 0;
-  int joins = 0;
+  final cameras = CallCount();
+  final joins = CallCount();
 
   @override
   CallState build(String roomId) => initial;
@@ -189,10 +195,10 @@ class _Call extends CallController {
   Future<void> setOnStage({required bool onStage}) async => stage.add(onStage);
 
   @override
-  Future<void> ensureCamera() async => cameras++;
+  Future<void> ensureCamera() async => cameras.add();
 
   @override
-  Future<void> connect() async => joins++;
+  Future<void> connect() async => joins.add();
 }
 
 class _Room extends RoomController {
@@ -308,7 +314,7 @@ void main() {
 
       await tester.tap(find.text('Other titles (3)'));
       await settle(tester);
-      expect(match.suggests, 1);
+      expect(match.suggests.value, 1);
       expectNoEmojiText(tester);
     });
 
@@ -317,13 +323,13 @@ void main() {
         tester,
         _state('AFLAM_PICK', _game(team: 1, actor: 'u3', suggestions: _titles)),
       );
-      match
-        ..pickStatus = 'refused'
+      match.replies
+        ..pick = 'refused'
         ..pickReason = 'policy';
       // No reshuffle left: the button is there and does nothing.
       await tester.tap(find.text('Other titles (0)'));
       await tester.pump();
-      expect(match.suggests, 0);
+      expect(match.suggests.value, 0);
 
       await tester.tap(find.text('Write your own'));
       await settle(tester);
@@ -362,7 +368,7 @@ void main() {
       );
       await tester.tap(find.text('Join with camera'));
       await tester.pump();
-      expect(call.cameras, 1);
+      expect(call.cameras.value, 1);
     });
 
     testWidgets('a teammate of the actor waits and does not hear the title either', (tester) async {
@@ -403,14 +409,14 @@ void main() {
 
       await tester.tap(find.text('They said it'));
       await settle(tester);
-      expect(match.corrects, 1);
+      expect(match.corrects.value, 1);
 
       await tester.tap(find.text('Pass'));
       await settle(tester);
       expect(find.text('Give this turn up?'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Pass'));
       await settle(tester);
-      expect(match.passes, 1);
+      expect(match.passes.value, 1);
       expectNoEmojiText(tester);
     });
 
@@ -462,7 +468,7 @@ void main() {
         tester,
         _state('AFLAM_ACT', _game(actor: 'u2', hint: _hint)),
       );
-      match.guessStatus = 'refused';
+      match.replies.guess = 'refused';
       await tester.enterText(find.byType(TextField), 'something');
       await tester.tap(find.byTooltip('Send the guess'));
       await settle(tester);
@@ -498,7 +504,7 @@ void main() {
       // The stage's own button, above the call bar's.
       await tester.tap(find.text('Join voice').first);
       await tester.pump();
-      expect(call.joins, 1);
+      expect(call.joins.value, 1);
     });
 
     testWidgets('the actor whose camera is off is told nobody sees them', (tester) async {
@@ -510,7 +516,7 @@ void main() {
       expect(find.text('Your camera is off: nobody can see you'), findsOneWidget);
       await tester.tap(find.text('Turn on camera'));
       await tester.pump();
-      expect(call.cameras, 1);
+      expect(call.cameras.value, 1);
     });
   });
 

@@ -16,6 +16,7 @@ import 'package:lamma/features/rooms/domain/room_models.dart';
 import 'package:lamma/features/rooms/presentation/room_lobby_screen.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 
+import '../../helpers/call_count.dart';
 import '../../helpers/pump_screen.dart';
 
 const _aflam = RoomSettings(maxPlayers: 8, videoEnabled: true, nextModeId: 'aflam');
@@ -45,8 +46,8 @@ class _Room extends RoomController {
   final patches = <Map<String, dynamic>>[];
   final moves = <(int?, String?)>[];
   final aflamStarts = <(int?, int?, String?)>[];
-  int shuffles = 0;
-  int quizStarts = 0;
+  final shuffles = CallCount();
+  final quizStarts = CallCount();
 
   @override
   RoomSession build(String roomId) => RoomSession(
@@ -95,7 +96,7 @@ class _Room extends RoomController {
 
   @override
   Future<AckErr<Map<String, dynamic>>?> shuffleTeams() async {
-    shuffles++;
+    shuffles.add();
     return null;
   }
 
@@ -116,7 +117,7 @@ class _Room extends RoomController {
     String? kind,
     String? difficulty,
   }) async {
-    quizStarts++;
+    quizStarts.add();
     return null;
   }
 }
@@ -125,13 +126,13 @@ class _Call extends CallController {
   _Call([this.initial = const CallState()]);
 
   final CallState initial;
-  int cameras = 0;
+  final cameras = CallCount();
 
   @override
   CallState build(String roomId) => initial;
 
   @override
-  Future<void> ensureCamera() async => cameras++;
+  Future<void> ensureCamera() async => cameras.add();
 }
 
 Widget _stressed(Widget screen) => Builder(
@@ -230,7 +231,7 @@ void main() {
 
     await tester.tap(inPanel(find.text('Shuffle')));
     await tester.pump();
-    expect(room.shuffles, 1);
+    expect(room.shuffles.value, 1);
 
     // The host moves anyone.
     await tester.tap(inPanel(find.text('Omar')));
@@ -275,7 +276,7 @@ void main() {
     await scrollTo(tester, find.text('Join with camera'));
     await tester.tap(find.text('Join with camera'));
     await tester.pump();
-    expect(call.cameras, 1);
+    expect(call.cameras.value, 1);
   });
 
   testWidgets('a camera that is on says so', (tester) async {
@@ -304,7 +305,7 @@ void main() {
     await tester.tap(find.text('Start Aflam'));
     await settle(tester);
     expect(room.aflamStarts, [(5, null, 'EASY')]);
-    expect(room.quizStarts, 0);
+    expect(room.quizStarts.value, 0);
   });
 
   testWidgets('three players cannot start, and the button says what is missing', (tester) async {

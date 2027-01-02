@@ -20,7 +20,14 @@ import 'package:lamma/shared/motion/motion.dart';
 import 'package:lamma/shared/widgets/widgets.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show Difficulty;
 
+import '../../helpers/call_count.dart';
 import '../../helpers/pump_screen.dart';
+
+/// What the fake server holds back, set by a test.
+class _Held {
+  /// Holds the server's answer to a verdict while it is not completed.
+  Completer<void>? verdict;
+}
 
 /// A match whose state the test sets, and which records what the screen asks of it.
 class _Match extends MatchController {
@@ -29,13 +36,11 @@ class _Match extends MatchController {
   final LiveMatchState initial;
   final answers = <(AnswerPayload, int?)>[];
   final verdicts = <(String, bool)>[];
-
-  /// Holds the server's answer to a verdict while it is not completed.
-  Completer<void>? verdictReply;
+  final held = _Held();
   final votes = <String>[];
   final bets = <int>[];
   final changedTo = <int>[];
-  int nexts = 0;
+  final nexts = CallCount();
 
   @override
   LiveMatchState build(String matchId) => initial;
@@ -57,13 +62,13 @@ class _Match extends MatchController {
   @override
   Future<AckErr<Map<String, dynamic>>?> overrideVerdict(String userId, bool isCorrect) async {
     verdicts.add((userId, isCorrect));
-    await verdictReply?.future;
+    await held.verdict?.future;
     return null;
   }
 
   @override
   Future<AckErr<Map<String, dynamic>>?> next() async {
-    nexts++;
+    nexts.add();
     return null;
   }
 
@@ -343,7 +348,7 @@ void main() {
       if (label != null) {
         await tester.tap(find.widgetWithText(LammaButton, label));
         await settle(tester);
-        expect(match.nexts, 1);
+        expect(match.nexts.value, 1);
       }
     }
 
@@ -608,7 +613,7 @@ void main() {
       final switches = find.byType(VerdictSwitch);
       bool on(Finder f) => tester.widget<VerdictSwitch>(f).correct;
       expect((on(switches.first), on(switches.last)), (true, false));
-      match.verdictReply = Completer<void>();
+      match.held.verdict = Completer<void>();
       await tester.tap(switches.first);
       await tester.tap(switches.last);
       await tester.pump();
@@ -616,7 +621,7 @@ void main() {
       expect((on(switches.first), on(switches.last)), (false, true), reason: 'shown at once');
 
       // This server kept the verdicts as they were: the rows go back to them.
-      match.verdictReply!.complete();
+      match.held.verdict!.complete();
       await settle(tester);
       expect((on(switches.first), on(switches.last)), (true, false));
 

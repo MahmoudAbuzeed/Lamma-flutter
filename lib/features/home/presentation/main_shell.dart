@@ -52,8 +52,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     final studioOn = ref.watch(flagProvider(FlagKeys.studio));
     final partyAvailable = ref.watch(partyAvailableProvider);
     final isGuest = ref.watch(authControllerProvider.select((s) => s.isGuest));
-    ref.watch(pendingInvitesProvider);
-    final invites = partyAvailable ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
+    final pending = ref.watch(pendingInvitesProvider);
+    final invites = partyAvailable ? pending.fresh.length : 0;
     final requests = isGuest
         ? 0
         : ref.watch(friendRequestsProvider.select((r) => r.value?.incoming.length ?? 0));

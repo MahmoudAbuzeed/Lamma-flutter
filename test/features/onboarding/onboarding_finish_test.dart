@@ -48,7 +48,7 @@ Future<(NavLog, RecordingAuth)> _pump(
   MotionScale motion = MotionScale.off,
   LammaLook look = LammaLook.classic,
 }) async {
-  final auth = RecordingAuth(const SignedOut())..fail = fail;
+  final auth = RecordingAuth(const SignedOut())..script.fail = fail;
   final nav = await pumpScreen(
     tester,
     const OnboardingScreen(),

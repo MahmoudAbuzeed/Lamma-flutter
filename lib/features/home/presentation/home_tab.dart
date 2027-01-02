@@ -36,8 +36,8 @@ class HomeTab extends ConsumerWidget {
     final partyAvailable = ref.watch(partyAvailableProvider);
     final appMode = ref.watch(effectiveAppModeProvider);
     final roomsOn = ref.watch(flagProvider(FlagKeys.rooms));
-    ref.watch(pendingInvitesProvider);
-    final invites = roomsOn ? ref.read(pendingInvitesProvider.notifier).fresh.length : 0;
+    final pending = ref.watch(pendingInvitesProvider);
+    final invites = roomsOn ? pending.fresh.length : 0;
     final isGuest = user?.isGuest ?? true;
     // A guest who chose a name is greeted by it, as a member is.
     final unnamed = user == null || (isGuest && isDefaultGuestName(user.name));

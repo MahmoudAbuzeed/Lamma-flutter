@@ -38,6 +38,9 @@ enum BoardTap { right, wrong, close, open, ignored }
 abstract class SoloBoard with _$SoloBoard {
   const factory SoloBoard({
     required BoardView board,
+
+    /// The server's name for the game on screen, to dare others with its round.
+    String? playId,
     @Default(SoloStage.dealing) SoloStage stage,
 
     /// Null for a game with no clock.
@@ -116,9 +119,6 @@ class SoloBoardController extends _$SoloBoardController {
 
   BoardsRepository get _repo => ref.read(boardsRepositoryProvider);
 
-  /// The server's name for the game on screen, to dare others with its round.
-  String? get playId => _playId;
-
   @override
   SoloBoard build(BoardKind game, {String? dareCode, String? set}) {
     ref.onDispose(_stop);
@@ -171,6 +171,7 @@ class SoloBoardController extends _$SoloBoardController {
       }
       state = state.copyWith(
         board: board,
+        playId: _playId,
         stage: SoloStage.ready,
         best: (d['best'] as num?)?.toInt(),
         limitMs: (d['limitMs'] as num?)?.toInt() ?? (game == BoardKind.draw ? _itemMs : null),

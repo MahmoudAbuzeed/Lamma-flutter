@@ -271,7 +271,7 @@ Future<Catalogue> catalogue(Ref ref) => ref.watch(subscriptionRepositoryProvider
 /// Whether this account can buy in this build: a build with a store, and a
 /// server that offers the store to this account. Every way into the paywall
 /// watches it, so nothing about plans shows while it is false.
-@riverpod
+@Riverpod(keepAlive: true)
 bool storeOpen(Ref ref) {
   if (!ref.watch(storeClientProvider).available) return false;
   return ref.watch(entitlementsProvider).value?.offersStore ?? false;
@@ -279,7 +279,7 @@ bool storeOpen(Ref ref) {
 
 /// Whether the player's plan is known not to open premium packs. False until the plan is
 /// read, so nothing shows a lock on a guess; the server decides at every play anyway.
-@riverpod
+@Riverpod(keepAlive: true)
 bool premiumPacksLocked(Ref ref) {
   final plan = ref.watch(entitlementsProvider).value;
   return plan != null && !plan.has(Capability.premiumPacks);

@@ -108,7 +108,9 @@ void main() {
         pushNotificationServiceProvider.overrideWithValue(_Push()),
         analyticsProvider.overrideWithValue(analytics),
         authControllerProvider.overrideWith(_Auth.new),
-        flagProvider(FlagKeys.push).overrideWithValue(true),
+        featureFlagsControllerProvider.overrideWithBuild(
+          (_, _) => const FeatureFlags({FlagKeys.push: true}),
+        ),
       ],
     );
     addTearDown(container.dispose);

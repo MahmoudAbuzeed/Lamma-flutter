@@ -201,7 +201,11 @@ void main() {
       tester,
     ) async {
       final (nav, auth) = await _pump(tester);
-      auth.fail = _server('PHONE_INVALID', 400, message: 'This is not a valid mobile number.');
+      auth.script.fail = _server(
+        'PHONE_INVALID',
+        400,
+        message: 'This is not a valid mobile number.',
+      );
       await _sendNumber(tester, '01001234567');
       expect(find.text('This is not a valid mobile number.'), findsOne);
       expect(find.byType(SnackBar), findsNothing);
@@ -213,7 +217,7 @@ void main() {
 
     testWidgets('a code asked for under a minute ago still opens the code screen', (tester) async {
       final (nav, auth) = await _pump(tester);
-      auth.fail = _server(
+      auth.script.fail = _server(
         'PHONE_CODE_COOLDOWN',
         429,
         params: {'seconds': 41, 'phone': '+201001234567', 'channel': 'sms'},
@@ -226,7 +230,7 @@ void main() {
       tester,
     ) async {
       final (nav, auth) = await _pump(tester);
-      auth.fail = _server(
+      auth.script.fail = _server(
         'PHONE_CODE_COOLDOWN',
         429,
         params: {'seconds': 41, 'phone': '+201001234567'},
@@ -375,7 +379,7 @@ void main() {
 
   testWidgets('closing the Google sheet is not an error', (tester) async {
     final (_, auth) = await _pump(tester);
-    auth.socialSucceeds = false;
+    auth.script.socialSucceeds = false;
     await tester.tap(_circle(SignInMethod.google));
     await settle(tester);
     expect(auth.calls, ['google']);
@@ -387,7 +391,7 @@ void main() {
     tester,
   ) async {
     final (_, auth) = await _pump(tester);
-    auth.fail = const GoogleSignInUnfinished('[16] Account reauth failed.');
+    auth.script.fail = const GoogleSignInUnfinished('[16] Account reauth failed.');
     await tester.tap(_circle(SignInMethod.google));
     await settle(tester);
     expect(
@@ -399,7 +403,7 @@ void main() {
 
   testWidgets('a failure is said, and the buttons work again', (tester) async {
     final (_, auth) = await _pump(tester);
-    auth.fail = const ApiNetworkError();
+    auth.script.fail = const ApiNetworkError();
     await nameGuest(tester, 'Mona');
     expect(find.text("You're offline. Check your connection and try again."), findsOneWidget);
     // The message floats over the bottom of the screen until it leaves.

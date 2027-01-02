@@ -221,7 +221,7 @@ void main() {
 
     testWidgets('an email that has an account offers logging in with it', (tester) async {
       final (nav, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
-      auth.fail = _taken();
+      auth.script.fail = _taken();
       await fill(tester);
       await _press(tester, 'Create account');
       expect(find.text('This email already has an account.'), findsOneWidget);
@@ -235,7 +235,7 @@ void main() {
 
     testWidgets('the offer goes away once the email is changed', (tester) async {
       final (_, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
-      auth.fail = _taken();
+      auth.script.fail = _taken();
       await fill(tester);
       await _press(tester, 'Create account');
       await _type(tester, 'Email', 'other@test.local');
@@ -246,7 +246,7 @@ void main() {
 
     testWidgets('other failures are said in a message', (tester) async {
       final (_, auth) = await _pump(tester, const EmailAuthScreen(initialTab: AuthTab.register));
-      auth.fail = const ApiNetworkError();
+      auth.script.fail = const ApiNetworkError();
       await fill(tester);
       await _press(tester, 'Create account');
       expect(find.text("You're offline. Check your connection and try again."), findsOneWidget);
@@ -331,7 +331,7 @@ void main() {
     testWidgets('a resend the server refuses as too soon starts the wait again', (tester) async {
       final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
       await tester.pump(const Duration(seconds: 61));
-      auth.fail = ApiHttpError(
+      auth.script.fail = ApiHttpError(
         ErrorEnvelope.fromJson(const {'code': 'RATE_LIMITED'}, fallbackStatus: 429),
       );
       await tester.tap(find.text('Resend code'));
@@ -346,7 +346,7 @@ void main() {
     ) async {
       final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
       await tester.pump(const Duration(seconds: 61));
-      auth.fail = const ApiNetworkError();
+      auth.script.fail = const ApiNetworkError();
       await tester.tap(find.text('Resend code'));
       await settle(tester);
       await tester.tap(find.text('Resend code'));
@@ -356,7 +356,7 @@ void main() {
 
     testWidgets('a wrong code is said and the cells empty for another try', (tester) async {
       final (_, auth) = await _pump(tester, const OtpScreen(email: _mona));
-      auth.fail = ApiHttpError(
+      auth.script.fail = ApiHttpError(
         ErrorEnvelope.fromJson(const {
           'code': 'OTP_INVALID',
           'message': 'That code is not right.',

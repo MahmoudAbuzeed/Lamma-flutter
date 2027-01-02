@@ -274,24 +274,13 @@ class VideoStrip extends ConsumerWidget {
       callControllerProvider(roomId).select((s) => (s.status, s.videoSignature)),
     );
     final blocked = ref.watch(blockedIdsProvider);
-    final room = ref.read(callControllerProvider(roomId).notifier).room;
-    if (room == null || view.$1 != CallStatus.connected) return const SizedBox.shrink();
+    if (view.$1 != CallStatus.connected) return const SizedBox.shrink();
     // (name, track, user id of someone else, null for me)
-    final tracks = <(String, lk.VideoTrack, String?)>[];
-    final local = room.localParticipant;
-    if (local != null && local.identity != exceptUserId) {
-      for (final pub in local.videoTrackPublications) {
-        if (pub.track != null && !pub.muted) tracks.add((local.name, pub.track!, null));
-      }
-    }
-    for (final p in room.remoteParticipants.values) {
-      if (blocked.contains(p.identity) || p.identity == exceptUserId) continue;
-      for (final pub in p.videoTrackPublications) {
-        if (pub.track != null && !pub.muted && pub.subscribed) {
-          tracks.add((p.name, pub.track!, p.identity));
-        }
-      }
-    }
+    final tracks = <(String, lk.VideoTrack, String?)>[
+      for (final cam in ref.read(callControllerProvider(roomId).notifier).liveCameras())
+        if (cam.userId != exceptUserId && (cam.mine || !blocked.contains(cam.userId)))
+          (cam.name, cam.track, cam.mine ? null : cam.userId),
+    ];
     if (tracks.isEmpty) return const SizedBox.shrink();
     final shown = compact ? tracks.take(3).toList() : tracks;
     final size = compact ? 64.0 : 110.0;

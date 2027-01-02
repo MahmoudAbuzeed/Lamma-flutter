@@ -89,6 +89,9 @@ abstract class CallState with _$CallState {
   String get videoSignature => videoTracks.join(',');
 }
 
+/// A camera in the call that can be drawn now.
+typedef LiveCamera = ({String userId, String name, lk.VideoTrack track, bool mine});
+
 typedef CallRoomFactory = lk.Room Function(lk.RoomOptions options);
 
 /// Builds the LiveKit room of a call. Tests swap it for a fake.
@@ -147,8 +150,22 @@ class CallController extends _$CallController {
     return const CallState();
   }
 
-  /// Exposes the room so video tiles can render its tracks.
-  lk.Room? get room => _room;
+  /// The cameras that can be drawn now, mine first. [CallState.videoSignature] changes with them.
+  List<LiveCamera> liveCameras() {
+    final room = _room;
+    if (room == null) return const [];
+    final local = room.localParticipant;
+    return [
+      if (local != null)
+        for (final pub in local.videoTrackPublications)
+          if (pub.track case final track? when !pub.muted)
+            (userId: local.identity, name: local.name, track: track, mine: true),
+      for (final p in room.remoteParticipants.values)
+        for (final pub in p.videoTrackPublications)
+          if (pub.track case final track? when !pub.muted && pub.subscribed)
+            (userId: p.identity, name: p.name, track: track, mine: false),
+    ];
+  }
 
   Future<void> connect() async {
     if (state.status == CallStatus.connecting || state.status == CallStatus.connected) return;

@@ -349,6 +349,7 @@ void main() {
     await call.emit(lk.TrackPublishedEvent(participant: omar, publication: camera));
     expect(call.state.participants.last.camOn, isTrue);
     expect(call.state.videoTracks, isEmpty, reason: 'no picture to draw yet');
+    expect(call.controller.liveCameras(), isEmpty);
     final before = call.state.videoSignature;
 
     final track = _VideoTrack();
@@ -356,10 +357,14 @@ void main() {
     await call.emit(lk.TrackSubscribedEvent(participant: omar, publication: camera, track: track));
     expect(call.state.videoTracks, ['TR_cam']);
     expect(call.state.videoSignature, isNot(before), reason: 'the tiles rebuild');
+    expect(call.controller.liveCameras(), [
+      (userId: 'u2', name: 'Omar', track: track, mine: false),
+    ]);
 
     camera.muted = true;
     await call.emit(lk.TrackMutedEvent(participant: omar, publication: camera));
     expect(call.state.videoTracks, isEmpty);
+    expect(call.controller.liveCameras(), isEmpty);
     await call.leaveRoom();
   });
 

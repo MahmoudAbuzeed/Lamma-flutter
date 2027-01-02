@@ -9,6 +9,7 @@ import 'package:lamma/features/quiz/domain/quiz_document.dart';
 import 'package:lamma/features/quiz/domain/quiz_enums.dart';
 import 'package:lamma_contracts/lamma_contracts.dart' show Difficulty;
 
+import '../../helpers/call_count.dart';
 import '../../helpers/pump_screen.dart';
 
 /// A match the test drives, which records the host ending it.
@@ -16,14 +17,14 @@ class _Match extends MatchController {
   _Match(this.initial);
 
   final LiveMatchState initial;
-  int ends = 0;
+  final ends = CallCount();
 
   @override
   LiveMatchState build(String matchId) => initial;
 
   @override
   Future<AckErr<Map<String, dynamic>>?> endGame() async {
-    ends++;
+    ends.add();
     return null;
   }
 
@@ -144,7 +145,7 @@ void main() {
     await tester.tap(find.byTooltip('End game'));
     await settle(tester);
     await _confirm(tester);
-    expect(match.ends, 1);
+    expect(match.ends.value, 1);
     // The server's ABORTED with the host's id closes the match screen.
     match.set(
       match.state.copyWith(
@@ -177,7 +178,7 @@ void main() {
     await tester.tap(find.text('End game'));
     await settle(tester);
     await _confirm(tester);
-    expect(match.ends, 1);
+    expect(match.ends.value, 1);
     match.set(
       match.state.copyWith(
         phase: const PhaseInfo(phase: 'ABORTED', phaseSeq: 5, itemIdx: 0, endedBy: 'u1'),

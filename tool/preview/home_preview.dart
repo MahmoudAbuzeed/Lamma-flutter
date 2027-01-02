@@ -148,7 +148,9 @@ Future<String> _command(String? message) async {
         return 'unknown switch $key';
     }
   }
+  final startOver = next.generation != _scene.value.generation;
   _scene.value = next;
+  if (startOver) await _start();
   return 'ok';
 }
 
@@ -320,34 +322,103 @@ const _flagsOn = [
 Future<void> main() async {
   enableFlutterDriverExtension(handler: _command);
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _Preview());
-}
-
-class _Preview extends StatelessWidget {
-  const _Preview();
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _scene,
-    builder: (context, scene, _) =>
-        _Scope(key: ValueKey(scene.generation), guest: scene.guest, scene: scene),
-  );
+  await _start();
 }
 
 /// One life of the providers: a new one starts when the account or the stored side changes.
-class _Scope extends StatefulWidget {
-  const _Scope({required this.guest, required this.scene, super.key});
-
-  final bool guest;
-  final _Scene scene;
-
-  @override
-  State<_Scope> createState() => _ScopeState();
+Future<void> _start() async {
+  final prefs = await Prefs.load();
+  runApp(
+    ProviderScope(
+      key: ValueKey(_scene.value.generation),
+      overrides: [
+        prefsProvider.overrideWithValue(prefs),
+        tokenStoreProvider.overrideWithValue(TokenStore()),
+        analyticsProvider.overrideWithValue(_SilentAnalytics()),
+        gameSocketProvider.overrideWithValue(null),
+        authControllerProvider.overrideWith(
+          () => _Auth(
+            SignedIn(
+              Session(
+                user: _scene.value.guest
+                    ? const User(id: 'g1', name: '', isGuest: true)
+                    : const User(id: 'u1', name: 'محمود أبو زيد', username: 'mahmoud'),
+                accessToken: 'a',
+                refreshToken: 'r',
+              ),
+            ),
+          ),
+        ),
+        for (final key in _flagsOn) flagProvider(key).overrideWithValue(true),
+        flagProvider(FlagKeys.roomLobby).overrideWithValue(false),
+        pendingInvitesProvider.overrideWith(_Invites.new),
+        dailyProvider.overrideWith((ref) async => _daily()),
+        progressProvider.overrideWith((ref) async => _progress()),
+        friendsProvider.overrideWith((ref) async => _friends()),
+        friendRequestsProvider.overrideWith(
+          (ref) async => const FriendRequests(
+            incoming: [
+              FriendRequest(id: 'q1', from: {'id': 'u9', 'name': 'Hana'}),
+            ],
+          ),
+        ),
+        myRoomsProvider.overrideWith((ref) async => _rooms()),
+        publicRoomsProvider.overrideWith((ref) async => const Paged<RoomSummary>(items: [])),
+        premiumPreviewProvider.overrideWith((ref) async => _premium()),
+        premiumPicksProvider(formats: partyFormatsQuery).overrideWith((ref) async => _premium()),
+        entitlementsProvider.overrideWith(
+          (ref) async => const Entitlements(capabilities: {Capability.premiumPacks: true}),
+        ),
+        discoverFeedProvider.overrideWith(
+          (ref) async => DiscoverFeed(
+            featured: [
+              _quiz('f1', 'عواصم أفريقيا', 'Capitals of Africa'),
+              _quiz('f2', 'نجوم الكورة', 'Football stars'),
+              _quiz('f3', 'أكلات مصرية', 'Egyptian dishes'),
+            ],
+            forYou: [
+              _quiz('y1', 'أفلام مصرية', 'Egyptian films'),
+              _quiz('y2', 'علوم وفضاء', 'Science and space'),
+            ],
+          ),
+        ),
+        topicsPreviewProvider.overrideWith((ref) async => [_quiz('t1', 'جغرافيا', 'Geography')]),
+        playHistoryProvider.overrideWith(
+          (ref) async => (
+            page: Paged(
+              items: [
+                PlayHistoryEntry(
+                  id: 'h1',
+                  correct: 4,
+                  total: 6,
+                  quiz: _quiz('r1', 'تاريخ مصر الحديث', 'Modern Egypt'),
+                ),
+                PlayHistoryEntry(
+                  id: 'h2',
+                  correct: 7,
+                  total: 10,
+                  quiz: _quiz('r2', 'أعلام الدول', 'Flags of the world'),
+                ),
+              ],
+            ),
+            fromCache: false,
+          ),
+        ),
+        modesProvider().overrideWith((ref) async => _modes),
+      ],
+      child: const _Preview(),
+    ),
+  );
 }
 
-class _ScopeState extends State<_Scope> {
-  late final Future<Prefs> _prefs = Prefs.load();
+class _Preview extends StatefulWidget {
+  const _Preview();
 
+  @override
+  State<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<_Preview> {
   late final _router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const _Shell()),
@@ -374,110 +445,24 @@ class _ScopeState extends State<_Scope> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scene = widget.scene;
-    return FutureBuilder(
-      future: _prefs,
-      builder: (context, prefs) {
-        if (!prefs.hasData) return const SizedBox.shrink();
-        return ProviderScope(
-          overrides: [
-            prefsProvider.overrideWithValue(prefs.data!),
-            tokenStoreProvider.overrideWithValue(TokenStore()),
-            analyticsProvider.overrideWithValue(_SilentAnalytics()),
-            gameSocketProvider.overrideWithValue(null),
-            authControllerProvider.overrideWith(
-              () => _Auth(
-                SignedIn(
-                  Session(
-                    user: widget.guest
-                        ? const User(id: 'g1', name: '', isGuest: true)
-                        : const User(id: 'u1', name: 'محمود أبو زيد', username: 'mahmoud'),
-                    accessToken: 'a',
-                    refreshToken: 'r',
-                  ),
-                ),
-              ),
-            ),
-            for (final key in _flagsOn) flagProvider(key).overrideWithValue(true),
-            flagProvider(FlagKeys.roomLobby).overrideWithValue(false),
-            pendingInvitesProvider.overrideWith(_Invites.new),
-            dailyProvider.overrideWith((ref) async => _daily()),
-            progressProvider.overrideWith((ref) async => _progress()),
-            friendsProvider.overrideWith((ref) async => _friends()),
-            friendRequestsProvider.overrideWith(
-              (ref) async => const FriendRequests(
-                incoming: [
-                  FriendRequest(id: 'q1', from: {'id': 'u9', 'name': 'Hana'}),
-                ],
-              ),
-            ),
-            myRoomsProvider.overrideWith((ref) async => _rooms()),
-            publicRoomsProvider.overrideWith((ref) async => const Paged<RoomSummary>(items: [])),
-            premiumPreviewProvider.overrideWith((ref) async => _premium()),
-            premiumPicksProvider(formats: partyFormatsQuery)
-                .overrideWith((ref) async => _premium()),
-            entitlementsProvider.overrideWith(
-              (ref) async => const Entitlements(capabilities: {Capability.premiumPacks: true}),
-            ),
-            discoverFeedProvider.overrideWith(
-              (ref) async => DiscoverFeed(
-                featured: [
-                  _quiz('f1', 'عواصم أفريقيا', 'Capitals of Africa'),
-                  _quiz('f2', 'نجوم الكورة', 'Football stars'),
-                  _quiz('f3', 'أكلات مصرية', 'Egyptian dishes'),
-                ],
-                forYou: [
-                  _quiz('y1', 'أفلام مصرية', 'Egyptian films'),
-                  _quiz('y2', 'علوم وفضاء', 'Science and space'),
-                ],
-              ),
-            ),
-            topicsPreviewProvider.overrideWith(
-              (ref) async => [_quiz('t1', 'جغرافيا', 'Geography')],
-            ),
-            playHistoryProvider.overrideWith(
-              (ref) async => (
-                page: Paged(
-                  items: [
-                    PlayHistoryEntry(
-                      id: 'h1',
-                      correct: 4,
-                      total: 6,
-                      quiz: _quiz('r1', 'تاريخ مصر الحديث', 'Modern Egypt'),
-                    ),
-                    PlayHistoryEntry(
-                      id: 'h2',
-                      correct: 7,
-                      total: 10,
-                      quiz: _quiz('r2', 'أعلام الدول', 'Flags of the world'),
-                    ),
-                  ],
-                ),
-                fromCache: false,
-              ),
-            ),
-            modesProvider().overrideWith((ref) async => _modes),
-          ],
-          child: _Refresh(
-            scene: scene,
-            child: MaterialApp.router(
-              routerConfig: _router,
-              debugShowCheckedModeBanner: false,
-              theme: buildLammaTheme(scene.dark ? Brightness.dark : Brightness.light, scene.look),
-              locale: scene.locale,
-              supportedLocales: L10n.supportedLocales,
-              localizationsDelegates: L10n.localizationsDelegates,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scene.text)),
-                child: MotionScope(scale: scene.motion, child: child!),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _scene,
+    builder: (context, scene, _) => _Refresh(
+      scene: scene,
+      child: MaterialApp.router(
+        routerConfig: _router,
+        debugShowCheckedModeBanner: false,
+        theme: buildLammaTheme(scene.dark ? Brightness.dark : Brightness.light, scene.look),
+        locale: scene.locale,
+        supportedLocales: L10n.supportedLocales,
+        localizationsDelegates: L10n.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scene.text)),
+          child: MotionScope(scale: scene.motion, child: child!),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Reloads what a play would: the data is read again where it stands, as after a refresh.

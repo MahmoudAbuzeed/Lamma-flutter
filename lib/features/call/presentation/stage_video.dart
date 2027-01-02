@@ -24,24 +24,6 @@ class StageVideo extends ConsumerWidget {
   final String userId;
   final Widget placeholder;
 
-  static lk.VideoTrack? _trackOf(lk.Room? room, String userId) {
-    if (room == null) return null;
-    final local = room.localParticipant;
-    if (local != null && local.identity == userId) {
-      for (final pub in local.videoTrackPublications) {
-        if (pub.track != null && !pub.muted) return pub.track;
-      }
-      return null;
-    }
-    for (final p in room.remoteParticipants.values) {
-      if (p.identity != userId) continue;
-      for (final pub in p.videoTrackPublications) {
-        if (pub.track != null && !pub.muted && pub.subscribed) return pub.track;
-      }
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = callControllerProvider(roomId);
@@ -49,7 +31,14 @@ class StageVideo extends ConsumerWidget {
     final connected = ref.watch(
       provider.select((s) => (s.status == CallStatus.connected, s.videoSignature)),
     );
-    final track = connected.$1 ? _trackOf(ref.read(provider.notifier).room, userId) : null;
+    final track = connected.$1
+        ? ref
+              .read(provider.notifier)
+              .liveCameras()
+              .where((cam) => cam.userId == userId)
+              .firstOrNull
+              ?.track
+        : null;
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(LammaRadius.lg + context.feel.radiusBoost),

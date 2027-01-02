@@ -185,7 +185,7 @@ class _SoloBoardScreenState extends ConsumerState<SoloBoardScreen> {
               game: widget.game,
               s: s,
               result: result!,
-              playId: _play.playId,
+              playId: s.playId,
               dare: widget.dare,
             ),
           },

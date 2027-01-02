@@ -4,14 +4,8 @@ import 'package:lamma/core/auth/social_sign_in.dart';
 
 import 'pump_screen.dart';
 
-/// An auth controller that never touches the network: it records what the
-/// screen asked for and moves the state the way the server would.
-class RecordingAuth extends FixedAuth {
-  RecordingAuth(super.initial);
-
-  final List<String> calls = [];
-  final List<Map<String, dynamic>> patches = [];
-
+/// What the fake server does next, set by a test.
+class AuthScript {
   /// Thrown by the next call that reaches the server, then cleared.
   Exception? fail;
 
@@ -23,11 +17,21 @@ class RecordingAuth extends FixedAuth {
 
   /// The name the last `askName` answered.
   String? askedName;
+}
+
+/// An auth controller that never touches the network: it records what the
+/// screen asked for and moves the state the way the server would.
+class RecordingAuth extends FixedAuth {
+  RecordingAuth(super.initial);
+
+  final List<String> calls = [];
+  final List<Map<String, dynamic>> patches = [];
+  final script = AuthScript();
 
   void _reach() {
-    final f = fail;
+    final f = script.fail;
     if (f == null) return;
-    fail = null;
+    script.fail = null;
     throw f;
   }
 
@@ -130,7 +134,7 @@ class RecordingAuth extends FixedAuth {
   }) async {
     calls.add('phoneVerify $phone $otp');
     _reach();
-    if (phoneIsNew && askName != null) askedName = await askName();
+    if (script.phoneIsNew && askName != null) script.askedName = await askName();
     state = memberAuth();
   }
 
@@ -143,7 +147,7 @@ class RecordingAuth extends FixedAuth {
   Future<bool> _social(String provider) async {
     calls.add(provider);
     _reach();
-    if (!socialSucceeds) return false;
+    if (!script.socialSucceeds) return false;
     state = memberAuth();
     return true;
   }

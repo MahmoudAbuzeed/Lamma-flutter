@@ -113,11 +113,14 @@ class PendingInvites extends _$PendingInvites {
           i,
     ];
   }
+}
 
+extension FreshInvites on List<PendingInvite> {
+  /// The invitations still worth showing now: an old one stays in the list until the next comes.
   List<PendingInvite> get fresh {
     final cutoff = DateTime.now().subtract(_maxAge);
     return [
-      for (final i in state)
+      for (final i in this)
         if (i.receivedAt.isAfter(cutoff)) i,
     ];
   }
