@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/media/picture_cache.dart';
@@ -8,6 +10,7 @@ import 'package:lamma/features/boards/presentation/quick_eye_board.dart';
 import 'package:lamma/features/boards/presentation/solo_board_screen.dart';
 import 'package:lamma/features/games/domain/game.dart';
 import 'package:lamma/shared/motion/motion.dart';
+import 'package:lamma_contracts/lamma_contracts.dart' show hashKey, normalize;
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/pump_screen.dart';
@@ -151,6 +154,86 @@ void main() {
     await settle(tester);
     verify(() => repo.move('p1', {'card': 3})).called(1);
     expect(find.text('Yellow and bent'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Draw and guess: send after a name that was taken as it was typed', (tester) async {
+    final reply = Completer<Map<String, dynamic>>();
+    when(() => repo.move(any(), any())).thenAnswer((_) => reply.future);
+    final dealt = _dealt(GameKey.drawAndGuess);
+    final doodle = {
+      ...(dealt['doodles']! as List<dynamic>).single as Map<String, dynamic>,
+      'keys': [hashKey(normalize('cat'), 's')],
+    };
+    when(() => repo.start(any())).thenAnswer(
+      (_) async => {
+        'playId': 'p1',
+        ...dealt,
+        'doodles': [doodle, doodle],
+      },
+    );
+    await pumpScreen(
+      tester,
+      const SoloBoardScreen(game: GameKey.drawAndGuess),
+      overrides: [boardsRepositoryProvider.overrideWithValue(repo)],
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    reply.complete({
+      'status': 'right',
+      'points': 90,
+      'word': {'ar': 'قطة', 'en': 'Cat'},
+    });
+    await settle(tester);
+    // And once more, on a doodle that is named.
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    verify(() => repo.move('p1', any())).called(1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Draw and guess: a name typed while a wrong one is judged is taken', (tester) async {
+    final wrong = Completer<Map<String, dynamic>>();
+    when(() => repo.move(any(), any())).thenAnswer((i) async {
+      final move = i.positionalArguments[1] as Map<String, dynamic>;
+      return move['text'] == 'dog'
+          ? await wrong.future
+          : {
+              'status': 'right',
+              'points': 90,
+              'word': {'ar': 'قطة', 'en': 'Cat'},
+            };
+    });
+    final dealt = _dealt(GameKey.drawAndGuess);
+    final doodle = {
+      ...(dealt['doodles']! as List<dynamic>).single as Map<String, dynamic>,
+      'keys': [hashKey(normalize('cat'), 's')],
+    };
+    when(() => repo.start(any())).thenAnswer(
+      (_) async => {
+        'playId': 'p1',
+        ...dealt,
+        'doodles': [doodle],
+      },
+    );
+    await pumpScreen(
+      tester,
+      const SoloBoardScreen(game: GameKey.drawAndGuess),
+      overrides: [boardsRepositoryProvider.overrideWithValue(repo)],
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.enterText(find.byType(TextField), 'dog');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'cat');
+    wrong.complete({'status': 'wrong'});
+    await settle(tester);
+    expect(find.textContaining('Cat'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

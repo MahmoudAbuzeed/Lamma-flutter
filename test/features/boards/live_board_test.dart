@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/flags/feature_flags.dart';
@@ -329,6 +331,65 @@ void main() {
       // Whoever has it types no more, and reads what it was.
       expect(find.byType(TextField), findsNothing);
       expect(find.text('You got it! Cat'), findsOneWidget);
+    });
+
+    for (final (code, line) in const [
+      ('NOT_READY', "You're offline"),
+      ('TIMEOUT', "You're offline"),
+      ('RATE_LIMITED', 'Slow down'),
+    ]) {
+      testWidgets('a guess that did not go out says why and stays ($code)', (tester) async {
+        await open(tester, 'draw-and-guess', target: 4);
+        phase('BOARD_PLAY', turn());
+        await settle(tester);
+        socket.acks['match:board_move'] = (_) => AckErr(code: code, message: '');
+        await tester.enterText(find.byType(TextField), 'cat');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await settle(tester);
+        expect(find.textContaining(line), findsOneWidget);
+        expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'cat');
+      });
+    }
+
+    testWidgets('the next guess can be typed while one is on its way', (tester) async {
+      await open(tester, 'draw-and-guess', target: 4);
+      phase('BOARD_PLAY', turn());
+      await settle(tester);
+      final answers = [for (var i = 0; i < 2; i++) Completer<Ack<Map<String, dynamic>>>()];
+      var sent = 0;
+      socket.slowAcks['match:board_move'] = (_) => answers[sent++].future;
+      String typed() => tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'dog');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard stays');
+      await tester.enterText(find.byType(TextField), 'cat');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      expect(sent, 1, reason: 'one at a time');
+
+      answers[0].complete(const AckOk({'ok': true, 'status': 'wrong'}));
+      await settle(tester);
+      expect(typed(), 'cat', reason: 'the answer to one guess does not wipe the next');
+      expect([for (final m in moves()) m['text']], ['dog', 'cat']);
+      answers[1].complete(const AckOk({'ok': true, 'status': 'wrong'}));
+      await settle(tester);
+      expect(typed(), isEmpty);
+    });
+
+    testWidgets('a guess for a drawing that is over says nothing', (tester) async {
+      await open(tester, 'draw-and-guess', target: 4);
+      phase('BOARD_PLAY', turn());
+      await settle(tester);
+      for (final status in const ['late', 'not_player', 'not_your_turn', 'not_allowed']) {
+        socket.acks['match:board_move'] = (_) => AckOk({'ok': true, 'status': status});
+        await tester.enterText(find.byType(TextField), 'cat');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await settle(tester);
+        expect(find.byType(SnackBar), findsNothing, reason: status);
+      }
     });
 
     testWidgets('what the others draw and guess is on screen, and can be reported', (tester) async {

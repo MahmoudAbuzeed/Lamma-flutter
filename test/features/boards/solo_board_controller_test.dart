@@ -162,6 +162,38 @@ void main() {
         verify(() => repo.move('p1', {'x': 0.9, 'y': 0.9})).called(1);
       });
     });
+
+    testWidgets('the pictures are waited for with the cache the app uses', (time) async {
+      const photo = {'id': 'p', 'media': <Object>[]};
+      when(() => repo.start(BoardKind.differences))
+          .thenAnswer((_) async => {'playId': 'p1', 'photo': photo, 'limitMs': 90000});
+      final c = ProviderContainer(overrides: [boardsRepositoryProvider.overrideWithValue(repo)]);
+      final provider = soloBoardControllerProvider(BoardKind.differences);
+      c.listen(provider, (_, _) {});
+      await time.pump();
+      expect(c.read(provider).error, isNull);
+      expect(c.read(provider).stage, SoloStage.ready);
+      c.dispose();
+    });
+  });
+
+  testWidgets('a tap on a photo waits for the call that starts its clock', (time) async {
+    final ready = Completer<Map<String, dynamic>>();
+    when(() => repo.move(any(), any())).thenAnswer((i) async {
+      final move = i.positionalArguments[1] as Map<String, dynamic>;
+      return move['ready'] == true ? await ready.future : {'status': 'wrong', 'freezeMs': 3000};
+    });
+    const dealt = {
+      'photo': {'id': 'p', 'media': <Object>[]},
+      'limitMs': 90000,
+    };
+    await play(time, BoardKind.differences, dealt, (play, state) async {
+      final tap = play.tapPhoto(0.5, 0.5);
+      await time.pump();
+      verifyNever(() => repo.move('p1', {'x': 0.5, 'y': 0.5}));
+      ready.complete({'status': 'ready'});
+      expect(await tap, BoardTap.wrong);
+    });
   });
 
   group('Memory', () {
@@ -329,6 +361,64 @@ void main() {
         await play.passDoodle();
         expect(state().named, isTrue);
         expect(state().word, isNull);
+        await time.pump(SoloBoardController.nameShown);
+        expect(state().board.round, 1);
+      });
+    });
+
+    testWidgets('send pressed while the name typed is on its way changes nothing', (time) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        final reply = Completer<Map<String, dynamic>>();
+        when(() => repo.move(any(), any())).thenAnswer((_) => reply.future);
+        final typed = play.typeDoodle('قطة');
+        expect(await play.sendDoodle('قطة'), BoardTap.ignored);
+        reply.complete({
+          'status': 'right',
+          'points': 90,
+          'word': {'ar': 'قطة', 'en': 'Cat'},
+        });
+        expect(await typed, BoardTap.right);
+        expect(sent(), hasLength(1));
+        expect(state().score, 90);
+      });
+    });
+
+    testWidgets('a doodle passed with no connection is told to the server before the next name', (
+      time,
+    ) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        when(() => repo.move(any(), any())).thenThrow(StateError('offline'));
+        await play.passDoodle();
+        await time.pump(SoloBoardController.nameShown);
+        expect(state().board.round, 1);
+        clearInteractions(repo);
+
+        // The server judges a name only for the doodle it is on itself.
+        var at = 0;
+        when(() => repo.move(any(), any())).thenAnswer((i) async {
+          final move = i.positionalArguments[1] as Map<String, dynamic>;
+          if (move['item'] != at) return {'status': 'late'};
+          at++;
+          final pass = move['pass'] == true;
+          return {
+            'status': pass ? 'passed' : 'right',
+            'points': pass ? 0 : 70,
+            'word': {'ar': 'سمكة', 'en': 'Fish'},
+          };
+        });
+        expect(await play.sendDoodle('سمكة'), BoardTap.right);
+        expect([for (final m in sent()) (m as Map<String, dynamic>)['item']], [0, 1]);
+        expect(state().score, 70);
+      });
+    });
+
+    testWidgets('an answer that settles nothing leaves the clock running', (time) async {
+      await play(time, BoardKind.draw, dealt(), (play, state) async {
+        answer({'status': 'late'});
+        expect(await play.sendDoodle('قطة'), BoardTap.ignored);
+        expect(state().named, isFalse);
+        // Its time runs out all the same, and the next one comes.
+        await time.pump(const Duration(seconds: 25));
         await time.pump(SoloBoardController.nameShown);
         expect(state().board.round, 1);
       });

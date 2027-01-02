@@ -15,6 +15,10 @@ class FakeGameSocket extends GameSocket {
   final sent = <(String, Map<String, dynamic>)>[];
   final acks = <String, AckFor>{};
 
+  /// Answers that take their time, for what happens while one is waited for.
+  final slowAcks =
+      <String, Future<Ack<Map<String, dynamic>>> Function(Map<String, dynamic> payload)>{};
+
   @override
   Stream<GameEvent> get events => _events.stream;
 
@@ -25,6 +29,7 @@ class FakeGameSocket extends GameSocket {
     Duration timeout = const Duration(seconds: 8),
   }) async {
     sent.add((event, payload));
+    if (slowAcks[event] case final slow?) return await slow(payload);
     final ack = acks[event];
     return ack == null ? const AckOk(<String, dynamic>{'ok': true}) : ack(payload);
   }

@@ -105,6 +105,15 @@ class SoloBoardController extends _$SoloBoardController {
   Timer? _beat;
   bool _busy = false;
 
+  /// Doodles given up while the server could not be asked. It is still on the first of them, and
+  /// takes no name for a later one until it is told.
+  final _untold = <int>[];
+  Future<void>? _telling;
+
+  /// Spot the difference: the call that starts the server's clock. A tap waits for it, or the
+  /// two would change the game at once and one be refused.
+  Future<void>? _opening;
+
   BoardsRepository get _repo => ref.read(boardsRepositoryProvider);
 
   /// The server's name for the game on screen, to dare others with its round.
@@ -128,6 +137,9 @@ class SoloBoardController extends _$SoloBoardController {
     _stop();
     _playId = null;
     _taps.clear();
+    _untold.clear();
+    _telling = null;
+    _opening = null;
     _startedAt = null;
     _busy = false;
     state = SoloBoard(board: BoardView(kind: game));
@@ -190,14 +202,22 @@ class SoloBoardController extends _$SoloBoardController {
     );
     if (limit != null) _clock = Timer(Duration(milliseconds: limit), finish);
     if (game == BoardKind.differences) {
-      try {
-        // The server's clock starts here too; it starts by itself when this does not arrive.
-        await _repo.move(_playId!, {'ready': true});
-      } catch (_) {}
+      _opening = _open(_playId!);
     }
   }
 
+  /// The server's clock starts here too; it starts by itself when this does not arrive.
+  Future<void> _open(String id) async {
+    try {
+      await _repo.move(id, {'ready': true});
+    } catch (_) {}
+  }
+
   bool get _playing => state.stage == SoloStage.playing;
+
+  /// A move is on its way to the server.
+  @visibleForTesting
+  bool get isNaming => _busy;
 
   // ─── Quick Eye ────────────────────────────────────────────────────
 
@@ -245,6 +265,7 @@ class SoloBoardController extends _$SoloBoardController {
     final id = _playId!;
     _busy = true;
     try {
+      await _opening;
       final d = await _repo.move(id, {'x': x, 'y': y});
       if (!ref.mounted || id != _playId) return BoardTap.ignored;
       final spot = d['spot'];
@@ -336,6 +357,27 @@ class SoloBoardController extends _$SoloBoardController {
     );
     _clock?.cancel();
     _clock = Timer(Duration(milliseconds: _itemMs), () => unawaited(passDoodle()));
+    // The connection may be back: told now, this doodle's time is counted from its start.
+    unawaited(_tellPassed(_playId!).then<void>((_) {}, onError: (_) {}));
+  }
+
+  /// Gives up, on the server too, the doodles passed while it could not be asked.
+  Future<void> _tellPassed(String id) async {
+    if (_telling == null && _untold.isEmpty) return;
+    final telling = _telling ??= _tell(id);
+    try {
+      await telling;
+    } finally {
+      if (identical(_telling, telling)) _telling = null;
+    }
+  }
+
+  Future<void> _tell(String id) async {
+    while (_untold.isNotEmpty && id == _playId) {
+      final item = _untold.first;
+      await _repo.move(id, {'item': item, 'ms': _itemMs, 'pass': true});
+      _untold.remove(item);
+    }
   }
 
   bool _isName(String text) {
@@ -367,7 +409,9 @@ class SoloBoardController extends _$SoloBoardController {
       await _name({'pass': true}, settled: true);
     } catch (_) {
       // Nothing came back: the doodle is left without its name, and the game goes on.
-      if (ref.mounted) _settleDoodle(null, 0);
+      if (!ref.mounted || !_playing || state.named) return;
+      _untold.add(state.board.round);
+      _settleDoodle(null, 0);
     }
   }
 
@@ -379,24 +423,32 @@ class SoloBoardController extends _$SoloBoardController {
     _busy = true;
     if (settled) _clock?.cancel();
     try {
+      await _tellPassed(id);
       final d = await _repo.move(id, {'item': item, 'ms': ms, ...move});
       if (!ref.mounted || id != _playId || item != state.board.round) return null;
       if (d['word'] != null) {
         _settleDoodle(drawWordOf(d['word']), (d['points'] as num?)?.toInt() ?? 0);
+      } else if (settled) {
+        _goOn(move, ms);
       }
       return d;
     } catch (_) {
-      if (ref.mounted && id == _playId && settled && !state.named && move['pass'] == null) {
-        // Its time goes on where it was, and the name can be sent again.
-        _clock = Timer(
-          Duration(milliseconds: (_itemMs - ms).clamp(3000, _itemMs)),
-          () => unawaited(passDoodle()),
-        );
-      }
+      if (ref.mounted && id == _playId && settled && move['pass'] == null) _goOn(move, ms);
       rethrow;
     } finally {
       _busy = false;
     }
+  }
+
+  /// A doodle whose clock was stopped and that nothing settled: one given up is left without its
+  /// name, and for any other the time goes on where it was, so the name can be sent again.
+  void _goOn(Map<String, dynamic> move, int ms) {
+    if (state.named) return;
+    if (move['pass'] == true) return _settleDoodle(null, 0);
+    _clock = Timer(
+      Duration(milliseconds: (_itemMs - ms).clamp(3000, _itemMs)),
+      () => unawaited(passDoodle()),
+    );
   }
 
   void _settleDoodle(DrawWord? word, int points) {

@@ -15,12 +15,17 @@ class PictureCache {
   const PictureCache();
 
   /// Completes when every one of [links] is here or has failed; it never throws.
-  Future<void> warm(Iterable<String> links) => Future.wait([
-    for (final link in links)
-      CachedNetworkImageProvider.defaultCacheManager
-          .getSingleFile(pictureUrl(link), key: pictureCacheKey(link))
-          .then<void>((_) {}, onError: (_) {}),
-  ]);
+  ///
+  /// It is awaited here, not returned: callers put a limit on it, and `timeout` throws on a
+  /// `Future<List<void>>` that is only called a `Future<void>`.
+  Future<void> warm(Iterable<String> links) async {
+    await Future.wait([
+      for (final link in links)
+        CachedNetworkImageProvider.defaultCacheManager
+            .getSingleFile(pictureUrl(link), key: pictureCacheKey(link))
+            .then<void>((_) {}, onError: (_) {}),
+    ]);
+  }
 }
 
 @Riverpod(keepAlive: true)

@@ -16,6 +16,7 @@ class LammaTextField extends StatelessWidget {
     this.textInputAction,
     this.autofillHints,
     this.onSubmitted,
+    this.onEditingComplete,
     this.validator,
     this.autofocus = false,
     this.textDirection,
@@ -39,6 +40,9 @@ class LammaTextField extends StatelessWidget {
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onSubmitted;
+
+  /// In place of what the field does on its own when it is sent, which closes the keyboard.
+  final VoidCallback? onEditingComplete;
   final FormFieldValidator<String>? validator;
   final bool autofocus;
   final TextDirection? textDirection;
@@ -68,6 +72,7 @@ class LammaTextField extends StatelessWidget {
           textInputAction: textInputAction,
           autofillHints: autofillHints,
           onFieldSubmitted: onSubmitted,
+          onEditingComplete: onEditingComplete,
           validator: validator,
           autofocus: autofocus,
           textDirection: textDirection,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/audio/haptics_service.dart';
 import '../../../shared/motion/motion.dart';
@@ -307,7 +308,8 @@ class GuessField extends ConsumerStatefulWidget {
   /// The drawing it is for: another one starts on an empty field.
   final int round;
 
-  /// `right`, `wrong`, `close`, `refused`, or anything else for a call that failed.
+  /// What came of it: a status of the server, `ignored` when it was not sent (the name is taken
+  /// already), `failed` when the reason is on screen, or the code of a call that failed.
   final Future<String> Function(String text) onSend;
 
   /// Every change of the text, while nothing was sent.
@@ -326,6 +328,9 @@ class _GuessFieldState extends ConsumerState<GuessField> {
   bool _busy = false;
   bool _close = false;
 
+  /// Send was pressed again while a guess was on its way.
+  bool _again = false;
+
   @override
   void initState() {
     super.initState();
@@ -338,6 +343,7 @@ class _GuessFieldState extends ConsumerState<GuessField> {
     if (old.round != widget.round) {
       _text.clear();
       _close = false;
+      _again = false;
     }
   }
 
@@ -359,30 +365,49 @@ class _GuessFieldState extends ConsumerState<GuessField> {
 
   Future<void> _send() async {
     final guess = _text.text.trim();
-    if (guess.isEmpty || _busy) return;
+    if (guess.isEmpty) return;
+    if (_busy) {
+      _again = true;
+      return;
+    }
     _busy = true;
     final round = widget.round;
     final status = await widget.onSend(guess);
     _busy = false;
     if (!mounted || round != widget.round) return;
+    // What was typed meanwhile is the next guess, and stays.
+    final next = _text.text.trim() != guess;
     switch (status) {
       case 'wrong':
-        _text.clear();
+        if (!next) _text.clear();
         _shake.shake();
-      case 'close':
+      case 'close' when !next:
         // It stays there: a letter or two is all it needs.
         setState(() => _close = true);
         ref.read(hapticsProvider).light();
       case 'refused':
         showToastShort(context, context.l10n.aflamGuessRefused);
-      case 'right' || 'late' || 'not_allowed':
-        _text.clear();
-      case 'failed':
+      // It counted, or there is nothing left to guess: the board on screen says which.
+      case 'right' || 'late' || 'not_allowed' || 'not_player' || 'not_your_turn':
+        if (!next) _text.clear();
+      case 'close' || 'ignored' || 'failed':
         break;
+      case 'NOT_CONNECTED' || 'NOT_READY' || 'TIMEOUT':
+        showToastShort(context, context.l10n.errorNetwork);
+      case ErrorCodes.rateLimited:
+        showToastShort(context, context.l10n.rateLimited);
       default:
         showToastShort(context, context.l10n.errorGeneric);
     }
     _focus.requestFocus();
+    final again = _again;
+    _again = false;
+    if (!next) return;
+    if (again) {
+      await _send();
+    } else {
+      widget.onType?.call(_text.text);
+    }
   }
 
   @override
@@ -398,6 +423,8 @@ class _GuessFieldState extends ConsumerState<GuessField> {
         maxLength: 40,
         textInputAction: TextInputAction.send,
         onSubmitted: (_) => _send(),
+        // The keyboard stays up: a guess is rarely the last one.
+        onEditingComplete: _text.clearComposing,
         suffix: IconButton(
           tooltip: l10n.aflamGuessSend,
           onPressed: _send,

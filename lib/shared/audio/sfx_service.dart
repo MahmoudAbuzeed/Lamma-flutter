@@ -52,8 +52,42 @@ enum Sfx {
 }
 
 class SfxService {
-  SfxService({required this.enabled, LammaLook Function()? look})
-    : look = look ?? (() => LammaLook.classic);
+  SfxService({
+    required this.enabled,
+    LammaLook Function()? look,
+    @visibleForTesting Future<AudioPool> Function(String file)? pool,
+    @visibleForTesting DateTime Function()? now,
+  }) : look = look ?? (() => LammaLook.classic),
+       _pool = pool ?? _poolOf,
+       _now = now ?? DateTime.now;
+
+  /// Android gives an app 40 audio tracks. A player keeps its track once it has played, and the
+  /// plugin closes the app when it cannot get one. So each sound keeps one player ([_kept]), more
+  /// are made only while it overlaps itself, and no more than [burst] sounds start in [_window],
+  /// which is longer than any of them.
+  static const maxTracks = 40;
+  static const _kept = 1;
+  static const burst = 10;
+  static const _window = Duration(seconds: 2);
+
+  static Future<AudioPool> _poolOf(String file) =>
+      AudioPool.create(source: AssetSource('sfx/$file'), maxPlayers: _kept);
+
+  /// The files that have a pool.
+  static Set<String> get pooledFiles => {
+    for (final s in Sfx.values.where((s) => s.pooled)) ...[s.file, ?s.blossom],
+  };
+
+  /// What else can hold a track: a fanfare, a question's clip, a spoken line, a sticker, a call.
+  static const _others = 5;
+
+  /// The most tracks the app can hold at once.
+  @visibleForTesting
+  static int get mostTracks => pooledFiles.length * _kept + burst + _others;
+
+  final Future<AudioPool> Function(String file) _pool;
+  final DateTime Function() _now;
+  final List<DateTime> _started = [];
 
   final bool Function() enabled;
   final LammaLook Function() look;
@@ -84,11 +118,8 @@ class SfxService {
     _warmed = true;
     try {
       await AudioPlayer.global.setAudioContext(_context);
-      final files = {
-        for (final s in Sfx.values.where((s) => s.pooled)) ...[s.file, ?s.blossom],
-      };
-      for (final f in files) {
-        _pools[f] = await AudioPool.create(source: AssetSource('sfx/$f'), maxPlayers: 4);
+      for (final f in pooledFiles) {
+        _pools[f] = await _pool(f);
       }
     } catch (e) {
       if (kDebugMode) debugPrint('sfx warm-up failed: $e');
@@ -112,6 +143,10 @@ class SfxService {
       final file = sfx.fileFor(look());
       final pool = _pools[file];
       if (pool != null) {
+        final now = _now();
+        _started.removeWhere((at) => now.difference(at) >= _window);
+        if (_started.length >= burst) return;
+        _started.add(now);
         await pool.start(volume: volume);
       } else {
         await _long.stop();

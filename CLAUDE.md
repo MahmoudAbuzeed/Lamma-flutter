@@ -245,7 +245,15 @@ is pure Dart; the play hot path (`features/play/engine`, `TypedAnswerField`) imp
   sends it one op at a time in order; everyone else draws `BoardView.ink`. Ink is `LammaInk.pens` on
   white paper in every look, so a drawing is the same on every phone. A drawing in a room carries its
   report flag. Alone, a doodle's name is taken as it is typed through the salted keys, the server still
-  judges it, and the credit of the Quick, Draw! set (CC BY 4.0) stays by the doodle.
+  judges it, and the credit of the Quick, Draw! set (CC BY 4.0) stays by the doodle. A reply to a guess
+  is about that guess only: the field never wipes what was typed meanwhile, and a guess that came too
+  late is not an error.
+- **The games are tested on a phone too**: `integration_test/games_test.dart` plays them by touch in the real
+  app, alone and hosting a room, against a local backend (its header says how). A fake `PictureCache` or
+  socket hides what only the real one does, so run it after a change to a game.
+- **Android gives an app 40 audio tracks** and the sound plugin closes the app at the 41st. A player that
+  has played keeps its track, so `SfxService` keeps one per sound and caps a burst; a new long-lived
+  `AudioPlayer` counts in `_others` there (`integration_test/sounds_test.dart` is the proof on a phone).
 - **Extra sets of a game** (`GameEntry.sets`, flag `game_sets`, contracts 0.48.0) are the same game with other
   pictures or words, opened by the plan like a premium pack. A set with a `quizId` is a pack of its own; one
   without is asked for by key (`POST /boards/:game/plays {set}`, `nextGameSet` in a room). `GameSetPicker` is the
