@@ -135,11 +135,6 @@ typed code is.
   `ACCESS_FINE_LOCATION` for Android 11 and older only (`maxSdkVersion` 30), because those versions
   let no app scan for Bluetooth without it; `BLUETOOTH_SCAN` is declared `neverForLocation`. If
   Play asks why the permission is there, that is the answer.
-- **Privacy page** (in the backend, `src/app-link/app-link.legal.ts`): it says nothing of Bluetooth
-  yet. Proposed for "Voice, camera and pictures":
-  - English: "If you allow Bluetooth, the phone of whoever made a room broadcasts the room's code to
-    phones nearby, and your phone can listen for such codes so you can join without typing one. The
-    broadcast holds only the room's code, and we do not use Bluetooth to know where you are."
-  - Arabic: «لو سمحت بالبلوتوث، موبايل اللي عمل الروم بيبعت كود الروم للموبايلات اللي جنبه، وموبايلك
-    يقدر يسمع الأكواد دي عشان تدخل من غير ما تكتب كود. اللي بيتبعت هو كود الروم بس، ومش بنستخدم
-    البلوتوث عشان نعرف مكانك.»
+- **Privacy page** (in the backend, `src/app-link/app-link.legal.ts`): the line "Rooms near you
+  (Bluetooth)" is on the backend branch `nearby-privacy`. It has to be live before the first store
+  build with nearby rooms, with the page's date set to the day it goes out.
